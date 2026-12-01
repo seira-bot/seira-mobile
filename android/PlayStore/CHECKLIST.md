@@ -88,7 +88,7 @@ commit and artifact being submitted; unchecked items remain release work.
   Done 2026-11-20: Console showed no permission or FGS error for 10001. The list now holds the 1.0.2 steps.
 - [x] Complete content, age-rating, target-audience, ads, permission, and other
   applicable forms from the shipped behavior; this checklist supplies no answers.
-  Done: saved on 2026-11-19. The release build has no foreground service, so no permission form applies.
+  Done: saved on 2026-11-19 for a build without calls. With calls in release (seira-bot/seira#823) the foreground service form for type `microphone` is open: see `declarations-proposal.md`.
 - [x] Review data flows across local connections, hosted access, model providers,
   speech recognition, attachments, identifiers, and enabled services before
   answering collection, sharing, retention, or deletion questions.

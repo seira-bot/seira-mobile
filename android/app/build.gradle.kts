@@ -172,11 +172,13 @@ android {
             signingConfig = signingConfigs.getByName("debug")
         }
         release {
-            // The Play listing offers no calls, and a microphone foreground
-            // service needs a Play declaration. Release leaves calls out.
-            // Always-on stays out too: no listing claim, and its foreground
+            // Release offers live calls (seira-bot/seira#823). The call
+            // foreground service has type microphone, and Play needs a
+            // foreground service declaration for it before a release with
+            // calls ships (PlayStore/declarations-proposal.md).
+            // Always-on stays out: no listing claim, and its foreground
             // service needs its own declaration.
-            buildConfigField("boolean", "LIVE_CALLS", "false")
+            buildConfigField("boolean", "LIVE_CALLS", "true")
             buildConfigField("boolean", "ALWAYS_ON", "false")
             // Only Play can install an update, and only release is on Play.
             buildConfigField("boolean", "IN_APP_UPDATES", "true")
@@ -245,10 +247,9 @@ kotlin {
     jvmToolchain(17)
 }
 
-// A build with LIVE_CALLS false (the Play build) must not offer the Talk
-// shortcut or the Talk tile, because the listing declares no calls. The other
-// builds keep both. The launcher alias must stay, or icons that phones pinned
-// before 1.2.2 stop working. This reads the merged manifest of the variant.
+// A build with LIVE_CALLS false must not offer the Talk shortcut or the Talk
+// tile. A build with LIVE_CALLS true keeps both. The launcher alias must
+// stay, or icons that phones pinned before 1.2.2 stop working. This reads the merged manifest of the variant.
 abstract class VerifyLauncherManifest : DefaultTask() {
     @get:InputFile
     @get:PathSensitive(PathSensitivity.NONE)

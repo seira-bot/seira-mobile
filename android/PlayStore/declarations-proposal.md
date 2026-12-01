@@ -73,14 +73,17 @@ Dasar jawaban:
 - Penandatanganan: Play App Signing aktif dengan kunci dari Google. Upload key
   yang terdaftar memakai sertifikat SHA-256 `FD:4C:55:…:5F:33:C1:FD`. Play
   menerima bundle 10000 dan 10001 dengan kunci itu (cek 2026-11-20).
-- Build rilis tidak membawa mode panggilan. `src/release/AndroidManifest.xml`
-  membuang `LiveCallService`, `TalkTileService`, dan
-  `FOREGROUND_SERVICE_MICROPHONE`.
+- Build rilis membawa mode panggilan (seira-bot/seira#823). `LiveCallService`
+  (foreground service tipe `microphone`), `TalkTileService`, pintasan Talk,
+  `FOREGROUND_SERVICE`, dan `FOREGROUND_SERVICE_MICROPHONE` ada di build rilis.
+  Sebelum bundle dengan perubahan ini dikirim, isi form "Foreground service
+  permissions" di Console untuk tipe `microphone` (deskripsi dan video
+  demonstrasi), dan periksa ulang Data safety untuk audio. Langkah Console ini
+  milik pemilik rilis.
 - Build rilis tidak membawa mode "always on". `src/release/AndroidManifest.xml`
   membuang `AlwaysOnConnectionService`, `AlwaysOnBootReceiver`,
-  `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_CONNECTED_DEVICE`,
-  `RECEIVE_BOOT_COMPLETED`, dan `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`.
-  Build rilis tidak punya foreground service.
+  `FOREGROUND_SERVICE_CONNECTED_DEVICE`, `RECEIVE_BOOT_COMPLETED`, dan
+  `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`.
 - Aturan Play dibaca pada 2026-11-19: Data safety (`answer/10787469`), AI-Generated
   Content (`answer/14094294`), dan data disclosure ML Kit
   (`developers.google.com/ml-kit/android-data-disclosure`).
@@ -181,10 +184,11 @@ ini.
 | `POST_NOTIFICATIONS` | Tidak ada form | Memberi tahu saat bot butuh jawaban |
 | `NEARBY_WIFI_DEVICES` (`neverForLocation`), `ACCESS_LOCAL_NETWORK` | Tidak ada form | Menemukan komputer di Wi-Fi yang sama |
 
-Build rilis tidak punya foreground service. Form "Foreground service
-permissions" dan videonya tidak perlu. `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`
-dan `RECEIVE_BOOT_COMPLETED` juga tidak ada di build rilis. Build debug tetap
-punya mode always-on.
+Build rilis punya satu foreground service: `LiveCallService`, tipe
+`microphone`, untuk panggilan langsung. Form "Foreground service permissions"
+dan videonya diperlukan sebelum rilis dengan panggilan dikirim (belum diisi).
+`REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` dan `RECEIVE_BOOT_COMPLETED` tidak ada di
+build rilis. Build debug tetap punya mode always-on.
 
 ## Catatan rilis
 
