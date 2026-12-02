@@ -42,7 +42,7 @@ This is the same set as `.github/workflows/android.yml`. Keep `cleanTest`: a fas
 
 | You changed | Also do |
 |---|---|
-| Strings in `app/src/main/res/values` | Translate each new or changed key in every language in the same PR. From the repo root, run `node scripts/android-locale.mjs check`. It prints `<code>: missing <key>` and `<code>: stale <key>`. For each language code, write a JSON file with only those keys (`{"<key>": "<text>"}`) and run `node scripts/android-locale.mjs import --lang <code> --in <file.json>`. Run `check` again: it must print `0 problems`. CI does not run `check`, and `LocaleCatalogTest` does not find a stale translation. |
+| Strings in `app/src/main/res/values` | Translate each new or changed key in every language in the same PR. From the repo root, run `node scripts/android-locale.mjs check`. It prints `<code>: missing <key>` and `<code>: stale <key>`. For each language code, write a JSON file with only those keys (`{"<key>": "<text>"}`) and run `node scripts/android-locale.mjs import --lang <code> --in <file.json>`. Run `check` again: it must print `0 problems`. The `Android strings` workflow runs `check` on each pull request that changes the strings. |
 | `android/core` | Make the same change in `ios/Sources/CompanionCore`. Use the `phone-protocol-sync` skill. |
 
 ## iOS (`ios/`)

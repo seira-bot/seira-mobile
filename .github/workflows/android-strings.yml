@@ -1,0 +1,37 @@
+name: Android strings
+
+# Fails when a language of the Android app lacks a string, has an extra or
+# stale one, or changes its format arguments.
+on:
+  pull_request:
+    paths:
+      - "android/app/src/main/res/values*/**"
+      - "android/l10n/**"
+      - "scripts/android-locale.mjs"
+      - "scripts/android-locale.test.mjs"
+      - ".github/workflows/android-strings.yml"
+  push:
+    branches: [main]
+    paths:
+      - "android/app/src/main/res/values*/**"
+      - "android/l10n/**"
+      - "scripts/android-locale.mjs"
+      - "scripts/android-locale.test.mjs"
+      - ".github/workflows/android-strings.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  strings:
+    name: String resources
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # The runner image ships Node.
+      - run: node scripts/android-locale.mjs check
+      - run: node --test scripts/android-locale.test.mjs
