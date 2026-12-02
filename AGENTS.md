@@ -35,7 +35,7 @@ All bots and contributors share that queue.
 - To fix a failure, run only the failed part: `ui_test_classes`, `store_devices` or `store_tests`.
 - If you have no Mac, use CI as your iOS build. Follow the rules above.
 - After three failed runs in a row on one branch, stop and ask a maintainer for help.
-- Run the Android unit tests and the debug build on a Linux machine before you push. CI is the last check.
+- Run the Android unit tests and the debug build on your own machine before you push. CI is the last check.
 - Start `ios-testflight.yml` only for a build that goes to testers.
 
 ## Comments
