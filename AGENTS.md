@@ -22,16 +22,19 @@ Compose). The server and the wire contract live in `seira-bot/seira`.
 - Before you claim that a change works, run the matching list in
   `docs/verification/`.
 
-## macOS CI minutes
+## macOS CI runs
 
-A macOS minute costs ten times a Linux minute, and this private repo pays for every minute.
+This repo is public, so the standard macOS runners (`macos-latest`, `xcode-27`) cost nothing.
+A `*-xlarge` runner costs money. Do not use one.
+A macOS run is slow, and only a few macOS jobs can run at one time.
+All bots and contributors share that queue.
 
 - Do not use a CI run to find compile errors one at a time.
 - Before you start a new run, read the full log and the result bundle of the failed run.
 - Fix every failure that you find. Then start one new run.
 - To fix a failure, run only the failed part: `ui_test_classes`, `store_devices` or `store_tests`.
-- Start no more than three manual runs of `ios.yml` on one branch on one day.
-- After the third failed run, stop and report to the maintainer.
+- If you have no Mac, use CI as your iOS build. Follow the rules above.
+- After three failed runs in a row on one branch, stop and ask a maintainer for help.
 - Run the Android unit tests and the debug build on a Linux machine before you push. CI is the last check.
 - Start `ios-testflight.yml` only for a build that goes to testers.
 
