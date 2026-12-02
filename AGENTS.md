@@ -9,9 +9,11 @@ Compose). The server and the wire contract live in `seira-bot/seira`.
   `server/testing/fixtures/phone-jobs.json` in `seira-bot/seira`.
 - Captured server responses live in `ios/Tests/CompanionCoreTests/Fixtures/`.
   The Android `:core` tests read the same folder.
-- Change the server first. Then capture new fixtures with
-  `node scripts/capture-companion-fixtures.mjs --out <this repo>/ios/Tests/CompanionCoreTests/Fixtures`
-  in a `seira-bot/seira` clone.
+- Change the server first. Then capture with
+  `node scripts/capture-companion-fixtures.mjs --out <empty folder>` in a
+  `seira-bot/seira` clone, and copy only your change into the fixtures. The
+  fixtures are trimmed, so do not copy the captured files over them. The
+  `phone-protocol-sync` skill has the steps.
 - Keep `ios/Sources/CompanionCore` and `android/core` in step. The Android
   `:core` module is a port of the Swift package.
 

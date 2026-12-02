@@ -105,8 +105,9 @@ The apps talk to the Seira server. The wire contract lives in the main repo:
 [seira-bot/seira](https://github.com/seira-bot/seira).
 
 Both apps test against captured server responses in
-`ios/Tests/CompanionCoreTests/Fixtures/`. To refresh them, run
-`scripts/capture-companion-fixtures.mjs --out <folder>` in a Seira clone.
+`ios/Tests/CompanionCoreTests/Fixtures/`. To update them, run
+`scripts/capture-companion-fixtures.mjs --out <empty folder>` in a Seira clone,
+and copy only your change. A capture over the folder breaks the tests.
 
 ## Git hooks
 

@@ -67,9 +67,9 @@ running harness. Green means the client agrees with what the server actually
 sends — not with anyone's memory of it.
 
 If a decoding test fails while the others pass, suspect the fixture is stale
-before suspecting the model: re-capture with
-`node scripts/capture-companion-fixtures.mjs` from the repo root and read the
-diff.
+before suspecting the model: capture again with
+`node scripts/capture-companion-fixtures.mjs --out <empty folder>` in a
+`seira-bot/seira` clone, and compare the keys that the test reads.
 
 ---
 
