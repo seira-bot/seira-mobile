@@ -1,6 +1,6 @@
+import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-
-import { describe, expect, it } from "vitest";
+import { describe, it } from "node:test";
 
 // The iOS app's string catalog. English is the source: each key is the
 // English text (with its format arguments) that SwiftUI looks up. Every
@@ -86,12 +86,12 @@ function catalogProblems(catalog, languages = LANGUAGES) {
 
 describe("iOS string catalog", () => {
   it("checks the languages the app offers", () => {
-    expect(LANGUAGES).toEqual(expect.arrayContaining(["pt-BR", "zh-Hans", "zh-Hant"]));
+    for (const language of ["pt-BR", "zh-Hans", "zh-Hant"]) assert.ok(LANGUAGES.includes(language), language);
   });
 
   it("translates every key into each shipped language with the English format arguments", () => {
     const catalog = JSON.parse(readFileSync(CATALOG, "utf8"));
-    expect(catalogProblems(catalog)).toEqual([]);
+    assert.deepEqual(catalogProblems(catalog), []);
   });
 
   it("names a key whose translation is missing, unfinished or drops an argument", () => {
@@ -122,7 +122,7 @@ describe("iOS string catalog", () => {
         },
       },
     };
-    expect(catalogProblems(catalog, ["pt-BR", "zh-Hans", "zh-Hant"])).toEqual([
+    assert.deepEqual(catalogProblems(catalog, ["pt-BR", "zh-Hans", "zh-Hant"]), [
       `"Live with %@": zh-Hant is not translated (state needs_review)`,
       `"%1$@ is on a call with %2$@.": zh-Hant has format arguments [] but English has [1:@,2:@]`,
       `"%lld minutes": pt-BR plural.other has format arguments [1:d] but English has [1:lld]`,
@@ -131,9 +131,9 @@ describe("iOS string catalog", () => {
   });
 
   it("reads positions, lengths and literal percent signs the way Foundation does", () => {
-    expect(formatArguments("%@ is on a call with %@.")).toEqual(["1:@", "2:@"]);
-    expect(formatArguments("%2$@ 正在与 %1$@ 通话。")).toEqual(["1:@", "2:@"]);
-    expect(formatArguments("%lld%% done, %.1f left")).toEqual(["1:lld", "2:f"]);
-    expect(formatArguments("No arguments")).toEqual([]);
+    assert.deepEqual(formatArguments("%@ is on a call with %@."), ["1:@", "2:@"]);
+    assert.deepEqual(formatArguments("%2$@ 正在与 %1$@ 通话。"), ["1:@", "2:@"]);
+    assert.deepEqual(formatArguments("%lld%% done, %.1f left"), ["1:lld", "2:f"]);
+    assert.deepEqual(formatArguments("No arguments"), []);
   });
 });

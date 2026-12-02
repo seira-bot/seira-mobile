@@ -49,7 +49,7 @@ This is the same set as `.github/workflows/android.yml`. Keep `cleanTest`: a fas
 
 | You changed | Also do |
 |---|---|
-| Text in a SwiftUI view | Add the key to `ios/App/Localizable.xcstrings` with every language. The key is the English text. Write `%@` for an inserted text and `%lld` for an inserted integer, for example `Hide %@'s threads`. Then run `npx --yes vitest@4.1.12 run --no-cache scripts/ios-strings.test.mjs` from the repo root, on any machine. It checks only the keys in the catalog, so it does not find a key that you forgot to add. CI does not run it. |
+| Text in a SwiftUI view | Add the key to `ios/App/Localizable.xcstrings` with every language. The key is the English text. Write `%@` for an inserted text and `%lld` for an inserted integer, for example `Hide %@'s threads`. Then run `node --test scripts/ios-strings.test.mjs` from the repo root, on any machine. It checks only the keys in the catalog, so it does not find a key that you forgot to add. The `iOS strings` workflow runs it on each pull request that changes the catalog. |
 | `ios/Sources/CompanionCore` | Make the same change in `android/core`. Use the `phone-protocol-sync` skill. |
 
 ### With a Mac and Xcode
