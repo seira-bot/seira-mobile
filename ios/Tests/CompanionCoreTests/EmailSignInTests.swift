@@ -269,4 +269,56 @@ final class EmailSignInTests: XCTestCase {
         let emailLink = try XCTUnwrap(URL(string: "https://mini.example/pair?email=dana@example.com"))
         XCTAssertNil(PairingInvite.parse(emailLink))
     }
+
+    func testStartWaitsTwentySecondsAndVerifyEightSeconds() async throws {
+        let start = try fixture("email-start-app")
+        EmailRequestStub.reset { _ in (200, start) }
+        _ = try await CompanionClient.startEmailSignIn(connection: server, email: "dana@example.com", session: session)
+        XCTAssertEqual(EmailRequestStub.captured().first?.timeoutInterval, 20)
+
+        let verify = try fixture("email-verify-app")
+        EmailRequestStub.reset { _ in (200, verify) }
+        _ = try await CompanionClient.verifyEmailSignIn(
+            connection: server, email: "dana@example.com", code: "12345678",
+            attempt: "a", label: "phone", session: session
+        )
+        XCTAssertEqual(EmailRequestStub.captured().first?.timeoutInterval, 8)
+    }
+
+    func testAPlainHTTPRouteNeverSendsAnEmailRequest() async throws {
+        let lan = try XCTUnwrap(Connection.parse("http://192.168.1.20:8799"))
+        XCTAssertFalse(lan.emailSignInRouteIsProtected)
+        EmailRequestStub.reset { _ in (200, Data("{}".utf8)) }
+
+        do {
+            _ = try await CompanionClient.startEmailSignIn(connection: lan, email: "dana@example.com", session: session)
+            XCTFail("expected a refusal")
+        } catch let error as APIError {
+            guard case .transport = error else { return XCTFail("\(error)") }
+        }
+        do {
+            _ = try await CompanionClient.verifyEmailSignIn(
+                connection: lan, email: "dana@example.com", code: "12345678",
+                attempt: "a", label: "phone", session: session
+            )
+            XCTFail("expected a refusal")
+        } catch let error as APIError {
+            guard case .transport = error else { return XCTFail("\(error)") }
+        }
+        XCTAssertTrue(EmailRequestStub.captured().isEmpty)
+    }
+
+    func testNoOfferAndNoProbeOnAPlainHTTPRoute() async throws {
+        let body = try fixture("environment-email-sign-in")
+        EmailRequestStub.reset { _ in (200, body) }
+        let lan = try XCTUnwrap(Connection.parse("http://192.168.1.20:8799"))
+        let offered = await CompanionClient.emailSignInOffered(connection: lan, session: session)
+        XCTAssertNil(offered)
+        XCTAssertTrue(EmailRequestStub.captured().isEmpty)
+    }
+
+    func testAHostedRouteIsProtectedAndNamesItsHost() {
+        XCTAssertTrue(server.emailSignInRouteIsProtected)
+        XCTAssertEqual(server.emailSignInHost, "c-7f3a9c.openmausbot.com")
+    }
 }

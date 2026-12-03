@@ -63,6 +63,18 @@ public extension Connection {
     }
 }
 
+public extension Connection {
+    /// Email codes and the session they open never cross a cleartext route.
+    var emailSignInRouteIsProtected: Bool {
+        emailSignInRoute.activeEndpoint?.protectsCredentials == true
+    }
+
+    /// The host alone, as the sign-in email names it.
+    var emailSignInHost: String? {
+        emailSignInRoute.activeEndpoint?.host
+    }
+}
+
 extension CompanionClient {
     /// The server's descriptor when it offers email sign-in to an app, and
     /// `nil` when it does not or cannot be read in time.
@@ -71,6 +83,7 @@ extension CompanionClient {
         timeout: TimeInterval = 5,
         session: URLSession = .shared
     ) async -> ServerEnvironment? {
+        guard connection.activeEndpoint?.protectsCredentials == true else { return nil }
         let client = CompanionClient(connection: connection, token: nil, session: session, requestTimeout: timeout)
         guard let environment = try? await client.environment(), environment.offersAppEmailSignIn else { return nil }
         return environment
@@ -83,13 +96,14 @@ extension CompanionClient {
         email: String,
         session: URLSession = .shared
     ) async throws -> String {
+        try requireProtectedRoute(connection)
         let client = CompanionClient(connection: connection, token: nil, session: session)
         var request = try client.makeRequest(
             "POST",
             "/api/auth/email/start",
             body: ["email": email, "app": true]
         )
-        request.timeoutInterval = 8
+        request.timeoutInterval = 20
         let response = try await client.send(request, as: EmailStartResponse.self)
         guard let attempt = response.attempt, !attempt.isEmpty else {
             throw APIError.transport("The computer sent something this app couldn't read.")
@@ -105,6 +119,7 @@ extension CompanionClient {
         label: String,
         session: URLSession = .shared
     ) async throws -> ServerPairResponse {
+        try requireProtectedRoute(connection)
         let digits = code.filter { $0.isASCII && $0.isNumber }
         let client = CompanionClient(connection: connection, token: nil, session: session)
         var request = try client.makeRequest(
@@ -114,6 +129,12 @@ extension CompanionClient {
         )
         request.timeoutInterval = 8
         return try await client.send(request, as: ServerPairResponse.self)
+    }
+}
+
+private func requireProtectedRoute(_ connection: Connection) throws {
+    guard connection.activeEndpoint?.protectsCredentials == true else {
+        throw APIError.transport("Email sign-in needs a secure connection to the server.")
     }
 }
 

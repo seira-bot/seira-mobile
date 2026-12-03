@@ -253,6 +253,7 @@ struct PairingView: View {
                 .padding(12)
                 .background(Color.seiraApp, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                 .padding(.top, 14)
+            emailHostNote("Signing in to \(emailHostName(connection))")
             PairPrimaryButton(
                 title: pairing ? "Connecting…" : "Send code",
                 isBusy: pairing,
@@ -281,6 +282,7 @@ struct PairingView: View {
                 .onValueChange(of: emailCode) { value in
                     emailCode = String(value.filter { $0.isASCII && $0.isNumber }.prefix(8))
                 }
+            emailHostNote("Use the code only if the email names \(emailHostName(connection)).")
             PairPrimaryButton(
                 title: pairing ? "Signing in…" : "Sign in",
                 isBusy: pairing,
@@ -303,6 +305,19 @@ struct PairingView: View {
         }
     }
 
+    private func emailHostName(_ connection: Connection) -> String {
+        connection.emailSignInHost ?? connection.host
+    }
+
+    private func emailHostNote(_ text: LocalizedStringKey) -> some View {
+        Text(text)
+            .font(.seira(13, .regular, relativeTo: .subheadline))
+            .foregroundStyle(Color.seiraInk2)
+            .multilineTextAlignment(.center)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.top, 8)
+    }
+
     private var emailProbeKey: String {
         "\(chosen?.id ?? "")|\(scannedCredential == nil)"
     }
@@ -318,7 +333,9 @@ struct PairingView: View {
     @MainActor
     private func probeEmailSignIn() async {
         emailOffered = false
-        guard let connection = chosen, scannedCredential == nil else { return }
+        guard let connection = chosen, scannedCredential == nil,
+              connection.emailSignInRouteIsProtected
+        else { return }
         let generation = choiceGeneration
         let offered = await CompanionClient.emailSignInOffered(
             connection: emailRoute(for: connection),

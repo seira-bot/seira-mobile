@@ -1,6 +1,7 @@
 # iOS email sign-in
 
 Use a server that offers email sign-in in the app, or a test server with the same capabilities.
+The server must use HTTPS or Tailscale.
 Delete the app first, or remove the paired computer, so the pairing screen shows.
 
 Run `EmailSignInTests` and `ServerPairingTests`. Then check by hand:
@@ -15,4 +16,7 @@ Run `EmailSignInTests` and `ServerPairingTests`. Then check by hand:
 8. Open a link `https://<host>/pair?email=<address>` in the manual address field. The card shows the email address field with the address filled, and "Send code".
 9. Scan a QR code with the same link. The result is the same as step 8.
 10. Tap "Use a sign-in code instead". The code entry shows again.
-11. Change the app language. Every new text changes.
+11. Enter a server address that uses plain HTTP on the local network. The "Sign in with email" button does not show.
+12. On the email address step, a line under the field reads "Signing in to" and the server host.
+13. On the code step, a line under the field reads "Use the code only if the email names" and the same host. The host matches the sign-in email.
+14. Change the app language. Every new text changes.
