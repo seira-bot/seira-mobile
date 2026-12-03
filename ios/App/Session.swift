@@ -3218,6 +3218,32 @@ final class Session: ObservableObject {
         return try? await withClient(client) { try await $0.routines().routines }
     }
 
+    /// The brief deck. Success with nil means this computer has none; a failure leaves the caller's last deck as it was.
+    func loadBriefing() async -> Result<BriefingView?, Error> {
+        guard client != nil else { return .success(nil) }
+        do {
+            return .success(try await withClient { try await $0.briefing() })
+        } catch {
+            return .failure(error)
+        }
+    }
+
+    func briefingAction(cardId: String, action: BriefingAction) async -> Result<BriefingActionAnswer, Error> {
+        guard client != nil else { return .failure(APIError.transport("This computer is offline.")) }
+        do {
+            return .success(try await withClient { try await $0.briefingAction(cardId: cardId, action: action) })
+        } catch {
+            return .failure(error)
+        }
+    }
+
+    func sendPresence(_ state: PresenceState) async throws {
+        guard client != nil, status == .live else { return }
+        let zone = TimeZone.current.identifier
+        let language = Locale.current.identifier.replacingOccurrences(of: "_", with: "-")
+        try await withClient { try await $0.presence(state, timeZone: zone, language: language) }
+    }
+
     func loadRoutines() async -> (routines: [Routine], runs: [RoutineRun]) {
         await call { try await $0.routines() } ?? ([], [])
     }

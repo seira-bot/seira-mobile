@@ -28,6 +28,7 @@ enum HomeRoute: Hashable {
     case departmentMemory
     case computers
     case botProfiles
+    case briefing
 }
 
 struct HomeTopBar: View {

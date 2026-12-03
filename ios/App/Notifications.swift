@@ -167,6 +167,9 @@ final class NotificationCoordinator: NSObject, UNUserNotificationCenterDelegate 
             guard let key = pair.key as? String, let value = pair.value as? String else { return }
             result[key] = value
         }
+        if strings[MorningNotifier.routeKey] == MorningNotifier.routeValue {
+            Task { @MainActor in AppRouter.shared.pending = .briefing }
+        }
         if let target = NotificationTarget(payload: strings) { responseHandler?(target) }
         completionHandler()
     }

@@ -1,0 +1,116 @@
+package bot.seira.companion.ui
+
+import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.performTouchInput
+import bot.seira.companion.core.BriefingCard
+import bot.seira.companion.core.BriefingOpen
+import bot.seira.companion.core.BriefingThread
+import bot.seira.companion.core.BriefingView
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
+class BriefingScreenTest {
+    @get:Rule
+    val compose = createAndroidComposeRule<ComponentActivity>()
+
+    private val act = BriefingCard(id = "a", kind = "email", title = "Invoice question", text = "Dewi waits.", why = "2 days", swipe = "act", accept = "Draft a reply")
+    private val question = BriefingCard(
+        id = "q", kind = "question", title = "Which plan?", text = "A bot waits.", swipe = "open",
+        open = BriefingOpen(botId = "b", threadId = "t"),
+    )
+
+    private val skipped = mutableListOf<String>()
+    private val later = mutableListOf<String>()
+    private val primary = mutableListOf<String>()
+
+    private fun show(view: BriefingView?, loaded: Boolean = true) {
+        compose.setContent {
+            CompanionTheme {
+                BriefingDeckContent(
+                    view = view,
+                    loaded = loaded,
+                    busy = false,
+                    failed = false,
+                    attempt = 0,
+                    onBack = {},
+                    onSkip = { skipped += it.id },
+                    onLater = { later += it.id },
+                    onPrimary = { primary += it.id },
+                    onOpenBrief = {},
+                )
+            }
+        }
+    }
+
+    @Test
+    fun showsTheFirstCardWithSkipLaterAndTheMainButton() {
+        show(BriefingView(summary = listOf("2 emails wait"), cards = listOf(act, question)))
+
+        compose.onNodeWithText("Your morning").assertIsDisplayed()
+        compose.onNodeWithText("2 emails wait").assertIsDisplayed()
+        compose.onNodeWithText("Invoice question").assertIsDisplayed()
+        compose.onNodeWithText("Which plan?").assertDoesNotExist()
+        compose.onNodeWithTag(BRIEFING_PRIMARY_TAG).assertIsDisplayed()
+        compose.onNodeWithText("Draft a reply").assertExists()
+        compose.onNodeWithTag(BRIEFING_SKIP_TAG).assertIsDisplayed()
+        compose.onNodeWithTag(BRIEFING_LATER_TAG).assertIsDisplayed()
+    }
+
+    @Test
+    fun theButtonsReachTheirHandlers() {
+        show(BriefingView(cards = listOf(act)))
+
+        compose.onNodeWithTag(BRIEFING_PRIMARY_TAG).performClick()
+        compose.onNodeWithTag(BRIEFING_SKIP_TAG).performClick()
+        compose.onNodeWithTag(BRIEFING_LATER_TAG).performClick()
+
+        assertEquals(listOf("a"), primary)
+        assertEquals(listOf("a"), skipped)
+        assertEquals(listOf("a"), later)
+    }
+
+    @Test
+    fun aQuestionCardsMainButtonOnlyOpens() {
+        show(BriefingView(cards = listOf(question)))
+        compose.onNodeWithText("Open").assertExists()
+    }
+
+    @Test
+    fun aLongSwipeRightTakesTheMainAction() {
+        show(BriefingView(cards = listOf(act)))
+        compose.onNodeWithTag(BRIEFING_CARD_TAG).performTouchInput {
+            down(center)
+            moveBy(Offset(width * 0.6f, 0f))
+            up()
+        }
+        compose.waitForIdle()
+        assertEquals(listOf("a"), primary)
+        assertEquals(emptyList<String>(), skipped)
+    }
+
+    @Test
+    fun anEmptyDeckSaysAllCaughtUpAndOffersTheBrief() {
+        show(BriefingView(cards = emptyList(), home = BriefingThread("b", "t")))
+        compose.onNodeWithTag(BRIEFING_DONE_TAG).assertIsDisplayed()
+        compose.onNodeWithText("You're all caught up").assertIsDisplayed()
+        compose.onNodeWithTag(BRIEFING_OPEN_BRIEF_TAG).assertIsDisplayed()
+    }
+
+    @Test
+    fun anEmptyDeckWithoutAHomeOffersNoBriefButton() {
+        show(BriefingView(cards = emptyList()))
+        compose.onNodeWithTag(BRIEFING_OPEN_BRIEF_TAG).assertDoesNotExist()
+    }
+}

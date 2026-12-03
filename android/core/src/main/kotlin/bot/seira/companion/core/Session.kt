@@ -3258,6 +3258,32 @@ class Session(
         }
     }
 
+    /** The brief deck. Success with null means this computer has none; a failure leaves the caller's last deck as it was. */
+    suspend fun loadBriefing(): Result<BriefingView?> {
+        val (activeClient, _) = bound() ?: return Result.success(null)
+        return try {
+            Result.success(activeClient.briefing())
+        } catch (error: Throwable) {
+            if (error is kotlinx.coroutines.CancellationException) throw error
+            Result.failure(error)
+        }
+    }
+
+    suspend fun briefingAction(cardId: String, action: BriefingAction): Result<BriefingActionAnswer> {
+        val (activeClient, _) = bound() ?: return Result.failure(IllegalStateException("not paired"))
+        return try {
+            Result.success(activeClient.briefingAction(cardId, action))
+        } catch (error: Throwable) {
+            if (error is kotlinx.coroutines.CancellationException) throw error
+            Result.failure(error)
+        }
+    }
+
+    suspend fun sendPresence(state: PresenceState) {
+        val (activeClient, _) = bound() ?: return
+        activeClient.presence(state, java.util.TimeZone.getDefault().id, java.util.Locale.getDefault().toLanguageTag())
+    }
+
     suspend fun loadRoutines(): RoutinesResponse {
         val (activeClient, binding) = bound() ?: return RoutinesResponse(emptyList(), emptyList())
         return try {

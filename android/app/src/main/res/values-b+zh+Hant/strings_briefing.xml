@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="briefing_title">你的早晨</string>
+    <string name="briefing_entry_text">今天有幾件事需要你處理。</string>
+    <string name="briefing_skip">略過</string>
+    <string name="briefing_later">稍後</string>
+    <string name="briefing_open">開啟</string>
+    <string name="briefing_done">全部處理完了</string>
+    <string name="briefing_open_brief">開啟簡報</string>
+    <string name="briefing_skipped">已略過</string>
+    <string name="briefing_later_done">已移到下一份簡報</string>
+    <string name="briefing_undo">復原</string>
+    <string name="briefing_failed">沒有成功，請再試一次。</string>
+    <string name="morning_channel_name">你的早晨</string>
+    <string name="morning_channel_description">早晨簡報準備好時提醒你。</string>
+    <string name="morning_ready_title">你的早晨已準備好</string>
+    <string name="morning_ready_text">開啟查看需要你處理的事。</string>
+</resources>

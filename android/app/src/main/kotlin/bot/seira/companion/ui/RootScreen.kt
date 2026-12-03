@@ -399,6 +399,11 @@ private fun PairedScreen(
         onCommit(held, navigator)
     }
 
+    val morningRequest by bot.seira.companion.briefing.BriefingOpenRequest.requests.collectAsState()
+    LaunchedEffect(morningRequest) {
+        if (bot.seira.companion.briefing.BriefingOpenRequest.take(morningRequest)) navigator.openBriefing()
+    }
+
     val reducedMotion = rememberReducedMotion()
     val backProgress = remember { Animatable(0f) }
     var backEdge by remember { mutableIntStateOf(BackEventCompat.EDGE_LEFT) }
@@ -461,6 +466,10 @@ private fun PairedScreen(
                     onOpenBot = { navigator.push(Destination.BotProfile(it)) },
                 )
                 Destination.TeamMemory -> TeamMemoryScreen(onBack = navigator::pop)
+                Destination.Briefing -> BriefingScreen(
+                    onBack = navigator::pop,
+                    onOpenChat = { navigator.push(Destination.Chat(bot.seira.companion.core.ChatTarget.Bot(it.botId, it.threadId))) },
+                )
                 Destination.Settings -> SettingsScreen(
                     onBack = navigator::pop,
                     onOpenRoutines = { navigator.push(Destination.Routines) },

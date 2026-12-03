@@ -580,6 +580,37 @@ class CompanionClient(
         if (error.code == 404) null else throw error
     }
 
+    /** Today's brief as a deck. A computer that does not serve it, or a pairing that may not read it, gives null. */
+    suspend fun briefing(): BriefingView? = try {
+        send<BriefingView>(makeRequest("GET", "/api/briefing"))
+    } catch (error: APIError.Status) {
+        if (error.code == 403 || error.code == 404) null else throw error
+    }
+
+    suspend fun briefingAction(cardId: String, action: BriefingAction): BriefingActionAnswer = send(
+        makeRequest(
+            "POST",
+            "/api/briefing/cards/${segment(cardId)}",
+            body = buildJsonObject { put("action", action.wire) },
+        ),
+    )
+
+    /** One presence ping. A computer that predates [state] ignores it. */
+    suspend fun presence(state: PresenceState, timeZone: String, language: String) {
+        sendUnit(
+            makeRequest(
+                "POST",
+                "/api/presence/active",
+                body = buildJsonObject {
+                    put("source", "phone")
+                    put("timeZone", timeZone)
+                    put("language", language)
+                    put("state", state.wire)
+                },
+            ),
+        )
+    }
+
     suspend fun overview(botId: String): BotOverview =
         send(makeRequest("GET", "/api/bots/${segment(botId)}/overview"))
 

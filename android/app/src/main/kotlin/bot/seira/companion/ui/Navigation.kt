@@ -50,6 +50,9 @@ sealed interface Destination {
     /** The paired computers, with the current one first. */
     data object Computers : Destination
 
+    /** The morning deck of decisions. */
+    data object Briefing : Destination
+
     /** The team map: who works with whom. */
     data object TeamMap : Destination
 
@@ -169,6 +172,11 @@ class CompanionNavigator(
         sectionFilter = null
     }
 
+    /** The morning notification lands on the deck, with the roster behind it. */
+    fun openBriefing() {
+        stack = listOf(Destination.Roster, Destination.Briefing)
+    }
+
     /** A notification tap lands on the thread, with the roster behind it. */
     fun openThread(threadId: String) {
         stack = listOf(Destination.Roster, Destination.Thread(threadId))
@@ -208,6 +216,7 @@ class CompanionNavigator(
         private const val AI_USAGE = "ai-usage"
         private const val SEARCH = "search"
         private const val COMPUTERS = "computers"
+        private const val BRIEFING = "briefing"
         private const val TEAM_MAP = "team-map"
         private const val TEAM_MEMORY = "team-memory"
         private const val BOT_PROFILE = "botprofile:"
@@ -230,6 +239,7 @@ class CompanionNavigator(
                 Destination.AiUsage -> AI_USAGE
                 Destination.Search -> SEARCH
                 Destination.Computers -> COMPUTERS
+                Destination.Briefing -> BRIEFING
                 Destination.TeamMap -> TEAM_MAP
                 Destination.TeamMemory -> TEAM_MEMORY
                 is Destination.BotProfile -> BOT_PROFILE + join(it.botId, it.tab)
@@ -254,6 +264,7 @@ class CompanionNavigator(
                 it == AI_USAGE -> Destination.AiUsage
                 it == SEARCH -> Destination.Search
                 it == COMPUTERS -> Destination.Computers
+                it == BRIEFING -> Destination.Briefing
                 it == TEAM_MAP -> Destination.TeamMap
                 it == TEAM_MEMORY -> Destination.TeamMemory
                 it.startsWith(BOT_PROFILE) -> split(it.removePrefix(BOT_PROFILE))

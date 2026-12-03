@@ -8,6 +8,8 @@ enum AppRoute: Equatable {
     case newChat
     /// seira://new-task: the message field of the main bot. It sends nothing.
     case newTask
+    /// seira://briefing: the morning deck. It only shows cards; a link never answers one.
+    case briefing
 }
 
 @MainActor
@@ -15,6 +17,8 @@ final class AppRouter: ObservableObject {
     static let shared = AppRouter()
 
     @Published var pending: AppRoute?
+    /// Counts requests to open the morning deck; the roster pushes the page when it changes.
+    @Published var briefingRequest = 0
 
     nonisolated static func route(for url: URL) -> AppRoute? {
         guard url.scheme?.lowercased() == "seira" else { return nil }
@@ -22,6 +26,7 @@ final class AppRouter: ObservableObject {
         case "talk": return .talk(confirmed: false)
         case "new-chat": return .newChat
         case "new-task": return .newTask
+        case "briefing": return .briefing
         default: return nil
         }
     }

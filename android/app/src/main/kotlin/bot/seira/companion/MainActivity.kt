@@ -276,6 +276,7 @@ class MainActivity : ComponentActivity() {
             alwaysOnEnabled = app.alwaysOn.enabled,
             onToggleAlwaysOn = ::toggleAlwaysOn,
             appUpdates = appUpdates,
+            briefing = app.briefing,
         )
 
         handleIntent(intent, talk = savedInstanceState == null)
@@ -369,6 +370,9 @@ class MainActivity : ComponentActivity() {
         // remembers what has already been opened, so a rotation before the
         // composition consumed it still navigates, and one after it does not.
         notificationNavigation.offer(intent.notificationTarget(), fresh = fresh)
+        if (talk && intent.action == bot.seira.companion.briefing.MorningNotification.ACTION_OPEN) {
+            bot.seira.companion.briefing.BriefingOpenRequest.request()
+        }
         if (talk && intent.getBooleanExtra(NotificationIntents.EXTRA_FOCUS_COMPOSER, false)) {
             bot.seira.companion.ui.ComposerFocusRequest.request()
         }
