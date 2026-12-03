@@ -1769,6 +1769,91 @@ class CompanionClient(
             ), pairClient)
         }
 
+        /** The server's descriptor when it offers email sign-in to this app; null when it does not or cannot be read. */
+        suspend fun emailSignInOffered(
+            connection: Connection,
+            client: OkHttpClient = OkHttpClient(),
+            timeoutSeconds: Long = EMAIL_PROBE_TIMEOUT_SECONDS,
+        ): ServerEnvironment? = try {
+            val route = emailRoute(connection)
+            withTimeout(timeoutSeconds * 1_000) {
+                CompanionClient(route, null, client).environment()
+            }.takeIf { it.offersAppEmailSignIn }
+        } catch (error: TimeoutCancellationException) {
+            null
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            null
+        }
+
+        /** Asks the server to email a code. Returns the attempt that the matching verify must carry. */
+        suspend fun startEmailSignIn(
+            connection: Connection,
+            email: String,
+            client: OkHttpClient = OkHttpClient(),
+        ): String {
+            val response: EmailStartResponse = postEmailSignIn(
+                connection, "/api/auth/email/start", client,
+                buildJsonObject {
+                    put("email", email)
+                    put("app", true)
+                },
+            )
+            return response.attempt?.takeIf { it.isNotBlank() }
+                ?: throw APIError.Transport("The sign-in could not be started. Try again.")
+        }
+
+        suspend fun verifyEmailSignIn(
+            connection: Connection,
+            email: String,
+            code: String,
+            attempt: String,
+            label: String,
+            client: OkHttpClient = OkHttpClient(),
+        ): ServerPairResponse = postEmailSignIn(
+            connection, "/api/auth/email/verify", client,
+            buildJsonObject {
+                put("email", email)
+                put("code", code.filter { it in '0'..'9' })
+                put("label", label)
+                put("app", true)
+                put("attempt", attempt)
+            },
+        )
+
+        internal fun emailRoute(connection: Connection): Connection {
+            val invited = if (connection.allowedRouteKinds == null) {
+                connection.establishingRoutePolicyFromInvite()
+            } else {
+                connection
+            }
+            return invited.pairingEndpoints
+                .map { invited.dialing(it) }
+                .firstOrNull { it.serverTransportAllowed }
+                ?: throw APIError.BadUrl
+        }
+
+        private suspend inline fun <reified T> postEmailSignIn(
+            connection: Connection,
+            path: String,
+            client: OkHttpClient,
+            body: JsonObject,
+        ): T {
+            val route = emailRoute(connection)
+            val companion = CompanionClient(route, token = null, baseClient = client)
+            val postClient = client.newBuilder()
+                .dns(companion.endpoint?.dns ?: client.dns)
+                .followRedirects(false)
+                .followSslRedirects(false)
+                .callTimeout(PAIR_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+                .connectTimeout(PAIR_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+                .readTimeout(PAIR_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+                .writeTimeout(PAIR_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+                .build()
+            return companion.send(companion.makeRequest("POST", path, body = body), postClient)
+        }
+
         /**
          * Identify the server on every route its link carries, then redeem the code on the first
          * route, in advertised order, that answered as this server. The code goes out only after
@@ -2059,6 +2144,7 @@ class CompanionClient(
         private const val PROBE_TIMEOUT_SECONDS = 4L
         private const val SERVER_PAIRING_DEADLINE_SECONDS = 15L
         private const val PAIR_TIMEOUT_SECONDS = 8L
+        private const val EMAIL_PROBE_TIMEOUT_SECONDS = 5L
     }
 }
 
@@ -2083,3 +2169,6 @@ data class PushDevice(
     val pairing: String? = null,
     val updatedAt: Double? = null,
 )
+
+@Serializable
+internal data class EmailStartResponse(val ok: Boolean? = null, val attempt: String? = null)

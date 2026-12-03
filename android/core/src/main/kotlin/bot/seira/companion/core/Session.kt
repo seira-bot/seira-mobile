@@ -149,6 +149,8 @@ class Session(
 
     private val _pairingInvite = MutableStateFlow<PairingInvite?>(null)
     val pairingInvite: StateFlow<PairingInvite?> = _pairingInvite.asStateFlow()
+    private val _emailSignInInvite = MutableStateFlow<EmailSignInInvite?>(null)
+    val emailSignInInvite: StateFlow<EmailSignInInvite?> = _emailSignInInvite.asStateFlow()
 
     private val _pairingRequested = MutableStateFlow(false)
     /** Pairing may be opened while the current computer stays live. */
@@ -376,53 +378,57 @@ class Session(
                     throw error
                 }
                 if (qr) burnQrCredential(credential)
-                var stored = pairedConnection
-                val winner = stored.activeEndpoint
-                    ?: CompanionEndpoint.direct(stored.host, stored.port, priority = 10_000)
-                registry.matchingConnection(stored)?.let { existing -> stored = stored.copy(id = existing.id) }
-                val firstPairing = registry.connections.isEmpty()
-                val updatedRegistry = registry.upsert(stored)
-
-                try {
-                    tokenStore.save(stored.id, pairedToken)
-                    // The education marker goes down before the connection
-                    // becomes restorable. A process that stops between the two
-                    // leaves an orphan marker, which the router ignores while
-                    // unpaired; the reverse order would leave a restorable
-                    // pairing that skips first-pair education for good.
-                    PairingCommitSequence.persist(
-                        markNotificationOnboardingPending = {
-                            if (firstPairing) onboardingStore.setNotificationOnboardingPending(true)
-                        },
-                        saveConnection = { connectionStore.saveRegistry(updatedRegistry) },
-                    )
-                } catch (error: Throwable) {
-                    if (error is kotlinx.coroutines.CancellationException) throw error
-                    _actionError.value = if (qr) qrFailureMessage(error) else error.message
-                    throw error
-                }
-
-                stopActiveRuntimeLocked()
-                registry = updatedRegistry
-                _connections.value = registry.connections
-                token = pairedToken
-                // The route that just redeemed leads this session; later launches return to the
-                // desktop's security-prioritized typed order.
-                rotation = CandidateRotation(liveRoutes(stored, winner))
-                val pairedClient = clientFactory(stored, pairedToken)
-                synchronized(runtimeLock) {
-                    retireRuntimeLocked()
-                    _connection.value = stored
-                    client = pairedClient
-                    _state.value = CompanionState()
-                }
-                _restoreState.value = RestoreState.Ready
-                _pairingRequested.value = false
+                commitPairingLocked(pairedConnection, pairedToken, qr)
             } finally {
                 settlePairingAttempt()
             }
         }
         connect()
+    }
+
+    private suspend fun commitPairingLocked(pairedConnection: Connection, pairedToken: String, qr: Boolean) {
+        var stored = pairedConnection
+        val winner = stored.activeEndpoint
+            ?: CompanionEndpoint.direct(stored.host, stored.port, priority = 10_000)
+        registry.matchingConnection(stored)?.let { existing -> stored = stored.copy(id = existing.id) }
+        val firstPairing = registry.connections.isEmpty()
+        val updatedRegistry = registry.upsert(stored)
+
+        try {
+            tokenStore.save(stored.id, pairedToken)
+            // The education marker goes down before the connection
+            // becomes restorable. A process that stops between the two
+            // leaves an orphan marker, which the router ignores while
+            // unpaired; the reverse order would leave a restorable
+            // pairing that skips first-pair education for good.
+            PairingCommitSequence.persist(
+                markNotificationOnboardingPending = {
+                    if (firstPairing) onboardingStore.setNotificationOnboardingPending(true)
+                },
+                saveConnection = { connectionStore.saveRegistry(updatedRegistry) },
+            )
+        } catch (error: Throwable) {
+            if (error is kotlinx.coroutines.CancellationException) throw error
+            _actionError.value = if (qr) qrFailureMessage(error) else error.message
+            throw error
+        }
+
+        stopActiveRuntimeLocked()
+        registry = updatedRegistry
+        _connections.value = registry.connections
+        token = pairedToken
+        // The route that just redeemed leads this session; later launches return to the
+        // desktop's security-prioritized typed order.
+        rotation = CandidateRotation(liveRoutes(stored, winner))
+        val pairedClient = clientFactory(stored, pairedToken)
+        synchronized(runtimeLock) {
+            retireRuntimeLocked()
+            _connection.value = stored
+            client = pairedClient
+            _state.value = CompanionState()
+        }
+        _restoreState.value = RestoreState.Ready
+        _pairingRequested.value = false
     }
 
     private suspend fun redeemPairing(
@@ -495,6 +501,50 @@ class Session(
         _pairingInvite.value = null
     }
 
+    fun consumeEmailSignInInvite() = synchronized(inviteLock) {
+        _emailSignInInvite.value = null
+    }
+
+    suspend fun emailSignInOffered(connection: Connection): ServerEnvironment? =
+        CompanionClient.emailSignInOffered(connection, httpClient)
+
+    suspend fun startEmailSignIn(connection: Connection, email: String): String =
+        CompanionClient.startEmailSignIn(connection, email, httpClient)
+
+    suspend fun signInWithEmail(
+        connection: Connection,
+        email: String,
+        code: String,
+        attempt: String,
+        deviceName: String = deviceNameProvider(),
+    ) {
+        awaitRestored()
+        gate.withLock {
+            if (pairingInFlight) throw PairingInProgressException()
+            synchronized(inviteLock) { pairingInFlight = true }
+            try {
+                val route = CompanionClient.emailRoute(connection)
+                val response = CompanionClient.verifyEmailSignIn(
+                    connection, email, code, attempt, deviceName, httpClient,
+                )
+                commitPairingLocked(
+                    route.copy(
+                        name = response.environment.label.ifEmpty { connection.name },
+                        serverEnvironmentId = response.environment.environmentId,
+                        serverScopes = response.session.scopes,
+                        secretPublicKey = null,
+                        companionDeviceId = null,
+                    ),
+                    response.token,
+                    qr = false,
+                )
+            } finally {
+                settlePairingAttempt()
+            }
+        }
+        connect()
+    }
+
     fun beginPairing() {
         _pairingRequested.value = true
     }
@@ -502,12 +552,19 @@ class Session(
     fun endPairing() {
         _pairingRequested.value = false
         consumePairingInvite()
+        consumeEmailSignInInvite()
     }
 
     private fun acceptPairingURL(url: String) {
         synchronized(inviteLock) {
             val invite = PairingInvite.parse(url)
             if (invite == null) {
+                EmailSignInInvite.parse(url)?.let { emailInvite ->
+                    if (pairingInFlight) return
+                    _emailSignInInvite.value = emailInvite
+                    _pairingRequested.value = true
+                    return
+                }
                 // A link this app does not know is neither a pairing nor the
                 // person's mistake, so it is dropped without a word. A pair link
                 // that does not read is someone trying to pair.

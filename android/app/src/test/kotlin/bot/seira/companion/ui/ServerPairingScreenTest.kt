@@ -33,6 +33,8 @@ class ServerPairingScreenTest {
     private val requests = CopyOnWriteArrayList<RecordedRequest>()
     private var failFirstPair = false
     private var failureStatus = 503
+    private var offerEmail = false
+    private var verifyStatus = 200
 
     @Before
     fun start() {
@@ -47,7 +49,18 @@ class ServerPairingScreenTest {
                     }
                     return MockResponse().setBody("""{"token":"seira_sess_fixture","session":{"id":"s1","label":"Pixel","scopes":["client"]},"environment":{"environmentId":"env-fixture","label":"Headless test server"}}""")
                 }
-                return MockResponse().setBody("""{"environmentId":"env-fixture","label":"Headless test server"}""")
+                if (request.path == "/api/auth/email/start") {
+                    return MockResponse().setBody("""{"ok":true,"attempt":"attempt-fixture"}""")
+                }
+                if (request.path == "/api/auth/email/verify") {
+                    if (verifyStatus != 200) {
+                        return MockResponse().setResponseCode(verifyStatus)
+                            .setBody("""{"error":"that code is wrong or has expired; request a new one"}""")
+                    }
+                    return MockResponse().setBody("""{"token":"seira_sess_fixture","session":{"id":"s1","label":"Pixel","scopes":["client"]},"environment":{"environmentId":"env-fixture","label":"Headless test server"}}""")
+                }
+                val capabilities = if (offerEmail) ""","capabilities":{"emailSignIn":true,"appEmailSignIn":true}""" else ""
+                return MockResponse().setBody("""{"environmentId":"env-fixture","label":"Headless test server"$capabilities}""")
             }
         }
         server.start()
@@ -182,6 +195,61 @@ class ServerPairingScreenTest {
         val posts = requests.filter { it.path == "/api/auth/pair" }.map { it.body.readUtf8() }
         assertEquals(2, posts.size)
         assertEquals(posts[0], posts[1])
+    }
+
+    @Test
+    fun emailSignInIsHiddenWhenTheServerDoesNotOfferIt() {
+        chooseTypedServer()
+        compose.waitFor { requests.any { it.path?.contains("well-known") == true } }
+        compose.waitForIdle()
+        compose.onNodeWithText("Sign in with email").assertDoesNotExist()
+    }
+
+    @Test
+    fun emailSignInSendsACodeAndSignsIn() {
+        offerEmail = true
+        chooseTypedServer()
+        compose.waitFor { compose.onAllNodesWithText("Sign in with email").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Sign in with email").performScrollTo().performClick()
+        compose.onNode(hasSetTextAction()).performTextInput("dana@example.com")
+        compose.onNodeWithText("Send code").performScrollTo().performClick()
+        compose.waitFor { requests.any { it.path == "/api/auth/email/start" } }
+        compose.waitFor { compose.onAllNodesWithText("Enter the 8-digit code we sent to dana@example.com").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNode(hasSetTextAction()).performTextInput("1234 5678")
+        compose.onNodeWithText("Sign in").performScrollTo().performClick()
+        awaitPairing()
+        val sent = CompanionJson.parseToJsonElement(
+            requests.single { it.path == "/api/auth/email/verify" }.body.readUtf8(),
+        ).jsonObject
+        assertEquals("12345678", sent["code"]?.jsonPrimitive?.content)
+        assertEquals("attempt-fixture", sent["attempt"]?.jsonPrimitive?.content)
+        assertEquals("dana@example.com", sent["email"]?.jsonPrimitive?.content)
+        assertTrue(requests.none { it.path == "/api/auth/pair" })
+    }
+
+    @Test
+    fun aWrongEmailCodeShowsTheMessageAndKeepsTheAddress() {
+        offerEmail = true
+        verifyStatus = 401
+        chooseTypedServer()
+        compose.waitFor { compose.onAllNodesWithText("Sign in with email").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Sign in with email").performScrollTo().performClick()
+        compose.onNode(hasSetTextAction()).performTextInput("dana@example.com")
+        compose.onNodeWithText("Send code").performScrollTo().performClick()
+        compose.waitFor { compose.onAllNodesWithText("Enter the 8-digit code we sent to dana@example.com").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNode(hasSetTextAction()).performTextInput("12345678")
+        compose.onNodeWithText("Sign in").performScrollTo().performClick()
+        compose.waitFor {
+            compose.onAllNodesWithText("that code is wrong or has expired; request a new one").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onAllNodesWithText("Enter the 8-digit code we sent to dana@example.com").assertCountEquals(1)
+        assertNull(scene.session.connection.value)
+    }
+
+    private fun chooseTypedServer() {
+        compose.onNodeWithText("Enter a code instead").performClick()
+        compose.onAllNodes(hasSetTextAction())[0].performTextInput(server.url("/").toString().trimEnd('/'))
+        compose.onNodeWithText("Continue").performScrollTo().performClick()
     }
 
     private fun screenshot(name: String) {

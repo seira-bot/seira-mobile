@@ -29,6 +29,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.autofill.ContentType
+import androidx.compose.ui.semantics.contentType
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -38,6 +41,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import bot.seira.companion.core.CompanionEndpoint
 import bot.seira.companion.core.Connection
+import bot.seira.companion.core.APIError
+import bot.seira.companion.core.EmailSignInInvite
 import bot.seira.companion.core.PairingInvite
 import bot.seira.companion.core.OffersTailscale
 import bot.seira.companion.core.PairingRouteError
@@ -90,6 +95,17 @@ fun PairingScreen(onCancel: () -> Unit) {
     val secrets = PairingSecrets
 
     var manualAddress by rememberSaveable { mutableStateOf("") }
+    var emailMode by rememberSaveable { mutableStateOf(false) }
+    var emailAddress by rememberSaveable { mutableStateOf("") }
+    var emailCode by remember { mutableStateOf("") }
+    var emailAttempt by remember { mutableStateOf<String?>(null) }
+    val invalidEmailMessage = stringResource(R.string.email_sign_in_invalid_email)
+    fun resetEmail() {
+        emailMode = false
+        emailAddress = ""
+        emailCode = ""
+        emailAttempt = null
+    }
     // Saved instance state holds the computer and a handle, never a secret. A
     // rotation keeps the same process, so PairingSecrets still has the scanned
     // credential and the typed digits; a restore after the system killed the app
@@ -163,6 +179,7 @@ fun PairingScreen(onCancel: () -> Unit) {
         pending = opened
         code = ""
         failure = null
+        resetEmail()
     }
 
     val handedAddress by PairingAddressHandoff.address.collectAsState()
@@ -170,6 +187,17 @@ fun PairingScreen(onCancel: () -> Unit) {
         if (handedAddress == null) return@LaunchedEffect
         val address = PairingAddressHandoff.take() ?: return@LaunchedEffect
         Connection.parse(address)?.let { openPending(it, fromScan = false) }
+    }
+
+    val emailInvite by session.emailSignInInvite.collectAsState()
+    LaunchedEffect(emailInvite) {
+        val accepted = emailInvite ?: return@LaunchedEffect
+        session.consumeEmailSignInInvite()
+        openPending(accepted.connection, fromScan = false)
+        if (pending?.connection == accepted.connection && accepted.email != null) {
+            emailMode = true
+            emailAddress = accepted.email.orEmpty()
+        }
     }
 
     val invite by session.pairingInvite.collectAsState()
@@ -187,6 +215,7 @@ fun PairingScreen(onCancel: () -> Unit) {
             pending = next
             code = ""
             failure = null
+            resetEmail()
         }
     }
 
@@ -262,7 +291,53 @@ fun PairingScreen(onCancel: () -> Unit) {
                     pending = next
                     code = ""
                     failure = null
+                    resetEmail()
                 }
+                pairing = false
+            }
+        }
+    }
+
+    fun requestEmailCode(connection: Connection) {
+        val address = EmailSignInInvite.validEmail(emailAddress)
+        if (address == null) {
+            failure = invalidEmailMessage
+            return
+        }
+        if (pairing) return
+        pairing = true
+        failure = null
+        scope.launch {
+            try {
+                emailAttempt = session.startEmailSignIn(connection, address)
+                emailAddress = address
+                emailCode = ""
+            } catch (error: Throwable) {
+                if (error is kotlinx.coroutines.CancellationException) throw error
+                failure = error.message ?: pairingFailedMessage
+            } finally {
+                pairing = false
+            }
+        }
+    }
+
+    fun signInWithEmail(connection: Connection, handle: String?) {
+        val attempt = emailAttempt ?: return
+        if (pairing) return
+        pairing = true
+        failure = null
+        scope.launch {
+            try {
+                session.signInWithEmail(connection, emailAddress, emailCode, attempt)
+                secrets.clear(handle)
+                resetEmail()
+                connectedName = connection.name
+            } catch (error: Throwable) {
+                if (error is kotlinx.coroutines.CancellationException) throw error
+                failure = session.actionError ?: error.message ?: pairingFailedMessage
+                session.actionError = null
+                if (error is APIError.Status && (error.code == 400 || error.code == 401)) emailCode = ""
+            } finally {
                 pairing = false
             }
         }
@@ -278,6 +353,15 @@ fun PairingScreen(onCancel: () -> Unit) {
     }
 
     val selected = pending
+    val emailOffered by produceState<Boolean?>(null, selected?.handle) {
+        value = null
+        val target = selected
+        if (target == null || target.fromScan || target.credential() != null) {
+            value = false
+            return@produceState
+        }
+        value = session.emailSignInOffered(target.connection) != null
+    }
     val phase = PairDesign.phase(
         connected = connectedName != null,
         pairing = pairing,
@@ -325,7 +409,7 @@ fun PairingScreen(onCancel: () -> Unit) {
                 QrScannerView(
                     torch = torch,
                     validate = { payload ->
-                        if (PairingInvite.parse(payload) == null) {
+                        if (PairingInvite.parse(payload) == null && EmailSignInInvite.parse(payload) == null) {
                             invalidQrMessage
                         } else {
                             // Session decides whether this invite may be accepted at all
@@ -351,6 +435,32 @@ fun PairingScreen(onCancel: () -> Unit) {
                         showingScanner = false
                     },
                 )
+            } else if (selected != null && emailMode && emailOffered != false) {
+                EmailSignInCard(
+                    confirmation = PairingConfirmation.of(selected, secrets),
+                    kind = SettingsDesign.kindLabel(pairingRoutes(selected.connection).firstOrNull()?.kind),
+                    email = emailAddress,
+                    onEmailChange = { emailAddress = it },
+                    codeSent = emailAttempt != null,
+                    code = emailCode,
+                    onCodeChange = { value -> emailCode = value.filter { it in '0'..'9' }.take(8) },
+                    busy = pairing,
+                    onSend = {
+                        haptics.play(HapticCue.SELECT)
+                        requestEmailCode(selected.connection)
+                    },
+                    onSignIn = {
+                        haptics.play(HapticCue.SELECT)
+                        signInWithEmail(selected.connection, selected.handle)
+                    },
+                    onUseCode = {
+                        haptics.play(HapticCue.SELECT)
+                        emailMode = false
+                        emailCode = ""
+                        emailAttempt = null
+                        failure = null
+                    },
+                )
             } else if (selected != null) {
                 ConfirmationCard(
                     confirmation = PairingConfirmation.of(selected, secrets),
@@ -363,6 +473,12 @@ fun PairingScreen(onCancel: () -> Unit) {
                         secrets.setCode(selected.handle, normalized)
                     },
                     pairing = pairing,
+                    emailOffered = emailOffered == true,
+                    onUseEmail = {
+                        haptics.play(HapticCue.SELECT)
+                        failure = null
+                        emailMode = true
+                    },
                     onSubmit = { credential ->
                         haptics.play(HapticCue.SELECT)
                         submit(selected.connection, credential, selected.fromScan)
@@ -373,6 +489,7 @@ fun PairingScreen(onCancel: () -> Unit) {
                         code = ""
                         secrets.clear(selected.handle)
                         failure = null
+                        resetEmail()
                     },
                 )
             } else {
@@ -453,7 +570,7 @@ fun PairingScreen(onCancel: () -> Unit) {
                         val text = manualAddress.trim()
                         val connection = Connection.parse(manualAddress)
                         when {
-                            PairingInvite.parse(text) != null -> {
+                            PairingInvite.parse(text) != null || EmailSignInInvite.parse(text) != null -> {
                                 manualAddress = ""
                                 session.receivePairingURL(text)
                             }
@@ -607,6 +724,8 @@ private fun ConfirmationCard(
     code: String,
     onCodeChange: (String) -> Unit,
     pairing: Boolean,
+    emailOffered: Boolean,
+    onUseEmail: () -> Unit,
     onSubmit: (String) -> Unit,
     onCancel: () -> Unit,
 ) {
@@ -671,6 +790,13 @@ private fun ConfirmationCard(
                     onClick = { onSubmit(code) },
                     enabled = PairingInvite.isPairingCode(code) && !pairing,
                 )
+                if (emailOffered) {
+                    PairTextButton(
+                        text = stringResource(R.string.email_sign_in_action),
+                        onClick = onUseEmail,
+                        enabled = !pairing,
+                    )
+                }
             }
 
             // The app was restarted between the scan and the confirmation. The
@@ -684,6 +810,82 @@ private fun ConfirmationCard(
             text = stringResource(R.string.mobile_choose_a_different_computer_9e2a62ed),
             onClick = onCancel,
             enabled = !pairing,
+        )
+    }
+}
+
+@Composable
+private fun EmailSignInCard(
+    confirmation: PairingConfirmation,
+    kind: Int?,
+    email: String,
+    onEmailChange: (String) -> Unit,
+    codeSent: Boolean,
+    code: String,
+    onCodeChange: (String) -> Unit,
+    busy: Boolean,
+    onSend: () -> Unit,
+    onSignIn: () -> Unit,
+    onUseCode: () -> Unit,
+) {
+    val colors = Seira.colors
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        PairComputerRow(confirmation.name, kind?.let { stringResource(it) })
+        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(R.string.mobile_address_d70f93df), color = colors.ink2, style = SeiraType.body)
+            Spacer(Modifier.weight(1f))
+            Text(confirmation.address, style = SeiraType.body, fontFamily = FontFamily.Monospace, color = colors.ink)
+        }
+        if (!codeSent) {
+            OutlinedTextField(
+                value = email,
+                onValueChange = onEmailChange,
+                label = { Text(stringResource(R.string.email_sign_in_email_label)) },
+                singleLine = true,
+                enabled = !busy,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+                modifier = Modifier.fillMaxWidth(),
+            )
+            PairPrimaryButton(
+                text = stringResource(R.string.email_sign_in_send_code),
+                onClick = onSend,
+                enabled = email.isNotBlank() && !busy,
+            )
+        } else {
+            Text(
+                stringResource(R.string.email_sign_in_code_prompt, email),
+                style = SeiraType.callout,
+                color = colors.ink3,
+            )
+            OutlinedTextField(
+                value = code,
+                onValueChange = onCodeChange,
+                singleLine = true,
+                enabled = !busy,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                textStyle = MaterialTheme.typography.headlineSmall.copy(
+                    fontFamily = FontFamily.Monospace,
+                    textAlign = TextAlign.Center,
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .semantics { contentType = ContentType.SmsOtpCode },
+            )
+            PairPrimaryButton(
+                text = stringResource(if (busy) R.string.email_sign_in_signing_in else R.string.email_sign_in_submit),
+                onClick = onSignIn,
+                enabled = code.length == 8 && !busy,
+            )
+            PairTextButton(
+                text = stringResource(R.string.email_sign_in_new_code),
+                onClick = onSend,
+                enabled = !busy,
+            )
+        }
+        PairTextButton(
+            text = stringResource(R.string.email_sign_in_use_code),
+            onClick = onUseCode,
+            enabled = !busy,
         )
     }
 }
