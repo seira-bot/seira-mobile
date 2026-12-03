@@ -1,0 +1,272 @@
+import Foundation
+import XCTest
+@testable import CompanionCore
+
+private final class EmailRequestStub: URLProtocol {
+    static let lock = NSLock()
+    static var requests: [URLRequest] = []
+    static var action: (URLRequest) -> (Int, Data) = { _ in (500, Data()) }
+
+    override class func canInit(with request: URLRequest) -> Bool { true }
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+
+    override func startLoading() {
+        Self.lock.lock()
+        Self.requests.append(request)
+        let (status, body) = Self.action(request)
+        Self.lock.unlock()
+        let response = HTTPURLResponse(
+            url: request.url!,
+            statusCode: status,
+            httpVersion: "HTTP/1.1",
+            headerFields: ["Content-Type": "application/json"]
+        )!
+        client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+        client?.urlProtocol(self, didLoad: body)
+        client?.urlProtocolDidFinishLoading(self)
+    }
+
+    override func stopLoading() {}
+
+    static func reset(_ handler: @escaping (URLRequest) -> (Int, Data)) {
+        lock.lock()
+        requests = []
+        action = handler
+        lock.unlock()
+    }
+
+    static func captured() -> [URLRequest] {
+        lock.lock()
+        defer { lock.unlock() }
+        return requests
+    }
+
+    static func body(of request: URLRequest) -> [String: Any]? {
+        var data = request.httpBody
+        if data == nil, let stream = request.httpBodyStream {
+            stream.open()
+            defer { stream.close() }
+            var result = Data()
+            var buffer = [UInt8](repeating: 0, count: 1_024)
+            while stream.hasBytesAvailable {
+                let count = stream.read(&buffer, maxLength: buffer.count)
+                if count <= 0 { break }
+                result.append(buffer, count: count)
+            }
+            data = result
+        }
+        guard let data else { return nil }
+        return try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+    }
+}
+
+final class EmailSignInTests: XCTestCase {
+    private var session: URLSession!
+    private var server: Connection!
+
+    override func setUpWithError() throws {
+        try super.setUpWithError()
+        server = try XCTUnwrap(Connection.parse("https://c-7f3a9c.openmausbot.com"))
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [EmailRequestStub.self]
+        session = URLSession(configuration: configuration)
+    }
+
+    private func fixture(_ name: String) throws -> Data {
+        let url = try XCTUnwrap(
+            Bundle.module.url(forResource: name, withExtension: "json", subdirectory: "Fixtures")
+                ?? Bundle.module.url(forResource: name, withExtension: "json")
+        )
+        return try Data(contentsOf: url)
+    }
+
+    func testTheEnvironmentWithBothFlagsOffersEmailSignIn() throws {
+        let environment = try JSONDecoder().decode(ServerEnvironment.self, from: fixture("environment-email-sign-in"))
+        XCTAssertEqual(environment.capabilities?.emailSignIn, true)
+        XCTAssertEqual(environment.capabilities?.appEmailSignIn, true)
+        XCTAssertTrue(environment.offersAppEmailSignIn)
+    }
+
+    func testTheOlderEnvironmentDoesNotOfferEmailSignIn() throws {
+        let environment = try JSONDecoder().decode(ServerEnvironment.self, from: fixture("environment"))
+        XCTAssertNil(environment.capabilities?.appEmailSignIn)
+        XCTAssertFalse(environment.offersAppEmailSignIn)
+        let bare = try JSONDecoder().decode(
+            ServerEnvironment.self,
+            from: Data(#"{"environmentId":"env","label":"mini"}"#.utf8)
+        )
+        XCTAssertNil(bare.capabilities)
+        XCTAssertFalse(bare.offersAppEmailSignIn)
+    }
+
+    func testBothFlagsAreNeeded() {
+        XCTAssertFalse(ServerEnvironment(environmentId: "e", label: "l", capabilities: ServerCapabilities(emailSignIn: true)).offersAppEmailSignIn)
+        XCTAssertFalse(ServerEnvironment(environmentId: "e", label: "l", capabilities: ServerCapabilities(appEmailSignIn: true)).offersAppEmailSignIn)
+        XCTAssertFalse(ServerEnvironment(environmentId: "e", label: "l", capabilities: ServerCapabilities(emailSignIn: false, appEmailSignIn: true)).offersAppEmailSignIn)
+        XCTAssertTrue(ServerEnvironment(environmentId: "e", label: "l", capabilities: ServerCapabilities(emailSignIn: true, appEmailSignIn: true)).offersAppEmailSignIn)
+    }
+
+    func testTheOfferIsReadFromTheDescriptorWithoutASession() async throws {
+        let body = try fixture("environment-email-sign-in")
+        EmailRequestStub.reset { _ in (200, body) }
+        let environment = await CompanionClient.emailSignInOffered(connection: server, session: session)
+        XCTAssertEqual(environment?.environmentId, "env_7f3a9c")
+        let request = try XCTUnwrap(EmailRequestStub.captured().first)
+        XCTAssertNil(request.value(forHTTPHeaderField: "Authorization"))
+    }
+
+    func testNoOfferWhenTheFlagIsMissingOrTheDescriptorFails() async throws {
+        let older = try fixture("environment")
+        EmailRequestStub.reset { _ in (200, older) }
+        let missing = await CompanionClient.emailSignInOffered(connection: server, session: session)
+        XCTAssertNil(missing)
+
+        EmailRequestStub.reset { _ in (500, Data("{}".utf8)) }
+        let failed = await CompanionClient.emailSignInOffered(connection: server, session: session)
+        XCTAssertNil(failed)
+    }
+
+    func testStartPostsTheAddressForAnAppAndReturnsTheAttempt() async throws {
+        let body = try fixture("email-start-app")
+        EmailRequestStub.reset { _ in (200, body) }
+        let attempt = try await CompanionClient.startEmailSignIn(
+            connection: server,
+            email: "dana@example.com",
+            session: session
+        )
+        XCTAssertEqual(attempt, "Qm9vazNyLXNpZ24taW4tYXR0ZW1wdC10b2tlbi0wMDE")
+
+        let request = try XCTUnwrap(EmailRequestStub.captured().first)
+        XCTAssertEqual(request.url?.absoluteString, "https://c-7f3a9c.openmausbot.com/api/auth/email/start")
+        XCTAssertEqual(request.httpMethod, "POST")
+        XCTAssertNil(request.value(forHTTPHeaderField: "Authorization"))
+        XCTAssertEqual(request.value(forHTTPHeaderField: "Content-Type"), "application/json")
+        let sent = try XCTUnwrap(EmailRequestStub.body(of: request))
+        XCTAssertEqual(sent["email"] as? String, "dana@example.com")
+        XCTAssertEqual(sent["app"] as? Bool, true)
+    }
+
+    func testStartWithoutAnAttemptFails() async throws {
+        EmailRequestStub.reset { _ in (200, Data(#"{"ok":true}"#.utf8)) }
+        do {
+            _ = try await CompanionClient.startEmailSignIn(
+                connection: server,
+                email: "dana@example.com",
+                session: session
+            )
+            XCTFail("expected an error")
+        } catch let error as APIError {
+            guard case .transport = error else { return XCTFail("\(error)") }
+        }
+    }
+
+    func testVerifyPostsOnlyTheDigitsWithTheAttemptAndKeepsTheBearer() async throws {
+        let body = try fixture("email-verify-app")
+        EmailRequestStub.reset { _ in (200, body) }
+        let paired = try await CompanionClient.verifyEmailSignIn(
+            connection: server,
+            email: "dana@example.com",
+            code: "1234 5678",
+            attempt: "attempt-token",
+            label: "Dana's iPhone",
+            session: session
+        )
+        XCTAssertEqual(paired.token, "seira_sess_Em4iLvRf8nQ2xT7kP3wZ6yB9cD1hJ5gA0sU8mN2o")
+        XCTAssertEqual(paired.session.scopes, ["client"])
+        XCTAssertEqual(paired.environment.environmentId, "env_7f3a9c")
+        XCTAssertTrue(paired.environment.offersAppEmailSignIn)
+
+        let request = try XCTUnwrap(EmailRequestStub.captured().first)
+        XCTAssertEqual(request.url?.absoluteString, "https://c-7f3a9c.openmausbot.com/api/auth/email/verify")
+        XCTAssertEqual(request.httpMethod, "POST")
+        XCTAssertNil(request.value(forHTTPHeaderField: "Authorization"))
+        let sent = try XCTUnwrap(EmailRequestStub.body(of: request))
+        XCTAssertEqual(sent["email"] as? String, "dana@example.com")
+        XCTAssertEqual(sent["code"] as? String, "12345678")
+        XCTAssertEqual(sent["label"] as? String, "Dana's iPhone")
+        XCTAssertEqual(sent["attempt"] as? String, "attempt-token")
+        XCTAssertEqual(sent["app"] as? Bool, true)
+    }
+
+    func testAWrongCodeSurfacesTheServersMessage() async throws {
+        let body = try fixture("email-verify-wrong")
+        EmailRequestStub.reset { _ in (401, body) }
+        do {
+            _ = try await CompanionClient.verifyEmailSignIn(
+                connection: server,
+                email: "dana@example.com",
+                code: "00000000",
+                attempt: "attempt-token",
+                label: "phone",
+                session: session
+            )
+            XCTFail("expected a refusal")
+        } catch let error as APIError {
+            guard case let .status(code, message) = error else { return XCTFail("\(error)") }
+            XCTAssertEqual(code, 401)
+            XCTAssertEqual(message, "that code is wrong or has expired; request a new one")
+        }
+    }
+
+    func testTheCodeShapeIsEightDigitsWithSpacesAndHyphensAllowed() {
+        XCTAssertEqual(EmailSignInInvite.normalizedEmailCode("12345678"), "12345678")
+        XCTAssertEqual(EmailSignInInvite.normalizedEmailCode("1234 5678"), "12345678")
+        XCTAssertEqual(EmailSignInInvite.normalizedEmailCode("1234-5678"), "12345678")
+        XCTAssertNil(EmailSignInInvite.normalizedEmailCode("1234567"))
+        XCTAssertNil(EmailSignInInvite.normalizedEmailCode("123456789"))
+        XCTAssertNil(EmailSignInInvite.normalizedEmailCode("1234abcd"))
+        XCTAssertNil(EmailSignInInvite.normalizedEmailCode(""))
+    }
+
+    func testAnEmailLinkChoosesTheServerAndFillsTheAddress() throws {
+        let invite = try XCTUnwrap(EmailSignInInvite.parse(
+            XCTUnwrap(URL(string: "https://c-7f3a9c.openmausbot.com/pair?email=dana%2Bwork%40example.com"))
+        ))
+        XCTAssertEqual(invite.email, "dana+work@example.com")
+        XCTAssertEqual(invite.connection.activeEndpoint?.url, "https://c-7f3a9c.openmausbot.com")
+        XCTAssertEqual(invite.connection.activeEndpoint?.kind, .hosted)
+
+        let withPort = try XCTUnwrap(EmailSignInInvite.parse(
+            XCTUnwrap(URL(string: "https://mini.example:8443/pair?email=dana@example.com"))
+        ))
+        XCTAssertEqual(withPort.connection.activeEndpoint?.url, "https://mini.example:8443")
+        XCTAssertEqual(withPort.email, "dana@example.com")
+    }
+
+    func testALinkWithoutAnAddressStillChoosesTheServer() throws {
+        let invite = try XCTUnwrap(EmailSignInInvite.parse(
+            XCTUnwrap(URL(string: "https://c-7f3a9c.openmausbot.com/pair"))
+        ))
+        XCTAssertNil(invite.email)
+        XCTAssertEqual(invite.connection.host, "c-7f3a9c.openmausbot.com")
+    }
+
+    func testOnlyAWellFormedEmailLinkIsAccepted() throws {
+        for bad in [
+            "https://mini.example/pair?email=not-an-address",
+            "https://mini.example/pair?email=",
+            "https://mini.example/pair?email=da%20na@example.com",
+            "https://mini.example/pair?email=%20dana@example.com",
+            "https://mini.example/pair?email=dana%0A@example.com",
+            "https://mini.example/pair?email=\(String(repeating: "a", count: 250))@example.com",
+            "https://mini.example/pair?email=a@example.com&email=b@example.com",
+            "https://mini.example/pair?email=a@example.com&x=1",
+            "https://mini.example/pair?x=1",
+            "https://mini.example/pair?",
+            "https://mini.example/pair?email=a@example.com#code=ABCDEFGHJKLM",
+            "https://mini.example/other?email=a@example.com",
+            "http://mini.example/pair?email=a@example.com",
+        ] {
+            XCTAssertNil(EmailSignInInvite.parse(try XCTUnwrap(URL(string: bad))), bad)
+        }
+    }
+
+    func testACodeLinkStaysAPairingInviteAndIsNotAnEmailInvite() throws {
+        let url = try XCTUnwrap(URL(string: "https://mini.example/pair#code=ABCD-EFGH-JKLM"))
+        XCTAssertNotNil(PairingInvite.parse(url))
+        XCTAssertNil(EmailSignInInvite.parse(url))
+
+        let emailLink = try XCTUnwrap(URL(string: "https://mini.example/pair?email=dana@example.com"))
+        XCTAssertNil(PairingInvite.parse(emailLink))
+    }
+}

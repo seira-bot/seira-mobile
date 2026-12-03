@@ -1,0 +1,7 @@
+{
+  "environmentId": "env_7f3a9c",
+  "label": "Acme team",
+  "platform": "linux",
+  "version": "0.1.201",
+  "capabilities": { "remoteSessions": true, "selfUpdate": "operator", "emailSignIn": true, "appEmailSignIn": true, "jobs": true }
+}

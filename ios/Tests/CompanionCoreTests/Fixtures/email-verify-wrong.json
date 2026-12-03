@@ -1,0 +1,4 @@
+{
+  "error": "that code is wrong or has expired; request a new one",
+  "errorKey": "serverError.email.codeWrong"
+}
