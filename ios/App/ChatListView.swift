@@ -9,7 +9,6 @@ import CompanionCore
 struct ChatListView: View {
     @EnvironmentObject private var session: Session
     @EnvironmentObject private var liveCall: LiveCallController
-    @EnvironmentObject private var briefing: BriefingStore
     @ObservedObject private var router = AppRouter.shared
     @AppStorage(PrefKey.activityDetail) private var activityDetail = ActivityDetail.phoneDefault.rawValue
     @AppStorage(PrefKey.rosterDensity) private var rosterDensity = RosterDensity.default.rawValue
