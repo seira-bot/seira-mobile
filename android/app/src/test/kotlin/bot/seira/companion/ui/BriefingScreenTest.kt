@@ -6,7 +6,8 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.test.performTouchInput
 import bot.seira.companion.core.BriefingCard
 import bot.seira.companion.core.BriefingOpen
@@ -90,14 +91,21 @@ class BriefingScreenTest {
     @Test
     fun aLongSwipeRightTakesTheMainAction() {
         show(BriefingView(cards = listOf(act)))
-        compose.onNodeWithTag(BRIEFING_CARD_TAG).performTouchInput {
-            down(center)
-            moveBy(Offset(width * 0.6f, 0f))
-            up()
-        }
+        compose.onNodeWithTag(BRIEFING_CARD_TAG).performTouchInput { swipeRight(startX = width * 0.2f, endX = width * 0.9f) }
+        compose.mainClock.advanceTimeBy(1_000)
         compose.waitForIdle()
         assertEquals(listOf("a"), primary)
         assertEquals(emptyList<String>(), skipped)
+    }
+
+    @Test
+    fun aLongSwipeLeftSkips() {
+        show(BriefingView(cards = listOf(act)))
+        compose.onNodeWithTag(BRIEFING_CARD_TAG).performTouchInput { swipeLeft(startX = width * 0.8f, endX = width * 0.1f) }
+        compose.mainClock.advanceTimeBy(1_000)
+        compose.waitForIdle()
+        assertEquals(listOf("a"), skipped)
+        assertEquals(emptyList<String>(), primary)
     }
 
     @Test
