@@ -43,15 +43,23 @@ struct HomeTopBar: View {
                 Image(systemName: "line.3.horizontal")
                     .font(.system(size: 18, weight: .medium))
                     .foregroundStyle(Color.seiraInk)
+                    .frame(width: 48, height: 48)
+                    .contentShape(Circle())
             }
-            .buttonStyle(SeiraCircleButtonStyle(size: 48, fill: .seiraS1))
+            .buttonStyle(.plain)
+            .glassCapsule()
             .accessibilityLabel("Menu")
             .accessibilityIdentifier("home-menu")
 
             Spacer(minLength: 0)
 
-            Button(action: openSeira) { seiraFace }
-                .buttonStyle(SeiraCircleButtonStyle(size: 48, fill: .seiraS1))
+            Button(action: openSeira) {
+                seiraFace
+                    .frame(width: 48, height: 48)
+                    .contentShape(Circle())
+            }
+                .buttonStyle(.plain)
+                .glassCapsule()
                 .accessibilityLabel(needsYou ? "Updates, a decision is waiting" : "Updates")
                 .accessibilityIdentifier("updates-button")
 
@@ -86,36 +94,106 @@ struct HomeTopBar: View {
     }
 }
 
+/// The floating tab bar of the home screen, with search beside it. A drag
+/// along the bar moves the selection with the finger and commits on release.
 struct HomeTabBar: View {
     @Binding var tab: HomeTab
     let inboxCount: Int
+    let openSearch: () -> Void
+
+    @GestureState private var lensX: CGFloat?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private static let height: CGFloat = 60
+    private static let inset: CGFloat = 4
 
     var body: some View {
+        HStack(spacing: 10) {
+            tabs
+            GlassButton(systemImage: "magnifyingglass", size: Self.height, action: openSearch)
+                .accessibilityLabel("Search chats and bots")
+                .accessibilityIdentifier("home-search")
+        }
+        .frame(maxWidth: 440)
+        .padding(.horizontal, 20)
+        .padding(.top, 8)
+        .padding(.bottom, 4)
+        .frame(maxWidth: .infinity)
+    }
+
+    private var tabs: some View {
+        GeometryReader { proxy in
+            let cell = (proxy.size.width - Self.inset * 2) / CGFloat(HomeTab.allCases.count)
+            let shown = highlighted(cell: cell)
+            ZStack(alignment: .leading) {
+                HomeTabLens(lifted: lensX != nil)
+                    .frame(width: cell, height: Self.height - Self.inset * 2)
+                    .offset(x: lensX ?? Self.inset + cell * CGFloat(index(of: tab)))
+                items(shown: shown)
+            }
+            .frame(width: proxy.size.width, height: Self.height)
+            .contentShape(Capsule())
+            .highPriorityGesture(drag(cell: cell))
+            .animation(motion, value: lensX)
+            .animation(motion, value: tab)
+            .onValueChange(of: shown) { _ in Haptics.selection() }
+        }
+        .frame(height: Self.height)
+        .glassCapsule(interactive: false)
+    }
+
+    private func items(shown: HomeTab) -> some View {
         HStack(spacing: 0) {
             ForEach(HomeTab.allCases, id: \.self) { item in
-                Button {
-                    Haptics.selection()
-                    tab = item
-                } label: {
-                    label(for: item)
+                Button { tab = item } label: {
+                    label(for: item, selected: item == shown)
                 }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("tab-\(item.rawValue)")
                 .accessibilityAddTraits(tab == item ? .isSelected : [])
             }
         }
-        .padding(.horizontal, 12)
-        .padding(.top, 8)
-        .padding(.bottom, 4)
-        .frame(maxWidth: .infinity)
-        .background(Color.seiraS1.ignoresSafeArea(edges: .bottom))
-        .overlay(alignment: .top) { Rectangle().fill(Color.seiraLine).frame(height: 1) }
+        .padding(.horizontal, Self.inset)
     }
 
-    private func label(for item: HomeTab) -> some View {
-        let selected = tab == item
-        let tint: Color = selected ? .seiraAccFg : .seiraDim
-        return VStack(spacing: 3) {
+    private var motion: Animation? {
+        reduceMotion ? nil : .spring(response: 0.34, dampingFraction: 0.74)
+    }
+
+    private func index(of item: HomeTab) -> Int {
+        HomeTab.allCases.firstIndex(of: item) ?? 0
+    }
+
+    private func clampedX(_ location: CGFloat, cell: CGFloat) -> CGFloat {
+        let last = Self.inset + cell * CGFloat(HomeTab.allCases.count - 1)
+        return min(max(location - cell / 2, Self.inset), last)
+    }
+
+    private func item(at x: CGFloat, cell: CGFloat) -> HomeTab {
+        guard cell > 0 else { return tab }
+        let index = Int(((x - Self.inset) / cell).rounded())
+        return HomeTab.allCases[min(max(index, 0), HomeTab.allCases.count - 1)]
+    }
+
+    private func highlighted(cell: CGFloat) -> HomeTab {
+        guard let lensX else { return tab }
+        return item(at: lensX, cell: cell)
+    }
+
+    private func drag(cell: CGFloat) -> some Gesture {
+        DragGesture(minimumDistance: 8)
+            .updating($lensX) { value, state, _ in
+                state = clampedX(value.location.x, cell: cell)
+            }
+            .onEnded { value in
+                tab = item(at: clampedX(value.location.x, cell: cell), cell: cell)
+            }
+    }
+
+    private func label(for item: HomeTab, selected: Bool) -> some View {
+        let tint: Color = selected ? .seiraAccFg : .seiraInk
+        let scale: CGFloat = selected && lensX != nil ? 1.12 : 1
+        return VStack(spacing: 2) {
             ZStack(alignment: .topTrailing) {
                 Image(systemName: item.symbol)
                     .font(.system(size: 20, weight: .medium))
@@ -124,9 +202,13 @@ struct HomeTabBar: View {
             }
             Text(item.title)
                 .font(.seira(11, .medium, relativeTo: .caption2))
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+                .dynamicTypeSize(...DynamicTypeSize.xxLarge)
         }
         .foregroundStyle(tint)
-        .frame(maxWidth: .infinity, minHeight: 48)
+        .scaleEffect(scale)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .contentShape(Rectangle())
     }
 
@@ -139,6 +221,31 @@ struct HomeTabBar: View {
             .background(Color.seiraAcc, in: Capsule())
             .offset(x: 12, y: -4)
             .accessibilityLabel("\(inboxCount) waiting")
+    }
+}
+
+/// The selection of the tab bar. It grows while a finger drags it.
+private struct HomeTabLens: View {
+    let lifted: Bool
+
+    var body: some View {
+        Capsule()
+            .fill(Color.seiraInk.opacity(lifted ? 0.06 : 0.10))
+            .modifier(HomeTabLensGlass(lifted: lifted))
+            .scaleEffect(x: lifted ? 1.1 : 1, y: lifted ? 1.24 : 1)
+            .accessibilityHidden(true)
+    }
+}
+
+private struct HomeTabLensGlass: ViewModifier {
+    let lifted: Bool
+
+    func body(content: Content) -> some View {
+        if #available(iOS 26.0, *) {
+            content.glassEffect(lifted ? .clear : .identity, in: Capsule())
+        } else {
+            content.overlay(Capsule().strokeBorder(Color.seiraLine2, lineWidth: lifted ? 1 : 0))
+        }
     }
 }
 

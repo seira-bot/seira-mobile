@@ -1,8 +1,8 @@
 // The roster.
 //
 // Home: the Chats tab as Bots, one foldable group per department, and group
-// chats. Simple mode shows bots as tiles. Advanced mode (Settings) shows a
-// search row, Seira on top and a row per bot with its threads beneath.
+// chats. Simple mode shows bots as tiles. Advanced mode (Settings) shows
+// Seira on top and a row per bot with its threads beneath.
 import SwiftUI
 import CompanionCore
 
@@ -238,7 +238,14 @@ struct ChatListView: View {
                 }
             }
             tabContent(updates: updates, waiting: waiting)
-            HomeTabBar(tab: $tab, inboxCount: InboxLogic.badgeCount(updates))
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                .safeAreaInset(edge: .bottom, spacing: 0) {
+                    HomeTabBar(
+                        tab: $tab,
+                        inboxCount: InboxLogic.badgeCount(updates),
+                        openSearch: { Haptics.selection(); path.append(HomeRoute.search) }
+                    )
+                }
         }
         .frame(maxWidth: CompanionLayout.rosterWidth, maxHeight: .infinity, alignment: .top)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
@@ -396,8 +403,6 @@ struct ChatListView: View {
     @ViewBuilder
     private func itemView(_ item: HomeItem, home: HomeContext) -> some View {
         switch item {
-        case .search:
-            HomeSearchRow { Haptics.selection(); path.append(HomeRoute.search) }
         case let .header(group, open, foldable, waiting):
             groupHeader(group, open: open, foldable: foldable, waiting: waiting)
         case let .tiles(_, bots):
@@ -427,13 +432,7 @@ struct ChatListView: View {
         switch group.kind {
         case .bots:
             HomeGroupHeader(title: String(localized: "Bots"), folded: folded, toggle: toggle) {
-                if !advancedMode {
-                    HomeGroupIconButton(symbol: "magnifyingglass", label: Text("Search chats and bots")) {
-                        Haptics.selection()
-                        path.append(HomeRoute.search)
-                    }
-                    .accessibilityIdentifier("home-search")
-                }
+                EmptyView()
             }
         case .department:
             let name = group.name ?? ""

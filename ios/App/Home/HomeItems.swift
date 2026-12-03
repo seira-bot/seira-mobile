@@ -4,7 +4,6 @@ import Foundation
 /// One line of the Chats list. The list shows a flat run of these, so
 /// `LazyVStack` builds only the lines on screen, never a whole group.
 enum HomeItem: Identifiable {
-    case search
     case header(HomeGroup, open: Bool, foldable: Bool, waiting: Int)
     case tiles(group: String, bots: [Bot])
     case advancedBot(Bot, group: String, highlighted: Bool)
@@ -15,7 +14,6 @@ enum HomeItem: Identifiable {
     /// Stable across edits, so a row keeps its identity when the list changes.
     var id: String {
         switch self {
-        case .search: return "search"
         case let .header(group, _, _, _): return "header:\(group.key)"
         case let .tiles(group, bots): return "tiles:\(group):\(bots.first?.id ?? "")"
         case let .advancedBot(bot, group, _): return "bot:\(group):\(bot.id)"
@@ -38,7 +36,6 @@ enum HomeItems {
             if expandedBots.contains(bot.id) { items.append(.threads(bot)) }
         }
         if advanced, layout.department == nil {
-            items.append(.search)
             if let chief = layout.chief { advancedRow(chief, group: "chief", highlighted: true) }
         }
         for group in layout.groups {

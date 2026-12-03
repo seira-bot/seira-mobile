@@ -248,32 +248,6 @@ struct AdvancedBotRow: View, Equatable {
     }
 }
 
-/// The search field of Advanced mode. It opens the search page.
-struct HomeSearchRow: View {
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            HStack(spacing: 10) {
-                Image(systemName: "magnifyingglass")
-                    .font(.system(size: 16, weight: .medium))
-                Text("Search chats and bots")
-                    .font(.seira(15, relativeTo: .body))
-                Spacer(minLength: 0)
-            }
-            .foregroundStyle(Color.seiraInk3)
-            .padding(.horizontal, 14)
-            .frame(minHeight: 48)
-            .background(Color.seiraS1, in: RoundedRectangle(cornerRadius: 14))
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .padding(.horizontal, HomeRowMetrics.side)
-        .padding(.bottom, 4)
-        .accessibilityIdentifier("home-search")
-    }
-}
-
 /// A department the person acts on from its menu or its plus.
 struct HomeDepartmentTarget: Identifiable, Equatable {
     let name: String

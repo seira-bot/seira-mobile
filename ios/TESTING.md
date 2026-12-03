@@ -26,19 +26,28 @@ desktop app now ships.
 
 ## Stage 0 — get the code
 
-Use current `main` after the companion lands. While reviewing the feature PR,
-GitHub CLI can create the correct local branch:
+The phone apps are in this repository. The desktop side, with the companion
+sidecar, is in `seira-bot/seira`. Clone both:
 
 ```sh
 git clone https://github.com/seira-bot/seira-mobile
-cd seira-mobile
-gh pr checkout 161        # omit after the PR is merged
+git clone https://github.com/seira-bot/seira
 ```
 
-Sanity check — `ios/` and the companion sidecar should be present:
+Run stages 1 and 3 in the `seira-mobile` clone. Run stage 2 in the `seira`
+clone. To test a pull request, run `gh pr checkout <number>` in the clone of
+its repository.
+
+Sanity check. In the `seira-mobile` clone:
 
 ```sh
-ls ios/Sources/CompanionCore companion/src/devices.ts companion/src/mdns.ts
+ls ios/Sources/CompanionCore
+```
+
+In the `seira` clone:
+
+```sh
+ls companion/src/devices.ts companion/src/mdns.ts
 ```
 
 ---
@@ -67,15 +76,16 @@ running harness. Green means the client agrees with what the server actually
 sends — not with anyone's memory of it.
 
 If a decoding test fails while the others pass, suspect the fixture is stale
-before suspecting the model: re-capture with
-`node scripts/capture-companion-fixtures.mjs` from the repo root and read the
-diff.
+before suspecting the model: capture again with
+`node scripts/capture-companion-fixtures.mjs --out <empty folder>` in a
+`seira-bot/seira` clone, and compare the keys that the test reads.
 
 ---
 
 ## Stage 2 — the desktop side, on its own
 
-Prove the harness half works before a phone is in the picture.
+Prove the harness half works before a phone is in the picture. Run these
+commands in the `seira` clone:
 
 ```sh
 pnpm install

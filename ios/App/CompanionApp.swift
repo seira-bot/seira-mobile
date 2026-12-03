@@ -23,6 +23,14 @@ struct CompanionApp: App {
     @AppStorage(PrefKey.language) private var language = AppLanguage.system.rawValue
     @State private var showsLaunchVisor = true
 
+    #if DEBUG
+    init() {
+        if ProcessInfo.processInfo.arguments.contains("-reset-welcome") {
+            UserDefaults.standard.removeObject(forKey: "companion.onboarding.welcomeSeen")
+        }
+    }
+    #endif
+
     var body: some Scene {
         WindowGroup {
             ZStack {
