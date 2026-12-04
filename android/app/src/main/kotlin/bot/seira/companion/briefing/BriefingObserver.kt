@@ -70,21 +70,28 @@ class BriefingObserver(
     )
 
     fun start(scope: CoroutineScope, session: Session) {
-        start(scope, session.status, session.runtimeEpoch, session.accessGeneration)
+        start(scope, session.status, session.restoreState, session.runtimeEpoch, session.accessGeneration)
     }
 
+    /**
+     * The status of a session starts as [Session.Status.Unpaired] while the saved pairing is still being read, so
+     * that value is not a loss. A loss that ends the plan is [Session.Status.Unauthorized], a refusal, or a
+     * restore that finishes with no pairing.
+     */
     fun start(
         scope: CoroutineScope,
         status: Flow<Session.Status>,
+        restoreState: Flow<Session.RestoreState>,
         runtimeEpoch: Flow<Int>,
         accessGeneration: Flow<Int>,
     ) {
         scope.launch { accessGeneration.collect { clearIfRetired() } }
         scope.launch { runtimeEpoch.collect { clearIfRetired() } }
+        scope.launch { restoreState.collect { if (it is Session.RestoreState.Unpaired) clear() } }
         scope.launch {
             status.collectLatest { current ->
                 when (current) {
-                    Session.Status.Unpaired, Session.Status.Unauthorized -> clear()
+                    Session.Status.Unauthorized -> clear()
                     Session.Status.Live -> refresh()
                     else -> clearIfRetired()
                 }
@@ -102,8 +109,8 @@ class BriefingObserver(
      * served, with its alarm.
      */
     suspend fun refresh() {
-        val bound = binding() ?: return clear()
         clearIfRetired()
+        val bound = binding() ?: return
         reread(bound, synchronized(lock) { generation })
     }
 

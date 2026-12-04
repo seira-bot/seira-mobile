@@ -323,7 +323,7 @@ class BriefingObserverTest {
         val status = MutableStateFlow<Session.Status>(Session.Status.Live)
         val epoch = MutableStateFlow(1)
         val generation = MutableStateFlow(1)
-        observer.start(backgroundScope, status, epoch, generation)
+        observer.start(backgroundScope, status, MutableStateFlow(Session.RestoreState.Ready), epoch, generation)
         runCurrent()
         assertEquals(listOf("a"), observer.view.value?.cards?.map { it.id })
         val cancelsBefore = alarms.cancels
@@ -359,7 +359,7 @@ class BriefingObserverTest {
         loadResult = Result.success(deck("a", morningAt = 5_000L))
         observer.refresh()
         val epoch = MutableStateFlow(1)
-        observer.start(backgroundScope, MutableStateFlow<Session.Status>(Session.Status.Connecting), epoch, MutableStateFlow(1))
+        observer.start(backgroundScope, MutableStateFlow<Session.Status>(Session.Status.Connecting), MutableStateFlow(Session.RestoreState.Ready), epoch, MutableStateFlow(1))
         runCurrent()
 
         runtime = second
