@@ -241,31 +241,99 @@ extension CompanionClient {
     }
 }
 
-/// A presence ping that was queued at one moment: its state, the runtime it was meant for, and its place in line.
+/// A runtime together with the number of times access ended when a request started. Access ends when the
+/// computer refuses the token or the phone is unpaired, and that does not move the runtime generation.
+public struct AccessBinding: Equatable, Sendable {
+    public let runtime: RuntimeBinding
+    public let access: Int
+
+    public init(runtime: RuntimeBinding, access: Int) {
+        self.runtime = runtime
+        self.access = access
+    }
+
+    /// True while this binding names the runtime the app serves now and access has not ended since.
+    /// A nil `current` means no computer is paired, or access ended.
+    public func isCurrent(against current: AccessBinding?) -> Bool {
+        guard let current else { return false }
+        return runtime.isCurrent(against: current.runtime) && access == current.access
+    }
+}
+
+/// The scene state the app is in, as far as presence cares. The scene event itself decides which ping goes out.
+public struct PresenceLifecycle: Equatable, Sendable {
+    public private(set) var foreground = false
+
+    public init() {}
+
+    public mutating func sceneBecameActive() -> PresenceState {
+        foreground = true
+        return .active
+    }
+
+    public mutating func sceneLeft() -> PresenceState {
+        foreground = false
+        return .away
+    }
+
+    /// The ping to send when the computer becomes live, or nil when the app is not in the foreground.
+    public func pingOnLive() -> PresenceState? { foreground ? .active : nil }
+
+    /// True while `state` still matches the scene state.
+    public func isWanted(_ state: PresenceState) -> Bool { state == (foreground ? .active : .away) }
+}
+
+/// A presence ping queued at a lifecycle event: its state, the runtime and access of that moment, and its place in line.
 public struct PresenceTicket: Sendable {
     public let state: PresenceState
-    public let binding: RuntimeBinding
+    public let binding: AccessBinding?
     fileprivate let sequence: Int
 }
 
+private actor SendGate {
+    private var busy = false
+    private var waiters: [CheckedContinuation<Void, Never>] = []
+
+    func enter() async {
+        if busy {
+            await withCheckedContinuation { waiters.append($0) }
+        } else {
+            busy = true
+        }
+    }
+
+    func leave() {
+        if waiters.isEmpty {
+            busy = false
+        } else {
+            waiters.removeFirst().resume()
+        }
+    }
+}
+
 /// Tells the computer when the app comes to the foreground and when it leaves. A ticket is dropped when its runtime
-/// has changed, or when a newer ticket was queued since. A failed call is dropped, because a missed ping only makes
-/// the rhythm a little less exact.
+/// or access has ended, when the scene state no longer matches, or when a newer ticket was queued since. Sends run
+/// one at a time. A failed call is dropped, because a missed ping only makes the rhythm a little less exact.
 public final class PresenceReporter: @unchecked Sendable {
-    private let isCurrent: @Sendable (RuntimeBinding) async -> Bool
-    private let send: @Sendable (PresenceState, RuntimeBinding) async throws -> Void
+    private let isServing: @Sendable (AccessBinding) async -> Bool
+    private let isWanted: @Sendable (PresenceState) async -> Bool
+    private let send: @Sendable (PresenceState, AccessBinding) async throws -> Void
+    private let gate = SendGate()
     private let lock = NSLock()
     private var latest = 0
 
     public init(
-        isCurrent: @escaping @Sendable (RuntimeBinding) async -> Bool,
-        send: @escaping @Sendable (PresenceState, RuntimeBinding) async throws -> Void
+        isServing: @escaping @Sendable (AccessBinding) async -> Bool,
+        isWanted: @escaping @Sendable (PresenceState) async -> Bool,
+        send: @escaping @Sendable (PresenceState, AccessBinding) async throws -> Void
     ) {
-        self.isCurrent = isCurrent
+        self.isServing = isServing
+        self.isWanted = isWanted
         self.send = send
     }
 
-    public func ticket(_ state: PresenceState, for binding: RuntimeBinding) -> PresenceTicket {
+    /// Takes a place in line. Call it at the lifecycle event itself.
+    public func ticket(_ state: PresenceState, for binding: AccessBinding?) -> PresenceTicket {
         lock.lock()
         defer { lock.unlock() }
         latest += 1
@@ -273,9 +341,16 @@ public final class PresenceReporter: @unchecked Sendable {
     }
 
     public func deliver(_ ticket: PresenceTicket) async {
-        guard isLatest(ticket), await isCurrent(ticket.binding), isLatest(ticket) else { return }
+        await gate.enter()
+        await dispatch(ticket)
+        await gate.leave()
+    }
+
+    private func dispatch(_ ticket: PresenceTicket) async {
+        guard let binding = ticket.binding, isLatest(ticket) else { return }
+        guard await isServing(binding), await isWanted(ticket.state), isLatest(ticket) else { return }
         do {
-            try await send(ticket.state, ticket.binding)
+            try await send(ticket.state, binding)
         } catch {
         }
     }
@@ -293,7 +368,7 @@ public enum BriefingSettlement: Equatable, Sendable {
     case applied
     /// The answer was an undo: read the deck again.
     case reread
-    /// The action did not happen, or its runtime is gone. Nothing changed.
+    /// The action did not happen, or its runtime or access is gone. Nothing changed.
     case rejected
 }
 
@@ -301,17 +376,17 @@ public struct BriefingActionNotDone: Error, Equatable, Sendable {
     public init() {}
 }
 
-/// The deck on screen and the runtime it came from. A deck, or an answer about it, is taken only while the runtime
-/// it was asked of is still the one the app serves.
+/// The deck on screen and the runtime and access it came from. A deck, or an answer about it, is taken only while
+/// the binding it was asked of is still the one the app serves.
 public struct BriefingShelf: Equatable, Sendable {
     public private(set) var view: BriefingView?
-    private var shownFor: RuntimeBinding?
+    public private(set) var shownFor: AccessBinding?
 
     public init() {}
 
     /// Shows `next` when `binding` is still `current`. Returns whether it was taken.
     @discardableResult
-    public mutating func show(_ next: BriefingView?, for binding: RuntimeBinding, current: RuntimeBinding) -> Bool {
+    public mutating func show(_ next: BriefingView?, for binding: AccessBinding, current: AccessBinding?) -> Bool {
         guard binding.isCurrent(against: current) else { return false }
         view = next
         shownFor = next == nil ? nil : binding
@@ -323,9 +398,9 @@ public struct BriefingShelf: Equatable, Sendable {
         shownFor = nil
     }
 
-    /// Clears the deck when the runtime it came from is gone. Returns whether it cleared.
+    /// Clears the deck when the binding it came from is gone. Returns whether it cleared.
     @discardableResult
-    public mutating func clearIfRetired(current: RuntimeBinding) -> Bool {
+    public mutating func clearIfRetired(current: AccessBinding?) -> Bool {
         guard let shownFor, !shownFor.isCurrent(against: current) else { return false }
         clear()
         return true
@@ -335,8 +410,8 @@ public struct BriefingShelf: Equatable, Sendable {
         _ answer: BriefingActionAnswer,
         action: BriefingAction,
         cardId: String,
-        for binding: RuntimeBinding,
-        current: RuntimeBinding
+        for binding: AccessBinding,
+        current: AccessBinding?
     ) -> BriefingSettlement {
         guard binding.isCurrent(against: current), answer.ok else { return .rejected }
         if let next = answer.view {

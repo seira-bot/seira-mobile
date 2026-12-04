@@ -112,8 +112,8 @@ class BriefingTest {
         assertEquals("id-ID", body.getValue("language").jsonPrimitive.content)
     }
 
-    private val runtimeOne = Session.RuntimeBinding("c1", 1)
-    private val runtimeTwo = Session.RuntimeBinding("c1", 2)
+    private val runtimeOne = Session.AccessBinding(Session.RuntimeBinding("c1", 1), 1)
+    private val runtimeTwo = Session.AccessBinding(Session.RuntimeBinding("c1", 1), 2)
 
     @Test
     fun theReporterSendsActiveThenAwayAndSwallowsFailures() = runTest {
@@ -130,7 +130,7 @@ class BriefingTest {
     @Test
     fun aPingQueuedForAnOldRuntimeIsNotSent() = runTest {
         var current = runtimeOne
-        val sent = mutableListOf<Pair<PresenceState, Session.RuntimeBinding>>()
+        val sent = mutableListOf<Pair<PresenceState, Session.AccessBinding>>()
         val reporter = PresenceReporter({ current }, { it == current }) { state, bound -> sent += state to bound }
 
         val job = reporter.foreground(this)

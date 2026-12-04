@@ -45,6 +45,8 @@ import bot.seira.companion.core.BriefingPrimary
 import bot.seira.companion.core.BriefingRules
 import bot.seira.companion.core.BriefingThread
 import bot.seira.companion.core.BriefingView
+import bot.seira.companion.core.Session
+import bot.seira.companion.briefing.ShownDeck
 import bot.seira.companion.ui.home.PageTopBar
 import bot.seira.companion.ui.settings.SheetButton
 import bot.seira.companion.ui.settings.SheetTextButton
@@ -60,7 +62,7 @@ internal const val BRIEFING_PRIMARY_TAG = "briefing-primary"
 internal const val BRIEFING_DONE_TAG = "briefing-done"
 internal const val BRIEFING_OPEN_BRIEF_TAG = "briefing-open-brief"
 
-private class PendingUndo(val cardId: String, val messageRes: Int)
+private class PendingUndo(val cardId: String, val messageRes: Int, val binding: Session.AccessBinding)
 
 /** The morning deck of the paired computer, one decision card at a time. */
 @Composable
@@ -68,7 +70,9 @@ internal fun BriefingScreen(onBack: () -> Unit, onOpenChat: (BriefingThread) -> 
     val observer = LocalCompanion.current.briefing
     val scope = rememberCoroutineScope()
     val uriHandler = LocalUriHandler.current
-    val view by (observer?.view ?: remember { kotlinx.coroutines.flow.MutableStateFlow<BriefingView?>(null) }).collectAsState()
+    val deck by (observer?.deck ?: remember { kotlinx.coroutines.flow.MutableStateFlow<ShownDeck?>(null) }).collectAsState()
+    val view = deck?.view
+    val shownBinding = deck?.binding
     var loaded by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
@@ -84,31 +88,43 @@ internal fun BriefingScreen(onBack: () -> Unit, onOpenChat: (BriefingThread) -> 
         loaded = true
     }
 
+    LaunchedEffect(shownBinding) {
+        undo = null
+        busy = false
+        failed = false
+        snackbar.currentSnackbarData?.dismiss()
+    }
+
     LaunchedEffect(undo) {
         val pending = undo ?: return@LaunchedEffect
         val message = if (pending.messageRes == R.string.briefing_skipped) skippedText else laterText
         val result = withTimeoutOrNull(BriefingRules.UNDO_WINDOW_MS) {
             snackbar.showSnackbar(message, actionLabel = undoLabel, duration = SnackbarDuration.Indefinite)
         }
-        if (result == SnackbarResult.ActionPerformed) {
+        val deckObserver = observer
+        if (result == SnackbarResult.ActionPerformed && deckObserver != null && deckObserver.serves(pending.binding)) {
             busy = true
-            observer?.perform(pending.cardId, BriefingAction.UNDO)
-            busy = false
-            attempt++
+            deckObserver.perform(pending.binding, pending.cardId, BriefingAction.UNDO)
+            if (deckObserver.serves(pending.binding)) {
+                busy = false
+                attempt++
+            }
         }
         if (undo === pending) undo = null
     }
 
     fun decide(card: BriefingCard, action: BriefingAction) {
-        val deck = observer ?: return
+        val deckObserver = observer ?: return
+        val bound = shownBinding ?: return
         scope.launch {
             busy = true
             failed = false
-            val result = deck.perform(card.id, action)
+            val result = deckObserver.perform(bound, card.id, action)
+            if (!deckObserver.serves(bound)) return@launch
             result.onSuccess { answer ->
                 when (action) {
-                    BriefingAction.SKIP -> undo = PendingUndo(card.id, R.string.briefing_skipped)
-                    BriefingAction.LATER -> undo = PendingUndo(card.id, R.string.briefing_later_done)
+                    BriefingAction.SKIP -> undo = PendingUndo(card.id, R.string.briefing_skipped, bound)
+                    BriefingAction.LATER -> undo = PendingUndo(card.id, R.string.briefing_later_done, bound)
                     else -> undo = null
                 }
                 answer.open?.takeIf { action == BriefingAction.ACCEPT }?.let(onOpenChat)
@@ -118,10 +134,16 @@ internal fun BriefingScreen(onBack: () -> Unit, onOpenChat: (BriefingThread) -> 
         }
     }
 
+    fun openChat(thread: BriefingThread) {
+        val bound = shownBinding ?: return
+        val deckObserver = observer ?: return
+        if (deckObserver.serves(bound)) onOpenChat(thread)
+    }
+
     fun primary(card: BriefingCard) {
         when (val step = BriefingRules.primary(card)) {
             is BriefingPrimary.Accept -> decide(card, BriefingAction.ACCEPT)
-            is BriefingPrimary.OpenChat -> { onOpenChat(step.thread); attempt++ }
+            is BriefingPrimary.OpenChat -> { openChat(step.thread); attempt++ }
             is BriefingPrimary.OpenPage -> { runCatching { uriHandler.openUri(step.url) }; attempt++ }
             BriefingPrimary.Nothing -> attempt++
         }
@@ -138,7 +160,7 @@ internal fun BriefingScreen(onBack: () -> Unit, onOpenChat: (BriefingThread) -> 
             onSkip = { decide(it, BriefingAction.SKIP) },
             onLater = { decide(it, BriefingAction.LATER) },
             onPrimary = ::primary,
-            onOpenBrief = { view?.home?.let(onOpenChat) },
+            onOpenBrief = { view?.home?.let(::openChat) },
         )
         SnackbarHost(
             hostState = snackbar,

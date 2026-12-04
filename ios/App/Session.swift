@@ -63,7 +63,13 @@ final class Session: ObservableObject {
     /// Paired with a server directly rather than through the companion
     /// sidecar: see `Connection.pairedWithServer`.
     var pairedWithServer: Bool { connection?.pairedWithServer ?? false }
-    @Published private(set) var status: Status = .unpaired
+    @Published private(set) var status: Status = .unpaired {
+        didSet {
+            if status == .unauthorized || status == .unpaired { accessLosses += 1 }
+        }
+    }
+    /// Counts every time access ended: unauthorized or unpaired. The runtime generation does not move for it.
+    private(set) var accessLosses = 0
     /// Transient, user-facing failures from an action they just took.
     @Published var actionError: String?
     /// One exact message the next opened chat should reveal.
@@ -3218,34 +3224,46 @@ final class Session: ObservableObject {
         return try? await withClient(client) { try await $0.routines().routines }
     }
 
+    private var hasAccess: Bool { status != .unauthorized && status != .unpaired }
+
+    /// The runtime and access the app serves now, or nil when no computer is paired, or access ended.
+    func accessBinding() -> AccessBinding? {
+        let runtime = bindRuntime()
+        guard runtime.connectionID != nil, hasAccess else { return nil }
+        return AccessBinding(runtime: runtime, access: accessLosses)
+    }
+
+    /// True while `binding` names the runtime the app serves and access has not ended since.
+    func isServing(_ binding: AccessBinding) -> Bool {
+        hasAccess && binding.isCurrent(against: AccessBinding(runtime: bindRuntime(), access: accessLosses))
+    }
+
     /// The brief deck. Success with nil means this computer has none; a failure leaves the caller's last deck as it was.
-    func loadBriefing() async -> Result<BriefingView?, Error> {
-        guard client != nil else { return .failure(APIError.transport("This computer is offline.")) }
-        let binding = bindRuntime()
+    func loadBriefing(for binding: AccessBinding) async -> Result<BriefingView?, Error> {
+        guard isServing(binding) else { return .failure(CancellationError()) }
         do {
             let view = try await withClient { try await $0.briefing() }
-            guard isCurrent(binding) else { return .failure(CancellationError()) }
+            guard isServing(binding) else { return .failure(CancellationError()) }
             return .success(view)
         } catch {
             return .failure(error)
         }
     }
 
-    func briefingAction(cardId: String, action: BriefingAction) async -> Result<BriefingActionAnswer, Error> {
-        guard client != nil else { return .failure(APIError.transport("This computer is offline.")) }
-        let binding = bindRuntime()
+    func briefingAction(for binding: AccessBinding, cardId: String, action: BriefingAction) async -> Result<BriefingActionAnswer, Error> {
+        guard isServing(binding) else { return .failure(CancellationError()) }
         do {
             let answer = try await withClient { try await $0.briefingAction(cardId: cardId, action: action) }
-            guard isCurrent(binding) else { return .failure(CancellationError()) }
+            guard isServing(binding) else { return .failure(CancellationError()) }
             return .success(answer)
         } catch {
             return .failure(error)
         }
     }
 
-    /// Sends one ping to `binding` only while it is the live runtime.
-    func sendPresence(_ state: PresenceState, for binding: RuntimeBinding) async throws {
-        guard client != nil, status == .live, isCurrent(binding) else { return }
+    /// Sends one ping to `binding` only while it is served and live.
+    func sendPresence(_ state: PresenceState, for binding: AccessBinding) async throws {
+        guard isServing(binding), status == .live else { return }
         let zone = TimeZone.current.identifier
         let language = Locale.current.identifier.replacingOccurrences(of: "_", with: "-")
         try await withClient { try await $0.presence(state, timeZone: zone, language: language) }

@@ -185,8 +185,8 @@ class SeiraApp : Application() {
             ).run()
         }
         val presence = PresenceReporter(
-            binding = session::runtimeBinding,
-            isCurrent = session::isCurrent,
+            binding = session::accessBinding,
+            isCurrent = session::isServing,
             send = session::sendPresence,
         )
         ProcessLifecycleOwner.get().lifecycle.addObserver(

@@ -20,9 +20,9 @@ enum class PresenceState(val wire: String) {
  * a little less exact.
  */
 class PresenceReporter(
-    private val binding: () -> Session.RuntimeBinding?,
-    private val isCurrent: (Session.RuntimeBinding) -> Boolean,
-    private val send: suspend (PresenceState, Session.RuntimeBinding) -> Unit,
+    private val binding: () -> Session.AccessBinding?,
+    private val isCurrent: (Session.AccessBinding) -> Boolean,
+    private val send: suspend (PresenceState, Session.AccessBinding) -> Unit,
 ) {
     private val latest = AtomicLong()
     private val gate = Mutex()

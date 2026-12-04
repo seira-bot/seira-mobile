@@ -9,11 +9,13 @@ import UserNotifications
 @MainActor
 final class BriefingStore: ObservableObject {
     @Published private(set) var view: BriefingView?
+    /// The runtime and access the shown deck came from. Actions take their binding from here.
+    @Published private(set) var shownFor: AccessBinding?
 
     private var session: Session?
     private var statusWatch: AnyCancellable?
     private var runtimeWatch: AnyCancellable?
-    private var foreground = false
+    private var lifecycle = PresenceLifecycle()
     private var shelf = BriefingShelf()
     private var reporter: PresenceReporter?
     private let notifier = MorningNotifier()
@@ -22,14 +24,15 @@ final class BriefingStore: ObservableObject {
         guard self.session !== session else { return }
         self.session = session
         reporter = PresenceReporter(
-            isCurrent: { binding in await session.isCurrent(binding) },
+            isServing: { binding in await session.isServing(binding) },
+            isWanted: { [weak self] state in await self?.lifecycle.isWanted(state) ?? false },
             send: { state, binding in try await session.sendPresence(state, for: binding) }
         )
         statusWatch = session.$status.removeDuplicates().sink { [weak self] status in
             Task { @MainActor [weak self] in await self?.statusChanged(status) }
         }
         runtimeWatch = session.$runtimeGeneration.removeDuplicates().sink { [weak self] _ in
-            Task { @MainActor [weak self] in self?.runtimeChanged() }
+            Task { @MainActor [weak self] in self?.dropIfRetired() }
         }
     }
 
@@ -39,63 +42,65 @@ final class BriefingStore: ObservableObject {
             clear()
         case .live:
             await refresh()
-            if foreground { reportPresence(.active) }
+            if let state = lifecycle.pingOnLive() { reportPresence(state) }
         default:
-            break
+            dropIfRetired()
         }
     }
 
-    private func runtimeChanged() {
+    private func dropIfRetired() {
         guard let session else { return }
-        if shelf.clearIfRetired(current: session.currentRuntimeBinding()) { sync() }
+        if shelf.clearIfRetired(current: session.accessBinding()) { sync() }
     }
 
     func refresh() async {
         guard let session else { return }
-        let binding = session.currentRuntimeBinding()
-        guard binding.connectionID != nil else { return clear() }
-        guard case let .success(fresh) = await session.loadBriefing() else { return }
-        if shelf.show(fresh, for: binding, current: session.currentRuntimeBinding()) { sync() }
+        guard let binding = session.accessBinding() else { return clear() }
+        await reread(binding)
     }
 
-    /// Sends `action` for `cardId`. The deck becomes the one the computer answers with, or loses the card.
-    /// An answer that says the action did not happen, or that comes from a retired runtime, is a failure
-    /// and changes nothing.
-    func perform(_ cardId: String, _ action: BriefingAction) async -> Result<BriefingActionAnswer, Error> {
-        guard let session else { return .failure(APIError.transport("This computer is offline.")) }
-        let binding = session.currentRuntimeBinding()
-        guard binding.connectionID != nil else { return .failure(APIError.transport("This computer is offline.")) }
-        let result = await session.briefingAction(cardId: cardId, action: action)
+    private func reread(_ binding: AccessBinding) async {
+        guard let session, case let .success(fresh) = await session.loadBriefing(for: binding) else { return }
+        if shelf.show(fresh, for: binding, current: session.accessBinding()) { sync() }
+    }
+
+    /// Sends `action` for `cardId` for the deck that `binding` came with. A binding that is no longer served is
+    /// refused before anything is sent. An answer that says the action did not happen, or that arrives after the
+    /// binding ended, is a failure and changes nothing.
+    func perform(_ cardId: String, _ action: BriefingAction, for binding: AccessBinding) async -> Result<BriefingActionAnswer, Error> {
+        guard let session, binding.isCurrent(against: session.accessBinding()) else {
+            return .failure(BriefingActionNotDone())
+        }
+        let result = await session.briefingAction(for: binding, cardId: cardId, action: action)
         guard case let .success(answer) = result else { return result }
-        switch shelf.settle(answer, action: action, cardId: cardId, for: binding, current: session.currentRuntimeBinding()) {
+        switch shelf.settle(answer, action: action, cardId: cardId, for: binding, current: session.accessBinding()) {
         case .applied:
             sync()
         case .reread:
-            await refresh()
+            await reread(binding)
         case .rejected:
             return .failure(BriefingActionNotDone())
         }
         return result
     }
 
+    /// True while `binding` is still the one the app serves.
+    func serves(_ binding: AccessBinding) -> Bool {
+        binding.isCurrent(against: session?.accessBinding())
+    }
+
     func sceneBecameActive() {
-        foreground = true
-        Task { [weak self] in
-            await self?.refresh()
-            self?.reportPresence(.active)
-        }
+        reportPresence(lifecycle.sceneBecameActive())
+        Task { [weak self] in await self?.refresh() }
     }
 
     func sceneLeft() {
-        foreground = false
-        reportPresence(.away)
+        reportPresence(lifecycle.sceneLeft())
     }
 
     private func reportPresence(_ state: PresenceState) {
-        guard let session, let reporter else { return }
-        let binding = session.currentRuntimeBinding()
-        guard binding.connectionID != nil else { return }
-        let ticket = reporter.ticket(state, for: binding)
+        guard let reporter else { return }
+        let ticket = reporter.ticket(state, for: session?.accessBinding())
         Task { await reporter.deliver(ticket) }
     }
 
@@ -106,6 +111,7 @@ final class BriefingStore: ObservableObject {
 
     private func sync() {
         view = shelf.view
+        shownFor = shelf.shownFor
         notifier.plan(at: BriefingRules.notifyAt(view, now: Date()))
     }
 }

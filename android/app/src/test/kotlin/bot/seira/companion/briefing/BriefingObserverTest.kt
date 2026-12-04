@@ -28,16 +28,19 @@ class BriefingObserverTest {
     private val actions = mutableListOf<Pair<String, BriefingAction>>()
     private val first = Session.RuntimeBinding("c1", 1)
     private val second = Session.RuntimeBinding("c1", 2)
-    private var current: Session.RuntimeBinding? = first
+    private var runtime: Session.RuntimeBinding? = first
+    private var access = 1
+    private var authorized = true
+    private val shownBinding get() = Session.AccessBinding(first, 1)
     private var duringLoad: () -> Unit = {}
     private var duringAct: () -> Unit = {}
 
     private fun observer() = BriefingObserver(
-        load = { duringLoad(); loadResult },
-        act = { id, action -> actions += id to action; duringAct(); actResult },
+        load = { _ -> duringLoad(); loadResult },
+        act = { _, id, action -> actions += id to action; duringAct(); actResult },
         alarms = alarms,
-        binding = { current },
-        isCurrent = { it == current },
+        binding = { runtime?.takeIf { authorized }?.let { Session.AccessBinding(it, access) } },
+        isServing = { authorized && runtime == it.runtime && access == it.access },
         now = { now },
     )
 
@@ -106,7 +109,7 @@ class BriefingObserverTest {
         loadResult = Result.success(deck("a", "b"))
         observer.refresh()
 
-        observer.perform("a", BriefingAction.SKIP)
+        observer.perform(shownBinding, "a", BriefingAction.SKIP)
 
         assertEquals(listOf("a" to BriefingAction.SKIP), actions)
         assertEquals(listOf("b"), observer.view.value?.cards?.map { it.id })
@@ -119,7 +122,7 @@ class BriefingObserverTest {
         observer.refresh()
         actResult = Result.success(BriefingActionAnswer(ok = true, view = deck("b", "c")))
 
-        observer.perform("a", BriefingAction.ACCEPT)
+        observer.perform(shownBinding, "a", BriefingAction.ACCEPT)
 
         assertEquals(listOf("b", "c"), observer.view.value?.cards?.map { it.id })
     }
@@ -131,7 +134,7 @@ class BriefingObserverTest {
         observer.refresh()
         loadResult = Result.success(deck("a", "b"))
 
-        observer.perform("a", BriefingAction.UNDO)
+        observer.perform(shownBinding, "a", BriefingAction.UNDO)
 
         assertEquals(listOf("a", "b"), observer.view.value?.cards?.map { it.id })
     }
@@ -143,7 +146,7 @@ class BriefingObserverTest {
         observer.refresh()
         actResult = Result.failure(java.io.IOException("offline"))
 
-        assertTrue(observer.perform("a", BriefingAction.SKIP).isFailure)
+        assertTrue(observer.perform(shownBinding, "a", BriefingAction.SKIP).isFailure)
 
         assertEquals(listOf("a"), observer.view.value?.cards?.map { it.id })
     }
@@ -152,7 +155,7 @@ class BriefingObserverTest {
     fun aDeckLoadedForARuntimeThatRetiresIsNotShownOrScheduled() = runTest {
         val observer = observer()
         loadResult = Result.success(deck("a", morningAt = 5_000L))
-        duringLoad = { current = second }
+        duringLoad = { runtime = second }
 
         observer.refresh()
 
@@ -167,7 +170,7 @@ class BriefingObserverTest {
         observer.refresh()
         assertEquals(listOf(5_000L), alarms.scheduled)
 
-        current = second
+        runtime = second
         observer.clearIfRetired()
 
         assertNull(observer.view.value)
@@ -192,7 +195,7 @@ class BriefingObserverTest {
         loadResult = Result.success(deck("a", morningAt = 5_000L))
         observer.refresh()
 
-        current = null
+        runtime = null
         observer.refresh()
 
         assertNull(observer.view.value)
@@ -206,7 +209,7 @@ class BriefingObserverTest {
         observer.refresh()
         actResult = Result.success(BriefingActionAnswer(ok = false, open = bot.seira.companion.core.BriefingThread("b", "t")))
 
-        assertTrue(observer.perform("a", BriefingAction.ACCEPT).isFailure)
+        assertTrue(observer.perform(shownBinding, "a", BriefingAction.ACCEPT).isFailure)
 
         assertEquals(listOf("a", "b"), observer.view.value?.cards?.map { it.id })
     }
@@ -217,10 +220,91 @@ class BriefingObserverTest {
         loadResult = Result.success(deck("a", "b"))
         observer.refresh()
         actResult = Result.success(BriefingActionAnswer(ok = true, view = deck("c")))
-        duringAct = { current = second }
+        duringAct = { runtime = second }
 
-        assertTrue(observer.perform("a", BriefingAction.SKIP).isFailure)
+        assertTrue(observer.perform(shownBinding, "a", BriefingAction.SKIP).isFailure)
 
         assertEquals(listOf("a", "b"), observer.view.value?.cards?.map { it.id })
+    }
+
+    @Test
+    fun accessLostWhileALoadIsInFlightShowsNoDeckAndSchedulesNoAlarm() = runTest {
+        val observer = observer()
+        loadResult = Result.success(deck("a", morningAt = 5_000L))
+        duringLoad = { authorized = false; access = 2 }
+
+        observer.refresh()
+
+        assertNull(observer.view.value)
+        assertNull(observer.deck.value)
+        assertTrue(alarms.scheduled.isEmpty())
+    }
+
+    @Test
+    fun accessLostAfterTheDeckShowedClearsItAndTheAlarm() = runTest {
+        val observer = observer()
+        loadResult = Result.success(deck("a", morningAt = 5_000L))
+        observer.refresh()
+
+        authorized = false
+        access = 2
+        observer.clearIfRetired()
+
+        assertNull(observer.view.value)
+        assertEquals(1, alarms.cancels)
+    }
+
+    @Test
+    fun accessThatCameBackKeepsTheOldDeckRetired() = runTest {
+        val observer = observer()
+        loadResult = Result.success(deck("a", morningAt = 5_000L))
+        observer.refresh()
+
+        access = 2
+        observer.clearIfRetired()
+
+        assertNull(observer.view.value)
+    }
+
+    @Test
+    fun anUndoAfterARuntimeChangeIsRefusedAndSendsNothing() = runTest {
+        val observer = observer()
+        loadResult = Result.success(deck("b"))
+        observer.refresh()
+        val bound = observer.deck.value!!.binding
+
+        runtime = second
+
+        assertTrue(observer.perform(bound, "a", BriefingAction.UNDO).isFailure)
+        assertTrue(actions.isEmpty())
+    }
+
+    @Test
+    fun anActionAnswerAfterAccessLossChangesNothing() = runTest {
+        val observer = observer()
+        loadResult = Result.success(deck("a", "b"))
+        observer.refresh()
+        actResult = Result.success(BriefingActionAnswer(ok = true, view = deck("c")))
+        duringAct = { authorized = false; access = 2 }
+
+        assertTrue(observer.perform(shownBinding, "a", BriefingAction.SKIP).isFailure)
+
+        assertEquals(listOf("a", "b"), observer.view.value?.cards?.map { it.id })
+    }
+
+    @Test
+    fun theShownDeckCarriesTheBindingItCameFrom() = runTest {
+        val observer = observer()
+        loadResult = Result.success(deck("a"))
+        observer.refresh()
+
+        assertEquals(shownBinding, observer.deck.value?.binding)
+        assertTrue(observer.serves(shownBinding))
+
+        runtime = second
+        observer.clearIfRetired()
+
+        assertNull(observer.deck.value)
+        assertFalse(observer.serves(shownBinding))
     }
 }

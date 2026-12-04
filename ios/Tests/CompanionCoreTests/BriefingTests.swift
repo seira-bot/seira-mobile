@@ -216,27 +216,44 @@ final class BriefingTests: XCTestCase {
         XCTAssertEqual(view.without("a").cards.map(\.id), ["b"])
     }
 
-    private let runtimeOne = RuntimeBinding(generation: 1, connectionID: "c1")
-    private let runtimeTwo = RuntimeBinding(generation: 2, connectionID: "c1")
+    private let runtimeOne = AccessBinding(runtime: RuntimeBinding(generation: 1, connectionID: "c1"), access: 1)
+    private let runtimeTwo = AccessBinding(runtime: RuntimeBinding(generation: 2, connectionID: "c1"), access: 1)
+    private let accessLost = AccessBinding(runtime: RuntimeBinding(generation: 1, connectionID: "c1"), access: 2)
+
+    private func makeReporter(
+        _ sent: SentStates,
+        serving: @escaping @Sendable (AccessBinding) -> Bool = { _ in true },
+        wanted: @escaping @Sendable (PresenceState) -> Bool = { _ in true }
+    ) -> PresenceReporter {
+        PresenceReporter(isServing: serving, isWanted: wanted, send: { state, _ in await sent.add(state) })
+    }
 
     func testTheReporterSendsActiveThenAwayAndSwallowsFailures() async {
         let sent = SentStates()
-        let reporter = PresenceReporter(isCurrent: { _ in true }, send: { state, _ in await sent.add(state) })
+        let reporter = makeReporter(sent)
         await reporter.deliver(reporter.ticket(.active, for: runtimeOne))
         await reporter.deliver(reporter.ticket(.away, for: runtimeOne))
         let states = await sent.states
         XCTAssertEqual(states, [.active, .away])
 
         struct Offline: Error {}
-        let failing = PresenceReporter(isCurrent: { _ in true }, send: { _, _ in throw Offline() })
+        let failing = PresenceReporter(isServing: { _ in true }, isWanted: { _ in true }, send: { _, _ in throw Offline() })
         await failing.deliver(failing.ticket(.active, for: runtimeOne))
     }
 
     func testAPingQueuedForAnOldRuntimeIsNotSent() async {
         let sent = SentStates()
-        let reporter = PresenceReporter(isCurrent: { $0 == RuntimeBinding(generation: 2, connectionID: "c1") }, send: { state, _ in
-            await sent.add(state)
-        })
+        let now = runtimeTwo
+        let reporter = makeReporter(sent, serving: { $0 == now })
+        await reporter.deliver(reporter.ticket(.active, for: runtimeOne))
+        let states = await sent.states
+        XCTAssertEqual(states, [])
+    }
+
+    func testAPingAfterAccessLossIsNotSent() async {
+        let sent = SentStates()
+        let now = accessLost
+        let reporter = makeReporter(sent, serving: { $0 == now })
         await reporter.deliver(reporter.ticket(.active, for: runtimeOne))
         let states = await sent.states
         XCTAssertEqual(states, [])
@@ -244,12 +261,63 @@ final class BriefingTests: XCTestCase {
 
     func testAPingOlderThanTheLatestLifecycleStateIsNotSent() async {
         let sent = SentStates()
-        let reporter = PresenceReporter(isCurrent: { _ in true }, send: { state, _ in await sent.add(state) })
+        let reporter = makeReporter(sent)
         let first = reporter.ticket(.active, for: runtimeOne)
         let second = reporter.ticket(.away, for: runtimeOne)
         await reporter.deliver(first)
         await reporter.deliver(second)
         let states = await sent.states
+        XCTAssertEqual(states, [.away])
+    }
+
+    func testAPingWithoutARuntimeAtTheEventIsNotSent() async {
+        let sent = SentStates()
+        let reporter = makeReporter(sent)
+        await reporter.deliver(reporter.ticket(.active, for: nil))
+        let states = await sent.states
+        XCTAssertEqual(states, [])
+    }
+
+    func testAPingThatNoLongerMatchesTheSceneIsNotSent() async {
+        let sent = SentStates()
+        let reporter = makeReporter(sent, wanted: { $0 == .away })
+        await reporter.deliver(reporter.ticket(.active, for: runtimeOne))
+        let states = await sent.states
+        XCTAssertEqual(states, [])
+    }
+
+    func testLifecycleEventsDecideWhichPingsGoOut() async {
+        var lifecycle = PresenceLifecycle()
+        XCTAssertNil(lifecycle.pingOnLive())
+
+        let sent = SentStates()
+        let reporter = makeReporter(sent)
+        let active = reporter.ticket(lifecycle.sceneBecameActive(), for: runtimeOne)
+        XCTAssertEqual(lifecycle.pingOnLive(), .active)
+        XCTAssertTrue(lifecycle.isWanted(.active))
+        let away = reporter.ticket(lifecycle.sceneLeft(), for: runtimeOne)
+        XCTAssertNil(lifecycle.pingOnLive())
+        XCTAssertTrue(lifecycle.isWanted(.away))
+        XCTAssertFalse(lifecycle.isWanted(.active))
+
+        await reporter.deliver(active)
+        await reporter.deliver(away)
+        let states = await sent.states
+        XCTAssertEqual(states, [.away])
+    }
+
+    func testConcurrentDeliveriesSendOnlyTheLatest() async {
+        let log = SentStates()
+        let reporter = PresenceReporter(isServing: { _ in true }, isWanted: { _ in true }, send: { state, _ in
+            await log.add(state)
+            try await Task.sleep(nanoseconds: 5_000_000)
+        })
+        let first = reporter.ticket(.active, for: runtimeOne)
+        let second = reporter.ticket(.away, for: runtimeOne)
+        async let one: Void = reporter.deliver(first)
+        async let two: Void = reporter.deliver(second)
+        _ = await (one, two)
+        let states = await log.states
         XCTAssertEqual(states, [.away])
     }
 
@@ -264,10 +332,19 @@ final class BriefingTests: XCTestCase {
         XCTAssertNil(shelf.view)
     }
 
+    func testADeckLoadedWhileAccessEndedIsNotShown() {
+        var shelf = BriefingShelf()
+        XCTAssertFalse(shelf.show(deck("a", morningAt: 5_000), for: runtimeOne, current: accessLost))
+        XCTAssertFalse(shelf.show(deck("a", morningAt: 5_000), for: runtimeOne, current: nil))
+        XCTAssertNil(shelf.view)
+        XCTAssertNil(shelf.shownFor)
+    }
+
     func testADeckForTheCurrentRuntimeIsShown() {
         var shelf = BriefingShelf()
         XCTAssertTrue(shelf.show(deck("a"), for: runtimeOne, current: runtimeOne))
         XCTAssertEqual(shelf.view?.cards.map(\.id), ["a"])
+        XCTAssertEqual(shelf.shownFor, runtimeOne)
     }
 
     func testARuntimeChangeClearsTheShownDeck() {
@@ -278,7 +355,19 @@ final class BriefingTests: XCTestCase {
         XCTAssertNotNil(shelf.view)
         XCTAssertTrue(shelf.clearIfRetired(current: runtimeTwo))
         XCTAssertNil(shelf.view)
+        XCTAssertNil(shelf.shownFor)
         XCTAssertNil(BriefingRules.notifyAt(shelf.view, now: Date(timeIntervalSince1970: 1)))
+    }
+
+    func testAccessLossClearsTheShownDeckEvenWhenTheRuntimeStays() {
+        var shelf = BriefingShelf()
+        shelf.show(deck("a", morningAt: 5_000), for: runtimeOne, current: runtimeOne)
+
+        XCTAssertTrue(shelf.clearIfRetired(current: accessLost))
+        XCTAssertNil(shelf.view)
+
+        shelf.show(deck("a"), for: runtimeOne, current: runtimeOne)
+        XCTAssertTrue(shelf.clearIfRetired(current: nil))
     }
 
     func testAnAnswerNotDoneKeepsTheCard() {
@@ -307,6 +396,30 @@ final class BriefingTests: XCTestCase {
         XCTAssertEqual(shelf.view?.cards.map(\.id), ["a", "b"])
     }
 
+    func testAnAnswerAfterAccessLossChangesNothing() {
+        var shelf = BriefingShelf()
+        shelf.show(deck("a", "b"), for: runtimeOne, current: runtimeOne)
+
+        let outcome = shelf.settle(
+            BriefingActionAnswer(ok: true, view: deck("c")),
+            action: .skip, cardId: "a", for: runtimeOne, current: accessLost
+        )
+
+        XCTAssertEqual(outcome, .rejected)
+        XCTAssertEqual(shelf.view?.cards.map(\.id), ["a", "b"])
+    }
+
+    func testAnUndoAfterARuntimeChangeIsRejected() {
+        var shelf = BriefingShelf()
+        shelf.show(deck("b"), for: runtimeOne, current: runtimeOne)
+
+        let outcome = shelf.settle(
+            BriefingActionAnswer(ok: true), action: .undo, cardId: "a", for: runtimeOne, current: runtimeTwo
+        )
+
+        XCTAssertEqual(outcome, .rejected)
+    }
+
     func testAnAnswerDoneTakesTheCardOutOrReplacesTheDeck() {
         var shelf = BriefingShelf()
         shelf.show(deck("a", "b"), for: runtimeOne, current: runtimeOne)
@@ -329,7 +442,7 @@ final class BriefingTests: XCTestCase {
     }
 }
 
-private actor SentStates {
+actor SentStates {
     private(set) var states: [PresenceState] = []
     func add(_ state: PresenceState) { states.append(state) }
 }
