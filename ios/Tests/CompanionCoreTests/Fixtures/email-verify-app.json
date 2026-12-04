@@ -1,0 +1,20 @@
+{
+  "token": "seira_sess_Em4iLvRf8nQ2xT7kP3wZ6yB9cD1hJ5gA0sU8mN2o",
+  "session": {
+    "id": "sess_01JE7",
+    "label": "Dana's Pixel",
+    "scopes": ["client"],
+    "createdAt": 1764720000000,
+    "lastSeenAt": 1764720000000,
+    "expiresAt": 1767312000000,
+    "userId": "usr_dana",
+    "email": "dana@example.com"
+  },
+  "environment": {
+    "environmentId": "env_7f3a9c",
+    "label": "Acme team",
+    "platform": "linux",
+    "version": "0.1.201",
+    "capabilities": { "remoteSessions": true, "selfUpdate": "operator", "emailSignIn": true, "appEmailSignIn": true, "jobs": true }
+  }
+}

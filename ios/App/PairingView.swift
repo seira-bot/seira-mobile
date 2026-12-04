@@ -23,6 +23,12 @@ struct PairingView: View {
     @State private var failureLink: (message: String, url: URL)?
     @State private var showingManualInput = false
     @State private var choiceGeneration = 0
+    @State private var emailOffered = false
+    @State private var emailMode = false
+    @State private var startInEmailMode = false
+    @State private var emailAddress = ""
+    @State private var emailCode = ""
+    @State private var emailAttempt: String?
 
     private let onCancel: () -> Void
 
@@ -47,6 +53,7 @@ struct PairingView: View {
                     .padding(.top, 4)
             }
             .safeAreaInset(edge: .bottom) { bottomCard }
+            .task(id: emailProbeKey) { await probeEmailSignIn() }
             .toolbar(.hidden, for: .navigationBar)
             .onAppear {
                 discovery.start()
@@ -113,18 +120,27 @@ struct PairingView: View {
     private var statusText: Text {
         if pairing { return Text("Connecting…") }
         if chosen != nil {
+            if emailMode { return Text("Sign in with email") }
             return scannedCredential != nil ? Text("Code found") : Text("Enter the code shown on your computer")
         }
         return Text("Looking for a code…")
     }
 
     private func handleScanned(_ payload: String) -> Bool {
-        guard let url = URL(string: payload), let invite = PairingInvite.parse(url) else {
+        guard let url = URL(string: payload) else {
             failure = String(localized: "That isn't a Seira pairing QR code.")
             return false
         }
-        accept(invite)
-        return true
+        if let invite = PairingInvite.parse(url) {
+            accept(invite)
+            return true
+        }
+        if let invite = EmailSignInInvite.parse(url) {
+            acceptEmail(invite)
+            return true
+        }
+        failure = String(localized: "That isn't a Seira pairing QR code.")
+        return false
     }
 
     @ViewBuilder private var bottomCard: some View {
@@ -166,16 +182,27 @@ struct PairingView: View {
             title: Text(verbatim: connection.name),
             subtitle: chosenSubtitle(for: connection)
         )
-        if scannedCredential == nil {
-            codeEntry
-        }
-        PairPrimaryButton(
-            title: pairing ? "Connecting…" : "Connect",
-            isBusy: pairing,
-            isDisabled: scannedCredential == nil && !Self.codeLooksComplete(code)
-        ) {
-            Haptics.selection()
-            beginSubmission(connection, credential: scannedCredential ?? code)
+        if emailMode {
+            emailCard(for: connection)
+        } else {
+            if scannedCredential == nil {
+                codeEntry
+            }
+            PairPrimaryButton(
+                title: pairing ? "Connecting…" : "Connect",
+                isBusy: pairing,
+                isDisabled: scannedCredential == nil && !Self.codeLooksComplete(code)
+            ) {
+                Haptics.selection()
+                beginSubmission(connection, credential: scannedCredential ?? code)
+            }
+            if emailOffered, scannedCredential == nil {
+                PairTextButton(title: "Sign in with email", isDisabled: !submission.allowsNavigation) {
+                    Haptics.selection()
+                    failure = nil
+                    emailMode = true
+                }
+            }
         }
         PairTextButton(title: "Choose a different computer", isDisabled: !submission.allowsNavigation) {
             Haptics.selection()
@@ -184,7 +211,7 @@ struct PairingView: View {
     }
 
     private func chosenSubtitle(for connection: Connection) -> Text {
-        guard scannedCredential != nil else { return Text("Enter the code shown on your computer") }
+        guard scannedCredential != nil || emailMode else { return Text("Enter the code shown on your computer") }
         return Text(connectionBadge(for: connection).title)
     }
 
@@ -213,6 +240,196 @@ struct PairingView: View {
             }
         }
         .padding(.top, 14)
+    }
+
+    @ViewBuilder
+    private func emailCard(for connection: Connection) -> some View {
+        if emailAttempt == nil {
+            TextField("Email address", text: $emailAddress)
+                .keyboardType(.emailAddress)
+                .textContentType(.emailAddress)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .padding(12)
+                .background(Color.seiraApp, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .padding(.top, 14)
+            emailHostNote("Signing in to \(emailHostName(connection))")
+            PairPrimaryButton(
+                title: pairing ? "Connecting…" : "Send code",
+                isBusy: pairing,
+                isDisabled: EmailSignInInvite.validEmail(emailAddress) == nil
+            ) {
+                Haptics.selection()
+                beginEmailStart(connection)
+            }
+        } else {
+            Text("Enter the 8-digit code we sent to \(emailAddress)")
+                .font(.seira(14, .regular, relativeTo: .subheadline))
+                .foregroundStyle(Color.seiraInk2)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.top, 14)
+            TextField("00000000", text: $emailCode)
+                .keyboardType(.numberPad)
+                .textContentType(.oneTimeCode)
+                .autocorrectionDisabled()
+                .font(.system(size: 28, weight: .bold, design: .rounded))
+                .foregroundStyle(Color.seiraInk)
+                .multilineTextAlignment(.center)
+                .padding(.vertical, 12)
+                .background(Color.seiraApp, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .padding(.top, 8)
+                .onValueChange(of: emailCode) { value in
+                    emailCode = String(value.filter { $0.isASCII && $0.isNumber }.prefix(8))
+                }
+            emailHostNote("Use the code only if the email names \(emailHostName(connection)).")
+            PairPrimaryButton(
+                title: pairing ? "Signing in…" : "Sign in",
+                isBusy: pairing,
+                isDisabled: EmailSignInInvite.normalizedEmailCode(emailCode) == nil
+            ) {
+                Haptics.selection()
+                beginEmailVerify(connection)
+            }
+            PairTextButton(title: "Send a new code", isDisabled: !submission.allowsNavigation) {
+                Haptics.selection()
+                beginEmailStart(connection)
+            }
+        }
+        PairTextButton(title: "Use a sign-in code instead", isDisabled: !submission.allowsNavigation) {
+            Haptics.selection()
+            failure = nil
+            emailMode = false
+            emailAttempt = nil
+            emailCode = ""
+        }
+    }
+
+    private func emailHostName(_ connection: Connection) -> String {
+        connection.emailSignInHost ?? connection.host
+    }
+
+    private func emailHostNote(_ text: LocalizedStringKey) -> some View {
+        Text(text)
+            .font(.seira(13, .regular, relativeTo: .subheadline))
+            .foregroundStyle(Color.seiraInk2)
+            .multilineTextAlignment(.center)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.top, 8)
+    }
+
+    private var emailProbeKey: String {
+        "\(chosen?.id ?? "")|\(scannedCredential == nil)"
+    }
+
+    private func emailRoute(for connection: Connection) -> Connection {
+        var invited = connection
+        if invited.allowedRouteKinds == nil {
+            invited.establishRoutePolicyFromInvite()
+        }
+        return invited.emailSignInRoute
+    }
+
+    @MainActor
+    private func probeEmailSignIn() async {
+        emailOffered = false
+        guard let connection = chosen, scannedCredential == nil,
+              connection.emailSignInRouteIsProtected
+        else { return }
+        let generation = choiceGeneration
+        let offered = await CompanionClient.emailSignInOffered(
+            connection: emailRoute(for: connection),
+            timeout: 5
+        )
+        guard !Task.isCancelled, generation == choiceGeneration, chosen?.id == connection.id else { return }
+        emailOffered = offered != nil
+        if offered != nil, startInEmailMode { emailMode = true }
+    }
+
+    private func resetEmail() {
+        emailOffered = false
+        emailMode = false
+        startInEmailMode = false
+        emailAddress = ""
+        emailCode = ""
+        emailAttempt = nil
+    }
+
+    @MainActor
+    private func beginEmailStart(_ connection: Connection) {
+        guard let email = EmailSignInInvite.validEmail(emailAddress) else {
+            failure = String(localized: "Enter a valid email address.")
+            return
+        }
+        guard submission.begin() else { return }
+        Task { await startEmail(connection, email: email) }
+    }
+
+    @MainActor
+    private func startEmail(_ connection: Connection, email: String) async {
+        failure = nil
+        defer { submission.finish() }
+        do {
+            emailAttempt = try await CompanionClient.startEmailSignIn(
+                connection: emailRoute(for: connection),
+                email: email
+            )
+            emailAddress = email
+            emailCode = ""
+        } catch {
+            failure = error.localizedDescription
+        }
+    }
+
+    @MainActor
+    private func beginEmailVerify(_ connection: Connection) {
+        guard let digits = EmailSignInInvite.normalizedEmailCode(emailCode),
+              let attempt = emailAttempt,
+              submission.begin()
+        else { return }
+        Task { await verifyEmail(connection, code: digits, attempt: attempt) }
+    }
+
+    @MainActor
+    private func verifyEmail(_ connection: Connection, code: String, attempt: String) async {
+        failure = nil
+        var succeeded = false
+        defer {
+            submission.finish()
+            if succeeded {
+                session.consumePairingInvite()
+                onCancel()
+            } else {
+                accept(session.pairingInvite)
+            }
+        }
+        do {
+            try await session.signInWithEmail(
+                connection: connection,
+                email: emailAddress,
+                code: code,
+                attempt: attempt,
+                deviceName: Self.deviceName()
+            )
+            emailAttempt = nil
+            succeeded = true
+        } catch {
+            failure = error.localizedDescription
+            emailCode = ""
+        }
+    }
+
+    private func acceptEmail(_ invite: EmailSignInInvite) {
+        guard submission.allowsNavigation else { return }
+        choiceGeneration += 1
+        resetEmail()
+        chosen = invite.connection
+        scannedCredential = nil
+        pairRequestId = nil
+        code = ""
+        failure = nil
+        emailAddress = invite.email ?? ""
+        startInEmailMode = true
     }
 
     private var otherComputers: some View {
@@ -279,22 +496,29 @@ struct PairingView: View {
         failure = nil
         // The whole link a server printed (https://host/pair#code=…) is
         // fine here too: it names both the address and the code.
-        if let url = URL(string: manualAddress.trimmingCharacters(in: .whitespacesAndNewlines)),
-           let invite = PairingInvite.parse(url) {
-            accept(invite)
-            return
+        if let url = URL(string: manualAddress.trimmingCharacters(in: .whitespacesAndNewlines)) {
+            if let invite = PairingInvite.parse(url) {
+                accept(invite)
+                return
+            }
+            if let invite = EmailSignInInvite.parse(url) {
+                acceptEmail(invite)
+                return
+            }
         }
         guard let connection = Self.parse(manualAddress) else {
             failure = String(localized: "That address doesn't look right. Copy it from Phone settings and try again.")
             return
         }
         choiceGeneration += 1
+        resetEmail()
         scannedCredential = nil
         pairRequestId = nil
         chosen = connection
     }
 
     private func chooseDifferentComputer() {
+        resetEmail()
         chosen = nil
         code = ""
         scannedCredential = nil
@@ -338,6 +562,7 @@ struct PairingView: View {
         let generation = choiceGeneration
         failure = nil
         pairRequestId = nil
+        resetEmail()
         do {
             let resolved = try await discovery.resolve(service)
             guard generation == choiceGeneration else { return }
@@ -408,6 +633,7 @@ struct PairingView: View {
     private func accept(_ invite: PairingInvite?) {
         guard submission.allowsNavigation, let invite else { return }
         choiceGeneration += 1
+        resetEmail()
         chosen = invite.connection
         scannedCredential = invite.credential
         pairRequestId = UUID().uuidString

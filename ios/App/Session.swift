@@ -720,19 +720,7 @@ final class Session: ObservableObject {
                 label: deviceName,
                 attemptId: pairRequestId
             )
-            let paired = outcome.response
-            let winner = outcome.connection.activeEndpoint
-            var stored = outcome.connection
-            stored.pinRouteConsent(afterPairingThrough: winner, invite: invited)
-            if let winner { stored.promote(winner) }
-            if !paired.environment.label.isEmpty { stored.name = paired.environment.label }
-            stored.serverEnvironmentId = paired.environment.environmentId
-            stored.serverScopes = paired.session.scopes
-            stored.companionDeviceId = nil
-            if let existing = registry.matchingConnection(for: stored) {
-                stored.id = existing.id
-            }
-            try commitPairing(stored, token: paired.token, winner: winner)
+            try commitServerPairing(outcome.response, through: outcome.connection, invited: invited)
             return
         }
         let outcome = try await CompanionClient.pairFirstReachable(
@@ -766,6 +754,47 @@ final class Session: ObservableObject {
             stored.id = existing.id
         }
         try commitPairing(stored, token: paired.token, winner: winner)
+    }
+
+    private func commitServerPairing(
+        _ paired: ServerPairResponse,
+        through connection: Connection,
+        invited: Connection
+    ) throws {
+        let winner = connection.activeEndpoint
+        var stored = connection
+        stored.pinRouteConsent(afterPairingThrough: winner, invite: invited)
+        if let winner { stored.promote(winner) }
+        if !paired.environment.label.isEmpty { stored.name = paired.environment.label }
+        stored.serverEnvironmentId = paired.environment.environmentId
+        stored.serverScopes = paired.session.scopes
+        stored.companionDeviceId = nil
+        if let existing = registry.matchingConnection(for: stored) {
+            stored.id = existing.id
+        }
+        try commitPairing(stored, token: paired.token, winner: winner)
+    }
+
+    func signInWithEmail(
+        connection: Connection,
+        email: String,
+        code: String,
+        attempt: String,
+        deviceName: String
+    ) async throws {
+        var invited = connection
+        if invited.allowedRouteKinds == nil {
+            invited.establishRoutePolicyFromInvite()
+        }
+        let route = invited.emailSignInRoute
+        let paired = try await CompanionClient.verifyEmailSignIn(
+            connection: route,
+            email: email,
+            code: code,
+            attempt: attempt,
+            label: deviceName
+        )
+        try commitServerPairing(paired, through: route, invited: invited)
     }
 
     /// The device token goes to the keychain and the connection to defaults —
@@ -1719,14 +1748,14 @@ final class Session: ObservableObject {
             }
 
             if attachments.contains(where: { $0.kind == .image }) {
-                let capable: Set<String>
+                let capable: Set<String>?
                 do {
-                    capable = try await client.imageCapableInstanceIDs()
+                    capable = try await client.imageCapableInstanceIDsIfVisible()
                 } catch APIError.status(code: 404, message: _) {
                     actionError = "Update Seira on this computer before sending images."
                     return false
                 }
-                guard imageSupported(by: chat, capableInstances: capable) else {
+                if let capable, !imageSupported(by: chat, capableInstances: capable) {
                     actionError = imageCompatibilityMessage(for: chat)
                     return false
                 }
