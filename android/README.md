@@ -89,10 +89,15 @@ signed build writes `app-release.apk` instead.
 The APK is already zip-aligned by the Android Gradle Plugin, and `apksigner`
 preserves that alignment. **Do not run `zipalign` or `jarsigner`.**
 
-Release builds leave out live calls. The `LIVE_CALLS` build flag is `false` in
-`release` and `true` in every other build type. The release manifest removes the
-call service, the Talk tile, the Talk shortcut and the microphone foreground
-service permission, and the call buttons and settings do not show.
+Release builds offer live calls. The `LIVE_CALLS` build flag is `true` in
+every build type, so the call buttons, the call service, the Talk tile and the
+Talk shortcut show in `release`. The call service is a microphone foreground
+service, so Play needs the foreground service declaration for it before a
+release with calls ships (see `PlayStore/declarations-proposal.md`).
+
+Release builds leave out always-on. The `ALWAYS_ON` flag is `false` in
+`release`, and the release manifest removes the always-on service, the boot
+receiver and the permissions that only always-on uses.
 
 ## Signing it
 

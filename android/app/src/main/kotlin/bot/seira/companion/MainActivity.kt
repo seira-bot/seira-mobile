@@ -378,11 +378,9 @@ class MainActivity : ComponentActivity() {
         }
         intent.getStringExtra(NotificationIntents.EXTRA_SHORTCUT_ID)?.let(app.shortcuts::reportUsed)
         if (BuildConfig.LIVE_CALLS && talk && intent.action == TalkIntents.ACTION_TALK) {
-            if (intent.getBooleanExtra(TalkIntents.EXTRA_END_IF_ACTIVE, false) && app.liveCalls.state.value.active) {
-                app.liveCalls.hangUp()
-            } else {
-                TalkRequestHandler(app.session, callUi, notificationNavigation, lifecycleScope).handle()
-            }
+            // Navigation only. This Activity is exported, so an intent from
+            // another app must neither start nor end a call.
+            TalkRequestHandler(app.session, notificationNavigation, lifecycleScope).handle()
         }
     }
 
