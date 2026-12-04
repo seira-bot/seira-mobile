@@ -270,7 +270,7 @@ fun PairingScreen(onCancel: () -> Unit) {
     }
 
     fun submit(connection: Connection, credential: String, cameFromScanner: Boolean) {
-        val selectedHandle = pending?.handle
+        val selectedHandle = pending?.handle ?: return
         val pairRequestId = secrets.pairRequestId(selectedHandle) ?: return
         // Claims the slot for this redemption. It refuses a second submit, and
         // from here the store will not open a slot for an arriving deep link,
