@@ -2,10 +2,12 @@ package bot.seira.companion.briefing
 
 import bot.seira.companion.core.BriefingAction
 import bot.seira.companion.core.BriefingActionAnswer
+import bot.seira.companion.core.BriefingRefused
 import bot.seira.companion.core.BriefingRules
 import bot.seira.companion.core.BriefingView
 import bot.seira.companion.core.Session
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -26,7 +28,8 @@ data class ShownDeck(val view: BriefingView, val binding: Session.AccessBinding)
  * A null [view] means the computer has no deck for this phone, so the entry stays hidden.
  * Every read and every action is tied to the runtime and access that were current when it started, and the
  * screen hands back the binding of the deck it shows. An answer is dropped when that binding is no longer served:
- * the runtime changed, or access ended. A deck of such a binding is cleared together with its alarm.
+ * the runtime changed, or access ended. A deck of such a binding is cleared together with its alarm, before any
+ * new read starts. A refusal of the brief by the computer ends the binding for the brief only.
  */
 class BriefingObserver(
     private val load: suspend (Session.AccessBinding) -> Result<BriefingView?>,
@@ -39,6 +42,7 @@ class BriefingObserver(
     private val lock = Any()
     private val state = MutableStateFlow<BriefingView?>(null)
     private val shown = MutableStateFlow<ShownDeck?>(null)
+    private var refused: Session.AccessBinding? = null
 
     val view: StateFlow<BriefingView?> = state.asStateFlow()
 
@@ -54,31 +58,50 @@ class BriefingObserver(
     )
 
     fun start(scope: CoroutineScope, session: Session) {
+        start(scope, session.status, session.runtimeEpoch, session.accessGeneration)
+    }
+
+    fun start(
+        scope: CoroutineScope,
+        status: Flow<Session.Status>,
+        runtimeEpoch: Flow<Int>,
+        accessGeneration: Flow<Int>,
+    ) {
+        scope.launch { accessGeneration.collect { clearIfRetired() } }
+        scope.launch { runtimeEpoch.collect { clearIfRetired() } }
         scope.launch {
-            session.status.collectLatest { status ->
-                when (status) {
+            status.collectLatest { current ->
+                when (current) {
                     Session.Status.Unpaired, Session.Status.Unauthorized -> clear()
                     Session.Status.Live -> refresh()
                     else -> clearIfRetired()
                 }
             }
         }
-        scope.launch {
-            session.runtimeEpoch.collect { clearIfRetired() }
-        }
     }
 
     /** True while [bound] is still served. The screen asks before it opens anything for a deck. */
-    fun serves(bound: Session.AccessBinding): Boolean = isServing(bound)
+    fun serves(bound: Session.AccessBinding): Boolean =
+        isServing(bound) && synchronized(lock) { refused != bound }
 
-    /** Reads the deck again. A failed read keeps the deck and the alarm as they were. */
+    /**
+     * Reads the deck again. A retired deck and its alarm go first. A failed read keeps a deck that is still
+     * served, with its alarm.
+     */
     suspend fun refresh() {
         val bound = binding() ?: return clear()
+        clearIfRetired()
         reread(bound)
     }
 
     private suspend fun reread(bound: Session.AccessBinding) {
-        load(bound).onSuccess { fresh -> publish(fresh, bound) }
+        load(bound).onSuccess { fresh ->
+            synchronized(lock) {
+                if (!isServing(bound)) return@onSuccess
+                refused = if (fresh == null) bound else null
+                apply(fresh, bound)
+            }
+        }
     }
 
     /**
@@ -88,10 +111,10 @@ class BriefingObserver(
      * and changes nothing.
      */
     suspend fun perform(bound: Session.AccessBinding, cardId: String, action: BriefingAction): Result<BriefingActionAnswer> {
-        if (!isServing(bound)) return Result.failure(IllegalStateException("not serving"))
+        if (!serves(bound)) return Result.failure(IllegalStateException("not serving"))
         val result = act(bound, cardId, action)
-        val answer = result.getOrNull() ?: return result
-        if (!isServing(bound)) return Result.failure(IllegalStateException("not serving"))
+        val answer = result.getOrNull() ?: return result.also { if (it.exceptionOrNull() is BriefingRefused) refuse(bound) }
+        if (!serves(bound)) return Result.failure(IllegalStateException("not serving"))
         if (!answer.ok) return Result.failure(IllegalStateException("not done"))
         val next = answer.view
         when {
@@ -103,6 +126,14 @@ class BriefingObserver(
             }
         }
         return result
+    }
+
+    private fun refuse(bound: Session.AccessBinding) {
+        synchronized(lock) {
+            if (!isServing(bound)) return
+            refused = bound
+            if (shown.value?.binding == bound) apply(null, null)
+        }
     }
 
     fun clear() {
@@ -120,7 +151,7 @@ class BriefingObserver(
 
     private fun publish(next: BriefingView?, bound: Session.AccessBinding) {
         synchronized(lock) {
-            if (!isServing(bound)) return
+            if (!isServing(bound) || refused == bound) return
             apply(next, bound)
         }
     }

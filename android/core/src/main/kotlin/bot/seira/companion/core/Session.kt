@@ -131,20 +131,24 @@ class Session(
     /** A status cell that counts every time access ended: unauthorized or unpaired. */
     private class StatusCell(initial: Status) {
         private val flow = MutableStateFlow(initial)
-        private val losses = java.util.concurrent.atomic.AtomicInteger()
-        val accessLosses: Int get() = losses.get()
+        private val losses = MutableStateFlow(0)
+        val accessLosses: Int get() = losses.value
         var value: Status
             get() = flow.value
             set(next) {
-                if (next is Status.Unauthorized || next is Status.Unpaired) losses.incrementAndGet()
+                if (next is Status.Unauthorized || next is Status.Unpaired) losses.update { it + 1 }
                 flow.value = next
             }
 
         fun asStateFlow(): StateFlow<Status> = flow.asStateFlow()
+        fun lossesFlow(): StateFlow<Int> = losses.asStateFlow()
     }
 
     private val _status = StatusCell(Status.Unpaired)
     val status: StateFlow<Status> = _status.asStateFlow()
+
+    /** Counts every time access ended. A screen watches it apart from [status], which can skip a short transition. */
+    val accessGeneration: StateFlow<Int> = _status.lossesFlow()
 
     private val _restoreState = MutableStateFlow<RestoreState>(RestoreState.Pending)
     val restoreState: StateFlow<RestoreState> = _restoreState.asStateFlow()
@@ -3315,6 +3319,7 @@ class Session(
         } catch (error: Throwable) {
             if (error is kotlinx.coroutines.CancellationException) throw error
             if (error is APIError && error.isUnauthorized) binding.runtime.markUnauthorized()
+            if (error is APIError.Status && error.code == 403) return Result.failure(BriefingRefused())
             Result.failure(error)
         }
     }

@@ -62,6 +62,9 @@ data class BriefingActionAnswer(
     val view: BriefingView? = null,
 )
 
+/** The computer refused the brief for this phone. It says nothing about the pairing itself. */
+class BriefingRefused : java.io.IOException("The brief is not open to this phone.")
+
 enum class BriefingAction(val wire: String) {
     ACCEPT("accept"),
     SKIP("skip"),

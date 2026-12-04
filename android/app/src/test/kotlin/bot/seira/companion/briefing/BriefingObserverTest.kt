@@ -3,9 +3,13 @@ package bot.seira.companion.briefing
 import bot.seira.companion.core.BriefingAction
 import bot.seira.companion.core.BriefingActionAnswer
 import bot.seira.companion.core.BriefingCard
+import bot.seira.companion.core.BriefingRefused
 import bot.seira.companion.core.BriefingRules
 import bot.seira.companion.core.BriefingView
 import bot.seira.companion.core.Session
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -13,6 +17,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class BriefingObserverTest {
     private class FakeAlarms : MorningAlarmSink {
         val scheduled = mutableListOf<Long>()
@@ -306,5 +311,124 @@ class BriefingObserverTest {
 
         assertNull(observer.deck.value)
         assertFalse(observer.serves(shownBinding))
+    }
+
+    @Test
+    fun theAccessSubscriptionDropsARetiredDeckEvenWhenTheReplacementReadFails() = runTest {
+        val observer = observer()
+        loadResult = Result.success(deck("a", morningAt = 5_000L))
+        val status = MutableStateFlow<Session.Status>(Session.Status.Live)
+        val epoch = MutableStateFlow(1)
+        val generation = MutableStateFlow(1)
+        observer.start(backgroundScope, status, epoch, generation)
+        runCurrent()
+        assertEquals(listOf("a"), observer.view.value?.cards?.map { it.id })
+        val cancelsBefore = alarms.cancels
+
+        loadResult = Result.failure(java.io.IOException("offline"))
+        access = 2
+        generation.value = 2
+        runCurrent()
+
+        assertNull(observer.view.value)
+        assertNull(observer.deck.value)
+        assertEquals(cancelsBefore + 1, alarms.cancels)
+    }
+
+    @Test
+    fun aLiveStatusDropsARetiredDeckBeforeItsFailedRead() = runTest {
+        val observer = observer()
+        loadResult = Result.success(deck("a", morningAt = 5_000L))
+        observer.refresh()
+        val cancelsBefore = alarms.cancels
+
+        access = 2
+        loadResult = Result.failure(java.io.IOException("offline"))
+        observer.refresh()
+
+        assertNull(observer.view.value)
+        assertEquals(cancelsBefore + 1, alarms.cancels)
+    }
+
+    @Test
+    fun theRuntimeSubscriptionDropsADeckOfARetiredRuntime() = runTest {
+        val observer = observer()
+        loadResult = Result.success(deck("a", morningAt = 5_000L))
+        observer.refresh()
+        val epoch = MutableStateFlow(1)
+        observer.start(backgroundScope, MutableStateFlow<Session.Status>(Session.Status.Connecting), epoch, MutableStateFlow(1))
+        runCurrent()
+
+        runtime = second
+        epoch.value = 2
+        runCurrent()
+
+        assertNull(observer.deck.value)
+        assertEquals(1, alarms.cancels)
+    }
+
+    @Test
+    fun aBriefingRefusalAtAnActionClearsTheDeckAndTheAlarmButNotTheAccess() = runTest {
+        val observer = observer()
+        loadResult = Result.success(deck("a", "b", morningAt = 5_000L))
+        observer.refresh()
+        actResult = Result.failure(BriefingRefused())
+
+        assertTrue(observer.perform(shownBinding, "a", BriefingAction.SKIP).isFailure)
+
+        assertNull(observer.view.value)
+        assertNull(observer.deck.value)
+        assertEquals(1, alarms.cancels)
+        assertTrue(authorized)
+        assertFalse(observer.serves(shownBinding))
+        assertTrue(observer.perform(shownBinding, "b", BriefingAction.UNDO).isFailure)
+        assertEquals(1, actions.size)
+    }
+
+    @Test
+    fun aDeckReadAfterARefusalIsShownAgain() = runTest {
+        val observer = observer()
+        loadResult = Result.success(deck("a"))
+        observer.refresh()
+        actResult = Result.failure(BriefingRefused())
+        observer.perform(shownBinding, "a", BriefingAction.SKIP)
+
+        observer.refresh()
+
+        assertEquals(listOf("a"), observer.view.value?.cards?.map { it.id })
+        assertTrue(observer.serves(shownBinding))
+    }
+
+    @Test
+    fun aRefusedReadClearsTheDeckAndRefusesLaterActions() = runTest {
+        val observer = observer()
+        loadResult = Result.success(deck("a", morningAt = 5_000L))
+        observer.refresh()
+        loadResult = Result.success(null)
+
+        observer.refresh()
+
+        assertNull(observer.deck.value)
+        assertEquals(1, alarms.cancels)
+        assertFalse(observer.serves(shownBinding))
+        assertTrue(observer.perform(shownBinding, "a", BriefingAction.UNDO).isFailure)
+        assertTrue(actions.isEmpty())
+    }
+
+    @Test
+    fun aCallbackKeptWithAnOldBindingIsRefusedAfterTheBindingChanges() = runTest {
+        val observer = observer()
+        loadResult = Result.success(deck("a"))
+        observer.refresh()
+        val kept = observer.deck.value!!.binding
+
+        runtime = second
+        loadResult = Result.success(deck("a"))
+        observer.refresh()
+
+        assertEquals(second, observer.deck.value?.binding?.runtime)
+        assertTrue(observer.perform(kept, "a", BriefingAction.ACCEPT).isFailure)
+        assertTrue(actions.isEmpty())
+        assertEquals(listOf("a"), observer.view.value?.cards?.map { it.id })
     }
 }
