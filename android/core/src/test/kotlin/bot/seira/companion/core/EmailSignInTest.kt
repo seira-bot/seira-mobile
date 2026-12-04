@@ -217,7 +217,7 @@ class EmailSignInTest {
         val release = CountDownLatch(1)
         val fake = FakeServer {
             entered.countDown()
-            release.await(30, TimeUnit.SECONDS)
+            release.await(TestWaits.ASYNC_MS, TimeUnit.MILLISECONDS)
             200 to fixtureText("email-start-app")
         }
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -228,7 +228,7 @@ class EmailSignInTest {
         try {
             session.beginPairing()
             val start = scope.async { session.startEmailSignIn(connection, "dana@example.com") }
-            assertTrue(entered.await(30, TimeUnit.SECONDS))
+            assertTrue(entered.await(TestWaits.ASYNC_MS, TimeUnit.MILLISECONDS))
             session.receivePairingURL("https://other.example/pair#code=ABCD-EFGH-JKLM")
             session.receivePairingURL("https://other.example/pair?email=a%40b.c")
             assertNull(session.pairingInvite.value)

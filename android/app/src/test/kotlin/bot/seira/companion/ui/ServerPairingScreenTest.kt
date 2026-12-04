@@ -2,6 +2,7 @@ package bot.seira.companion.ui
 
 import android.graphics.Bitmap
 import androidx.activity.ComponentActivity
+import bot.seira.companion.TestWaits
 import bot.seira.companion.waitFor
 import java.io.File
 import org.robolectric.annotation.GraphicsMode
@@ -55,7 +56,7 @@ class ServerPairingScreenTest {
                 requests += request
                 if (request.path == held) {
                     heldEntered.countDown()
-                    heldRelease.await(60, TimeUnit.SECONDS)
+                    heldRelease.await(TestWaits.ASYNC_MS, TimeUnit.MILLISECONDS)
                 }
                 if (request.path == "/api/auth/pair") {
                     if (failFirstPair) {
@@ -102,6 +103,7 @@ class ServerPairingScreenTest {
     @After
     fun stop() {
         heldRelease.countDown()
+        PairingAddressHandoff.take()
         scene.session.disconnect()
         server.shutdown()
         other.shutdown()
