@@ -13,6 +13,7 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -49,6 +50,7 @@ class BriefingColdStartTest {
     private fun alarm(at: Long, generation: Int) = Intent(MorningAlarms.ACTION_ALARM)
         .putExtra(MorningAlarms.EXTRA_AT, at)
         .putExtra(MorningAlarms.EXTRA_GENERATION, generation)
+        .putExtra(MorningAlarms.EXTRA_PLAN, MorningPlan.id(context))
 
     private fun observer() = BriefingObserver(
         load = {
@@ -75,7 +77,7 @@ class BriefingColdStartTest {
 
         processStart(observer())
 
-        assertTrue(MorningPlan.matches(context, 5_000L, 0))
+        assertTrue(MorningPlan.matches(context, 5_000L, 0, MorningPlan.id(context)))
         assertTrue(reminderShown())
 
         restored = true
@@ -83,7 +85,7 @@ class BriefingColdStartTest {
         status.value = Session.Status.Live
         runCurrent()
 
-        assertTrue(MorningPlan.matches(context, 5_000L, 0))
+        assertTrue(MorningPlan.matches(context, 5_000L, 0, MorningPlan.id(context)))
         assertTrue(reminderShown())
     }
 
@@ -102,16 +104,17 @@ class BriefingColdStartTest {
     @Test
     fun aRestoreThatEndsWithNoPairingWithdrawsThePlan() = runTest {
         alarms.schedule(5_000L, 0)
+        val planned = alarm(5_000L, 0)
         MorningNotification.post(context)
         processStart(observer())
-        assertTrue(MorningPlan.matches(context, 5_000L, 0))
+        assertTrue(MorningPlan.matches(context, 5_000L, 0, MorningPlan.id(context)))
 
         restore.value = Session.RestoreState.Unpaired
         runCurrent()
 
-        assertFalse(MorningPlan.matches(context, 5_000L, 0))
+        assertNull(MorningPlan.id(context))
         assertFalse(reminderShown())
-        assertFalse(MorningNotification.deliver(context, alarm(5_000L, 0)))
+        assertFalse(MorningNotification.deliver(context, planned))
     }
 
     @Test
@@ -125,6 +128,6 @@ class BriefingColdStartTest {
         status.value = Session.Status.Unauthorized
         runCurrent()
 
-        assertFalse(MorningPlan.matches(context, 5_000L, 0))
+        assertNull(MorningPlan.id(context))
     }
 }

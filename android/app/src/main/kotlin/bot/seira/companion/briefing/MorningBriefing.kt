@@ -14,6 +14,7 @@ import androidx.core.app.NotificationManagerCompat
 import bot.seira.companion.MainActivity
 import bot.seira.companion.R
 import bot.seira.companion.SeiraApp
+import java.util.UUID
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -24,19 +25,25 @@ internal object MorningPlan {
     private const val FILE = "morning_briefing_plan"
     private const val KEY_AT = "at"
     private const val KEY_GENERATION = "generation"
+    private const val KEY_ID = "id"
 
-    fun save(context: Context, at: Long, generation: Int) {
+    fun save(context: Context, at: Long, generation: Int, id: String) {
         context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit()
-            .putLong(KEY_AT, at).putInt(KEY_GENERATION, generation).commit()
+            .putLong(KEY_AT, at).putInt(KEY_GENERATION, generation).putString(KEY_ID, id).commit()
     }
 
     fun clear(context: Context) {
         context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().clear().commit()
     }
 
-    fun matches(context: Context, at: Long, generation: Int): Boolean {
+    /** The id of the stored plan. Every plan gets a new random id, so an id is never reused. */
+    fun id(context: Context): String? =
+        context.getSharedPreferences(FILE, Context.MODE_PRIVATE).getString(KEY_ID, null)
+
+    fun matches(context: Context, at: Long, generation: Int, id: String?): Boolean {
         val prefs = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
-        return prefs.contains(KEY_AT) && prefs.getLong(KEY_AT, 0L) == at && prefs.getInt(KEY_GENERATION, -1) == generation
+        return id != null && prefs.contains(KEY_AT) && prefs.getLong(KEY_AT, 0L) == at &&
+            prefs.getInt(KEY_GENERATION, -1) == generation && prefs.getString(KEY_ID, null) == id
     }
 }
 
@@ -45,16 +52,18 @@ open class MorningAlarms(private val context: Context) : MorningAlarmSink {
     override fun schedule(at: Long, generation: Int) {
         val manager = context.getSystemService(AlarmManager::class.java) ?: return
         synchronized(MorningPlan.lock) {
-            MorningPlan.save(context, at, generation)
-            manager.setAndAllowWhileIdle(AlarmManager.RTC, at, pending(at, generation))
+            cancelStored(manager)
+            val id = UUID.randomUUID().toString()
+            MorningPlan.save(context, at, generation, id)
+            manager.setAndAllowWhileIdle(AlarmManager.RTC, at, pending(at, generation, id, create = true)!!)
         }
     }
 
     override fun cancel() {
         val manager = context.getSystemService(AlarmManager::class.java)
         synchronized(MorningPlan.lock) {
+            cancelStored(manager)
             MorningPlan.clear(context)
-            manager?.cancel(pending(0L, -1))
         }
     }
 
@@ -65,20 +74,30 @@ open class MorningAlarms(private val context: Context) : MorningAlarmSink {
         }
     }
 
-    private fun pending(at: Long, generation: Int): PendingIntent {
+    private fun cancelStored(manager: AlarmManager?) {
+        val id = MorningPlan.id(context) ?: return
+        val stored = pending(0L, 0, id, create = false) ?: return
+        manager?.cancel(stored)
+        stored.cancel()
+    }
+
+    private fun pending(at: Long, generation: Int, id: String, create: Boolean): PendingIntent? {
         val intent = Intent(context, MorningBriefingReceiver::class.java).apply {
             action = ACTION_ALARM
-            data = Uri.parse("seira://briefing/alarm")
+            data = Uri.parse("seira://briefing/alarm/$id")
             putExtra(EXTRA_AT, at)
             putExtra(EXTRA_GENERATION, generation)
+            putExtra(EXTRA_PLAN, id)
         }
-        return PendingIntent.getBroadcast(context, 0, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        val flags = if (create) PendingIntent.FLAG_UPDATE_CURRENT else PendingIntent.FLAG_NO_CREATE
+        return PendingIntent.getBroadcast(context, 0, intent, flags or PendingIntent.FLAG_IMMUTABLE)
     }
 
     companion object {
         const val ACTION_ALARM = "bot.seira.companion.action.MORNING_ALARM"
         const val EXTRA_AT = "at"
         const val EXTRA_GENERATION = "generation"
+        const val EXTRA_PLAN = "plan"
     }
 }
 
@@ -116,8 +135,9 @@ object MorningNotification {
     fun deliver(context: Context, intent: Intent): Boolean {
         val at = intent.getLongExtra(MorningAlarms.EXTRA_AT, 0L)
         val generation = intent.getIntExtra(MorningAlarms.EXTRA_GENERATION, -1)
+        val plan = intent.getStringExtra(MorningAlarms.EXTRA_PLAN)
         synchronized(MorningPlan.lock) {
-            if (!MorningPlan.matches(context, at, generation)) return false
+            if (!MorningPlan.matches(context, at, generation, plan)) return false
             MorningPlan.clear(context)
             post(context)
             return true

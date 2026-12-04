@@ -1,6 +1,7 @@
 package bot.seira.companion.briefing
 
 import android.Manifest
+import android.app.AlarmManager
 import android.app.Application
 import android.app.NotificationManager
 import android.content.Intent
@@ -32,9 +33,13 @@ class MorningBriefingTest {
         alarms = MorningAlarms(context)
     }
 
-    private fun alarm(at: Long, generation: Int) = Intent(MorningAlarms.ACTION_ALARM)
-        .putExtra(MorningAlarms.EXTRA_AT, at)
-        .putExtra(MorningAlarms.EXTRA_GENERATION, generation)
+    private fun alarm(at: Long, generation: Int, plan: String? = MorningPlan.id(context)) =
+        Intent(MorningAlarms.ACTION_ALARM)
+            .putExtra(MorningAlarms.EXTRA_AT, at)
+            .putExtra(MorningAlarms.EXTRA_GENERATION, generation)
+            .putExtra(MorningAlarms.EXTRA_PLAN, plan)
+
+    private fun scheduledAlarms() = shadowOf(context.getSystemService(AlarmManager::class.java)).scheduledAlarms
 
     private fun reminderShown() = manager.activeNotifications.any { it.id == MorningNotification.NOTIFICATION_ID }
 
@@ -69,9 +74,10 @@ class MorningBriefingTest {
     @Test
     fun aNewPlanReplacesTheOldOne() {
         alarms.schedule(5_000L, 1)
+        val old = alarm(5_000L, 1)
         alarms.schedule(9_000L, 2)
 
-        assertFalse(MorningNotification.deliver(context, alarm(5_000L, 1)))
+        assertFalse(MorningNotification.deliver(context, old))
         assertTrue(MorningNotification.deliver(context, alarm(9_000L, 2)))
     }
 
@@ -111,5 +117,63 @@ class MorningBriefingTest {
         alarms.withdraw()
 
         assertFalse(MorningNotification.deliver(context, alarm(5_000L, 2)))
+    }
+
+    @Test
+    fun aReplacementOfTheSameGenerationRefusesTheOldPlan() {
+        alarms.schedule(5_000L, 2)
+        val old = alarm(5_000L, 2)
+        alarms.schedule(5_000L, 2)
+
+        assertFalse(MorningNotification.deliver(context, old))
+        assertFalse(reminderShown())
+        assertTrue(MorningNotification.deliver(context, alarm(5_000L, 2)))
+    }
+
+    @Test
+    fun anAlarmWithoutAPlanIdIsRefused() {
+        alarms.schedule(5_000L, 2)
+
+        assertFalse(MorningNotification.deliver(context, alarm(5_000L, 2, plan = null)))
+        assertFalse(MorningNotification.deliver(context, alarm(5_000L, 2, plan = "other")))
+    }
+
+    @Test
+    fun aNewAlarmObjectReadsThePersistedPlanAndCancelsIt() {
+        alarms.schedule(5_000L, 2)
+        val before = alarm(5_000L, 2)
+        val id = MorningPlan.id(context)
+
+        val restarted = MorningAlarms(context)
+
+        assertEquals(id, MorningPlan.id(context))
+        restarted.withdraw()
+        assertEquals(0, scheduledAlarms().size)
+        assertFalse(MorningNotification.deliver(context, before))
+    }
+
+    @Test
+    fun everyPlanGetsANewIdThatIsNeverReused() {
+        alarms.schedule(5_000L, 2)
+        val first = MorningPlan.id(context)
+        alarms.schedule(5_000L, 2)
+        val second = MorningPlan.id(context)
+        alarms.withdraw()
+        alarms.schedule(5_000L, 2)
+
+        assertTrue(first != second)
+        assertTrue(MorningPlan.id(context) != first)
+        assertTrue(MorningPlan.id(context) != second)
+    }
+
+    @Test
+    fun aReplacementCancelsTheAlarmOfTheOldPlanAndWithdrawCancelsTheLast() {
+        alarms.schedule(5_000L, 2)
+        alarms.schedule(5_000L, 2)
+        assertEquals(1, scheduledAlarms().size)
+
+        alarms.withdraw()
+
+        assertEquals(0, scheduledAlarms().size)
     }
 }
