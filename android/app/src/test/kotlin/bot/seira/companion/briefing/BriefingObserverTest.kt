@@ -732,4 +732,72 @@ class BriefingObserverTest {
 
         assertEquals("c1", alarms.planned)
     }
+
+    @Test
+    fun aSwitchIsCaughtFromTheSelectedConnectionWhileTheStatusStaysConnecting() = runTest {
+        alarms.planned = "c1"
+        alarms.posted = "c1"
+        runtime = null
+        var selected: String? = "c1"
+        val selection = MutableStateFlow<String?>("c1")
+        val status = MutableStateFlow<Session.Status>(Session.Status.Connecting)
+        BriefingObserver(
+            load = { _ -> loadResult },
+            act = { _, _, _ -> actResult },
+            alarms = alarms,
+            binding = { null },
+            isServing = { false },
+            now = { now },
+            activeConnection = { selected },
+        ).start(
+            backgroundScope,
+            status,
+            MutableStateFlow(Session.RestoreState.Ready),
+            MutableStateFlow(0),
+            MutableStateFlow(0),
+            selection,
+        )
+        runCurrent()
+        assertEquals(0, alarms.withdrawals + alarms.postedWithdrawals)
+
+        selected = "c2"
+        selection.value = "c2"
+        status.value = Session.Status.Connecting
+        runCurrent()
+
+        assertNull(alarms.posted)
+        assertNull(alarms.planned)
+    }
+
+    @Test
+    fun aSelectedConnectionChangeWithdrawsNothingWhileTheRestoreIsPending() = runTest {
+        alarms.planned = "c1"
+        alarms.posted = "c1"
+        var selected: String? = "c1"
+        val selection = MutableStateFlow<String?>("c1")
+        BriefingObserver(
+            load = { _ -> loadResult },
+            act = { _, _, _ -> actResult },
+            alarms = alarms,
+            binding = { null },
+            isServing = { false },
+            now = { now },
+            activeConnection = { selected },
+        ).start(
+            backgroundScope,
+            MutableStateFlow<Session.Status>(Session.Status.Connecting),
+            MutableStateFlow(Session.RestoreState.Pending),
+            MutableStateFlow(0),
+            MutableStateFlow(0),
+            selection,
+        )
+        runCurrent()
+
+        selected = "c2"
+        selection.value = "c2"
+        runCurrent()
+
+        assertEquals("c1", alarms.posted)
+        assertEquals("c1", alarms.planned)
+    }
 }

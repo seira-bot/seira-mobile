@@ -12,6 +12,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 /** Sets and clears the one local alarm for the next morning brief. */
@@ -59,6 +61,7 @@ class BriefingObserver(
     private val binding: () -> Session.AccessBinding?,
     private val isServing: (Session.AccessBinding) -> Boolean,
     private val now: () -> Long = System::currentTimeMillis,
+    /** The committed selected connection, which is known before the client and the runtime binding are ready. */
     private val activeConnection: () -> String? = { binding()?.runtime?.connectionId },
 ) {
     private val lock = Any()
@@ -80,10 +83,18 @@ class BriefingObserver(
         alarms = alarms,
         binding = session::accessBinding,
         isServing = session::isServing,
+        activeConnection = { session.connection.value?.id },
     )
 
     fun start(scope: CoroutineScope, session: Session) {
-        start(scope, session.status, session.restoreState, session.runtimeEpoch, session.accessGeneration)
+        start(
+            scope,
+            session.status,
+            session.restoreState,
+            session.runtimeEpoch,
+            session.accessGeneration,
+            session.connection.map { it?.id },
+        )
     }
 
     /**
@@ -97,7 +108,11 @@ class BriefingObserver(
         restoreState: Flow<Session.RestoreState>,
         runtimeEpoch: Flow<Int>,
         accessGeneration: Flow<Int>,
+        selectedConnection: Flow<String?> = emptyFlow(),
     ) {
+        scope.launch {
+            selectedConnection.collect { withdrawIfSwitched() }
+        }
         scope.launch {
             var seen: Int? = null
             accessGeneration.collect { losses ->
