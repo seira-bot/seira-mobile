@@ -165,6 +165,8 @@ internal fun SwipeableCardFrame(
     onDecision: (SwipeSide) -> Unit,
     modifier: Modifier = Modifier,
     leaves: Boolean = false,
+    rightLabel: String? = null,
+    leftLabel: String? = null,
     content: @Composable () -> Unit,
 ) {
     val density = LocalDensity.current
@@ -180,8 +182,8 @@ internal fun SwipeableCardFrame(
     val reducedMotion = rememberUpdatedState(rememberReducedMotion())
     var leaving by remember { mutableStateOf(false) }
     var pastThreshold by remember { mutableStateOf(false) }
-    val allowLabel = stringResource(R.string.mobile_card_swipe_allow)
-    val denyLabel = stringResource(R.string.mobile_card_swipe_deny)
+    val allowLabel = rightLabel ?: stringResource(R.string.mobile_card_swipe_allow)
+    val denyLabel = leftLabel ?: stringResource(R.string.mobile_card_swipe_deny)
 
     val swipeModifier = if (enabled) {
         Modifier
@@ -265,7 +267,7 @@ internal fun SwipeableCardFrame(
             },
         ) {
             content()
-            SwipeOverlay(travel, widthPx, shape)
+            SwipeOverlay(travel, widthPx, shape, allowLabel, denyLabel)
         }
     }
 }
@@ -280,7 +282,7 @@ private suspend fun springBack(from: Float, set: (Float) -> Unit) {
 }
 
 @Composable
-private fun BoxScope.SwipeOverlay(travelPx: Float, widthPx: Float, shape: Shape) {
+private fun BoxScope.SwipeOverlay(travelPx: Float, widthPx: Float, shape: Shape, allowLabel: String, denyLabel: String) {
     val progress = CardSwipe.progress(travelPx, widthPx)
     if (progress <= 0f) return
     val allowing = travelPx > 0f
@@ -307,7 +309,7 @@ private fun BoxScope.SwipeOverlay(travelPx: Float, widthPx: Float, shape: Shape)
                 modifier = Modifier.size(20.dp),
             )
             Text(
-                text = stringResource(if (allowing) R.string.mobile_card_swipe_allow else R.string.mobile_card_swipe_deny),
+                text = if (allowing) allowLabel else denyLabel,
                 fontSize = 14.sp,
                 color = tint,
             )

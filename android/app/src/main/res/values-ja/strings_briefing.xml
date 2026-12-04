@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="briefing_title">今朝のまとめ</string>
+    <string name="briefing_entry_text">今日、あなたの対応が必要なことがいくつかあります。</string>
+    <string name="briefing_skip">スキップ</string>
+    <string name="briefing_later">あとで</string>
+    <string name="briefing_open">開く</string>
+    <string name="briefing_done">すべて確認しました</string>
+    <string name="briefing_open_brief">ブリーフを開く</string>
+    <string name="briefing_skipped">スキップしました</string>
+    <string name="briefing_later_done">次のブリーフに移しました</string>
+    <string name="briefing_undo">元に戻す</string>
+    <string name="briefing_failed">うまくいきませんでした。もう一度お試しください。</string>
+    <string name="morning_channel_name">今朝のまとめ</string>
+    <string name="morning_channel_description">朝のブリーフの準備ができたときのお知らせです。</string>
+    <string name="morning_ready_title">今朝のまとめの準備ができました</string>
+    <string name="morning_ready_text">開いて、対応が必要なことを確認しましょう。</string>
+</resources>

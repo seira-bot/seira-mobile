@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="briefing_title">오늘 아침</string>
+    <string name="briefing_entry_text">오늘 확인이 필요한 일이 몇 가지 있어요.</string>
+    <string name="briefing_skip">건너뛰기</string>
+    <string name="briefing_later">나중에</string>
+    <string name="briefing_open">열기</string>
+    <string name="briefing_done">모두 확인했어요</string>
+    <string name="briefing_open_brief">브리프 열기</string>
+    <string name="briefing_skipped">건너뛰었어요</string>
+    <string name="briefing_later_done">다음 브리프로 옮겼어요</string>
+    <string name="briefing_undo">실행 취소</string>
+    <string name="briefing_failed">잘되지 않았어요. 다시 시도해 주세요.</string>
+    <string name="morning_channel_name">오늘 아침</string>
+    <string name="morning_channel_description">아침 브리프가 준비되면 알려 드려요.</string>
+    <string name="morning_ready_title">오늘 아침이 준비되었어요</string>
+    <string name="morning_ready_text">열어서 확인이 필요한 일을 살펴보세요.</string>
+</resources>

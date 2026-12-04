@@ -1,0 +1,51 @@
+{
+  "day": "2026-12-04",
+  "summary": [
+    "2 emails wait for you",
+    "1 meeting today"
+  ],
+  "cards": [
+    {
+      "id": "card-email-1",
+      "kind": "email",
+      "title": "Invoice question from Dewi",
+      "text": "Dewi asked about the December invoice and waits for a reply.",
+      "why": "Waiting on your reply for 2 days",
+      "source": "gmail",
+      "at": 1764806400000,
+      "swipe": "act",
+      "accept": "Draft a reply",
+      "open": { "url": "https://mail.google.com/mail/u/0/#inbox/abc" }
+    },
+    {
+      "id": "card-question-1",
+      "kind": "question",
+      "title": "Which hosting plan?",
+      "text": "Bot Sintetis waits for your answer.",
+      "swipe": "open",
+      "open": { "botId": "bot-a", "threadId": "thread-1" }
+    },
+    {
+      "id": "card-suggestion-1",
+      "kind": "suggestion",
+      "title": "Make this a routine",
+      "text": "You ask for the stand-up notes around 9:00.",
+      "why": "You usually ask this around 9:00",
+      "source": "seira",
+      "swipe": "act",
+      "accept": "Set up the routine",
+      "skipForgets": true
+    },
+    {
+      "id": "card-future-1",
+      "kind": "gizmo",
+      "title": "A kind this build does not know",
+      "text": "Plain text only.",
+      "swipe": "teleport",
+      "accept": "Do it"
+    }
+  ],
+  "home": { "botId": "bot-a", "threadId": "thread-home" },
+  "morningAt": 1764813600000,
+  "rhythmDaysLeft": 3
+}

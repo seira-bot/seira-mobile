@@ -24,4 +24,15 @@
     <string name="pair_camera_starting">कैमरा शुरू हो रहा है…</string>
     <string name="pair_back">सेटिंग्स पर वापस</string>
     <string name="pair_open_tailscale">Tailscale खोलें</string>
+    <string name="email_sign_in_action">ईमेल से साइन इन करें</string>
+    <string name="email_sign_in_email_label">ईमेल पता</string>
+    <string name="email_sign_in_send_code">कोड भेजें</string>
+    <string name="email_sign_in_code_prompt">हमने %1$s पर जो 8 अंकों का कोड भेजा है, उसे दर्ज करें</string>
+    <string name="email_sign_in_submit">साइन इन करें</string>
+    <string name="email_sign_in_signing_in">साइन इन हो रहा है…</string>
+    <string name="email_sign_in_new_code">नया कोड भेजें</string>
+    <string name="email_sign_in_use_code">इसके बजाय साइन-इन कोड का उपयोग करें</string>
+    <string name="email_sign_in_invalid_email">मान्य ईमेल पता दर्ज करें।</string>
+    <string name="email_sign_in_target">%1$s में साइन इन हो रहा है</string>
+    <string name="email_sign_in_code_check">कोड का उपयोग तभी करें जब ईमेल में %1$s का नाम हो।</string>
 </resources>

@@ -24,4 +24,15 @@
     <string name="pair_camera_starting">Iniciando la cámara…</string>
     <string name="pair_back">Volver a Ajustes</string>
     <string name="pair_open_tailscale">Abrir Tailscale</string>
+    <string name="email_sign_in_action">Iniciar sesión con correo</string>
+    <string name="email_sign_in_email_label">Correo electrónico</string>
+    <string name="email_sign_in_send_code">Enviar código</string>
+    <string name="email_sign_in_code_prompt">Introduce el código de 8 dígitos que enviamos a %1$s</string>
+    <string name="email_sign_in_submit">Iniciar sesión</string>
+    <string name="email_sign_in_signing_in">Iniciando sesión…</string>
+    <string name="email_sign_in_new_code">Enviar un código nuevo</string>
+    <string name="email_sign_in_use_code">Usar un código de inicio de sesión</string>
+    <string name="email_sign_in_invalid_email">Introduce un correo electrónico válido.</string>
+    <string name="email_sign_in_target">Iniciando sesión en %1$s</string>
+    <string name="email_sign_in_code_check">Usa el código solo si el correo menciona %1$s.</string>
 </resources>

@@ -118,3 +118,28 @@ confirmation steps keep their existing behaviour and tests.
 - `PairDesignTest`, `SettingsDesignTest` and `SettingsPairScreenshotTest`
   cover the new surface. Light and dark renders are written to
   `android/app/build/design-screens/`.
+
+### Sign in with email
+
+Use a test server with email sign-in on, an HTTPS or Tailscale address, and a
+mailbox that you can read. The server must say `emailSignIn` and
+`appEmailSignIn` in its environment.
+
+1. Enter the server address. **Sign in with email** appears under the code entry.
+2. Enter the same address as `http://<LAN address>`. No email action appears, and
+   the app sends no request for it.
+3. Tap **Sign in with email**. The card names the server: the host, with the port
+   only when it is not 443 for HTTPS or 80 for HTTP.
+4. Enter an address on the server's sign-in list and tap **Send code**. The card
+   asks for the 8-digit code and says to use it only if the email names the same
+   server. Compare that name with the email's subject.
+5. Enter a wrong code. The server's message shows, the address stays and the code
+   field clears. Enter the right code. The app opens the server.
+6. Paste `https://<host>/pair?email=<address>` into the address field. The app
+   chooses the server and fills the address. It sends nothing until you tap
+   **Send code**.
+
+`EmailSignInTest` (`:core`) covers the requests, the protected-route rule, the
+refused redirect, the time limits and the server name.
+`ServerPairingScreenTest.emailSignInIsNeverOfferedOverALocalHttpAddress` covers
+the screen on a local HTTP address.

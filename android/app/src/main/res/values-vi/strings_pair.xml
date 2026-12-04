@@ -24,4 +24,15 @@
     <string name="pair_camera_starting">Đang bật máy ảnh…</string>
     <string name="pair_back">Quay lại cài đặt</string>
     <string name="pair_open_tailscale">Mở Tailscale</string>
+    <string name="email_sign_in_action">Đăng nhập bằng email</string>
+    <string name="email_sign_in_email_label">Địa chỉ email</string>
+    <string name="email_sign_in_send_code">Gửi mã</string>
+    <string name="email_sign_in_code_prompt">Nhập mã 8 chữ số chúng tôi đã gửi tới %1$s</string>
+    <string name="email_sign_in_submit">Đăng nhập</string>
+    <string name="email_sign_in_signing_in">Đang đăng nhập…</string>
+    <string name="email_sign_in_new_code">Gửi mã mới</string>
+    <string name="email_sign_in_use_code">Dùng mã đăng nhập thay thế</string>
+    <string name="email_sign_in_invalid_email">Nhập địa chỉ email hợp lệ.</string>
+    <string name="email_sign_in_target">Đăng nhập vào %1$s</string>
+    <string name="email_sign_in_code_check">Chỉ dùng mã nếu email ghi %1$s.</string>
 </resources>

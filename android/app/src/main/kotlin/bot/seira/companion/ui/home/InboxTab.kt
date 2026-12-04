@@ -42,10 +42,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import bot.seira.companion.R
+import bot.seira.companion.core.BriefingRules
+import bot.seira.companion.core.BriefingView
 import bot.seira.companion.core.Routine
 import bot.seira.companion.core.RoutineRun
 import bot.seira.companion.ui.ApprovalAnswers
 import bot.seira.companion.ui.CompanionNavigator
+import bot.seira.companion.ui.Destination
 import bot.seira.companion.ui.LocalCompanion
 import bot.seira.companion.ui.RelativeStamp
 import bot.seira.companion.ui.home.inbox.DecisionDeck
@@ -69,6 +72,8 @@ internal fun InboxTab(navigator: CompanionNavigator) {
     val state by session.state.collectAsState()
     val activityDetail by environment.chatPreferences.activityDetail.collectAsState()
     val scope = rememberCoroutineScope()
+    val briefing by (environment.briefing?.view ?: remember { kotlinx.coroutines.flow.MutableStateFlow<BriefingView?>(null) })
+        .collectAsState()
 
     var routines by remember { mutableStateOf<List<Routine>>(emptyList()) }
     var runs by remember { mutableStateOf<List<RoutineRun>>(emptyList()) }
@@ -115,6 +120,12 @@ internal fun InboxTab(navigator: CompanionNavigator) {
                         onClick = null,
                         tag = "inbox-title",
                     )
+                }
+            }
+
+            if (BriefingRules.showsEntry(briefing)) {
+                item(key = "briefing-entry") {
+                    BriefingEntry(count = briefing?.cards?.size ?: 0, onClick = { navigator.push(Destination.Briefing) })
                 }
             }
 
@@ -176,6 +187,40 @@ internal fun InboxTab(navigator: CompanionNavigator) {
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun BriefingEntry(count: Int, onClick: () -> Unit) {
+    val colors = Seira.colors
+    val shape = RoundedCornerShape(20.dp)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 64.dp)
+            .background(colors.tint, shape)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 12.dp)
+            .testTag("briefing-entry"),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = stringResource(R.string.briefing_title),
+                fontSize = 16.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = colors.ink,
+            )
+            Text(
+                text = stringResource(R.string.briefing_entry_text),
+                fontSize = 13.sp,
+                color = colors.ink2,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Text(text = count.toString(), fontSize = 15.sp, fontWeight = FontWeight.Medium, color = colors.ink3)
     }
 }
 

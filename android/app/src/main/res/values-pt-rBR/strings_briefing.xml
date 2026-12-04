@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="briefing_title">Sua manhã</string>
+    <string name="briefing_entry_text">Algumas coisas precisam de você hoje.</string>
+    <string name="briefing_skip">Pular</string>
+    <string name="briefing_later">Depois</string>
+    <string name="briefing_open">Abrir</string>
+    <string name="briefing_done">Tudo em dia</string>
+    <string name="briefing_open_brief">Abrir seu resumo</string>
+    <string name="briefing_skipped">Pulado</string>
+    <string name="briefing_later_done">Movido para o próximo resumo</string>
+    <string name="briefing_undo">Desfazer</string>
+    <string name="briefing_failed">Não funcionou. Tente de novo.</string>
+    <string name="morning_channel_name">Sua manhã</string>
+    <string name="morning_channel_description">Um lembrete quando seu resumo da manhã estiver pronto.</string>
+    <string name="morning_ready_title">Sua manhã está pronta</string>
+    <string name="morning_ready_text">Abra para ver o que precisa de você.</string>
+</resources>

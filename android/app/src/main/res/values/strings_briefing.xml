@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="briefing_title">Your morning</string>
+    <string name="briefing_entry_text">A few things need you today.</string>
+    <string name="briefing_skip">Skip</string>
+    <string name="briefing_later">Later</string>
+    <string name="briefing_open">Open</string>
+    <string name="briefing_done">You\'re all caught up</string>
+    <string name="briefing_open_brief">Open your brief</string>
+    <string name="briefing_skipped">Skipped</string>
+    <string name="briefing_later_done">Moved to the next brief</string>
+    <string name="briefing_undo">Undo</string>
+    <string name="briefing_failed">That didn\'t work. Try again.</string>
+    <string name="morning_channel_name">Your morning</string>
+    <string name="morning_channel_description">A reminder when your morning brief is ready.</string>
+    <string name="morning_ready_title">Your morning is ready</string>
+    <string name="morning_ready_text">Open it to go through what needs you.</string>
+</resources>

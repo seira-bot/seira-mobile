@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="briefing_title">Ваше утро</string>
+    <string name="briefing_entry_text">Сегодня несколько дел ждут вас.</string>
+    <string name="briefing_skip">Пропустить</string>
+    <string name="briefing_later">Позже</string>
+    <string name="briefing_open">Открыть</string>
+    <string name="briefing_done">Всё разобрано</string>
+    <string name="briefing_open_brief">Открыть сводку</string>
+    <string name="briefing_skipped">Пропущено</string>
+    <string name="briefing_later_done">Перенесено в следующую сводку</string>
+    <string name="briefing_undo">Отменить</string>
+    <string name="briefing_failed">Не получилось. Попробуйте ещё раз.</string>
+    <string name="morning_channel_name">Ваше утро</string>
+    <string name="morning_channel_description">Напоминание, когда утренняя сводка готова.</string>
+    <string name="morning_ready_title">Ваше утро готово</string>
+    <string name="morning_ready_text">Откройте, чтобы просмотреть то, что ждёт вас.</string>
+</resources>

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="briefing_title">Buổi sáng của bạn</string>
+    <string name="briefing_entry_text">Hôm nay có vài việc cần bạn.</string>
+    <string name="briefing_skip">Bỏ qua</string>
+    <string name="briefing_later">Để sau</string>
+    <string name="briefing_open">Mở</string>
+    <string name="briefing_done">Bạn đã xong hết</string>
+    <string name="briefing_open_brief">Mở bản tóm tắt</string>
+    <string name="briefing_skipped">Đã bỏ qua</string>
+    <string name="briefing_later_done">Đã chuyển sang bản tóm tắt sau</string>
+    <string name="briefing_undo">Hoàn tác</string>
+    <string name="briefing_failed">Chưa được. Hãy thử lại.</string>
+    <string name="morning_channel_name">Buổi sáng của bạn</string>
+    <string name="morning_channel_description">Nhắc bạn khi bản tóm tắt buổi sáng sẵn sàng.</string>
+    <string name="morning_ready_title">Buổi sáng của bạn đã sẵn sàng</string>
+    <string name="morning_ready_text">Mở ra để xem những việc cần bạn.</string>
+</resources>

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="briefing_title">Sabahın</string>
+    <string name="briefing_entry_text">Bugün birkaç şey seni bekliyor.</string>
+    <string name="briefing_skip">Atla</string>
+    <string name="briefing_later">Sonra</string>
+    <string name="briefing_open">Aç</string>
+    <string name="briefing_done">Her şey tamam</string>
+    <string name="briefing_open_brief">Özetini aç</string>
+    <string name="briefing_skipped">Atlandı</string>
+    <string name="briefing_later_done">Sonraki özete taşındı</string>
+    <string name="briefing_undo">Geri al</string>
+    <string name="briefing_failed">Olmadı. Tekrar dene.</string>
+    <string name="morning_channel_name">Sabahın</string>
+    <string name="morning_channel_description">Sabah özetin hazır olduğunda bir hatırlatma.</string>
+    <string name="morning_ready_title">Sabahın hazır</string>
+    <string name="morning_ready_text">Açıp seni bekleyenlere göz at.</string>
+</resources>

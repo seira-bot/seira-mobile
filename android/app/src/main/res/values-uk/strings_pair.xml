@@ -24,4 +24,15 @@
     <string name="pair_camera_starting">Запуск камери…</string>
     <string name="pair_back">Назад до налаштувань</string>
     <string name="pair_open_tailscale">Відкрити Tailscale</string>
+    <string name="email_sign_in_action">Увійти через електронну пошту</string>
+    <string name="email_sign_in_email_label">Адреса електронної пошти</string>
+    <string name="email_sign_in_send_code">Надіслати код</string>
+    <string name="email_sign_in_code_prompt">Введіть 8-значний код, який ми надіслали на %1$s</string>
+    <string name="email_sign_in_submit">Увійти</string>
+    <string name="email_sign_in_signing_in">Вхід…</string>
+    <string name="email_sign_in_new_code">Надіслати новий код</string>
+    <string name="email_sign_in_use_code">Скористатися кодом входу</string>
+    <string name="email_sign_in_invalid_email">Введіть дійсну адресу електронної пошти.</string>
+    <string name="email_sign_in_target">Вхід на %1$s</string>
+    <string name="email_sign_in_code_check">Використовуйте код, лише якщо в листі вказано %1$s.</string>
 </resources>

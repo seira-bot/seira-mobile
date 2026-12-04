@@ -1773,7 +1773,20 @@ data class ServerPairResponse(
 data class ServerSession(val id: String, val label: String, val scopes: List<String>)
 
 @Serializable
-data class ServerEnvironment(val environmentId: String, val label: String)
+data class ServerEnvironment(
+    val environmentId: String,
+    val label: String,
+    val capabilities: ServerCapabilities? = null,
+) {
+    val offersAppEmailSignIn: Boolean
+        get() = capabilities?.emailSignIn == true && capabilities.appEmailSignIn == true
+}
+
+@Serializable
+data class ServerCapabilities(
+    val emailSignIn: Boolean? = null,
+    val appEmailSignIn: Boolean? = null,
+)
 
 /**
  * Image entries display inline, file entries (a bot's attach_file: documents,

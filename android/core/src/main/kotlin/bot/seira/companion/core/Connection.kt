@@ -409,6 +409,45 @@ data class Connection(
     }
 }
 
+data class EmailSignInInvite(val connection: Connection, val email: String?) {
+    companion object {
+        private const val MAX_EMAIL_LENGTH = 254
+
+        fun parse(url: String): EmailSignInInvite? =
+            runCatching { URI(url.trim()) }.getOrNull()?.let(::parse)
+
+        fun parse(url: URI): EmailSignInInvite? {
+            if (!url.scheme.equals("https", true)) return null
+            if (url.host.isNullOrEmpty() || url.rawUserInfo != null || url.rawPath != "/pair" ||
+                url.rawFragment != null
+            ) return null
+            val query = url.rawQuery
+            val email = if (query == null) {
+                null
+            } else {
+                val item = query.split('&').singleOrNull() ?: return null
+                if (!item.startsWith("email=")) return null
+                val decoded = runCatching {
+                    java.net.URLDecoder.decode(item.removePrefix("email=").replace("+", "%2B"), "UTF-8")
+                }.getOrNull() ?: return null
+                validEmail(decoded)?.takeIf { it == decoded } ?: return null
+            }
+            val connection = Connection.parse("${url.scheme}://${url.rawAuthority}") ?: return null
+            if (!connection.serverTransportAllowed) return null
+            return EmailSignInInvite(connection.establishingRoutePolicyFromInvite(), email)
+        }
+
+        fun validEmail(raw: String): String? {
+            val email = raw.trim()
+            if (email.isEmpty() || email.length > MAX_EMAIL_LENGTH || '@' !in email) return null
+            if (email.any { it.isWhitespace() || it.isISOControl() }) return null
+            val at = email.lastIndexOf('@')
+            if (at < 1 || at == email.length - 1) return null
+            return email
+        }
+    }
+}
+
 data class PairingInvite(val connection: Connection, val credential: String) {
     companion object {
         private const val MAX_ENDPOINTS = 8

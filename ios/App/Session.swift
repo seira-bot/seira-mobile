@@ -63,7 +63,13 @@ final class Session: ObservableObject {
     /// Paired with a server directly rather than through the companion
     /// sidecar: see `Connection.pairedWithServer`.
     var pairedWithServer: Bool { connection?.pairedWithServer ?? false }
-    @Published private(set) var status: Status = .unpaired
+    @Published private(set) var status: Status = .unpaired {
+        didSet {
+            if status == .unauthorized || status == .unpaired { accessLosses += 1 }
+        }
+    }
+    /// Counts every time access ended: unauthorized or unpaired. The runtime generation does not move for it.
+    private(set) var accessLosses = 0
     /// Transient, user-facing failures from an action they just took.
     @Published var actionError: String?
     /// One exact message the next opened chat should reveal.
@@ -714,19 +720,7 @@ final class Session: ObservableObject {
                 label: deviceName,
                 attemptId: pairRequestId
             )
-            let paired = outcome.response
-            let winner = outcome.connection.activeEndpoint
-            var stored = outcome.connection
-            stored.pinRouteConsent(afterPairingThrough: winner, invite: invited)
-            if let winner { stored.promote(winner) }
-            if !paired.environment.label.isEmpty { stored.name = paired.environment.label }
-            stored.serverEnvironmentId = paired.environment.environmentId
-            stored.serverScopes = paired.session.scopes
-            stored.companionDeviceId = nil
-            if let existing = registry.matchingConnection(for: stored) {
-                stored.id = existing.id
-            }
-            try commitPairing(stored, token: paired.token, winner: winner)
+            try commitServerPairing(outcome.response, through: outcome.connection, invited: invited)
             return
         }
         let outcome = try await CompanionClient.pairFirstReachable(
@@ -760,6 +754,47 @@ final class Session: ObservableObject {
             stored.id = existing.id
         }
         try commitPairing(stored, token: paired.token, winner: winner)
+    }
+
+    private func commitServerPairing(
+        _ paired: ServerPairResponse,
+        through connection: Connection,
+        invited: Connection
+    ) throws {
+        let winner = connection.activeEndpoint
+        var stored = connection
+        stored.pinRouteConsent(afterPairingThrough: winner, invite: invited)
+        if let winner { stored.promote(winner) }
+        if !paired.environment.label.isEmpty { stored.name = paired.environment.label }
+        stored.serverEnvironmentId = paired.environment.environmentId
+        stored.serverScopes = paired.session.scopes
+        stored.companionDeviceId = nil
+        if let existing = registry.matchingConnection(for: stored) {
+            stored.id = existing.id
+        }
+        try commitPairing(stored, token: paired.token, winner: winner)
+    }
+
+    func signInWithEmail(
+        connection: Connection,
+        email: String,
+        code: String,
+        attempt: String,
+        deviceName: String
+    ) async throws {
+        var invited = connection
+        if invited.allowedRouteKinds == nil {
+            invited.establishRoutePolicyFromInvite()
+        }
+        let route = invited.emailSignInRoute
+        let paired = try await CompanionClient.verifyEmailSignIn(
+            connection: route,
+            email: email,
+            code: code,
+            attempt: attempt,
+            label: deviceName
+        )
+        try commitServerPairing(paired, through: route, invited: invited)
     }
 
     /// The device token goes to the keychain and the connection to defaults —
@@ -3216,6 +3251,51 @@ final class Session: ObservableObject {
     func widgetRoutines() async -> [Routine]? {
         guard let client else { return nil }
         return try? await withClient(client) { try await $0.routines().routines }
+    }
+
+    private var hasAccess: Bool { status != .unauthorized && status != .unpaired }
+
+    /// The runtime and access the app serves now, or nil when no computer is paired, or access ended.
+    func accessBinding() -> AccessBinding? {
+        let runtime = bindRuntime()
+        guard runtime.connectionID != nil, hasAccess else { return nil }
+        return AccessBinding(runtime: runtime, access: accessLosses)
+    }
+
+    /// True while `binding` names the runtime the app serves and access has not ended since.
+    func isServing(_ binding: AccessBinding) -> Bool {
+        hasAccess && binding.isCurrent(against: AccessBinding(runtime: bindRuntime(), access: accessLosses))
+    }
+
+    /// The brief deck. Success with nil means this computer has none; a failure leaves the caller's last deck as it was.
+    func loadBriefing(for binding: AccessBinding) async -> Result<BriefingView?, Error> {
+        guard isServing(binding) else { return .failure(CancellationError()) }
+        do {
+            let view = try await withClient { try await $0.briefing() }
+            guard isServing(binding) else { return .failure(CancellationError()) }
+            return .success(view)
+        } catch {
+            return .failure(error)
+        }
+    }
+
+    func briefingAction(for binding: AccessBinding, cardId: String, action: BriefingAction) async -> Result<BriefingActionAnswer, Error> {
+        guard isServing(binding) else { return .failure(CancellationError()) }
+        do {
+            let answer = try await withClient { try await $0.briefingAction(cardId: cardId, action: action) }
+            guard isServing(binding) else { return .failure(CancellationError()) }
+            return .success(answer)
+        } catch {
+            return .failure(error)
+        }
+    }
+
+    /// Sends one ping to `binding` only while it is served and live.
+    func sendPresence(_ state: PresenceState, for binding: AccessBinding) async throws {
+        guard isServing(binding), status == .live else { return }
+        let zone = TimeZone.current.identifier
+        let language = Locale.current.identifier.replacingOccurrences(of: "_", with: "-")
+        try await withClient { try await $0.presence(state, timeZone: zone, language: language) }
     }
 
     func loadRoutines() async -> (routines: [Routine], runs: [RoutineRun]) {

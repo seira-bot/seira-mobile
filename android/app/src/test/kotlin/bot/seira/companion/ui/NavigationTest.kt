@@ -254,9 +254,17 @@ class NavigationTest {
             Destination.Computers,
             Destination.TeamMap,
             Destination.TeamMemory,
+            Destination.Briefing,
             Destination.BotProfile("bot:with:colons", "activity"),
         )
         assertEquals(stack, CompanionNavigator.decode(CompanionNavigator.encode(stack)))
+    }
+
+    @Test
+    fun `the morning notification lands on the deck above the roster`() {
+        val navigator = CompanionNavigator(listOf(Destination.Roster, Destination.Settings))
+        navigator.openBriefing()
+        assertEquals(listOf(Destination.Roster, Destination.Briefing), navigator.stack)
     }
 
     @Test

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="briefing_title">Twój poranek</string>
+    <string name="briefing_entry_text">Kilka spraw czeka dziś na ciebie.</string>
+    <string name="briefing_skip">Pomiń</string>
+    <string name="briefing_later">Później</string>
+    <string name="briefing_open">Otwórz</string>
+    <string name="briefing_done">Wszystko załatwione</string>
+    <string name="briefing_open_brief">Otwórz podsumowanie</string>
+    <string name="briefing_skipped">Pominięto</string>
+    <string name="briefing_later_done">Przeniesiono do następnego podsumowania</string>
+    <string name="briefing_undo">Cofnij</string>
+    <string name="briefing_failed">To się nie udało. Spróbuj ponownie.</string>
+    <string name="morning_channel_name">Twój poranek</string>
+    <string name="morning_channel_description">Przypomnienie, gdy poranne podsumowanie jest gotowe.</string>
+    <string name="morning_ready_title">Twój poranek jest gotowy</string>
+    <string name="morning_ready_text">Otwórz go, aby przejrzeć to, co czeka na ciebie.</string>
+</resources>

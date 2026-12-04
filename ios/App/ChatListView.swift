@@ -9,6 +9,7 @@ import CompanionCore
 struct ChatListView: View {
     @EnvironmentObject private var session: Session
     @EnvironmentObject private var liveCall: LiveCallController
+    @ObservedObject private var router = AppRouter.shared
     @AppStorage(PrefKey.activityDetail) private var activityDetail = ActivityDetail.phoneDefault.rawValue
     @AppStorage(PrefKey.rosterDensity) private var rosterDensity = RosterDensity.default.rawValue
     /// Driven so that making a bot can open it. Value-based navigation alone
@@ -70,6 +71,10 @@ struct ChatListView: View {
             .navigationDestination(for: Chat.self) { ChatView(chat: $0) }
             .navigationDestination(for: HomeRoute.self) { route in
                 routePage(route).environment(\.returnToChats, { path = NavigationPath() })
+            }
+            .onValueChange(of: router.briefingRequest) { _ in
+                path = NavigationPath()
+                path.append(HomeRoute.briefing)
             }
             .onValueChange(of: session.notificationChat) { chat in
                 guard let chat else { return }
@@ -263,7 +268,7 @@ struct ChatListView: View {
                 rosterScroll(waiting: waiting)
             }
         case .inbox:
-            InboxTab { path.append($0) }
+            InboxTab(open: { path.append($0) }, openBriefing: { path.append(HomeRoute.briefing) })
         case .automations:
             AutomationsTab()
         }
@@ -278,6 +283,7 @@ struct ChatListView: View {
         case .departmentMemory: DepartmentMemoryPage()
         case .computers: ComputersPage()
         case .botProfiles: BotProfilesPage()
+        case .briefing: BriefingPage()
         }
     }
 

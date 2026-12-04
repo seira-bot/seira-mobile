@@ -3,8 +3,10 @@ import SwiftUI
 
 struct InboxTab: View {
     let open: (Chat) -> Void
+    var openBriefing: () -> Void = {}
 
     @EnvironmentObject private var session: Session
+    @EnvironmentObject private var briefing: BriefingStore
     @AppStorage(PrefKey.activityDetail) private var activityDetail = ActivityDetail.phoneDefault.rawValue
     @State private var runs: [RoutineRun] = []
 
@@ -24,6 +26,9 @@ struct InboxTab: View {
                     .foregroundStyle(Color.seiraInk)
                     .padding(.horizontal, HomeRowMetrics.side)
                     .accessibilityAddTraits(.isHeader)
+                if BriefingRules.showsEntry(briefing.view) {
+                    briefingEntry
+                }
                 if decisions.isEmpty {
                     quietCard
                 } else {
@@ -35,6 +40,34 @@ struct InboxTab: View {
         }
         .refreshable { await reload() }
         .task { await reload() }
+    }
+
+    private var briefingEntry: some View {
+        Button(action: openBriefing) {
+            HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Your morning")
+                        .font(.seira(16, .semibold, relativeTo: .body))
+                        .foregroundStyle(Color.seiraInk)
+                    Text("A few things need you today.")
+                        .font(.seira(13, relativeTo: .caption))
+                        .foregroundStyle(Color.seiraInk2)
+                        .lineLimit(2)
+                }
+                Spacer(minLength: 0)
+                Text(verbatim: "\(briefing.view?.cards.count ?? 0)")
+                    .font(.seira(15, .medium, relativeTo: .body))
+                    .foregroundStyle(Color.seiraInk3)
+            }
+            .padding(16)
+            .frame(minHeight: 64)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .seiraCard(radius: 20)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .padding(.horizontal, 16)
+        .accessibilityIdentifier("briefing-entry")
     }
 
     private var quietCard: some View {

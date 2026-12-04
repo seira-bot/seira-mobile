@@ -17,6 +17,7 @@ struct CompanionApp: App {
     /// views that draw from the session observe it themselves.
     @State private var session = Session()
     @StateObject private var liveCall = LiveCallController.forThisLaunch()
+    @StateObject private var briefing = BriefingStore()
     @Environment(\.scenePhase) private var scenePhase
     @State private var liveActivities = LiveActivityBridge()
     @State private var widgetSync = WidgetSyncBridge.makeAppGroupBridge()
@@ -39,6 +40,7 @@ struct CompanionApp: App {
                     .appliesAppearance()
                     .environmentObject(session)
                     .environmentObject(liveCall)
+                    .environmentObject(briefing)
                     .environment(\.avatarLoader, AvatarLoader(session: session))
                     // One modifier is the whole language seam. SwiftUI resolves a
                     // `LocalizedStringKey` against the environment's locale, so
@@ -67,6 +69,7 @@ struct CompanionApp: App {
                         liveActivities.attach(to: session)
                         widgetSync.attach(to: session)
                         liveCall.attach(to: session)
+                        briefing.attach(to: session)
                     }
                     .onOpenURL { url in
                         if let route = AppRouter.route(for: url) {
@@ -86,8 +89,10 @@ struct CompanionApp: App {
                             SeiraSharedInbox.removeDirectories(olderThan: 60 * 60)
                             session.connect()
                             widgetSync.refreshRoutines()
+                            briefing.sceneBecameActive()
                             Task { await session.refreshNotificationAuthorization() }
                         case .background:
+                            briefing.sceneLeft()
                             session.linger()
                             widgetSync.flush(session.state, connectionID: session.connection?.id)
                         case .inactive: break
@@ -279,6 +284,10 @@ struct RootView: View {
     }
 
     private func run(_ route: AppRoute) {
+        if case .briefing = route {
+            router.briefingRequest += 1
+            return
+        }
         let store = session.state
         guard let chief = store.unsectionedChief ?? store.sidebarSections.flatMap(\.chiefs).first else { return }
         switch route {
@@ -290,6 +299,8 @@ struct RootView: View {
             }
         case .newTask:
             session.openCompose(threadId: chief.threadId)
+        case .briefing:
+            break
         case .talk(let confirmed):
             if liveCall.machine.isActive {
                 liveCall.presentScreen()

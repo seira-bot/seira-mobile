@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="briefing_title">आपकी सुबह</string>
+    <string name="briefing_entry_text">आज कुछ बातों को आपकी ज़रूरत है।</string>
+    <string name="briefing_skip">छोड़ें</string>
+    <string name="briefing_later">बाद में</string>
+    <string name="briefing_open">खोलें</string>
+    <string name="briefing_done">सब निपट गया</string>
+    <string name="briefing_open_brief">अपना ब्रीफ़ खोलें</string>
+    <string name="briefing_skipped">छोड़ दिया</string>
+    <string name="briefing_later_done">अगले ब्रीफ़ में भेजा गया</string>
+    <string name="briefing_undo">पूर्ववत करें</string>
+    <string name="briefing_failed">यह काम नहीं किया। फिर से कोशिश करें।</string>
+    <string name="morning_channel_name">आपकी सुबह</string>
+    <string name="morning_channel_description">आपका सुबह का ब्रीफ़ तैयार होने पर एक रिमाइंडर।</string>
+    <string name="morning_ready_title">आपकी सुबह तैयार है</string>
+    <string name="morning_ready_text">इसे खोलकर देखें कि किन बातों को आपकी ज़रूरत है।</string>
+</resources>

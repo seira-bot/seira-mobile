@@ -155,6 +155,12 @@ final class NotificationCoordinator: NSObject, UNUserNotificationCenterDelegate 
         willPresent notification: UNNotification,
         withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void
     ) {
+        let request = notification.request
+        if MorningNotifier.isMorning(request.identifier), !MorningNotifier.isCurrent(request.content.userInfo) {
+            center.removeDeliveredNotifications(withIdentifiers: [request.identifier])
+            completionHandler([])
+            return
+        }
         completionHandler([.banner, .list, .sound, .badge])
     }
 
@@ -163,9 +169,23 @@ final class NotificationCoordinator: NSObject, UNUserNotificationCenterDelegate 
         didReceive response: UNNotificationResponse,
         withCompletionHandler completionHandler: @escaping () -> Void
     ) {
-        let strings = response.notification.request.content.userInfo.reduce(into: [String: String]()) { result, pair in
+        let request = response.notification.request
+        let strings = request.content.userInfo.reduce(into: [String: String]()) { result, pair in
             guard let key = pair.key as? String, let value = pair.value as? String else { return }
             result[key] = value
+        }
+        let identifier = request.identifier
+        let planId = MorningNotifier.planId(request.content.userInfo)
+        if MorningNotifier.isMorning(identifier), !MorningNotifier.isCurrent(planId: planId) {
+            center.removeDeliveredNotifications(withIdentifiers: [identifier])
+            completionHandler()
+            return
+        }
+        if strings[MorningNotifier.routeKey] == MorningNotifier.routeValue {
+            Task { @MainActor in
+                if MorningNotifier.isMorning(identifier), !MorningNotifier.isCurrent(planId: planId) { return }
+                AppRouter.shared.pending = .briefing
+            }
         }
         if let target = NotificationTarget(payload: strings) { responseHandler?(target) }
         completionHandler()

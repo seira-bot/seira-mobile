@@ -143,6 +143,8 @@ class CompanionEnvironment(
     val callUi: LiveCallUi = LiveCallUi(),
     /** Null where no update flow exists, such as tests. */
     val appUpdates: AppUpdateController? = null,
+    /** The morning deck. Null where no deck exists, such as tests. */
+    val briefing: bot.seira.companion.briefing.BriefingObserver? = null,
 )
 
 val LocalCompanion = staticCompositionLocalOf<CompanionEnvironment> {

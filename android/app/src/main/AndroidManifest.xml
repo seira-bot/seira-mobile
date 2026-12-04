@@ -291,6 +291,11 @@
             android:name=".routine.RoutineActionReceiver"
             android:exported="false" />
 
+        <!-- The morning notification: the alarm that posts it. Not exported. -->
+        <receiver
+            android:name=".briefing.MorningBriefingReceiver"
+            android:exported="false" />
+
         <!-- The buttons of the Glance notification. Not exported. -->
         <receiver
             android:name=".glance.GlanceActionReceiver"

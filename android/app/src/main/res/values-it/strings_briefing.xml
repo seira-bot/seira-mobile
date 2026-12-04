@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="briefing_title">La tua mattina</string>
+    <string name="briefing_entry_text">Oggi alcune cose hanno bisogno di te.</string>
+    <string name="briefing_skip">Salta</string>
+    <string name="briefing_later">Più tardi</string>
+    <string name="briefing_open">Apri</string>
+    <string name="briefing_done">Sei in pari</string>
+    <string name="briefing_open_brief">Apri il tuo riepilogo</string>
+    <string name="briefing_skipped">Saltato</string>
+    <string name="briefing_later_done">Spostato al prossimo riepilogo</string>
+    <string name="briefing_undo">Annulla</string>
+    <string name="briefing_failed">Non ha funzionato. Riprova.</string>
+    <string name="morning_channel_name">La tua mattina</string>
+    <string name="morning_channel_description">Un promemoria quando il riepilogo del mattino è pronto.</string>
+    <string name="morning_ready_title">La tua mattina è pronta</string>
+    <string name="morning_ready_text">Aprila per vedere cosa ha bisogno di te.</string>
+</resources>

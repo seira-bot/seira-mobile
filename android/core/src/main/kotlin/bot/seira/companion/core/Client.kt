@@ -35,6 +35,7 @@ import okhttp3.Callback
 import okhttp3.Dns
 import okhttp3.Headers
 import okhttp3.HttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -593,6 +594,37 @@ class CompanionClient(
         ).switch
     } catch (error: APIError.Status) {
         if (error.code == 404) null else throw error
+    }
+
+    /** Today's brief as a deck. A computer that does not serve it, or a pairing that may not read it, gives null. */
+    suspend fun briefing(): BriefingView? = try {
+        send<BriefingView>(makeRequest("GET", "/api/briefing"))
+    } catch (error: APIError.Status) {
+        if (error.code == 403 || error.code == 404) null else throw error
+    }
+
+    suspend fun briefingAction(cardId: String, action: BriefingAction): BriefingActionAnswer = send(
+        makeRequest(
+            "POST",
+            "/api/briefing/cards/${segment(cardId)}",
+            body = buildJsonObject { put("action", action.wire) },
+        ),
+    )
+
+    /** One presence ping. A computer that predates [state] ignores it. */
+    suspend fun presence(state: PresenceState, timeZone: String, language: String) {
+        sendUnit(
+            makeRequest(
+                "POST",
+                "/api/presence/active",
+                body = buildJsonObject {
+                    put("source", "phone")
+                    put("timeZone", timeZone)
+                    put("language", language)
+                    put("state", state.wire)
+                },
+            ),
+        )
     }
 
     suspend fun overview(botId: String): BotOverview =
@@ -1784,6 +1816,112 @@ class CompanionClient(
             ), pairClient)
         }
 
+        /** The server's descriptor when it offers email sign-in to this app; null when it does not or cannot be read. */
+        suspend fun emailSignInOffered(
+            connection: Connection,
+            client: OkHttpClient = OkHttpClient(),
+            timeoutSeconds: Long = EMAIL_PROBE_TIMEOUT_SECONDS,
+        ): ServerEnvironment? = try {
+            val route = emailRoute(connection)
+            val probeClient = client.newBuilder().followRedirects(false).followSslRedirects(false).build()
+            withTimeout(timeoutSeconds * 1_000) {
+                CompanionClient(route, null, probeClient).environment()
+            }.takeIf { it.offersAppEmailSignIn }
+        } catch (error: TimeoutCancellationException) {
+            null
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            null
+        }
+
+        /** Asks the server to email a code. Returns the attempt that the matching verify must carry. */
+        suspend fun startEmailSignIn(
+            connection: Connection,
+            email: String,
+            client: OkHttpClient = OkHttpClient(),
+        ): String {
+            val response: EmailStartResponse = postEmailSignIn(
+                connection, "/api/auth/email/start", client, EMAIL_START_TIMEOUT_SECONDS,
+                buildJsonObject {
+                    put("email", email)
+                    put("app", true)
+                },
+            )
+            return response.attempt?.takeIf { it.isNotBlank() }
+                ?: throw APIError.Transport("The sign-in could not be started. Try again.")
+        }
+
+        suspend fun verifyEmailSignIn(
+            connection: Connection,
+            email: String,
+            code: String,
+            attempt: String,
+            label: String,
+            client: OkHttpClient = OkHttpClient(),
+        ): ServerPairResponse = postEmailSignIn(
+            connection, "/api/auth/email/verify", client, PAIR_TIMEOUT_SECONDS,
+            buildJsonObject {
+                put("email", email)
+                put("code", code.filter { it in '0'..'9' })
+                put("label", label)
+                put("app", true)
+                put("attempt", attempt)
+            },
+        )
+
+        /** The first route that protects credentials, or an error before any request leaves the phone. */
+        internal fun emailRoute(connection: Connection): Connection {
+            val invited = if (connection.allowedRouteKinds == null) {
+                connection.establishingRoutePolicyFromInvite()
+            } else {
+                connection
+            }
+            val routes = invited.pairingEndpoints
+            if (routes.isEmpty()) throw APIError.BadUrl
+            return routes
+                .map { it to invited.dialing(it) }
+                .firstOrNull { (endpoint, dialed) ->
+                    endpoint.protectsCredentials && dialed.activeEndpoint == endpoint && dialed.serverTransportAllowed
+                }?.second
+                ?: throw APIError.Transport("Email sign-in needs a secure connection to this server.")
+        }
+
+        /** The host the server names in its sign-in email: the host, plus the port when it is not the default. */
+        fun emailSignInTarget(connection: Connection): String? =
+            runCatching { emailSignInHost(emailRoute(connection).activeEndpoint?.url.orEmpty()) }.getOrNull()
+
+        /** The URL the email requests go to, so a caller can tell that two requests use the same server. */
+        fun emailSignInOrigin(connection: Connection): String? =
+            runCatching { emailRoute(connection).activeEndpoint?.url }.getOrNull()
+
+        internal fun emailSignInHost(url: String): String? {
+            val parsed = url.toHttpUrlOrNull() ?: return null
+            val host = if (':' in parsed.host) "[${parsed.host}]" else parsed.host
+            return if (parsed.port == HttpUrl.defaultPort(parsed.scheme)) host else "$host:${parsed.port}"
+        }
+
+        private suspend inline fun <reified T> postEmailSignIn(
+            connection: Connection,
+            path: String,
+            client: OkHttpClient,
+            timeoutSeconds: Long,
+            body: JsonObject,
+        ): T {
+            val route = emailRoute(connection)
+            val companion = CompanionClient(route, token = null, baseClient = client)
+            val postClient = client.newBuilder()
+                .dns(companion.endpoint?.dns ?: client.dns)
+                .followRedirects(false)
+                .followSslRedirects(false)
+                .callTimeout(timeoutSeconds, TimeUnit.SECONDS)
+                .connectTimeout(timeoutSeconds, TimeUnit.SECONDS)
+                .readTimeout(timeoutSeconds, TimeUnit.SECONDS)
+                .writeTimeout(timeoutSeconds, TimeUnit.SECONDS)
+                .build()
+            return companion.send(companion.makeRequest("POST", path, body = body), postClient)
+        }
+
         /**
          * Identify the server on every route its link carries, then redeem the code on the first
          * route, in advertised order, that answered as this server. The code goes out only after
@@ -2074,6 +2212,8 @@ class CompanionClient(
         private const val PROBE_TIMEOUT_SECONDS = 4L
         private const val SERVER_PAIRING_DEADLINE_SECONDS = 15L
         private const val PAIR_TIMEOUT_SECONDS = 8L
+        private const val EMAIL_PROBE_TIMEOUT_SECONDS = 5L
+        private const val EMAIL_START_TIMEOUT_SECONDS = 20L
     }
 }
 
@@ -2098,3 +2238,6 @@ data class PushDevice(
     val pairing: String? = null,
     val updatedAt: Double? = null,
 )
+
+@Serializable
+internal data class EmailStartResponse(val ok: Boolean? = null, val attempt: String? = null)

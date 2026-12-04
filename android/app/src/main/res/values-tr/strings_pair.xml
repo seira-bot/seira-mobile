@@ -24,4 +24,15 @@
     <string name="pair_camera_starting">Kamera başlatılıyor…</string>
     <string name="pair_back">Ayarlara dön</string>
     <string name="pair_open_tailscale">Tailscale\'i aç</string>
+    <string name="email_sign_in_action">E-posta ile giriş yap</string>
+    <string name="email_sign_in_email_label">E-posta adresi</string>
+    <string name="email_sign_in_send_code">Kod gönder</string>
+    <string name="email_sign_in_code_prompt">%1$s adresine gönderdiğimiz 8 haneli kodu gir</string>
+    <string name="email_sign_in_submit">Giriş yap</string>
+    <string name="email_sign_in_signing_in">Giriş yapılıyor…</string>
+    <string name="email_sign_in_new_code">Yeni kod gönder</string>
+    <string name="email_sign_in_use_code">Bunun yerine giriş kodu kullan</string>
+    <string name="email_sign_in_invalid_email">Geçerli bir e-posta adresi gir.</string>
+    <string name="email_sign_in_target">%1$s oturumu açılıyor</string>
+    <string name="email_sign_in_code_check">Kodu yalnızca e-postada %1$s adı geçiyorsa kullan.</string>
 </resources>

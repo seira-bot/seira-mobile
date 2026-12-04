@@ -17,6 +17,9 @@ import bot.seira.companion.lifecycle.SessionLingerController
 import bot.seira.companion.lifecycle.installSessionLinger
 import bot.seira.companion.glance.GlanceActionHandler
 import bot.seira.companion.glance.GlanceMascot
+import bot.seira.companion.briefing.BriefingObserver
+import bot.seira.companion.briefing.MorningAlarms
+import bot.seira.companion.core.PresenceReporter
 import bot.seira.companion.routine.RoutineAlarms
 import bot.seira.companion.routine.RoutineCountdownObserver
 import bot.seira.companion.glance.GlanceNotifier
@@ -69,6 +72,8 @@ class SeiraApp : Application() {
     lateinit var routineAlarms: RoutineAlarms
         private set
     lateinit var routineCountdown: RoutineCountdownObserver
+        private set
+    lateinit var briefing: BriefingObserver
         private set
     lateinit var shortcuts: BotShortcuts
         private set
@@ -154,6 +159,8 @@ class SeiraApp : Application() {
             avatarFor = { bot -> avatars.bitmapFor(bot) },
         )
         routineCountdown.start(appScope)
+        briefing = BriefingObserver(session, MorningAlarms(this))
+        briefing.start(appScope, session)
         pushDelivery = PushDelivery(session, notifications)
         RemotePush(this, session, appScope).start()
         appScope.launch {
@@ -177,13 +184,34 @@ class SeiraApp : Application() {
                 scheduleText = { WidgetScheduleText.of(this@SeiraApp, it) },
             ).run()
         }
+        val presence = PresenceReporter(
+            binding = session::accessBinding,
+            isCurrent = session::isServing,
+            send = session::sendPresence,
+        )
         ProcessLifecycleOwner.get().lifecycle.addObserver(
             androidx.lifecycle.LifecycleEventObserver { _, event ->
-                if (event == androidx.lifecycle.Lifecycle.Event.ON_START && session.status.value is Session.Status.Live) {
-                    appScope.launch { routineCountdown.refresh() }
+                val live = session.status.value is Session.Status.Live
+                when (event) {
+                    androidx.lifecycle.Lifecycle.Event.ON_START -> if (live) {
+                        appScope.launch { routineCountdown.refresh() }
+                        appScope.launch { briefing.refresh() }
+                        presence.foreground(appScope)
+                    }
+                    androidx.lifecycle.Lifecycle.Event.ON_STOP -> if (live) {
+                        presence.background(appScope)
+                    }
+                    else -> Unit
                 }
             },
         )
+        appScope.launch {
+            session.status.collect { status ->
+                val foreground = ProcessLifecycleOwner.get().lifecycle.currentState
+                    .isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)
+                if (status is Session.Status.Live && foreground) presence.foreground(appScope)
+            }
+        }
         // Live calls hold media across screens, and end when the process
         // leaves the foreground — not when a rotation recreates the Activity —
         // so the manager is app-scoped and observes the process lifecycle, as

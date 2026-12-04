@@ -24,4 +24,15 @@
     <string name="pair_camera_starting">正在啟動相機…</string>
     <string name="pair_back">返回設定</string>
     <string name="pair_open_tailscale">開啟 Tailscale</string>
+    <string name="email_sign_in_action">使用電子郵件登入</string>
+    <string name="email_sign_in_email_label">電子郵件地址</string>
+    <string name="email_sign_in_send_code">傳送驗證碼</string>
+    <string name="email_sign_in_code_prompt">輸入我們傳送到 %1$s 的 8 位數驗證碼</string>
+    <string name="email_sign_in_submit">登入</string>
+    <string name="email_sign_in_signing_in">正在登入…</string>
+    <string name="email_sign_in_new_code">重新傳送驗證碼</string>
+    <string name="email_sign_in_use_code">改用登入碼</string>
+    <string name="email_sign_in_invalid_email">請輸入有效的電子郵件地址。</string>
+    <string name="email_sign_in_target">正在登入 %1$s</string>
+    <string name="email_sign_in_code_check">僅當郵件中寫明 %1$s 時才使用此驗證碼。</string>
 </resources>

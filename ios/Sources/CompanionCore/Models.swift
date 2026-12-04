@@ -1958,6 +1958,37 @@ public struct ServerEnvironment: Codable, Hashable, Sendable {
     public var label: String
     public var platform: String?
     public var version: String?
+    public var capabilities: ServerCapabilities?
+
+    public init(
+        environmentId: String,
+        label: String,
+        platform: String? = nil,
+        version: String? = nil,
+        capabilities: ServerCapabilities? = nil
+    ) {
+        self.environmentId = environmentId
+        self.label = label
+        self.platform = platform
+        self.version = version
+        self.capabilities = capabilities
+    }
+
+    /// Email sign-in needs a server that offers it and one that can hand an
+    /// app a bearer for it.
+    public var offersAppEmailSignIn: Bool {
+        capabilities?.emailSignIn == true && capabilities?.appEmailSignIn == true
+    }
+}
+
+public struct ServerCapabilities: Codable, Hashable, Sendable {
+    public var emailSignIn: Bool?
+    public var appEmailSignIn: Bool?
+
+    public init(emailSignIn: Bool? = nil, appEmailSignIn: Bool? = nil) {
+        self.emailSignIn = emailSignIn
+        self.appEmailSignIn = appEmailSignIn
+    }
 }
 
 /// Keep future attachment kinds decodable; image entries display inline,
