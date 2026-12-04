@@ -241,23 +241,110 @@ extension CompanionClient {
     }
 }
 
-/// Tells the computer when the app comes to the foreground and when it leaves. A failed call is dropped, because a
-/// missed ping only makes the rhythm a little less exact.
-public struct PresenceReporter: Sendable {
-    private let send: @Sendable (PresenceState) async throws -> Void
+/// A presence ping that was queued at one moment: its state, the runtime it was meant for, and its place in line.
+public struct PresenceTicket: Sendable {
+    public let state: PresenceState
+    public let binding: RuntimeBinding
+    fileprivate let sequence: Int
+}
 
-    public init(send: @escaping @Sendable (PresenceState) async throws -> Void) {
+/// Tells the computer when the app comes to the foreground and when it leaves. A ticket is dropped when its runtime
+/// has changed, or when a newer ticket was queued since. A failed call is dropped, because a missed ping only makes
+/// the rhythm a little less exact.
+public final class PresenceReporter: @unchecked Sendable {
+    private let isCurrent: @Sendable (RuntimeBinding) async -> Bool
+    private let send: @Sendable (PresenceState, RuntimeBinding) async throws -> Void
+    private let lock = NSLock()
+    private var latest = 0
+
+    public init(
+        isCurrent: @escaping @Sendable (RuntimeBinding) async -> Bool,
+        send: @escaping @Sendable (PresenceState, RuntimeBinding) async throws -> Void
+    ) {
+        self.isCurrent = isCurrent
         self.send = send
     }
 
-    public func foreground() async { await report(.active) }
+    public func ticket(_ state: PresenceState, for binding: RuntimeBinding) -> PresenceTicket {
+        lock.lock()
+        defer { lock.unlock() }
+        latest += 1
+        return PresenceTicket(state: state, binding: binding, sequence: latest)
+    }
 
-    public func background() async { await report(.away) }
-
-    private func report(_ state: PresenceState) async {
+    public func deliver(_ ticket: PresenceTicket) async {
+        guard isLatest(ticket), await isCurrent(ticket.binding), isLatest(ticket) else { return }
         do {
-            try await send(state)
+            try await send(ticket.state, ticket.binding)
         } catch {
         }
+    }
+
+    private func isLatest(_ ticket: PresenceTicket) -> Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        return ticket.sequence == latest
+    }
+}
+
+/// What an action answer did to the deck on screen.
+public enum BriefingSettlement: Equatable, Sendable {
+    /// The deck changed to match the answer.
+    case applied
+    /// The answer was an undo: read the deck again.
+    case reread
+    /// The action did not happen, or its runtime is gone. Nothing changed.
+    case rejected
+}
+
+public struct BriefingActionNotDone: Error, Equatable, Sendable {
+    public init() {}
+}
+
+/// The deck on screen and the runtime it came from. A deck, or an answer about it, is taken only while the runtime
+/// it was asked of is still the one the app serves.
+public struct BriefingShelf: Equatable, Sendable {
+    public private(set) var view: BriefingView?
+    private var shownFor: RuntimeBinding?
+
+    public init() {}
+
+    /// Shows `next` when `binding` is still `current`. Returns whether it was taken.
+    @discardableResult
+    public mutating func show(_ next: BriefingView?, for binding: RuntimeBinding, current: RuntimeBinding) -> Bool {
+        guard binding.isCurrent(against: current) else { return false }
+        view = next
+        shownFor = next == nil ? nil : binding
+        return true
+    }
+
+    public mutating func clear() {
+        view = nil
+        shownFor = nil
+    }
+
+    /// Clears the deck when the runtime it came from is gone. Returns whether it cleared.
+    @discardableResult
+    public mutating func clearIfRetired(current: RuntimeBinding) -> Bool {
+        guard let shownFor, !shownFor.isCurrent(against: current) else { return false }
+        clear()
+        return true
+    }
+
+    public mutating func settle(
+        _ answer: BriefingActionAnswer,
+        action: BriefingAction,
+        cardId: String,
+        for binding: RuntimeBinding,
+        current: RuntimeBinding
+    ) -> BriefingSettlement {
+        guard binding.isCurrent(against: current), answer.ok else { return .rejected }
+        if let next = answer.view {
+            show(next, for: binding, current: current)
+            return .applied
+        }
+        if action == .undo { return .reread }
+        if let view, shownFor == binding { show(view.without(cardId), for: binding, current: current) }
+        return .applied
     }
 }

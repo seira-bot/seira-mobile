@@ -184,7 +184,11 @@ class SeiraApp : Application() {
                 scheduleText = { WidgetScheduleText.of(this@SeiraApp, it) },
             ).run()
         }
-        val presence = PresenceReporter(session::sendPresence)
+        val presence = PresenceReporter(
+            binding = session::runtimeBinding,
+            isCurrent = session::isCurrent,
+            send = session::sendPresence,
+        )
         ProcessLifecycleOwner.get().lifecycle.addObserver(
             androidx.lifecycle.LifecycleEventObserver { _, event ->
                 val live = session.status.value is Session.Status.Live
@@ -192,10 +196,10 @@ class SeiraApp : Application() {
                     androidx.lifecycle.Lifecycle.Event.ON_START -> if (live) {
                         appScope.launch { routineCountdown.refresh() }
                         appScope.launch { briefing.refresh() }
-                        appScope.launch { presence.foreground() }
+                        presence.foreground(appScope)
                     }
                     androidx.lifecycle.Lifecycle.Event.ON_STOP -> if (live) {
-                        appScope.launch { presence.background() }
+                        presence.background(appScope)
                     }
                     else -> Unit
                 }
@@ -205,7 +209,7 @@ class SeiraApp : Application() {
             session.status.collect { status ->
                 val foreground = ProcessLifecycleOwner.get().lifecycle.currentState
                     .isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)
-                if (status is Session.Status.Live && foreground) presence.foreground()
+                if (status is Session.Status.Live && foreground) presence.foreground(appScope)
             }
         }
         // Live calls hold media across screens, and end when the process

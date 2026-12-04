@@ -3220,9 +3220,12 @@ final class Session: ObservableObject {
 
     /// The brief deck. Success with nil means this computer has none; a failure leaves the caller's last deck as it was.
     func loadBriefing() async -> Result<BriefingView?, Error> {
-        guard client != nil else { return .success(nil) }
+        guard client != nil else { return .failure(APIError.transport("This computer is offline.")) }
+        let binding = bindRuntime()
         do {
-            return .success(try await withClient { try await $0.briefing() })
+            let view = try await withClient { try await $0.briefing() }
+            guard isCurrent(binding) else { return .failure(CancellationError()) }
+            return .success(view)
         } catch {
             return .failure(error)
         }
@@ -3230,15 +3233,19 @@ final class Session: ObservableObject {
 
     func briefingAction(cardId: String, action: BriefingAction) async -> Result<BriefingActionAnswer, Error> {
         guard client != nil else { return .failure(APIError.transport("This computer is offline.")) }
+        let binding = bindRuntime()
         do {
-            return .success(try await withClient { try await $0.briefingAction(cardId: cardId, action: action) })
+            let answer = try await withClient { try await $0.briefingAction(cardId: cardId, action: action) }
+            guard isCurrent(binding) else { return .failure(CancellationError()) }
+            return .success(answer)
         } catch {
             return .failure(error)
         }
     }
 
-    func sendPresence(_ state: PresenceState) async throws {
-        guard client != nil, status == .live else { return }
+    /// Sends one ping to `binding` only while it is the live runtime.
+    func sendPresence(_ state: PresenceState, for binding: RuntimeBinding) async throws {
+        guard client != nil, status == .live, isCurrent(binding) else { return }
         let zone = TimeZone.current.identifier
         let language = Locale.current.identifier.replacingOccurrences(of: "_", with: "-")
         try await withClient { try await $0.presence(state, timeZone: zone, language: language) }

@@ -3260,27 +3260,33 @@ class Session(
 
     /** The brief deck. Success with null means this computer has none; a failure leaves the caller's last deck as it was. */
     suspend fun loadBriefing(): Result<BriefingView?> {
-        val (activeClient, _) = bound() ?: return Result.success(null)
+        val (activeClient, binding) = bound() ?: return Result.failure(IllegalStateException("not paired"))
         return try {
-            Result.success(activeClient.briefing())
+            val view = activeClient.briefing()
+            if (!binding.stillCurrent()) Result.failure(IllegalStateException("runtime changed")) else Result.success(view)
         } catch (error: Throwable) {
             if (error is kotlinx.coroutines.CancellationException) throw error
+            if (error is APIError && error.isUnauthorized) binding.markUnauthorized()
             Result.failure(error)
         }
     }
 
     suspend fun briefingAction(cardId: String, action: BriefingAction): Result<BriefingActionAnswer> {
-        val (activeClient, _) = bound() ?: return Result.failure(IllegalStateException("not paired"))
+        val (activeClient, binding) = bound() ?: return Result.failure(IllegalStateException("not paired"))
         return try {
-            Result.success(activeClient.briefingAction(cardId, action))
+            val answer = activeClient.briefingAction(cardId, action)
+            if (!binding.stillCurrent()) Result.failure(IllegalStateException("runtime changed")) else Result.success(answer)
         } catch (error: Throwable) {
             if (error is kotlinx.coroutines.CancellationException) throw error
+            if (error is APIError && error.isUnauthorized) binding.markUnauthorized()
             Result.failure(error)
         }
     }
 
-    suspend fun sendPresence(state: PresenceState) {
-        val (activeClient, _) = bound() ?: return
+    /** Sends one ping to [binding] only while it is the live runtime. */
+    suspend fun sendPresence(state: PresenceState, binding: RuntimeBinding) {
+        val (activeClient, current) = bound() ?: return
+        if (current != binding || _status.value !is Status.Live) return
         activeClient.presence(state, java.util.TimeZone.getDefault().id, java.util.Locale.getDefault().toLanguageTag())
     }
 

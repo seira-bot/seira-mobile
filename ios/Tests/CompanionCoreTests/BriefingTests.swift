@@ -216,16 +216,116 @@ final class BriefingTests: XCTestCase {
         XCTAssertEqual(view.without("a").cards.map(\.id), ["b"])
     }
 
+    private let runtimeOne = RuntimeBinding(generation: 1, connectionID: "c1")
+    private let runtimeTwo = RuntimeBinding(generation: 2, connectionID: "c1")
+
     func testTheReporterSendsActiveThenAwayAndSwallowsFailures() async {
         let sent = SentStates()
-        let reporter = PresenceReporter { await sent.add($0) }
-        await reporter.foreground()
-        await reporter.background()
+        let reporter = PresenceReporter(isCurrent: { _ in true }, send: { state, _ in await sent.add(state) })
+        await reporter.deliver(reporter.ticket(.active, for: runtimeOne))
+        await reporter.deliver(reporter.ticket(.away, for: runtimeOne))
         let states = await sent.states
         XCTAssertEqual(states, [.active, .away])
 
         struct Offline: Error {}
-        await PresenceReporter { _ in throw Offline() }.foreground()
+        let failing = PresenceReporter(isCurrent: { _ in true }, send: { _, _ in throw Offline() })
+        await failing.deliver(failing.ticket(.active, for: runtimeOne))
+    }
+
+    func testAPingQueuedForAnOldRuntimeIsNotSent() async {
+        let sent = SentStates()
+        let reporter = PresenceReporter(isCurrent: { $0 == RuntimeBinding(generation: 2, connectionID: "c1") }, send: { state, _ in
+            await sent.add(state)
+        })
+        await reporter.deliver(reporter.ticket(.active, for: runtimeOne))
+        let states = await sent.states
+        XCTAssertEqual(states, [])
+    }
+
+    func testAPingOlderThanTheLatestLifecycleStateIsNotSent() async {
+        let sent = SentStates()
+        let reporter = PresenceReporter(isCurrent: { _ in true }, send: { state, _ in await sent.add(state) })
+        let first = reporter.ticket(.active, for: runtimeOne)
+        let second = reporter.ticket(.away, for: runtimeOne)
+        await reporter.deliver(first)
+        await reporter.deliver(second)
+        let states = await sent.states
+        XCTAssertEqual(states, [.away])
+    }
+
+    private func deck(_ ids: String..., morningAt: Int64? = nil) -> BriefingView {
+        BriefingView(cards: ids.map { BriefingCard(id: $0, swipe: "act", accept: "Go") }, morningAt: morningAt)
+    }
+
+    func testADeckLoadedForARuntimeThatRetiredIsNotShown() {
+        var shelf = BriefingShelf()
+        let taken = shelf.show(deck("a", morningAt: 5_000), for: runtimeOne, current: runtimeTwo)
+        XCTAssertFalse(taken)
+        XCTAssertNil(shelf.view)
+    }
+
+    func testADeckForTheCurrentRuntimeIsShown() {
+        var shelf = BriefingShelf()
+        XCTAssertTrue(shelf.show(deck("a"), for: runtimeOne, current: runtimeOne))
+        XCTAssertEqual(shelf.view?.cards.map(\.id), ["a"])
+    }
+
+    func testARuntimeChangeClearsTheShownDeck() {
+        var shelf = BriefingShelf()
+        shelf.show(deck("a", morningAt: 5_000), for: runtimeOne, current: runtimeOne)
+
+        XCTAssertFalse(shelf.clearIfRetired(current: runtimeOne))
+        XCTAssertNotNil(shelf.view)
+        XCTAssertTrue(shelf.clearIfRetired(current: runtimeTwo))
+        XCTAssertNil(shelf.view)
+        XCTAssertNil(BriefingRules.notifyAt(shelf.view, now: Date(timeIntervalSince1970: 1)))
+    }
+
+    func testAnAnswerNotDoneKeepsTheCard() {
+        var shelf = BriefingShelf()
+        shelf.show(deck("a", "b"), for: runtimeOne, current: runtimeOne)
+
+        let outcome = shelf.settle(
+            BriefingActionAnswer(ok: false, open: BriefingThread(botId: "b", threadId: "t")),
+            action: .accept, cardId: "a", for: runtimeOne, current: runtimeOne
+        )
+
+        XCTAssertEqual(outcome, .rejected)
+        XCTAssertEqual(shelf.view?.cards.map(\.id), ["a", "b"])
+    }
+
+    func testAnAnswerFromARetiredRuntimeChangesNothing() {
+        var shelf = BriefingShelf()
+        shelf.show(deck("a", "b"), for: runtimeOne, current: runtimeOne)
+
+        let outcome = shelf.settle(
+            BriefingActionAnswer(ok: true, view: deck("c")),
+            action: .skip, cardId: "a", for: runtimeOne, current: runtimeTwo
+        )
+
+        XCTAssertEqual(outcome, .rejected)
+        XCTAssertEqual(shelf.view?.cards.map(\.id), ["a", "b"])
+    }
+
+    func testAnAnswerDoneTakesTheCardOutOrReplacesTheDeck() {
+        var shelf = BriefingShelf()
+        shelf.show(deck("a", "b"), for: runtimeOne, current: runtimeOne)
+
+        XCTAssertEqual(
+            shelf.settle(BriefingActionAnswer(ok: true), action: .skip, cardId: "a", for: runtimeOne, current: runtimeOne),
+            .applied
+        )
+        XCTAssertEqual(shelf.view?.cards.map(\.id), ["b"])
+
+        XCTAssertEqual(
+            shelf.settle(BriefingActionAnswer(ok: true, view: deck("c")), action: .accept, cardId: "b", for: runtimeOne, current: runtimeOne),
+            .applied
+        )
+        XCTAssertEqual(shelf.view?.cards.map(\.id), ["c"])
+        XCTAssertEqual(
+            shelf.settle(BriefingActionAnswer(ok: true), action: .undo, cardId: "c", for: runtimeOne, current: runtimeOne),
+            .reread
+        )
     }
 }
 

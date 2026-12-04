@@ -1,6 +1,7 @@
 package bot.seira.companion.core
 
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.Json
@@ -111,15 +112,51 @@ class BriefingTest {
         assertEquals("id-ID", body.getValue("language").jsonPrimitive.content)
     }
 
+    private val runtimeOne = Session.RuntimeBinding("c1", 1)
+    private val runtimeTwo = Session.RuntimeBinding("c1", 2)
+
     @Test
-    fun theReporterSendsActiveThenAwayAndSwallowsFailures() = runBlocking {
+    fun theReporterSendsActiveThenAwayAndSwallowsFailures() = runTest {
         val sent = mutableListOf<PresenceState>()
-        val reporter = PresenceReporter { sent += it }
-        reporter.foreground()
-        reporter.background()
+        val reporter = PresenceReporter({ runtimeOne }, { it == runtimeOne }) { state, _ -> sent += state }
+        reporter.foreground(this)?.join()
+        reporter.background(this)?.join()
         assertEquals(listOf(PresenceState.ACTIVE, PresenceState.AWAY), sent)
 
-        PresenceReporter { throw java.io.IOException("offline") }.foreground()
+        PresenceReporter({ runtimeOne }, { true }) { _, _ -> throw java.io.IOException("offline") }
+            .foreground(this)?.join()
+    }
+
+    @Test
+    fun aPingQueuedForAnOldRuntimeIsNotSent() = runTest {
+        var current = runtimeOne
+        val sent = mutableListOf<Pair<PresenceState, Session.RuntimeBinding>>()
+        val reporter = PresenceReporter({ current }, { it == current }) { state, bound -> sent += state to bound }
+
+        val job = reporter.foreground(this)
+        current = runtimeTwo
+        job?.join()
+
+        assertTrue(sent.isEmpty())
+    }
+
+    @Test
+    fun aPingOlderThanTheLatestLifecycleStateIsNotSent() = runTest {
+        val sent = mutableListOf<PresenceState>()
+        val reporter = PresenceReporter({ runtimeOne }, { true }) { state, _ -> sent += state }
+
+        val first = reporter.foreground(this)
+        val second = reporter.background(this)
+        first?.join()
+        second?.join()
+
+        assertEquals(listOf(PresenceState.AWAY), sent)
+    }
+
+    @Test
+    fun noRuntimeQueuesNoPing() = runTest {
+        val reporter = PresenceReporter({ null }, { true }) { _, _ -> throw AssertionError("sent") }
+        assertNull(reporter.foreground(this))
     }
 
     @Test
