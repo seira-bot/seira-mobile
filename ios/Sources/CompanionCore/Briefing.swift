@@ -216,6 +216,23 @@ public struct MorningPlanLedger {
     }
 }
 
+/// The identifiers of the morning reminders. The bare prefix is the request of an older build.
+public enum MorningReminders {
+    public static let identifierPrefix = "bot.seira.companion.morning-briefing"
+
+    public static func identifier(planId: String) -> String { "\(identifierPrefix).\(planId)" }
+
+    public static func isMorning(_ identifier: String) -> Bool {
+        identifier == identifierPrefix || identifier.hasPrefix(identifierPrefix + ".")
+    }
+
+    /// The morning identifiers in `identifiers` to take down. Only `keep` and identifiers of other
+    /// notifications stay.
+    public static func stale(_ identifiers: [String], keep: String?) -> [String] {
+        identifiers.filter { isMorning($0) && $0 != keep }
+    }
+}
+
 public enum BriefingRules {
     /// How long the server keeps a skip or a later undoable, in seconds.
     public static let undoWindow: TimeInterval = 30
@@ -224,6 +241,12 @@ public enum BriefingRules {
     public static func shouldDeliver(planned: String?, carried: String?) -> Bool {
         guard let planned, let carried else { return false }
         return planned == carried
+    }
+
+    /// Whether a finished read reaches the shelf. A task that was cancelled still delivers the refusal of the
+    /// brief (nil), and drops a deck that arrived late.
+    public static func appliesRead(_ fresh: BriefingView?, cancelled: Bool) -> Bool {
+        fresh == nil || !cancelled
     }
 
     public static func primary(_ card: BriefingCard) -> BriefingPrimary {

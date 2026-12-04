@@ -583,6 +583,55 @@ final class BriefingTests: XCTestCase {
         XCTAssertNil(shelf.view)
     }
 
+    func testACancelledReadStillDeliversTheRefusalButDropsALateDeck() {
+        XCTAssertTrue(BriefingRules.appliesRead(nil, cancelled: true))
+        XCTAssertFalse(BriefingRules.appliesRead(BriefingView(day: "d"), cancelled: true))
+        XCTAssertTrue(BriefingRules.appliesRead(BriefingView(day: "d"), cancelled: false))
+        XCTAssertTrue(BriefingRules.appliesRead(nil, cancelled: false))
+    }
+
+    func testACancelledRefusalClearsTheShelfOfTheCurrentBindingOnly() {
+        var shelf = BriefingShelf()
+        let started = shelf.begin(runtimeOne)
+        shelf.show(deck("a"), for: started, current: runtimeOne)
+        let reread = shelf.begin(runtimeOne)
+        XCTAssertTrue(BriefingRules.appliesRead(nil, cancelled: true))
+
+        XCTAssertTrue(shelf.show(nil, for: reread, current: runtimeOne))
+        XCTAssertNil(shelf.view)
+
+        let retired = shelf.begin(runtimeOne)
+        XCTAssertFalse(shelf.show(nil, for: retired, current: runtimeTwo))
+    }
+
+    private let planA = MorningReminders.identifier(planId: "a")
+    private let planB = MorningReminders.identifier(planId: "b")
+
+    func testAReplacementTakesDownEveryMorningRequestExceptTheNewOne() {
+        let pending = [planA, planB, "chat.thread.1"]
+
+        XCTAssertEqual(MorningReminders.stale(pending, keep: planB), [planA])
+    }
+
+    func testNoPlanTakesDownEveryMorningRequest() {
+        XCTAssertEqual(MorningReminders.stale([planA, planB, "other"], keep: nil), [planA, planB])
+    }
+
+    func testWithdrawalTakesDownOrphansAndTheLegacyRequest() {
+        let found = [MorningReminders.identifierPrefix, planA, MorningReminders.identifier(planId: "orphan")]
+
+        XCTAssertEqual(MorningReminders.stale(found, keep: nil), found)
+    }
+
+    func testANotificationOfAnotherKindIsNeverSelected() {
+        let others = ["chat.1", "bot.seira.companion.morning-briefingX", "x.bot.seira.companion.morning-briefing", ""]
+
+        XCTAssertEqual(MorningReminders.stale(others, keep: nil), [])
+        XCTAssertFalse(MorningReminders.isMorning("bot.seira.companion.morning-briefingX"))
+        XCTAssertTrue(MorningReminders.isMorning(planA))
+        XCTAssertTrue(MorningReminders.isMorning(MorningReminders.identifierPrefix))
+    }
+
     func testAReminderIsDeliveredOnlyForThePlanThatIsCurrent() {
         XCTAssertTrue(BriefingRules.shouldDeliver(planned: "b", carried: "b"))
         XCTAssertFalse(BriefingRules.shouldDeliver(planned: "b", carried: "a"))

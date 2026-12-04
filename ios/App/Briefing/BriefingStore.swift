@@ -63,7 +63,7 @@ final class BriefingStore: ObservableObject {
 
     private func reread(_ started: BriefBinding) async {
         guard let session, case let .success(fresh) = await session.loadBriefing(for: started.access) else { return }
-        guard !Task.isCancelled else { return }
+        guard BriefingRules.appliesRead(fresh, cancelled: Task.isCancelled) else { return }
         if shelf.show(fresh, for: started, current: session.accessBinding()) { sync() }
     }
 
@@ -129,7 +129,7 @@ final class BriefingStore: ObservableObject {
 
 /// One local notification for the next morning brief. A new plan replaces the old one.
 struct MorningNotifier {
-    static let identifierPrefix = "bot.seira.companion.morning-briefing"
+    static let identifierPrefix = MorningReminders.identifierPrefix
     static let routeKey = "seira.route"
     static let routeValue = "briefing"
     static let planKey = "seira.briefing-plan"
@@ -148,23 +148,38 @@ struct MorningNotifier {
         )
     }
 
-    static func requestIdentifier(_ planId: String) -> String { "\(identifierPrefix).\(planId)" }
+    static func requestIdentifier(_ planId: String) -> String { MorningReminders.identifier(planId: planId) }
 
-    static func isMorning(_ identifier: String) -> Bool { identifier.hasPrefix(identifierPrefix) }
+    static func isMorning(_ identifier: String) -> Bool { MorningReminders.isMorning(identifier) }
 
-    /// The identifiers of one plan. The bare prefix is the request of an older build.
-    private static func identifiers(of planId: String?) -> [String] {
-        [identifierPrefix] + (planId.map { [requestIdentifier($0)] } ?? [])
+    /// A pending morning request that is not the current plan, orphans and the request of an older build included.
+    private static func removeStalePending() {
+        let center = UNUserNotificationCenter.current()
+        center.getPendingNotificationRequests { requests in
+            let stale = MorningReminders.stale(requests.map { $0.identifier }, keep: ledger.current.map(requestIdentifier))
+            center.removePendingNotificationRequests(withIdentifiers: stale)
+        }
     }
 
+    /// A delivered morning reminder that is not the current plan.
+    private static func removeStaleDelivered() {
+        let center = UNUserNotificationCenter.current()
+        center.getDeliveredNotifications { delivered in
+            let stale = MorningReminders.stale(delivered.map { $0.request.identifier }, keep: ledger.current.map(requestIdentifier))
+            center.removeDeliveredNotifications(withIdentifiers: stale)
+        }
+    }
+
+    /// Plans the reminder for `date`, or takes down the pending one when there is none. A reminder that was
+    /// delivered stays until `withdraw`.
     func plan(at date: Date?) {
         let center = UNUserNotificationCenter.current()
         guard let date else {
-            center.removePendingNotificationRequests(withIdentifiers: Self.identifiers(of: Self.ledger.end()))
+            center.removePendingNotificationRequests(withIdentifiers: [Self.identifierPrefix])
+            Self.removeStalePending()
             return
         }
         let started = Self.ledger.begin()
-        center.removePendingNotificationRequests(withIdentifiers: Self.identifiers(of: started.retired))
         let content = UNMutableNotificationContent()
         content.title = String(localized: "Your morning is ready")
         content.body = String(localized: "Open it to go through what needs you.")
@@ -172,19 +187,26 @@ struct MorningNotifier {
         content.userInfo = [Self.routeKey: Self.routeValue, Self.planKey: started.id]
         let parts = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute, .second], from: date)
         let trigger = UNCalendarNotificationTrigger(dateMatching: parts, repeats: false)
-        center.add(UNNotificationRequest(identifier: Self.requestIdentifier(started.id), content: content, trigger: trigger))
+        center.add(UNNotificationRequest(identifier: Self.requestIdentifier(started.id), content: content, trigger: trigger)) { _ in
+            Self.removeStalePending()
+        }
     }
 
-    /// Ends the plan and takes down a reminder that is pending or already delivered.
+    /// Ends the plan and takes down every morning reminder, pending or already delivered.
     func withdraw() {
         let center = UNUserNotificationCenter.current()
-        let identifiers = Self.identifiers(of: Self.ledger.end())
-        center.removePendingNotificationRequests(withIdentifiers: identifiers)
-        center.removeDeliveredNotifications(withIdentifiers: identifiers)
+        Self.ledger.end()
+        center.removePendingNotificationRequests(withIdentifiers: [Self.identifierPrefix])
+        center.removeDeliveredNotifications(withIdentifiers: [Self.identifierPrefix])
+        Self.removeStalePending()
+        Self.removeStaleDelivered()
     }
 
     /// True while the reminder with `userInfo` belongs to the plan that is current now.
     static func isCurrent(_ userInfo: [AnyHashable: Any]) -> Bool {
         ledger.isCurrent(userInfo[planKey] as? String)
     }
+
+    /// True while a plan exists. A withdrawn plan leaves none.
+    static var hasPlan: Bool { ledger.current != nil }
 }
