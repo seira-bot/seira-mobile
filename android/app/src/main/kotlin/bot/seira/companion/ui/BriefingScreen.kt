@@ -45,7 +45,7 @@ import bot.seira.companion.core.BriefingPrimary
 import bot.seira.companion.core.BriefingRules
 import bot.seira.companion.core.BriefingThread
 import bot.seira.companion.core.BriefingView
-import bot.seira.companion.core.Session
+import bot.seira.companion.briefing.BriefBinding
 import bot.seira.companion.briefing.ShownDeck
 import bot.seira.companion.ui.home.PageTopBar
 import bot.seira.companion.ui.settings.SheetButton
@@ -62,7 +62,7 @@ internal const val BRIEFING_PRIMARY_TAG = "briefing-primary"
 internal const val BRIEFING_DONE_TAG = "briefing-done"
 internal const val BRIEFING_OPEN_BRIEF_TAG = "briefing-open-brief"
 
-private class PendingUndo(val cardId: String, val messageRes: Int, val binding: Session.AccessBinding)
+private class PendingUndo(val cardId: String, val messageRes: Int, val binding: BriefBinding)
 
 /** The morning deck of the paired computer, one decision card at a time. */
 @Composable
@@ -113,7 +113,7 @@ internal fun BriefingScreen(onBack: () -> Unit, onOpenChat: (BriefingThread) -> 
         if (undo === pending) undo = null
     }
 
-    fun decide(card: BriefingCard, bound: Session.AccessBinding, action: BriefingAction) {
+    fun decide(card: BriefingCard, bound: BriefBinding, action: BriefingAction) {
         val deckObserver = observer ?: return
         if (!deckObserver.serves(bound)) return
         scope.launch {
@@ -134,17 +134,17 @@ internal fun BriefingScreen(onBack: () -> Unit, onOpenChat: (BriefingThread) -> 
         }
     }
 
-    fun openChat(thread: BriefingThread, bound: Session.AccessBinding) {
+    fun openChat(thread: BriefingThread, bound: BriefBinding) {
         val deckObserver = observer ?: return
         if (deckObserver.serves(bound)) onOpenChat(thread)
     }
 
-    fun openPage(url: String, bound: Session.AccessBinding) {
+    fun openPage(url: String, bound: BriefBinding) {
         val deckObserver = observer ?: return
         if (deckObserver.serves(bound)) runCatching { uriHandler.openUri(url) }
     }
 
-    fun primary(card: BriefingCard, bound: Session.AccessBinding) {
+    fun primary(card: BriefingCard, bound: BriefBinding) {
         when (val step = BriefingRules.primary(card)) {
             is BriefingPrimary.Accept -> decide(card, bound, BriefingAction.ACCEPT)
             is BriefingPrimary.OpenChat -> { openChat(step.thread, bound); attempt++ }
@@ -182,16 +182,16 @@ internal fun BriefingScreen(onBack: () -> Unit, onOpenChat: (BriefingThread) -> 
 @Composable
 internal fun BriefingDeckContent(
     view: BriefingView?,
-    binding: Session.AccessBinding?,
+    binding: BriefBinding?,
     loaded: Boolean,
     busy: Boolean,
     failed: Boolean,
     attempt: Int,
     onBack: () -> Unit,
-    onSkip: (BriefingCard, Session.AccessBinding) -> Unit,
-    onLater: (BriefingCard, Session.AccessBinding) -> Unit,
-    onPrimary: (BriefingCard, Session.AccessBinding) -> Unit,
-    onOpenBrief: (BriefingThread, Session.AccessBinding) -> Unit,
+    onSkip: (BriefingCard, BriefBinding) -> Unit,
+    onLater: (BriefingCard, BriefBinding) -> Unit,
+    onPrimary: (BriefingCard, BriefBinding) -> Unit,
+    onOpenBrief: (BriefingThread, BriefBinding) -> Unit,
 ) {
     val colors = Seira.colors
     val haptics = rememberHaptics()

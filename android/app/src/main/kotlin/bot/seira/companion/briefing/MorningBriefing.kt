@@ -18,28 +18,67 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 
+/** The one planned morning reminder, kept so a delivery can check it is still wanted. */
+internal object MorningPlan {
+    val lock = Any()
+    private const val FILE = "morning_briefing_plan"
+    private const val KEY_AT = "at"
+    private const val KEY_GENERATION = "generation"
+
+    fun save(context: Context, at: Long, generation: Int) {
+        context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit()
+            .putLong(KEY_AT, at).putInt(KEY_GENERATION, generation).commit()
+    }
+
+    fun clear(context: Context) {
+        context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().clear().commit()
+    }
+
+    fun matches(context: Context, at: Long, generation: Int): Boolean {
+        val prefs = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+        return prefs.contains(KEY_AT) && prefs.getLong(KEY_AT, 0L) == at && prefs.getInt(KEY_GENERATION, -1) == generation
+    }
+}
+
 /** One inexact alarm for the next morning brief. A new alarm replaces the old one. */
 open class MorningAlarms(private val context: Context) : MorningAlarmSink {
-    override fun schedule(at: Long) {
+    override fun schedule(at: Long, generation: Int) {
         val manager = context.getSystemService(AlarmManager::class.java) ?: return
-        manager.setAndAllowWhileIdle(AlarmManager.RTC, at, pending())
+        synchronized(MorningPlan.lock) {
+            MorningPlan.save(context, at, generation)
+            manager.setAndAllowWhileIdle(AlarmManager.RTC, at, pending(at, generation))
+        }
     }
 
     override fun cancel() {
-        val manager = context.getSystemService(AlarmManager::class.java) ?: return
-        manager.cancel(pending())
+        val manager = context.getSystemService(AlarmManager::class.java)
+        synchronized(MorningPlan.lock) {
+            MorningPlan.clear(context)
+            manager?.cancel(pending(0L, -1))
+        }
     }
 
-    private fun pending(): PendingIntent {
+    override fun withdraw() {
+        synchronized(MorningPlan.lock) {
+            cancel()
+            NotificationManagerCompat.from(context).cancel(MorningNotification.NOTIFICATION_ID)
+        }
+    }
+
+    private fun pending(at: Long, generation: Int): PendingIntent {
         val intent = Intent(context, MorningBriefingReceiver::class.java).apply {
             action = ACTION_ALARM
             data = Uri.parse("seira://briefing/alarm")
+            putExtra(EXTRA_AT, at)
+            putExtra(EXTRA_GENERATION, generation)
         }
         return PendingIntent.getBroadcast(context, 0, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
     }
 
     companion object {
         const val ACTION_ALARM = "bot.seira.companion.action.MORNING_ALARM"
+        const val EXTRA_AT = "at"
+        const val EXTRA_GENERATION = "generation"
     }
 }
 
@@ -47,7 +86,7 @@ open class MorningAlarms(private val context: Context) : MorningAlarmSink {
 class MorningBriefingReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != MorningAlarms.ACTION_ALARM) return
-        MorningNotification.post(context.applicationContext)
+        if (!MorningNotification.deliver(context.applicationContext, intent)) return
         val app = context.applicationContext as? SeiraApp ?: return
         app.appScope.launch { app.briefing.refresh() }
     }
@@ -72,6 +111,18 @@ object MorningNotification {
         Intent(context, MainActivity::class.java)
             .setAction(ACTION_OPEN)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+
+    /** Posts the reminder only while the plan the alarm carries is still the current plan. */
+    fun deliver(context: Context, intent: Intent): Boolean {
+        val at = intent.getLongExtra(MorningAlarms.EXTRA_AT, 0L)
+        val generation = intent.getIntExtra(MorningAlarms.EXTRA_GENERATION, -1)
+        synchronized(MorningPlan.lock) {
+            if (!MorningPlan.matches(context, at, generation)) return false
+            MorningPlan.clear(context)
+            post(context)
+            return true
+        }
+    }
 
     fun post(context: Context) {
         val manager = NotificationManagerCompat.from(context)

@@ -21,9 +21,12 @@ import org.junit.Test
 class BriefingObserverTest {
     private class FakeAlarms : MorningAlarmSink {
         val scheduled = mutableListOf<Long>()
+        val generations = mutableListOf<Int>()
         var cancels = 0
-        override fun schedule(at: Long) { scheduled += at }
+        var withdrawals = 0
+        override fun schedule(at: Long, generation: Int) { scheduled += at; generations += generation }
         override fun cancel() { cancels++ }
+        override fun withdraw() { withdrawals++; cancel() }
     }
 
     private val now = 1_000L
@@ -36,9 +39,9 @@ class BriefingObserverTest {
     private var runtime: Session.RuntimeBinding? = first
     private var access = 1
     private var authorized = true
-    private val shownBinding get() = Session.AccessBinding(first, 1)
-    private var duringLoad: () -> Unit = {}
-    private var duringAct: () -> Unit = {}
+    private val shownBinding get() = BriefBinding(Session.AccessBinding(first, 1), 0)
+    private var duringLoad: suspend () -> Unit = {}
+    private var duringAct: suspend () -> Unit = {}
 
     private fun observer() = BriefingObserver(
         load = { _ -> duringLoad(); loadResult },
@@ -379,6 +382,7 @@ class BriefingObserverTest {
         assertNull(observer.view.value)
         assertNull(observer.deck.value)
         assertEquals(1, alarms.cancels)
+        assertEquals(1, alarms.withdrawals)
         assertTrue(authorized)
         assertFalse(observer.serves(shownBinding))
         assertTrue(observer.perform(shownBinding, "b", BriefingAction.UNDO).isFailure)
@@ -396,7 +400,8 @@ class BriefingObserverTest {
         observer.refresh()
 
         assertEquals(listOf("a"), observer.view.value?.cards?.map { it.id })
-        assertTrue(observer.serves(shownBinding))
+        assertFalse(observer.serves(shownBinding))
+        assertTrue(observer.serves(observer.deck.value!!.binding))
     }
 
     @Test
@@ -426,9 +431,98 @@ class BriefingObserverTest {
         loadResult = Result.success(deck("a"))
         observer.refresh()
 
-        assertEquals(second, observer.deck.value?.binding?.runtime)
+        assertEquals(second, observer.deck.value?.binding?.access?.runtime)
         assertTrue(observer.perform(kept, "a", BriefingAction.ACCEPT).isFailure)
         assertTrue(actions.isEmpty())
         assertEquals(listOf("a"), observer.view.value?.cards?.map { it.id })
+    }
+
+    @Test
+    fun aReadThatStartedBeforeARefusalDoesNotRestoreTheDeckOrTheAlarm() = runTest {
+        val observer = observer()
+        loadResult = Result.success(deck("a"))
+        observer.refresh()
+        val old = observer.deck.value!!.binding
+        actResult = Result.failure(BriefingRefused())
+        loadResult = Result.success(deck("a", morningAt = 5_000L))
+        duringLoad = {
+            duringLoad = {}
+            observer.perform(old, "a", BriefingAction.SKIP)
+        }
+
+        observer.refresh()
+
+        assertNull(observer.view.value)
+        assertNull(observer.deck.value)
+        assertTrue(alarms.scheduled.isEmpty())
+        assertEquals(1, alarms.withdrawals)
+    }
+
+    @Test
+    fun aReadStartedAfterTheRefusalRestoresTheDeckForTheNewRenderOnly() = runTest {
+        val observer = observer()
+        loadResult = Result.success(deck("a", "b"))
+        observer.refresh()
+        val old = observer.deck.value!!.binding
+        actResult = Result.failure(BriefingRefused())
+        observer.perform(old, "a", BriefingAction.SKIP)
+        assertNull(observer.deck.value)
+
+        loadResult = Result.success(deck("a", "b", morningAt = 5_000L))
+        observer.refresh()
+        val fresh = observer.deck.value!!.binding
+
+        assertEquals(old.access, fresh.access)
+        assertEquals(old.generation + 1, fresh.generation)
+        assertEquals(listOf(5_000L), alarms.scheduled)
+        assertEquals(listOf(fresh.generation), alarms.generations)
+        val sent = actions.size
+        assertTrue(observer.perform(old, "a", BriefingAction.SKIP).isFailure)
+        assertEquals(sent, actions.size)
+        actResult = Result.success(BriefingActionAnswer(ok = true))
+        assertTrue(observer.perform(fresh, "a", BriefingAction.SKIP).isSuccess)
+        assertEquals(listOf("b"), observer.view.value?.cards?.map { it.id })
+        assertEquals(fresh, observer.deck.value?.binding)
+    }
+
+    @Test
+    fun anActionAnswerThatArrivesAfterARefusalIsDropped() = runTest {
+        val observer = observer()
+        loadResult = Result.success(deck("a", "b", morningAt = 5_000L))
+        observer.refresh()
+        val old = observer.deck.value!!.binding
+        actResult = Result.success(BriefingActionAnswer(ok = true, view = deck("c", morningAt = 9_000L)))
+        duringAct = {
+            duringAct = {}
+            loadResult = Result.success(null)
+            observer.refresh()
+        }
+
+        assertTrue(observer.perform(old, "a", BriefingAction.SKIP).isFailure)
+
+        assertNull(observer.view.value)
+        assertNull(observer.deck.value)
+        assertEquals(listOf(5_000L), alarms.scheduled)
+        assertEquals(1, alarms.withdrawals)
+    }
+
+    @Test
+    fun anUndoReadThatStartedBeforeARefusalIsDropped() = runTest {
+        val observer = observer()
+        loadResult = Result.success(deck("b"))
+        observer.refresh()
+        val old = observer.deck.value!!.binding
+        loadResult = Result.success(deck("a", "b", morningAt = 5_000L))
+        actResult = Result.success(BriefingActionAnswer(ok = true))
+        duringLoad = {
+            duringLoad = {}
+            actResult = Result.failure(BriefingRefused())
+            observer.perform(old, "b", BriefingAction.SKIP)
+        }
+
+        observer.perform(old, "a", BriefingAction.UNDO)
+
+        assertNull(observer.view.value)
+        assertTrue(alarms.scheduled.isEmpty())
     }
 }

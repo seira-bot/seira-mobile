@@ -16,20 +16,32 @@ import kotlinx.coroutines.launch
 
 /** Sets and clears the one local alarm for the next morning brief. */
 interface MorningAlarmSink {
-    fun schedule(at: Long)
+    fun schedule(at: Long, generation: Int)
+
+    /** Drops the alarm and its plan. A reminder that is already shown stays. */
     fun cancel()
+
+    /** Drops the alarm and its plan, and takes down a reminder that is already shown. */
+    fun withdraw()
 }
 
-/** The deck on screen together with the runtime and access it came from. */
-data class ShownDeck(val view: BriefingView, val binding: Session.AccessBinding)
+/**
+ * A session binding together with the generation of the brief. A refusal of the brief by the computer ends the
+ * generation, so a binding of an older generation is never served again.
+ */
+data class BriefBinding(val access: Session.AccessBinding, val generation: Int)
+
+/** The deck on screen together with the brief binding it came from. */
+data class ShownDeck(val view: BriefingView, val binding: BriefBinding)
 
 /**
  * Keeps the deck the computer sent and plans the morning notification from it.
  * A null [view] means the computer has no deck for this phone, so the entry stays hidden.
- * Every read and every action is tied to the runtime and access that were current when it started, and the
- * screen hands back the binding of the deck it shows. An answer is dropped when that binding is no longer served:
- * the runtime changed, or access ended. A deck of such a binding is cleared together with its alarm, before any
- * new read starts. A refusal of the brief by the computer ends the binding for the brief only.
+ * Every read and every action captures the brief binding that is current when it starts, and the screen hands
+ * back the binding of the deck it shows. An answer is dropped when that binding is no longer served: the runtime
+ * changed, access ended, or the computer refused the brief in between. A refusal ends the brief generation and
+ * takes down the deck, the alarm and a shown reminder. Only a read that starts after the refusal can show a
+ * deck again, and that deck carries the new generation.
  */
 class BriefingObserver(
     private val load: suspend (Session.AccessBinding) -> Result<BriefingView?>,
@@ -42,7 +54,7 @@ class BriefingObserver(
     private val lock = Any()
     private val state = MutableStateFlow<BriefingView?>(null)
     private val shown = MutableStateFlow<ShownDeck?>(null)
-    private var refused: Session.AccessBinding? = null
+    private var generation = 0
 
     val view: StateFlow<BriefingView?> = state.asStateFlow()
 
@@ -81,8 +93,9 @@ class BriefingObserver(
     }
 
     /** True while [bound] is still served. The screen asks before it opens anything for a deck. */
-    fun serves(bound: Session.AccessBinding): Boolean =
-        isServing(bound) && synchronized(lock) { refused != bound }
+    fun serves(bound: BriefBinding): Boolean = synchronized(lock) { servesLocked(bound) }
+
+    private fun servesLocked(bound: BriefBinding): Boolean = isServing(bound.access) && bound.generation == generation
 
     /**
      * Reads the deck again. A retired deck and its alarm go first. A failed read keeps a deck that is still
@@ -91,15 +104,14 @@ class BriefingObserver(
     suspend fun refresh() {
         val bound = binding() ?: return clear()
         clearIfRetired()
-        reread(bound)
+        reread(bound, synchronized(lock) { generation })
     }
 
-    private suspend fun reread(bound: Session.AccessBinding) {
-        load(bound).onSuccess { fresh ->
+    private suspend fun reread(access: Session.AccessBinding, started: Int) {
+        load(access).onSuccess { fresh ->
             synchronized(lock) {
-                if (!isServing(bound)) return@onSuccess
-                refused = if (fresh == null) bound else null
-                apply(fresh, bound)
+                if (!isServing(access) || started != generation) return@onSuccess
+                if (fresh == null) revoke() else apply(fresh, BriefBinding(access, started))
             }
         }
     }
@@ -110,16 +122,16 @@ class BriefingObserver(
      * An answer that says the action did not happen, or that arrives after the binding ended, is a failure
      * and changes nothing.
      */
-    suspend fun perform(bound: Session.AccessBinding, cardId: String, action: BriefingAction): Result<BriefingActionAnswer> {
+    suspend fun perform(bound: BriefBinding, cardId: String, action: BriefingAction): Result<BriefingActionAnswer> {
         if (!serves(bound)) return Result.failure(IllegalStateException("not serving"))
-        val result = act(bound, cardId, action)
+        val result = act(bound.access, cardId, action)
         val answer = result.getOrNull() ?: return result.also { if (it.exceptionOrNull() is BriefingRefused) refuse(bound) }
         if (!serves(bound)) return Result.failure(IllegalStateException("not serving"))
         if (!answer.ok) return Result.failure(IllegalStateException("not done"))
         val next = answer.view
         when {
             next != null -> publish(next, bound)
-            action == BriefingAction.UNDO -> reread(bound)
+            action == BriefingAction.UNDO -> reread(bound.access, bound.generation)
             else -> synchronized(lock) {
                 val current = shown.value
                 if (current != null && current.binding == bound) publish(current.view.without(cardId), bound)
@@ -128,38 +140,41 @@ class BriefingObserver(
         return result
     }
 
-    private fun refuse(bound: Session.AccessBinding) {
+    private fun refuse(bound: BriefBinding) {
         synchronized(lock) {
-            if (!isServing(bound)) return
-            refused = bound
-            if (shown.value?.binding == bound) apply(null, null)
+            if (servesLocked(bound)) revoke()
         }
     }
 
     fun clear() {
-        synchronized(lock) {
-            apply(null, null)
-        }
+        synchronized(lock) { revoke() }
     }
 
     fun clearIfRetired() {
         synchronized(lock) {
             val current = shown.value ?: return
-            if (!isServing(current.binding)) clear()
+            if (!isServing(current.binding.access)) revoke()
         }
     }
 
-    private fun publish(next: BriefingView?, bound: Session.AccessBinding) {
+    private fun publish(next: BriefingView, bound: BriefBinding) {
         synchronized(lock) {
-            if (!isServing(bound) || refused == bound) return
+            if (!servesLocked(bound)) return
             apply(next, bound)
         }
     }
 
-    private fun apply(next: BriefingView?, bound: Session.AccessBinding?) {
+    private fun apply(next: BriefingView, bound: BriefBinding) {
         state.value = next
-        shown.value = if (next != null && bound != null) ShownDeck(next, bound) else null
+        shown.value = ShownDeck(next, bound)
         val at = BriefingRules.notifyAt(next, now())
-        if (at != null) alarms.schedule(at) else alarms.cancel()
+        if (at != null) alarms.schedule(at, bound.generation) else alarms.cancel()
+    }
+
+    private fun revoke() {
+        generation++
+        state.value = null
+        shown.value = null
+        alarms.withdraw()
     }
 }

@@ -12,6 +12,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
+import bot.seira.companion.briefing.BriefBinding
 import bot.seira.companion.core.BriefingCard
 import bot.seira.companion.core.BriefingOpen
 import bot.seira.companion.core.BriefingThread
@@ -39,12 +40,12 @@ class BriefingScreenTest {
     private val skipped = mutableListOf<String>()
     private val later = mutableListOf<String>()
     private val primary = mutableListOf<String>()
-    private val primaryBindings = mutableListOf<Session.AccessBinding>()
-    private val skippedBindings = mutableListOf<Session.AccessBinding>()
-    private val opened = mutableListOf<Session.AccessBinding>()
-    private val first = Session.AccessBinding(Session.RuntimeBinding("c1", 1), 1)
-    private val second = Session.AccessBinding(Session.RuntimeBinding("c1", 2), 1)
-    private var rendered by mutableStateOf<Session.AccessBinding?>(first)
+    private val primaryBindings = mutableListOf<BriefBinding>()
+    private val skippedBindings = mutableListOf<BriefBinding>()
+    private val opened = mutableListOf<BriefBinding>()
+    private val first = BriefBinding(Session.AccessBinding(Session.RuntimeBinding("c1", 1), 1), 0)
+    private val second = BriefBinding(Session.AccessBinding(Session.RuntimeBinding("c1", 1), 1), 1)
+    private var rendered by mutableStateOf<BriefBinding?>(first)
 
     private fun show(view: BriefingView?, loaded: Boolean = true) {
         compose.setContent {
@@ -164,7 +165,7 @@ class BriefingScreenTest {
         compose.mainClock.advanceTimeBy(1_000)
         compose.waitForIdle()
 
-        assertEquals(emptyList<Session.AccessBinding>(), primaryBindings.filter { it != first })
+        assertEquals(emptyList<BriefBinding>(), primaryBindings.filter { it != first })
     }
 
     @Test
