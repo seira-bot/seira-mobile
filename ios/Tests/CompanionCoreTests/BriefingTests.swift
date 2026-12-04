@@ -690,6 +690,174 @@ final class BriefingTests: XCTestCase {
         XCTAssertFalse(ledger.isCurrent(planned.id))
         XCTAssertNil(ledger.end())
     }
+
+    private final class FakeCenter: MorningNotificationCenter, @unchecked Sendable {
+        var pending: [String] = []
+        var delivered: [String] = []
+        var holdAdds = false
+        var deliverOnAdd = false
+        var onPendingRead: (() -> Void)?
+        private var held: [(String, () -> Void)] = []
+
+        func pendingIdentifiers(_ completion: @escaping @Sendable ([String]) -> Void) {
+            let snapshot = pending
+            onPendingRead?()
+            completion(snapshot)
+        }
+
+        func deliveredIdentifiers(_ completion: @escaping @Sendable ([String]) -> Void) { completion(delivered) }
+        func removePending(_ identifiers: [String]) { pending.removeAll { identifiers.contains($0) } }
+        func removeDelivered(_ identifiers: [String]) { delivered.removeAll { identifiers.contains($0) } }
+
+        func add(identifier: String, planId: String, at date: Date, completion: @escaping @Sendable () -> Void) {
+            if holdAdds { held.append((identifier, completion)) } else { land(identifier, completion) }
+        }
+
+        func completeAdds() {
+            let waiting = held
+            held = []
+            for (identifier, completion) in waiting { land(identifier, completion) }
+        }
+
+        func deliverDue() {
+            let due = pending.filter { $0.hasPrefix(MorningReminders.identifierPrefix) }
+            removePending(due)
+            delivered += due
+        }
+
+        private func land(_ identifier: String, _ completion: @escaping () -> Void) {
+            pending.append(identifier)
+            if deliverOnAdd { deliverDue() }
+            completion()
+        }
+    }
+
+    private func makePlanner(_ center: FakeCenter, ids: [String] = ["a", "b", "c"]) -> MorningReminderPlanner {
+        MorningReminderPlanner(ledger: PlanDisk().ledger(ids: ids), center: center)
+    }
+
+    private let chat = "chat.thread.1"
+
+    func testAMorningRequestThatFiresBetweenThePendingReadAndItsRemovalIsTakenDownByWithdraw() {
+        let center = FakeCenter()
+        let orphan = MorningReminders.identifier(planId: "orphan")
+        center.pending = [orphan, chat]
+        center.delivered = [chat]
+        let planner = makePlanner(center)
+        center.onPendingRead = { center.onPendingRead = nil; center.deliverDue() }
+
+        planner.withdraw()
+
+        XCTAssertEqual(center.pending, [chat])
+        XCTAssertEqual(center.delivered, [chat])
+    }
+
+    func testAnAddThatCompletesAfterWithdrawIsRemovedFromBothQueues() {
+        for deliver in [false, true] {
+            let center = FakeCenter()
+            center.holdAdds = true
+            center.deliverOnAdd = deliver
+            center.pending = [chat]
+            let planner = makePlanner(center)
+            planner.plan(at: Date())
+            planner.withdraw()
+
+            center.completeAdds()
+
+            XCTAssertEqual(center.pending, [chat])
+            XCTAssertEqual(center.delivered, [])
+        }
+    }
+
+    func testAnAddThatCompletesAfterNoTimeIsLeftIsRemoved() {
+        let center = FakeCenter()
+        center.holdAdds = true
+        let planner = makePlanner(center)
+        planner.plan(at: Date())
+        planner.plan(at: nil)
+
+        center.completeAdds()
+
+        XCTAssertEqual(center.pending, [])
+    }
+
+    func testAReplacementDropsTheOldReminderAndKeepsTheNewRequest() {
+        let center = FakeCenter()
+        let planner = makePlanner(center)
+        planner.plan(at: Date())
+        center.deliverDue()
+        XCTAssertEqual(center.delivered, [planA])
+
+        planner.plan(at: Date())
+
+        XCTAssertEqual(center.pending, [planB])
+        XCTAssertEqual(center.delivered, [])
+    }
+
+    func testNoTimeLeavesNoPendingRequestAndKeepsTheDeliveredReminderOfTheCurrentPlan() {
+        let center = FakeCenter()
+        center.pending = [chat, MorningReminders.identifierPrefix, MorningReminders.identifier(planId: "orphan")]
+        center.delivered = [chat]
+        let planner = makePlanner(center)
+        planner.plan(at: Date())
+        center.deliverDue()
+        center.pending += [MorningReminders.identifierPrefix, MorningReminders.identifier(planId: "orphan")]
+
+        planner.plan(at: nil)
+
+        XCTAssertEqual(center.pending, [chat])
+        XCTAssertEqual(center.delivered, [chat, planA])
+        XCTAssertTrue(planner.isCurrent("a"))
+    }
+
+    func testNoTimeTakesDownTheRequestOfTheCurrentPlan() {
+        let center = FakeCenter()
+        let planner = makePlanner(center)
+        planner.plan(at: Date())
+        XCTAssertEqual(center.pending, [planA])
+
+        planner.plan(at: nil)
+
+        XCTAssertEqual(center.pending, [])
+    }
+
+    func testWithdrawTakesDownEveryMorningReminderAndNothingElse() {
+        let center = FakeCenter()
+        center.pending = [chat, MorningReminders.identifierPrefix, MorningReminders.identifier(planId: "orphan")]
+        center.delivered = [chat, planB, "bot.seira.companion.morning-briefingX"]
+        let planner = makePlanner(center)
+
+        planner.withdraw()
+
+        XCTAssertEqual(center.pending, [chat])
+        XCTAssertEqual(center.delivered, [chat, "bot.seira.companion.morning-briefingX"])
+    }
+
+    func testANewPlanDuringWithdrawalKeepsItsOwnRequest() {
+        let center = FakeCenter()
+        let planner = makePlanner(center)
+        planner.plan(at: Date())
+        center.onPendingRead = { center.onPendingRead = nil; planner.plan(at: Date()) }
+
+        planner.withdraw()
+
+        XCTAssertEqual(center.pending, [planB])
+    }
+
+    func testOnlyTheCurrentPlanIsAcceptedForARoute() {
+        let planner = makePlanner(FakeCenter())
+        planner.plan(at: Date())
+        planner.plan(at: Date())
+
+        XCTAssertFalse(planner.isCurrent("a"))
+        XCTAssertFalse(planner.isCurrent(nil))
+        XCTAssertTrue(planner.isCurrent("b"))
+
+        planner.withdraw()
+
+        XCTAssertFalse(planner.isCurrent("b"))
+        XCTAssertFalse(planner.isCurrent("a"))
+    }
 }
 
 actor SentStates {
