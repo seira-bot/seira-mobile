@@ -2,6 +2,7 @@ package bot.seira.companion.tile
 
 import android.app.Application
 import android.content.Intent
+import android.os.Looper
 import android.service.quicksettings.Tile
 import bot.seira.companion.MainActivity
 import bot.seira.companion.SeiraApp
@@ -9,7 +10,6 @@ import bot.seira.companion.core.Fleet
 import bot.seira.companion.notifications.NotificationFixture
 import bot.seira.companion.notifications.NotificationFixture.liveSession
 import bot.seira.companion.notifications.NotificationFixture.unpairedSession
-import bot.seira.companion.ui.LiveCallUi
 import bot.seira.companion.ui.PendingThreadNavigation
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -27,6 +27,7 @@ import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -102,63 +103,51 @@ class TalkTileTest {
     }
 
     @Test
-    fun `the chief of staff is asked for a call and the chat opens`() = runTest {
+    fun `the chat of the chief of staff opens but no call is requested`() = runTest {
         val chief = NotificationFixture.bot("chief", "Maren", "chief-thread", chief = true)
         val session = liveSession(server, Fleet(listOf(NotificationFixture.bot(), chief), emptyList()))
-        val callUi = LiveCallUi()
         val navigation = PendingThreadNavigation()
 
-        TalkRequestHandler(session, callUi, navigation, backgroundScope).handle()
+        TalkRequestHandler(session, navigation, backgroundScope).handle()
         runCurrent()
 
-        assertEquals("chief", callUi.requestedBotId.value)
         assertEquals("chief", navigation.pending.value?.botId)
         assertEquals("chief-thread", navigation.pending.value?.threadId)
     }
 
     @Test
-    fun `an unanswered call request expires`() = runTest {
-        val chief = NotificationFixture.bot("chief", "Maren", "chief-thread", chief = true)
-        val session = liveSession(server, Fleet(listOf(chief), emptyList()))
-        val callUi = LiveCallUi()
+    fun `the talk intent carries nothing that starts or ends a call`() {
+        val context = RuntimeEnvironment.getApplication()
 
-        TalkRequestHandler(session, callUi, PendingThreadNavigation(), backgroundScope).handle()
-        runCurrent()
-        assertEquals("chief", callUi.requestedBotId.value)
-
-        advanceTimeBy(TalkIntents.REQUEST_TTL_MS + 1)
-        runCurrent()
-
-        assertNull(callUi.requestedBotId.value)
+        assertTrue(TalkIntents.intent(context).extras?.keySet().orEmpty().isEmpty())
+        assertTrue(TalkIntents.widgetIntent(context).extras?.keySet().orEmpty().isEmpty())
     }
 
     @Test
     fun `without a chief of staff nothing is requested`() = runTest {
         val session = liveSession(server, Fleet(listOf(NotificationFixture.bot()), emptyList()))
-        val callUi = LiveCallUi()
         val navigation = PendingThreadNavigation()
 
-        TalkRequestHandler(session, callUi, navigation, backgroundScope, chiefWaitMs = 100).handle()
+        TalkRequestHandler(session, navigation, backgroundScope, chiefWaitMs = 100).handle()
         advanceTimeBy(200)
         runCurrent()
 
-        assertNull(callUi.requestedBotId.value)
         assertNull(navigation.pending.value)
     }
 
     @Test
     fun `without a pairing nothing is requested`() = runTest {
         val session = unpairedSession()
-        val callUi = LiveCallUi()
+        val navigation = PendingThreadNavigation()
 
-        TalkRequestHandler(session, callUi, PendingThreadNavigation(), backgroundScope).handle()
+        TalkRequestHandler(session, navigation, backgroundScope).handle()
         runCurrent()
 
-        assertNull(callUi.requestedBotId.value)
+        assertNull(navigation.pending.value)
     }
 
     @Test
-    fun `the main activity asks for a call with the chief of staff on the talk action`() = runTest {
+    fun `the main activity never asks for a call on the talk action`() = runTest {
         val chief = NotificationFixture.bot("chief", "Maren", "chief-thread", chief = true)
         val session = liveSession(server, Fleet(listOf(NotificationFixture.bot(), chief), emptyList()))
         val app = context as SeiraApp
@@ -166,6 +155,8 @@ class TalkTileTest {
 
         val activity = Robolectric.buildActivity(MainActivity::class.java, TalkIntents.intent(app)).create().get()
 
-        assertTrue(activity.callUi.requestedBotId.value == "chief")
+        shadowOf(Looper.getMainLooper()).idle()
+
+        assertNull(activity.callUi.requestedBotId.value)
     }
 }

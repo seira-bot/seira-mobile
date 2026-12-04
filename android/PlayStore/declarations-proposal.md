@@ -95,8 +95,8 @@ Periksa ulang semua jawaban kalau build rilis, dependensi, atau layanan berubah.
 
 | # | Keputusan | Jawaban |
 |---|-----------|---------|
-| D-1 | Mode panggilan di build rilis | Dibuang dari build rilis (PR #9). |
-| D-2 | Server hosted yang menerima data dari app | Tidak ada. App hanya mengirim data ke komputer milik pengguna. |
+| D-1 | Mode panggilan di build rilis | Dinyalakan di build rilis (seira#823, seira-mobile#165). Ini mengganti keputusan lama (PR #9). Mode always-on tetap dibuang. Panggilan hanya mulai dari ketukan di dalam app; intent dari app lain hanya membuka chat. |
+| D-2 | Server hosted yang menerima data dari app | Tidak ada milik kami. Pesan dan lampiran hanya ke komputer pengguna. Panggilan langsung: suara, pesan terbaru chat, jawaban bot, dan detail persetujuan dikirim ke OpenAI (pihak ketiga) dengan kunci OpenAI milik pengguna di komputernya. Keputusan terbuka: pemilik rilis menentukan jawaban Console untuk aliran ini (lihat "Panggilan langsung" di bawah). |
 | D-3 | URL kebijakan privasi | `https://seira.bot/privacy` |
 | D-4 | Cara meminta penghapusan data | Kebijakan privasi, bagian "Delete your data": lepas pasangan di app, hapus app, dan hapus data di komputer sendiri. |
 | D-5 | Lingkungan uji untuk reviewer | Belum siap. Instruksi App access memakai placeholder. Ganti placeholder sebelum Send for review. |
@@ -107,7 +107,7 @@ Periksa ulang semua jawaban kalau build rilis, dependensi, atau layanan berubah.
 
 | Pertanyaan Console | Jawaban | Alasan |
 |---|---|---|
-| Does your app collect or share any of the required user data types? | Yes | App mengirim pesan, lampiran, dan jawaban keluar dari ponsel. ML Kit mengirim data diagnostik ke Google. |
+| Does your app collect or share any of the required user data types? | Yes | App mengirim pesan, lampiran, dan jawaban keluar dari ponsel. Panggilan langsung mengirim suara dan isi chat ke OpenAI. ML Kit mengirim data diagnostik ke Google. |
 | Is all of the user data collected by your app encrypted in transit? | No | `res/xml/network_security_config.xml` mengizinkan HTTP polos di LAN. |
 | Account creation methods | My app does not allow users to create an account | App tidak punya akun sendiri. |
 | Can users login with accounts created outside of the app? | No | Pairing memakai kode, bukan akun. |
@@ -115,22 +115,33 @@ Periksa ulang semua jawaban kalau build rilis, dependensi, atau layanan berubah.
 
 ### Tipe data
 
-Semua tipe: **Collected**, tidak **Shared**. Tidak ada tipe Personal info,
+Semua tipe: **Collected**. **Shared** hanya untuk aliran panggilan langsung ke OpenAI di bawah, sampai pemilik rilis memutuskan lain. Tidak ada tipe Personal info,
 Location, Financial info, Health and fitness, Calendar, Contacts, atau Web
 browsing.
 
 | Kategori → tipe | Tujuan | Sumber di app |
 |---|---|---|
-| Messages → Other in-app messages | App functionality | Composer dan transkrip chat ke komputer pengguna |
+| Messages → Other in-app messages | App functionality | Composer dan transkrip chat ke komputer pengguna. Panggilan langsung: pesan terbaru chat, jawaban bot, dan detail persetujuan ikut ke OpenAI (Shared). |
 | Photos and videos → Photos | App functionality | Lampiran dan berbagi dari app lain (`ShareReceiveActivity`) |
-| Audio files → Voice or sound recordings | App functionality | Dikte lewat pengenal suara platform (`dictation/SpeechDictation.kt`) |
+| Audio files → Voice or sound recordings | App functionality | Dikte lewat pengenal suara platform (`dictation/SpeechDictation.kt`). Panggilan langsung: suara dikirim ke OpenAI (Collected dan Shared; kode app tidak menyimpannya). |
 | Files and docs → Files and docs | App functionality | Lampiran berkas lewat share |
 | App activity → App interactions | App functionality | Jawaban persetujuan, balasan cepat, tampilan bot yang pengguna pilih |
 | App activity → Other user-generated content | App functionality | Tugas dan instruksi yang pengguna kirim ke bot |
 | App info and performance → Diagnostics | Analytics | ML Kit barcode scanning (`com.google.mlkit:barcode-scanning`) |
 | Device or other IDs → Device or other IDs | App functionality | Nama perangkat saat pairing. ML Kit: per-installation identifier. |
 
-Jumlah tipe per kategori dicek di Console pada 2026-11-19 (langkah 3, "Data types").
+Jumlah tipe per kategori dicek di Console pada 2026-11-19 (langkah 3, "Data types"), untuk build tanpa panggilan. Cek ulang sebelum rilis dengan panggilan.
+
+### Panggilan langsung (belum ditelaah di Console)
+
+Aliran data build rilis dengan panggilan, dari teks disclosure di app (`mobile_live_call_disclosure`):
+
+- Suara pengguna, pesan terbaru chat, jawaban bot, dan detail persetujuan yang diminta bot pergi ke OpenAI selama panggilan.
+- Kunci OpenAI tetap di komputer pengguna. Kami tidak menjalankan server perantara.
+- Ponsel membuka audio WebRTC sendiri ke OpenAI; komputer pengguna membuat sesinya (`core/Client.kt`, bagian live call). Kode app tidak menulis rekaman ke penyimpanan (dibaca 2026-12-04, belum diuji di perangkat). Retensi di sisi OpenAI mengikuti akun OpenAI pengguna; belum diverifikasi.
+- Pengguna melihat disclosure sebelum panggilan pertama dan memberi izin mikrofon lewat dialog sistem.
+
+Yang harus diputuskan pemilik rilis sebelum Send for review: apakah transfer ini dijawab Shared atau masuk pengecualian service provider/user-initiated; apa yang ditulis di bagian retensi; dan apakah formulir AI-Generated Content perlu diubah. Jawaban sekarang adalah usulan paling hati-hati (Collected dan Shared).
 
 ## Form lain
 
@@ -180,7 +191,7 @@ ini.
 | Izin atau komponen | Form di Console | Status |
 |---|---|---|
 | `CAMERA` | Tidak ada form | Memindai kode QR pairing dan memotret lampiran |
-| `RECORD_AUDIO` | Tidak ada form | Dikte |
+| `RECORD_AUDIO` | Tidak ada form | Dikte dan panggilan langsung |
 | `POST_NOTIFICATIONS` | Tidak ada form | Memberi tahu saat bot butuh jawaban |
 | `NEARBY_WIFI_DEVICES` (`neverForLocation`), `ACCESS_LOCAL_NETWORK` | Tidak ada form | Menemukan komputer di Wi-Fi yang sama |
 

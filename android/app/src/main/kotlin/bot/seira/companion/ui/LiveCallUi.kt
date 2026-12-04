@@ -8,9 +8,10 @@ import kotlinx.coroutines.flow.asStateFlow
  * How a live call is presented, shared by every screen.
  *
  * [expanded] is the full call screen; when false, a running call shows as the
- * chat's call bar or the banner. [requestedBotId] is a call that a surface
- * outside the chat (Home, a shortcut, the Quick Settings tile) asked for: the
- * chat of that bot starts it through its normal path, then [consume] clears it.
+ * chat's call bar or the banner. [requestedBotId] is a call that a tap inside
+ * the app (Home) asked for: the chat of that bot starts it through its normal
+ * path, then [consume] clears it. A shortcut, widget or the Quick Settings tile
+ * never sets it: their intents can come from another app, so they only open the chat.
  */
 class LiveCallUi {
     private val _expanded = MutableStateFlow(false)
