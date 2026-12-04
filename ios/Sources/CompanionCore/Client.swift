@@ -748,8 +748,8 @@ public struct CompanionClient: Sendable {
     }
 
     @discardableResult
-    func send<T: Decodable>(_ request: URLRequest, as type: T.Type) async throws -> T {
-        let (data, response) = try await perform(request)
+    func send<T: Decodable>(_ request: URLRequest, as type: T.Type, followRedirects: Bool = true) async throws -> T {
+        let (data, response) = try await perform(request, followRedirects: followRedirects)
         try Self.check(response, data)
         do {
             return try JSONDecoder().decode(T.self, from: data)
@@ -773,9 +773,10 @@ public struct CompanionClient: Sendable {
         return (try? JSONDecoder().decode(SendReceipt.self, from: data)) ?? SendReceipt()
     }
 
-    func perform(_ request: URLRequest) async throws -> (Data, URLResponse) {
+    func perform(_ request: URLRequest, followRedirects: Bool = true) async throws -> (Data, URLResponse) {
         do {
-            return try await session.data(for: request)
+            if followRedirects { return try await session.data(for: request) }
+            return try await session.data(for: request, delegate: RejectRedirects())
         } catch {
             throw APIError.transport(error.localizedDescription)
         }
@@ -848,10 +849,18 @@ public struct CompanionClient: Sendable {
     /// The server's public descriptor: reachable before pairing, and the way
     /// to notice that the address now belongs to a different server.
     public func environment() async throws -> ServerEnvironment {
+        try await environment(followRedirects: true)
+    }
+
+    func environment(followRedirects: Bool) async throws -> ServerEnvironment {
         var lastNotFound: Error?
         for path in DesktopWireIDs.environmentPaths {
             do {
-                return try await send(makeRequest("GET", path), as: ServerEnvironment.self)
+                return try await send(
+                    makeRequest("GET", path),
+                    as: ServerEnvironment.self,
+                    followRedirects: followRedirects
+                )
             } catch APIError.status(code: 404, message: let message) {
                 lastNotFound = APIError.status(code: 404, message: message)
             }
@@ -2271,5 +2280,19 @@ public struct CompanionClient: Sendable {
 extension CompanionClient: WorkspaceSwitchTransport {
     public func environmentId() async throws -> String {
         try await environment().environmentId
+    }
+}
+
+/// Answers every redirect with "do not follow", so the 3xx response itself
+/// comes back and `CompanionClient.check` turns it into an error.
+final class RejectRedirects: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
+    func urlSession(
+        _ session: URLSession,
+        task: URLSessionTask,
+        willPerformHTTPRedirection response: HTTPURLResponse,
+        newRequest request: URLRequest,
+        completionHandler: @escaping (URLRequest?) -> Void
+    ) {
+        completionHandler(nil)
     }
 }

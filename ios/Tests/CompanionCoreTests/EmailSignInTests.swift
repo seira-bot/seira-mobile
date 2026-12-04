@@ -6,6 +6,7 @@ private final class EmailRequestStub: URLProtocol {
     static let lock = NSLock()
     static var requests: [URLRequest] = []
     static var action: (URLRequest) -> (Int, Data) = { _ in (500, Data()) }
+    static var redirectTo: String?
 
     override class func canInit(with request: URLRequest) -> Bool { true }
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
@@ -14,13 +15,19 @@ private final class EmailRequestStub: URLProtocol {
         Self.lock.lock()
         Self.requests.append(request)
         let (status, body) = Self.action(request)
+        let location = Self.redirectTo
         Self.lock.unlock()
+        var headers = ["Content-Type": "application/json"]
+        if let location { headers["Location"] = location }
         let response = HTTPURLResponse(
             url: request.url!,
             statusCode: status,
             httpVersion: "HTTP/1.1",
-            headerFields: ["Content-Type": "application/json"]
+            headerFields: headers
         )!
+        if location != nil, (300...399).contains(status), let target = URL(string: location!) {
+            client?.urlProtocol(self, wasRedirectedTo: URLRequest(url: target), redirectResponse: response)
+        }
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
         client?.urlProtocol(self, didLoad: body)
         client?.urlProtocolDidFinishLoading(self)
@@ -28,9 +35,10 @@ private final class EmailRequestStub: URLProtocol {
 
     override func stopLoading() {}
 
-    static func reset(_ handler: @escaping (URLRequest) -> (Int, Data)) {
+    static func reset(redirectTo: String? = nil, _ handler: @escaping (URLRequest) -> (Int, Data)) {
         lock.lock()
         requests = []
+        self.redirectTo = redirectTo
         action = handler
         lock.unlock()
     }
@@ -320,5 +328,50 @@ final class EmailSignInTests: XCTestCase {
     func testAHostedRouteIsProtectedAndNamesItsHost() {
         XCTAssertTrue(server.emailSignInRouteIsProtected)
         XCTAssertEqual(server.emailSignInHost, "c-7f3a9c.openmausbot.com")
+    }
+
+    func testStartAndVerifyRefuseARedirectToAnotherHost() async throws {
+        for status in [302, 307] {
+            EmailRequestStub.reset(redirectTo: "https://evil.example/api/auth/email/start") { _ in (status, Data("{}".utf8)) }
+            do {
+                _ = try await CompanionClient.startEmailSignIn(connection: server, email: "dana@example.com", session: session)
+                XCTFail("expected a refusal")
+            } catch is APIError {}
+            XCTAssertTrue(EmailRequestStub.captured().allSatisfy { $0.url?.host == "c-7f3a9c.openmausbot.com" })
+
+            EmailRequestStub.reset(redirectTo: "https://evil.example/api/auth/email/verify") { _ in (status, Data("{}".utf8)) }
+            do {
+                _ = try await CompanionClient.verifyEmailSignIn(
+                    connection: server, email: "dana@example.com", code: "12345678",
+                    attempt: "a", label: "phone", session: session
+                )
+                XCTFail("expected a refusal")
+            } catch is APIError {}
+            XCTAssertTrue(EmailRequestStub.captured().allSatisfy { $0.url?.host == "c-7f3a9c.openmausbot.com" })
+        }
+    }
+
+    func testTheProbeDoesNotFollowARedirect() async throws {
+        let body = try fixture("environment-email-sign-in")
+        EmailRequestStub.reset(redirectTo: "https://evil.example/.well-known/seira/environment") { request in
+            request.url?.host == "evil.example" ? (200, body) : (302, Data("{}".utf8))
+        }
+        let offered = await CompanionClient.emailSignInOffered(connection: server, session: session)
+        XCTAssertNil(offered)
+        XCTAssertTrue(EmailRequestStub.captured().allSatisfy { $0.url?.host == "c-7f3a9c.openmausbot.com" })
+    }
+
+    func testTheServerNameIsTheHostWithANonDefaultPort() throws {
+        func name(_ origin: String) throws -> String? {
+            try XCTUnwrap(Connection.parse(origin)).emailSignInHost
+        }
+        XCTAssertEqual(try name("https://team.example.com"), "team.example.com")
+        XCTAssertEqual(try name("https://team.example.com:443"), "team.example.com")
+        XCTAssertEqual(try name("https://team.example.com:8443"), "team.example.com:8443")
+        XCTAssertEqual(try name("https://Team.Example.com"), "team.example.com")
+        XCTAssertNotEqual(try name("https://team.example.com:8443"), try name("https://team.example.com:9443"))
+        XCTAssertNotEqual(try name("https://team.example.com"), try name("https://team.example.com:8443"))
+        XCTAssertEqual(try name("http://100.64.0.5:8799"), "100.64.0.5:8799")
+        XCTAssertEqual(try name("https://[fd7a:115c:a1e0::1]:8443"), "[fd7a:115c:a1e0::1]:8443")
     }
 }

@@ -69,9 +69,13 @@ public extension Connection {
         emailSignInRoute.activeEndpoint?.protectsCredentials == true
     }
 
-    /// The host alone, as the sign-in email names it.
+    /// The host, plus the port when it is not the default for the scheme, as
+    /// the sign-in email names the server.
     var emailSignInHost: String? {
-        emailSignInRoute.activeEndpoint?.host
+        guard let endpoint = emailSignInRoute.activeEndpoint else { return nil }
+        let host = endpoint.host.lowercased()
+        let defaultPort = endpoint.isSecure ? 443 : 80
+        return endpoint.port == defaultPort ? host : "\(host):\(endpoint.port)"
     }
 }
 
@@ -85,7 +89,7 @@ extension CompanionClient {
     ) async -> ServerEnvironment? {
         guard connection.activeEndpoint?.protectsCredentials == true else { return nil }
         let client = CompanionClient(connection: connection, token: nil, session: session, requestTimeout: timeout)
-        guard let environment = try? await client.environment(), environment.offersAppEmailSignIn else { return nil }
+        guard let environment = try? await client.environment(followRedirects: false), environment.offersAppEmailSignIn else { return nil }
         return environment
     }
 
@@ -104,7 +108,7 @@ extension CompanionClient {
             body: ["email": email, "app": true]
         )
         request.timeoutInterval = 20
-        let response = try await client.send(request, as: EmailStartResponse.self)
+        let response = try await client.send(request, as: EmailStartResponse.self, followRedirects: false)
         guard let attempt = response.attempt, !attempt.isEmpty else {
             throw APIError.transport("The computer sent something this app couldn't read.")
         }
@@ -128,7 +132,7 @@ extension CompanionClient {
             body: ["email": email, "code": digits, "label": label, "app": true, "attempt": attempt]
         )
         request.timeoutInterval = 8
-        return try await client.send(request, as: ServerPairResponse.self)
+        return try await client.send(request, as: ServerPairResponse.self, followRedirects: false)
     }
 }
 
