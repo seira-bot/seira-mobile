@@ -4,6 +4,7 @@ import kotlin.test.Test
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.awaitCancellation
@@ -61,7 +62,7 @@ class LaunchClaimedTest {
     fun theSlotIsFreedWhenTheBlockFails() = runBlocking<Unit> {
         val (store, handle) = claimedSlot()
         var released = false
-        val job = CoroutineScope(Job()).launchClaimed(release = { released = true; store.endAttempt(handle) }) {
+        val job = CoroutineScope(Job() + CoroutineExceptionHandler { _, _ -> }).launchClaimed(release = { released = true; store.endAttempt(handle) }) {
             throw IllegalStateException("failed")
         }
         job.join()
