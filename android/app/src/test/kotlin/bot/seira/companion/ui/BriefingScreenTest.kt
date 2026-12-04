@@ -1,18 +1,22 @@
 package bot.seira.companion.ui
 
 import androidx.activity.ComponentActivity
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
-import androidx.compose.ui.test.performTouchInput
 import bot.seira.companion.core.BriefingCard
 import bot.seira.companion.core.BriefingOpen
 import bot.seira.companion.core.BriefingThread
 import bot.seira.companion.core.BriefingView
+import bot.seira.companion.core.Session
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -35,21 +39,28 @@ class BriefingScreenTest {
     private val skipped = mutableListOf<String>()
     private val later = mutableListOf<String>()
     private val primary = mutableListOf<String>()
+    private val primaryBindings = mutableListOf<Session.AccessBinding>()
+    private val skippedBindings = mutableListOf<Session.AccessBinding>()
+    private val opened = mutableListOf<Session.AccessBinding>()
+    private val first = Session.AccessBinding(Session.RuntimeBinding("c1", 1), 1)
+    private val second = Session.AccessBinding(Session.RuntimeBinding("c1", 2), 1)
+    private var rendered by mutableStateOf<Session.AccessBinding?>(first)
 
     private fun show(view: BriefingView?, loaded: Boolean = true) {
         compose.setContent {
             CompanionTheme {
                 BriefingDeckContent(
                     view = view,
+                    binding = rendered,
                     loaded = loaded,
                     busy = false,
                     failed = false,
                     attempt = 0,
                     onBack = {},
-                    onSkip = { skipped += it.id },
-                    onLater = { later += it.id },
-                    onPrimary = { primary += it.id },
-                    onOpenBrief = {},
+                    onSkip = { card, bound -> skipped += card.id; skippedBindings += bound },
+                    onLater = { card, _ -> later += card.id },
+                    onPrimary = { card, bound -> primary += card.id; primaryBindings += bound },
+                    onOpenBrief = { _, bound -> opened += bound },
                 )
             }
         }
@@ -120,5 +131,48 @@ class BriefingScreenTest {
     fun anEmptyDeckWithoutAHomeOffersNoBriefButton() {
         show(BriefingView(cards = emptyList()))
         compose.onNodeWithTag(BRIEFING_OPEN_BRIEF_TAG).assertDoesNotExist()
+    }
+
+    @Test
+    fun aButtonHandsBackTheBindingTheCardWasRenderedWith() {
+        show(BriefingView(cards = listOf(act)))
+
+        compose.onNodeWithTag(BRIEFING_PRIMARY_TAG).performClick()
+        compose.onNodeWithTag(BRIEFING_SKIP_TAG).performClick()
+
+        assertEquals(listOf(first), primaryBindings)
+        assertEquals(listOf(first), skippedBindings)
+    }
+
+    @Test
+    fun aNewBindingRendersTheCardAgainForTheNewBinding() {
+        show(BriefingView(cards = listOf(act)))
+        rendered = second
+        compose.waitForIdle()
+
+        compose.onNodeWithTag(BRIEFING_PRIMARY_TAG).performClick()
+
+        assertEquals(listOf(second), primaryBindings)
+    }
+
+    @Test
+    fun aSwipeStartedForOneBindingNeverActsForAnother() {
+        show(BriefingView(cards = listOf(act)))
+        compose.mainClock.autoAdvance = false
+        compose.onNodeWithTag(BRIEFING_CARD_TAG).performTouchInput { swipeRight(startX = width * 0.2f, endX = width * 0.9f) }
+        rendered = second
+        compose.mainClock.advanceTimeBy(1_000)
+        compose.waitForIdle()
+
+        assertEquals(emptyList<Session.AccessBinding>(), primaryBindings.filter { it != first })
+    }
+
+    @Test
+    fun theBriefButtonHandsBackTheBindingOfTheEmptyDeck() {
+        show(BriefingView(cards = emptyList(), home = BriefingThread("b", "t")))
+
+        compose.onNodeWithTag(BRIEFING_OPEN_BRIEF_TAG).performClick()
+
+        assertEquals(listOf(first), opened)
     }
 }

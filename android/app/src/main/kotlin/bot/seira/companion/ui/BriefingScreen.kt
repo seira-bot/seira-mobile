@@ -113,9 +113,9 @@ internal fun BriefingScreen(onBack: () -> Unit, onOpenChat: (BriefingThread) -> 
         if (undo === pending) undo = null
     }
 
-    fun decide(card: BriefingCard, action: BriefingAction) {
+    fun decide(card: BriefingCard, bound: Session.AccessBinding, action: BriefingAction) {
         val deckObserver = observer ?: return
-        val bound = shownBinding ?: return
+        if (!deckObserver.serves(bound)) return
         scope.launch {
             busy = true
             failed = false
@@ -134,17 +134,21 @@ internal fun BriefingScreen(onBack: () -> Unit, onOpenChat: (BriefingThread) -> 
         }
     }
 
-    fun openChat(thread: BriefingThread) {
-        val bound = shownBinding ?: return
+    fun openChat(thread: BriefingThread, bound: Session.AccessBinding) {
         val deckObserver = observer ?: return
         if (deckObserver.serves(bound)) onOpenChat(thread)
     }
 
-    fun primary(card: BriefingCard) {
+    fun openPage(url: String, bound: Session.AccessBinding) {
+        val deckObserver = observer ?: return
+        if (deckObserver.serves(bound)) runCatching { uriHandler.openUri(url) }
+    }
+
+    fun primary(card: BriefingCard, bound: Session.AccessBinding) {
         when (val step = BriefingRules.primary(card)) {
-            is BriefingPrimary.Accept -> decide(card, BriefingAction.ACCEPT)
-            is BriefingPrimary.OpenChat -> { openChat(step.thread); attempt++ }
-            is BriefingPrimary.OpenPage -> { runCatching { uriHandler.openUri(step.url) }; attempt++ }
+            is BriefingPrimary.Accept -> decide(card, bound, BriefingAction.ACCEPT)
+            is BriefingPrimary.OpenChat -> { openChat(step.thread, bound); attempt++ }
+            is BriefingPrimary.OpenPage -> { openPage(step.url, bound); attempt++ }
             BriefingPrimary.Nothing -> attempt++
         }
     }
@@ -152,15 +156,16 @@ internal fun BriefingScreen(onBack: () -> Unit, onOpenChat: (BriefingThread) -> 
     Box(modifier = Modifier.fillMaxSize().background(Seira.colors.app)) {
         BriefingDeckContent(
             view = view,
+            binding = shownBinding,
             loaded = loaded,
             busy = busy,
             failed = failed,
             attempt = attempt,
             onBack = onBack,
-            onSkip = { decide(it, BriefingAction.SKIP) },
-            onLater = { decide(it, BriefingAction.LATER) },
+            onSkip = { card, bound -> decide(card, bound, BriefingAction.SKIP) },
+            onLater = { card, bound -> decide(card, bound, BriefingAction.LATER) },
             onPrimary = ::primary,
-            onOpenBrief = { view?.home?.let(::openChat) },
+            onOpenBrief = ::openChat,
         )
         SnackbarHost(
             hostState = snackbar,
@@ -169,23 +174,29 @@ internal fun BriefingScreen(onBack: () -> Unit, onOpenChat: (BriefingThread) -> 
     }
 }
 
-/** The deck without its wiring: what is on screen for a deck, a busy call or an empty hand. */
+/**
+ * The deck without its wiring: what is on screen for a deck, a busy call or an empty hand.
+ * Every callback gets the [binding] this composition rendered, so a gesture that ends late still acts for the
+ * deck it started on.
+ */
 @Composable
 internal fun BriefingDeckContent(
     view: BriefingView?,
+    binding: Session.AccessBinding?,
     loaded: Boolean,
     busy: Boolean,
     failed: Boolean,
     attempt: Int,
     onBack: () -> Unit,
-    onSkip: (BriefingCard) -> Unit,
-    onLater: (BriefingCard) -> Unit,
-    onPrimary: (BriefingCard) -> Unit,
-    onOpenBrief: () -> Unit,
+    onSkip: (BriefingCard, Session.AccessBinding) -> Unit,
+    onLater: (BriefingCard, Session.AccessBinding) -> Unit,
+    onPrimary: (BriefingCard, Session.AccessBinding) -> Unit,
+    onOpenBrief: (BriefingThread, Session.AccessBinding) -> Unit,
 ) {
     val colors = Seira.colors
     val haptics = rememberHaptics()
     val card = view?.cards?.firstOrNull()
+    val bound = binding
     Column(modifier = Modifier.fillMaxSize().background(colors.app)) {
         PageTopBar(title = stringResource(R.string.briefing_title), onBack = onBack)
         Column(
@@ -200,14 +211,14 @@ internal fun BriefingDeckContent(
                 Text(text = line, style = SeiraType.callout, color = colors.ink2, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
             when {
-                card != null -> {
+                card != null && bound != null -> {
                     val label = BriefingRules.primaryLabel(card, stringResource(R.string.briefing_open))
-                    key(card.id, attempt) {
+                    key(card.id, attempt, bound) {
                         SwipeableCardFrame(
                             enabled = !busy,
                             shape = CARD_SHAPE,
                             onThreshold = { haptics.play(HapticCue.SELECT) },
-                            onDecision = { side -> if (side == SwipeSide.ALLOW) onPrimary(card) else onSkip(card) },
+                            onDecision = { side -> if (side == SwipeSide.ALLOW) onPrimary(card, bound) else onSkip(card, bound) },
                             leaves = true,
                             rightLabel = label,
                             leftLabel = stringResource(R.string.briefing_skip),
@@ -238,15 +249,16 @@ internal fun BriefingDeckContent(
                         color = colors.ink,
                         textAlign = TextAlign.Center,
                     )
-                    if (view?.home != null) {
+                    val home = view?.home
+                    if (home != null && bound != null) {
                         Box(Modifier.testTag(BRIEFING_OPEN_BRIEF_TAG)) {
-                            SheetButton(text = stringResource(R.string.briefing_open_brief), onClick = onOpenBrief)
+                            SheetButton(text = stringResource(R.string.briefing_open_brief), onClick = { onOpenBrief(home, bound) })
                         }
                     }
                 }
             }
         }
-        if (card != null) {
+        if (card != null && bound != null) {
             Column(
                 modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -254,15 +266,15 @@ internal fun BriefingDeckContent(
                 Box(Modifier.testTag(BRIEFING_PRIMARY_TAG)) {
                     SheetButton(
                         text = BriefingRules.primaryLabel(card, stringResource(R.string.briefing_open)),
-                        onClick = { if (!busy) onPrimary(card) },
+                        onClick = { if (!busy) onPrimary(card, bound) },
                     )
                 }
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Box(Modifier.weight(1f).testTag(BRIEFING_SKIP_TAG)) {
-                        SheetTextButton(text = stringResource(R.string.briefing_skip), onClick = { if (!busy) onSkip(card) })
+                        SheetTextButton(text = stringResource(R.string.briefing_skip), onClick = { if (!busy) onSkip(card, bound) })
                     }
                     Box(Modifier.weight(1f).testTag(BRIEFING_LATER_TAG)) {
-                        SheetTextButton(text = stringResource(R.string.briefing_later), onClick = { if (!busy) onLater(card) })
+                        SheetTextButton(text = stringResource(R.string.briefing_later), onClick = { if (!busy) onLater(card, bound) })
                     }
                 }
             }
