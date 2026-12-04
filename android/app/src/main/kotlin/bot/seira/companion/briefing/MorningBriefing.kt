@@ -187,8 +187,13 @@ object MorningNotification {
         val plan = intent.getStringExtra(MorningAlarms.EXTRA_PLAN)
         synchronized(MorningPlan.lock) {
             if (!MorningPlan.matches(context, at, generation, plan)) return false
-            if (!MorningPlan.markPosted(context, MorningPlan.connection(context))) return false
+            val connection = MorningPlan.connection(context)
             if (!MorningPlan.clear(context)) return false
+            val shownFor = MorningPlan.postedConnection(context)
+            if (shownFor != null && shownFor != connection) {
+                NotificationManagerCompat.from(context).cancel(NOTIFICATION_ID)
+            }
+            if (!MorningPlan.markPosted(context, connection)) return false
             post(context)
             return true
         }

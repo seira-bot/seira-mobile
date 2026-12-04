@@ -293,4 +293,41 @@ class MorningBriefingTest {
             alarms.withdraw()
         }
     }
+
+    private fun failWrite(number: Int) {
+        var calls = 0
+        MorningPlan.writer = { editor ->
+            calls++
+            if (calls == number) false else editor.commit()
+        }
+    }
+
+    private fun olderReminderOfAnotherConnection(): Intent {
+        alarms.schedule(5_000L, 1, "c1")
+        MorningNotification.deliver(context, alarm(5_000L, 1))
+        alarms.schedule(9_000L, 2, "c2")
+        return alarm(9_000L, 2)
+    }
+
+    @Test
+    fun aFailedPlanClearKeepsTheOlderReminderAndItsOwner() {
+        val next = olderReminderOfAnotherConnection()
+        failWrite(1)
+
+        assertFalse(MorningNotification.deliver(context, next))
+
+        assertTrue(reminderShown())
+        assertEquals("c1", alarms.postedConnection())
+    }
+
+    @Test
+    fun aFailedOwnerWriteTakesDownTheOlderReminderAndPostsNothing() {
+        val next = olderReminderOfAnotherConnection()
+        failWrite(2)
+
+        assertFalse(MorningNotification.deliver(context, next))
+
+        assertFalse(reminderShown())
+        assertNull(MorningPlan.id(context))
+    }
 }
