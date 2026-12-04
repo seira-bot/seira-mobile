@@ -170,11 +170,12 @@ struct MorningNotifier {
         }
     }
 
-    /// Plans the reminder for `date`, or takes down the pending one when there is none. A reminder that was
-    /// delivered stays until `withdraw`.
+    /// Plans the reminder for `date`, or ends the plan and takes down every pending reminder when there is none.
+    /// A reminder that was delivered stays until `withdraw`.
     func plan(at date: Date?) {
         let center = UNUserNotificationCenter.current()
         guard let date else {
+            Self.ledger.end()
             center.removePendingNotificationRequests(withIdentifiers: [Self.identifierPrefix])
             Self.removeStalePending()
             return
