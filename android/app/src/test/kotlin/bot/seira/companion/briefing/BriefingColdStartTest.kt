@@ -72,7 +72,7 @@ class BriefingColdStartTest {
 
     @Test
     fun aRestoreInProgressKeepsTheSavedPlanAndTheShownReminder() = runTest {
-        alarms.schedule(5_000L, 0)
+        alarms.schedule(5_000L, 0, "c1")
         MorningNotification.post(context)
 
         processStart(observer())
@@ -91,7 +91,7 @@ class BriefingColdStartTest {
 
     @Test
     fun anAlarmThatStartsTheProcessPostsTheReminderAndTheFirstReadKeepsIt() = runTest {
-        alarms.schedule(5_000L, 0)
+        alarms.schedule(5_000L, 0, "c1")
         val observer = observer()
         processStart(observer)
 
@@ -102,8 +102,43 @@ class BriefingColdStartTest {
     }
 
     @Test
+    fun aRestoreToTheSameConnectionKeepsThePlanAndTheAlarmStartedDelivery() = runTest {
+        alarms.schedule(5_000L, 0, "c1")
+        val epoch = MutableStateFlow(0)
+        val observer = observer()
+        observer.start(backgroundScope, status, restore, epoch, MutableStateFlow(0))
+        runCurrent()
+
+        restored = true
+        epoch.value = 1
+        restore.value = Session.RestoreState.Ready
+        runCurrent()
+
+        assertTrue(MorningPlan.matches(context, 5_000L, 0, MorningPlan.id(context)))
+        assertTrue(MorningNotification.deliver(context, alarm(5_000L, 0)))
+        assertTrue(reminderShown())
+    }
+
+    @Test
+    fun aRestoreToAnotherComputerWithdrawsAPlanWithNoDeck() = runTest {
+        alarms.schedule(5_000L, 0, "c9")
+        val epoch = MutableStateFlow(0)
+        val observer = observer()
+        observer.start(backgroundScope, status, restore, epoch, MutableStateFlow(0))
+        runCurrent()
+        assertTrue(MorningPlan.matches(context, 5_000L, 0, MorningPlan.id(context)))
+
+        restored = true
+        epoch.value = 1
+        restore.value = Session.RestoreState.Ready
+        runCurrent()
+
+        assertNull(MorningPlan.id(context))
+    }
+
+    @Test
     fun aRestoreThatEndsWithNoPairingWithdrawsThePlan() = runTest {
-        alarms.schedule(5_000L, 0)
+        alarms.schedule(5_000L, 0, "c1")
         val planned = alarm(5_000L, 0)
         MorningNotification.post(context)
         processStart(observer())
@@ -122,7 +157,7 @@ class BriefingColdStartTest {
         restored = true
         restore.value = Session.RestoreState.Ready
         status.value = Session.Status.Live
-        alarms.schedule(5_000L, 0)
+        alarms.schedule(5_000L, 0, "c1")
         processStart(observer())
 
         status.value = Session.Status.Unauthorized

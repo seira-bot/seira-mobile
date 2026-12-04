@@ -16,7 +16,10 @@ import kotlinx.coroutines.launch
 
 /** Sets and clears the one local alarm for the next morning brief. */
 interface MorningAlarmSink {
-    fun schedule(at: Long, generation: Int)
+    fun schedule(at: Long, generation: Int, connectionId: String? = null)
+
+    /** The connection id stored with the saved plan, or null when there is none or it has no connection. */
+    fun plannedConnection(): String?
 
     /** Drops the alarm and its plan. A reminder that is already shown stays. */
     fun cancel()
@@ -50,11 +53,15 @@ class BriefingObserver(
     private val binding: () -> Session.AccessBinding?,
     private val isServing: (Session.AccessBinding) -> Boolean,
     private val now: () -> Long = System::currentTimeMillis,
+    private val activeConnection: () -> String? = { binding()?.runtime?.connectionId },
 ) {
     private val lock = Any()
     private val state = MutableStateFlow<BriefingView?>(null)
     private val shown = MutableStateFlow<ShownDeck?>(null)
     private var generation = 0
+
+    @Volatile
+    private var restoreReady = false
 
     val view: StateFlow<BriefingView?> = state.asStateFlow()
 
@@ -85,9 +92,27 @@ class BriefingObserver(
         runtimeEpoch: Flow<Int>,
         accessGeneration: Flow<Int>,
     ) {
-        scope.launch { accessGeneration.collect { clearIfRetired() } }
-        scope.launch { runtimeEpoch.collect { clearIfRetired() } }
-        scope.launch { restoreState.collect { if (it is Session.RestoreState.Unpaired) clear() } }
+        scope.launch {
+            var seen: Int? = null
+            accessGeneration.collect { losses ->
+                val previous = seen
+                seen = losses
+                if (previous != null && previous != losses) withdrawAfterLoss()
+            }
+        }
+        scope.launch {
+            runtimeEpoch.collect {
+                clearIfRetired()
+                withdrawIfSwitched()
+            }
+        }
+        scope.launch {
+            restoreState.collect {
+                restoreReady = it is Session.RestoreState.Ready
+                if (it is Session.RestoreState.Unpaired) clear()
+                withdrawIfSwitched()
+            }
+        }
         scope.launch {
             status.collectLatest { current ->
                 when (current) {
@@ -157,6 +182,26 @@ class BriefingObserver(
         synchronized(lock) { revoke() }
     }
 
+    /** A confirmed loss ends the saved plan even when no deck was shown. A deck that is served again keeps its plan. */
+    private fun withdrawAfterLoss() {
+        synchronized(lock) {
+            if (shown.value == null) alarms.withdraw() else clearIfRetired()
+        }
+    }
+
+    /**
+     * Once the restore is done, a saved plan of another computer ends. While the restore is pending the
+     * runtime epoch moves without any switch, so nothing is withdrawn.
+     */
+    private fun withdrawIfSwitched() {
+        synchronized(lock) {
+            if (!restoreReady || shown.value != null) return
+            val active = activeConnection() ?: return
+            val planned = alarms.plannedConnection() ?: return
+            if (active != planned) alarms.withdraw()
+        }
+    }
+
     fun clearIfRetired() {
         synchronized(lock) {
             val current = shown.value ?: return
@@ -175,7 +220,7 @@ class BriefingObserver(
         state.value = next
         shown.value = ShownDeck(next, bound)
         val at = BriefingRules.notifyAt(next, now())
-        if (at != null) alarms.schedule(at, bound.generation) else alarms.cancel()
+        if (at != null) alarms.schedule(at, bound.generation, bound.access.runtime.connectionId) else alarms.cancel()
     }
 
     private fun revoke() {

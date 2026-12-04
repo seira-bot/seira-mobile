@@ -7,6 +7,7 @@ import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.SharedPreferences
 import android.net.Uri
 import android.os.Build
 import androidx.core.app.NotificationCompat
@@ -26,22 +27,30 @@ internal object MorningPlan {
     private const val KEY_AT = "at"
     private const val KEY_GENERATION = "generation"
     private const val KEY_ID = "id"
+    private const val KEY_CONNECTION = "connection"
 
-    fun save(context: Context, at: Long, generation: Int, id: String) {
-        context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit()
-            .putLong(KEY_AT, at).putInt(KEY_GENERATION, generation).putString(KEY_ID, id).commit()
-    }
+    /** Writes an edit to disk and says whether it landed. A test replaces it to fail a write. */
+    internal var writer: (SharedPreferences.Editor) -> Boolean = { it.commit() }
 
-    fun clear(context: Context) {
-        context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().clear().commit()
-    }
+    private fun prefs(context: Context) = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+
+    fun save(context: Context, at: Long, generation: Int, id: String, connectionId: String?): Boolean =
+        writer(
+            prefs(context).edit().clear()
+                .putLong(KEY_AT, at).putInt(KEY_GENERATION, generation).putString(KEY_ID, id)
+                .putString(KEY_CONNECTION, connectionId),
+        )
+
+    fun clear(context: Context): Boolean = writer(prefs(context).edit().clear())
 
     /** The id of the stored plan. Every plan gets a new random id, so an id is never reused. */
-    fun id(context: Context): String? =
-        context.getSharedPreferences(FILE, Context.MODE_PRIVATE).getString(KEY_ID, null)
+    fun id(context: Context): String? = prefs(context).getString(KEY_ID, null)
+
+    /** The connection the stored plan was made for. */
+    fun connection(context: Context): String? = prefs(context).getString(KEY_CONNECTION, null)
 
     fun matches(context: Context, at: Long, generation: Int, id: String?): Boolean {
-        val prefs = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+        val prefs = prefs(context)
         return id != null && prefs.contains(KEY_AT) && prefs.getLong(KEY_AT, 0L) == at &&
             prefs.getInt(KEY_GENERATION, -1) == generation && prefs.getString(KEY_ID, null) == id
     }
@@ -49,20 +58,28 @@ internal object MorningPlan {
 
 /** One inexact alarm for the next morning brief. A new alarm replaces the old one. */
 open class MorningAlarms(private val context: Context) : MorningAlarmSink {
-    override fun schedule(at: Long, generation: Int) {
+    override fun schedule(at: Long, generation: Int, connectionId: String?) {
         val manager = context.getSystemService(AlarmManager::class.java) ?: return
         synchronized(MorningPlan.lock) {
             cancelStored(manager)
+            cancelLegacy(manager)
             val id = UUID.randomUUID().toString()
-            MorningPlan.save(context, at, generation, id)
-            manager.setAndAllowWhileIdle(AlarmManager.RTC, at, pending(at, generation, id, create = true)!!)
+            val created = pending(at, generation, id, create = true)!!
+            if (!MorningPlan.save(context, at, generation, id, connectionId)) {
+                created.cancel()
+                return
+            }
+            manager.setAndAllowWhileIdle(AlarmManager.RTC, at, created)
         }
     }
+
+    override fun plannedConnection(): String? = synchronized(MorningPlan.lock) { MorningPlan.connection(context) }
 
     override fun cancel() {
         val manager = context.getSystemService(AlarmManager::class.java)
         synchronized(MorningPlan.lock) {
             cancelStored(manager)
+            cancelLegacy(manager)
             MorningPlan.clear(context)
         }
     }
@@ -79,6 +96,18 @@ open class MorningAlarms(private val context: Context) : MorningAlarmSink {
         val stored = pending(0L, 0, id, create = false) ?: return
         manager?.cancel(stored)
         stored.cancel()
+    }
+
+    /** The alarm of the build before plans had an id. */
+    private fun cancelLegacy(manager: AlarmManager?) {
+        val intent = Intent(context, MorningBriefingReceiver::class.java).apply {
+            action = ACTION_ALARM
+            data = Uri.parse("seira://briefing/alarm")
+        }
+        val legacy = PendingIntent.getBroadcast(context, 0, intent, PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE)
+            ?: return
+        manager?.cancel(legacy)
+        legacy.cancel()
     }
 
     private fun pending(at: Long, generation: Int, id: String, create: Boolean): PendingIntent? {
@@ -138,7 +167,7 @@ object MorningNotification {
         val plan = intent.getStringExtra(MorningAlarms.EXTRA_PLAN)
         synchronized(MorningPlan.lock) {
             if (!MorningPlan.matches(context, at, generation, plan)) return false
-            MorningPlan.clear(context)
+            if (!MorningPlan.clear(context)) return false
             post(context)
             return true
         }

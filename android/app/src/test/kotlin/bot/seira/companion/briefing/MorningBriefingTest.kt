@@ -4,10 +4,15 @@ import android.Manifest
 import android.app.AlarmManager
 import android.app.Application
 import android.app.NotificationManager
+import android.app.PendingIntent
 import android.content.Intent
+import android.net.Uri
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.After
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -31,6 +36,11 @@ class MorningBriefingTest {
         manager.cancelAll()
         MorningPlan.clear(context)
         alarms = MorningAlarms(context)
+    }
+
+    @After
+    fun restoreWriter() {
+        MorningPlan.writer = { it.commit() }
     }
 
     private fun alarm(at: Long, generation: Int, plan: String? = MorningPlan.id(context)) =
@@ -175,5 +185,66 @@ class MorningBriefingTest {
         alarms.withdraw()
 
         assertEquals(0, scheduledAlarms().size)
+    }
+
+    @Test
+    fun aPlanThatCannotBeSavedSetsNoAlarmAndLeavesNoPendingIntent() {
+        MorningPlan.writer = { false }
+
+        alarms.schedule(5_000L, 2, "c1")
+
+        assertEquals(0, scheduledAlarms().size)
+        assertNull(MorningPlan.id(context))
+        val intent = Intent(context, MorningBriefingReceiver::class.java).apply {
+            action = MorningAlarms.ACTION_ALARM
+            data = Uri.parse("seira://briefing/alarm/any")
+        }
+        assertNull(PendingIntent.getBroadcast(context, 0, intent, PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE))
+    }
+
+    @Test
+    fun aPlanThatCannotBeClearedPostsNothing() {
+        alarms.schedule(5_000L, 2)
+        MorningPlan.writer = { false }
+
+        assertFalse(MorningNotification.deliver(context, alarm(5_000L, 2)))
+
+        assertFalse(reminderShown())
+    }
+
+    @Test
+    fun theSavedPlanKeepsTheConnectionItWasMadeFor() {
+        alarms.schedule(5_000L, 2, "c1")
+
+        assertEquals("c1", alarms.plannedConnection())
+        alarms.cancel()
+        assertNull(alarms.plannedConnection())
+    }
+
+    private fun legacyAlarm(create: Boolean): PendingIntent? {
+        val intent = Intent(context, MorningBriefingReceiver::class.java).apply {
+            action = MorningAlarms.ACTION_ALARM
+            data = Uri.parse("seira://briefing/alarm")
+        }
+        val flags = if (create) PendingIntent.FLAG_UPDATE_CURRENT else PendingIntent.FLAG_NO_CREATE
+        return PendingIntent.getBroadcast(context, 0, intent, flags or PendingIntent.FLAG_IMMUTABLE)
+    }
+
+    @Test
+    fun scheduleCancelAndWithdrawEachDropTheAlarmOfTheOlderBuild() {
+        val actions = listOf<(MorningAlarms) -> Unit>(
+            { it.schedule(5_000L, 2) },
+            { it.cancel() },
+            { it.withdraw() },
+        )
+        for (action in actions) {
+            legacyAlarm(create = true)
+            assertNotNull(legacyAlarm(create = false))
+
+            action(alarms)
+
+            assertNull(legacyAlarm(create = false))
+            alarms.withdraw()
+        }
     }
 }

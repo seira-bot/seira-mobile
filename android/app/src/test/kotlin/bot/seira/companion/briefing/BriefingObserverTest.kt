@@ -24,8 +24,12 @@ class BriefingObserverTest {
         val generations = mutableListOf<Int>()
         var cancels = 0
         var withdrawals = 0
-        override fun schedule(at: Long, generation: Int) { scheduled += at; generations += generation }
-        override fun cancel() { cancels++ }
+        var planned: String? = null
+        override fun schedule(at: Long, generation: Int, connectionId: String?) {
+            scheduled += at; generations += generation; planned = connectionId
+        }
+        override fun plannedConnection(): String? = planned
+        override fun cancel() { cancels++; planned = null }
         override fun withdraw() { withdrawals++; cancel() }
     }
 
@@ -524,5 +528,103 @@ class BriefingObserverTest {
 
         assertNull(observer.view.value)
         assertTrue(alarms.scheduled.isEmpty())
+    }
+
+    @Test
+    fun aSavedPlanWithNoDeckIsWithdrawnByALossBeforeTheFirstRead() = runTest {
+        alarms.planned = "c1"
+        val losses = MutableStateFlow(3)
+        observer().start(
+            backgroundScope,
+            MutableStateFlow<Session.Status>(Session.Status.Connecting),
+            MutableStateFlow(Session.RestoreState.Ready),
+            MutableStateFlow(0),
+            losses,
+        )
+        runCurrent()
+        assertEquals(0, alarms.withdrawals)
+
+        losses.value = 4
+        runCurrent()
+
+        assertEquals(1, alarms.withdrawals)
+        assertNull(alarms.planned)
+    }
+
+    @Test
+    fun aSavedPlanWithNoDeckIsWithdrawnWhenTheActiveConnectionChanges() = runTest {
+        alarms.planned = "c1"
+        val epoch = MutableStateFlow(0)
+        observer().start(
+            backgroundScope,
+            MutableStateFlow<Session.Status>(Session.Status.Connecting),
+            MutableStateFlow(Session.RestoreState.Ready),
+            epoch,
+            MutableStateFlow(0),
+        )
+        runCurrent()
+        assertEquals(0, alarms.withdrawals)
+
+        runtime = Session.RuntimeBinding("c2", 2)
+        epoch.value = 1
+        runCurrent()
+
+        assertEquals(1, alarms.withdrawals)
+    }
+
+    @Test
+    fun aSavedPlanOfTheSameConnectionIsKeptWhileTheRuntimeEpochMoves() = runTest {
+        alarms.planned = "c1"
+        val epoch = MutableStateFlow(0)
+        val restore = MutableStateFlow<Session.RestoreState>(Session.RestoreState.Pending)
+        runtime = Session.RuntimeBinding("c2", 1)
+        observer().start(
+            backgroundScope,
+            MutableStateFlow<Session.Status>(Session.Status.Connecting),
+            restore,
+            epoch,
+            MutableStateFlow(0),
+        )
+        runCurrent()
+
+        epoch.value = 1
+        runCurrent()
+        assertEquals(0, alarms.withdrawals)
+
+        runtime = first
+        epoch.value = 2
+        restore.value = Session.RestoreState.Ready
+        runCurrent()
+
+        assertEquals(0, alarms.withdrawals)
+        assertEquals("c1", alarms.planned)
+    }
+
+    @Test
+    fun aSavedPlanOfAnotherConnectionIsWithdrawnWhenTheRestoreBecomesReady() = runTest {
+        alarms.planned = "c9"
+        val restore = MutableStateFlow<Session.RestoreState>(Session.RestoreState.Pending)
+        observer().start(
+            backgroundScope,
+            MutableStateFlow<Session.Status>(Session.Status.Connecting),
+            restore,
+            MutableStateFlow(0),
+            MutableStateFlow(0),
+        )
+        runCurrent()
+        assertEquals(0, alarms.withdrawals)
+
+        restore.value = Session.RestoreState.Ready
+        runCurrent()
+
+        assertEquals(1, alarms.withdrawals)
+    }
+
+    @Test
+    fun theDeckPlanCarriesTheConnectionOfItsBinding() = runTest {
+        loadResult = Result.success(deck("a", morningAt = 5_000L))
+        observer().refresh()
+
+        assertEquals("c1", alarms.planned)
     }
 }
