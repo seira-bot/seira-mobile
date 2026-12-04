@@ -173,12 +173,55 @@ public enum BriefingPrimary: Equatable, Sendable {
     case nothing
 }
 
+/// The id of the one planned morning reminder. Every plan gets a new random id that is never reused, so a
+/// request of a retired plan is never mistaken for the current one, in this process or after a restart.
+public struct MorningPlanLedger {
+    private let read: () -> String?
+    private let write: (String?) -> Void
+    private let makeID: () -> String
+
+    public init(
+        read: @escaping () -> String?,
+        write: @escaping (String?) -> Void,
+        makeID: @escaping () -> String = { UUID().uuidString }
+    ) {
+        self.read = read
+        self.write = write
+        self.makeID = makeID
+    }
+
+    /// The id of the plan that is current now.
+    public var current: String? { read() }
+
+    /// Starts a new plan. Returns its id and the id of the plan it replaces.
+    public func begin() -> (id: String, retired: String?) {
+        let retired = read()
+        var id = makeID()
+        while id == retired { id = makeID() }
+        write(id)
+        return (id, retired)
+    }
+
+    /// Ends the plan. Returns the id of the plan that ended.
+    @discardableResult
+    public func end() -> String? {
+        let retired = read()
+        write(nil)
+        return retired
+    }
+
+    /// True when `carried` is the id of the plan that is current now.
+    public func isCurrent(_ carried: String?) -> Bool {
+        BriefingRules.shouldDeliver(planned: read(), carried: carried)
+    }
+}
+
 public enum BriefingRules {
     /// How long the server keeps a skip or a later undoable, in seconds.
     public static let undoWindow: TimeInterval = 30
 
-    /// True when a reminder that carries `carried` belongs to the plan that is `planned` now.
-    public static func shouldDeliver(planned: Int?, carried: Int?) -> Bool {
+    /// True when a reminder that carries the plan id `carried` belongs to the plan that is `planned` now.
+    public static func shouldDeliver(planned: String?, carried: String?) -> Bool {
         guard let planned, let carried else { return false }
         return planned == carried
     }

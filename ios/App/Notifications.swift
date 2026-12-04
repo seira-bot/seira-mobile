@@ -156,8 +156,8 @@ final class NotificationCoordinator: NSObject, UNUserNotificationCenterDelegate 
         withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void
     ) {
         let request = notification.request
-        if request.identifier == MorningNotifier.identifier, !MorningNotifier.isCurrent(request.content.userInfo) {
-            center.removeDeliveredNotifications(withIdentifiers: [MorningNotifier.identifier])
+        if MorningNotifier.isMorning(request.identifier), !MorningNotifier.isCurrent(request.content.userInfo) {
+            center.removeDeliveredNotifications(withIdentifiers: [request.identifier])
             completionHandler([])
             return
         }

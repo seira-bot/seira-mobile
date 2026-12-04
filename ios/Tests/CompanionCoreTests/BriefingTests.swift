@@ -584,10 +584,62 @@ final class BriefingTests: XCTestCase {
     }
 
     func testAReminderIsDeliveredOnlyForThePlanThatIsCurrent() {
-        XCTAssertTrue(BriefingRules.shouldDeliver(planned: 2, carried: 2))
-        XCTAssertFalse(BriefingRules.shouldDeliver(planned: 2, carried: 1))
-        XCTAssertFalse(BriefingRules.shouldDeliver(planned: nil, carried: 2))
-        XCTAssertFalse(BriefingRules.shouldDeliver(planned: 2, carried: nil))
+        XCTAssertTrue(BriefingRules.shouldDeliver(planned: "b", carried: "b"))
+        XCTAssertFalse(BriefingRules.shouldDeliver(planned: "b", carried: "a"))
+        XCTAssertFalse(BriefingRules.shouldDeliver(planned: nil, carried: "b"))
+        XCTAssertFalse(BriefingRules.shouldDeliver(planned: "b", carried: nil))
+    }
+
+    private final class PlanDisk {
+        var id: String?
+        func ledger(ids: [String] = []) -> MorningPlanLedger {
+            var queue = ids
+            return MorningPlanLedger(
+                read: { self.id },
+                write: { self.id = $0 },
+                makeID: { queue.isEmpty ? UUID().uuidString : queue.removeFirst() }
+            )
+        }
+    }
+
+    func testAReplacementOfTheSameGenerationRefusesTheOldPlanId() {
+        let ledger = PlanDisk().ledger()
+        let first = ledger.begin()
+        let second = ledger.begin()
+
+        XCTAssertNil(first.retired)
+        XCTAssertEqual(second.retired, first.id)
+        XCTAssertNotEqual(first.id, second.id)
+        XCTAssertFalse(ledger.isCurrent(first.id))
+        XCTAssertTrue(ledger.isCurrent(second.id))
+    }
+
+    func testAPlanIdIsNeverReusedEvenWhenTheSourceRepeats() {
+        let ledger = PlanDisk().ledger(ids: ["x", "x", "y"])
+
+        XCTAssertEqual(ledger.begin().id, "x")
+        XCTAssertEqual(ledger.begin().id, "y")
+    }
+
+    func testThePlanIdSurvivesAProcessRestart() {
+        let disk = PlanDisk()
+        let planned = disk.ledger().begin()
+
+        let restarted = disk.ledger()
+
+        XCTAssertEqual(restarted.current, planned.id)
+        XCTAssertTrue(restarted.isCurrent(planned.id))
+    }
+
+    func testEndingThePlanRefusesItsReminderAndReturnsItsId() {
+        let ledger = PlanDisk().ledger()
+        let planned = ledger.begin()
+
+        XCTAssertEqual(ledger.end(), planned.id)
+
+        XCTAssertNil(ledger.current)
+        XCTAssertFalse(ledger.isCurrent(planned.id))
+        XCTAssertNil(ledger.end())
     }
 }
 

@@ -57,11 +57,13 @@ final class BriefingStore: ObservableObject {
         guard let session else { return }
         guard let access = session.accessBinding() else { return clear() }
         dropIfRetired()
+        guard !Task.isCancelled else { return }
         await reread(shelf.begin(access))
     }
 
     private func reread(_ started: BriefBinding) async {
         guard let session, case let .success(fresh) = await session.loadBriefing(for: started.access) else { return }
+        guard !Task.isCancelled else { return }
         if shelf.show(fresh, for: started, current: session.accessBinding()) { sync() }
     }
 
@@ -80,6 +82,7 @@ final class BriefingStore: ObservableObject {
             }
             return result
         }
+        guard !Task.isCancelled else { return .failure(BriefingActionNotDone()) }
         switch shelf.settle(answer, action: action, cardId: cardId, for: binding, current: session.accessBinding()) {
         case .applied:
             sync()
@@ -120,49 +123,68 @@ final class BriefingStore: ObservableObject {
         view = shelf.view
         shownFor = shelf.shownFor
         guard view != nil else { return notifier.withdraw() }
-        notifier.plan(at: BriefingRules.notifyAt(view, now: Date()), generation: shelf.generation)
+        notifier.plan(at: BriefingRules.notifyAt(view, now: Date()))
     }
 }
 
 /// One local notification for the next morning brief. A new plan replaces the old one.
 struct MorningNotifier {
-    static let identifier = "bot.seira.companion.morning-briefing"
+    static let identifierPrefix = "bot.seira.companion.morning-briefing"
     static let routeKey = "seira.route"
     static let routeValue = "briefing"
-    static let generationKey = "seira.briefing-generation"
-    private static let plannedKey = "seira.briefing-planned-generation"
+    static let planKey = "seira.briefing-plan"
+    private static let plannedKey = "seira.briefing-planned-plan"
 
-    func plan(at date: Date?, generation: Int) {
+    private static var ledger: MorningPlanLedger {
+        MorningPlanLedger(
+            read: { UserDefaults.standard.string(forKey: plannedKey) },
+            write: { id in
+                if let id {
+                    UserDefaults.standard.set(id, forKey: plannedKey)
+                } else {
+                    UserDefaults.standard.removeObject(forKey: plannedKey)
+                }
+            }
+        )
+    }
+
+    static func requestIdentifier(_ planId: String) -> String { "\(identifierPrefix).\(planId)" }
+
+    static func isMorning(_ identifier: String) -> Bool { identifier.hasPrefix(identifierPrefix) }
+
+    /// The identifiers of one plan. The bare prefix is the request of an older build.
+    private static func identifiers(of planId: String?) -> [String] {
+        [identifierPrefix] + (planId.map { [requestIdentifier($0)] } ?? [])
+    }
+
+    func plan(at date: Date?) {
         let center = UNUserNotificationCenter.current()
-        center.removePendingNotificationRequests(withIdentifiers: [Self.identifier])
         guard let date else {
-            UserDefaults.standard.removeObject(forKey: Self.plannedKey)
+            center.removePendingNotificationRequests(withIdentifiers: Self.identifiers(of: Self.ledger.end()))
             return
         }
-        UserDefaults.standard.set(generation, forKey: Self.plannedKey)
+        let started = Self.ledger.begin()
+        center.removePendingNotificationRequests(withIdentifiers: Self.identifiers(of: started.retired))
         let content = UNMutableNotificationContent()
         content.title = String(localized: "Your morning is ready")
         content.body = String(localized: "Open it to go through what needs you.")
         content.sound = .default
-        content.userInfo = [Self.routeKey: Self.routeValue, Self.generationKey: generation]
+        content.userInfo = [Self.routeKey: Self.routeValue, Self.planKey: started.id]
         let parts = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute, .second], from: date)
         let trigger = UNCalendarNotificationTrigger(dateMatching: parts, repeats: false)
-        center.add(UNNotificationRequest(identifier: Self.identifier, content: content, trigger: trigger))
+        center.add(UNNotificationRequest(identifier: Self.requestIdentifier(started.id), content: content, trigger: trigger))
     }
 
     /// Ends the plan and takes down a reminder that is pending or already delivered.
     func withdraw() {
         let center = UNUserNotificationCenter.current()
-        UserDefaults.standard.removeObject(forKey: Self.plannedKey)
-        center.removePendingNotificationRequests(withIdentifiers: [Self.identifier])
-        center.removeDeliveredNotifications(withIdentifiers: [Self.identifier])
+        let identifiers = Self.identifiers(of: Self.ledger.end())
+        center.removePendingNotificationRequests(withIdentifiers: identifiers)
+        center.removeDeliveredNotifications(withIdentifiers: identifiers)
     }
 
     /// True while the reminder with `userInfo` belongs to the plan that is current now.
     static func isCurrent(_ userInfo: [AnyHashable: Any]) -> Bool {
-        BriefingRules.shouldDeliver(
-            planned: UserDefaults.standard.object(forKey: plannedKey) as? Int,
-            carried: userInfo[generationKey] as? Int
-        )
+        ledger.isCurrent(userInfo[planKey] as? String)
     }
 }
