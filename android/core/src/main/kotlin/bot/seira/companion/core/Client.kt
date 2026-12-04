@@ -35,6 +35,7 @@ import okhttp3.Callback
 import okhttp3.Dns
 import okhttp3.Headers
 import okhttp3.HttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -1776,8 +1777,9 @@ class CompanionClient(
             timeoutSeconds: Long = EMAIL_PROBE_TIMEOUT_SECONDS,
         ): ServerEnvironment? = try {
             val route = emailRoute(connection)
+            val probeClient = client.newBuilder().followRedirects(false).followSslRedirects(false).build()
             withTimeout(timeoutSeconds * 1_000) {
-                CompanionClient(route, null, client).environment()
+                CompanionClient(route, null, probeClient).environment()
             }.takeIf { it.offersAppEmailSignIn }
         } catch (error: TimeoutCancellationException) {
             null
@@ -1794,7 +1796,7 @@ class CompanionClient(
             client: OkHttpClient = OkHttpClient(),
         ): String {
             val response: EmailStartResponse = postEmailSignIn(
-                connection, "/api/auth/email/start", client,
+                connection, "/api/auth/email/start", client, EMAIL_START_TIMEOUT_SECONDS,
                 buildJsonObject {
                     put("email", email)
                     put("app", true)
@@ -1812,7 +1814,7 @@ class CompanionClient(
             label: String,
             client: OkHttpClient = OkHttpClient(),
         ): ServerPairResponse = postEmailSignIn(
-            connection, "/api/auth/email/verify", client,
+            connection, "/api/auth/email/verify", client, PAIR_TIMEOUT_SECONDS,
             buildJsonObject {
                 put("email", email)
                 put("code", code.filter { it in '0'..'9' })
@@ -1822,22 +1824,38 @@ class CompanionClient(
             },
         )
 
+        /** The first route that protects credentials, or an error before any request leaves the phone. */
         internal fun emailRoute(connection: Connection): Connection {
             val invited = if (connection.allowedRouteKinds == null) {
                 connection.establishingRoutePolicyFromInvite()
             } else {
                 connection
             }
-            return invited.pairingEndpoints
-                .map { invited.dialing(it) }
-                .firstOrNull { it.serverTransportAllowed }
-                ?: throw APIError.BadUrl
+            val routes = invited.pairingEndpoints
+            if (routes.isEmpty()) throw APIError.BadUrl
+            return routes
+                .map { it to invited.dialing(it) }
+                .firstOrNull { (endpoint, dialed) ->
+                    endpoint.protectsCredentials && dialed.activeEndpoint == endpoint && dialed.serverTransportAllowed
+                }?.second
+                ?: throw APIError.Transport("Email sign-in needs a secure connection to this server.")
+        }
+
+        /** The host the server names in its sign-in email: the host, plus the port when it is not the default. */
+        fun emailSignInTarget(connection: Connection): String? =
+            runCatching { emailSignInHost(emailRoute(connection).activeEndpoint?.url.orEmpty()) }.getOrNull()
+
+        internal fun emailSignInHost(url: String): String? {
+            val parsed = url.toHttpUrlOrNull() ?: return null
+            val host = if (':' in parsed.host) "[${parsed.host}]" else parsed.host
+            return if (parsed.port == HttpUrl.defaultPort(parsed.scheme)) host else "$host:${parsed.port}"
         }
 
         private suspend inline fun <reified T> postEmailSignIn(
             connection: Connection,
             path: String,
             client: OkHttpClient,
+            timeoutSeconds: Long,
             body: JsonObject,
         ): T {
             val route = emailRoute(connection)
@@ -1846,10 +1864,10 @@ class CompanionClient(
                 .dns(companion.endpoint?.dns ?: client.dns)
                 .followRedirects(false)
                 .followSslRedirects(false)
-                .callTimeout(PAIR_TIMEOUT_SECONDS, TimeUnit.SECONDS)
-                .connectTimeout(PAIR_TIMEOUT_SECONDS, TimeUnit.SECONDS)
-                .readTimeout(PAIR_TIMEOUT_SECONDS, TimeUnit.SECONDS)
-                .writeTimeout(PAIR_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+                .callTimeout(timeoutSeconds, TimeUnit.SECONDS)
+                .connectTimeout(timeoutSeconds, TimeUnit.SECONDS)
+                .readTimeout(timeoutSeconds, TimeUnit.SECONDS)
+                .writeTimeout(timeoutSeconds, TimeUnit.SECONDS)
                 .build()
             return companion.send(companion.makeRequest("POST", path, body = body), postClient)
         }
@@ -2145,6 +2163,7 @@ class CompanionClient(
         private const val SERVER_PAIRING_DEADLINE_SECONDS = 15L
         private const val PAIR_TIMEOUT_SECONDS = 8L
         private const val EMAIL_PROBE_TIMEOUT_SECONDS = 5L
+        private const val EMAIL_START_TIMEOUT_SECONDS = 20L
     }
 }
 

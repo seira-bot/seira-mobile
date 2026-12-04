@@ -33,4 +33,6 @@
     <string name="email_sign_in_new_code">Send a new code</string>
     <string name="email_sign_in_use_code">Use a sign-in code instead</string>
     <string name="email_sign_in_invalid_email">Enter a valid email address.</string>
+    <string name="email_sign_in_target">Signing in to %1$s</string>
+    <string name="email_sign_in_code_check">Use the code only if the email names %1$s.</string>
 </resources>

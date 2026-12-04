@@ -33,4 +33,6 @@
     <string name="email_sign_in_new_code">新しいコードを送信</string>
     <string name="email_sign_in_use_code">代わりにサインインコードを使う</string>
     <string name="email_sign_in_invalid_email">有効なメールアドレスを入力してください。</string>
+    <string name="email_sign_in_target">%1$s にサインインします</string>
+    <string name="email_sign_in_code_check">メールに %1$s と書かれている場合にのみ、コードを使ってください。</string>
 </resources>

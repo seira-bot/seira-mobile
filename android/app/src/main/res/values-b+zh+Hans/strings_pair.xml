@@ -33,4 +33,6 @@
     <string name="email_sign_in_new_code">重新发送验证码</string>
     <string name="email_sign_in_use_code">改用登录码</string>
     <string name="email_sign_in_invalid_email">请输入有效的邮箱地址。</string>
+    <string name="email_sign_in_target">正在登录 %1$s</string>
+    <string name="email_sign_in_code_check">仅当邮件中写明 %1$s 时才使用此验证码。</string>
 </resources>

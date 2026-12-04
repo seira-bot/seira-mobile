@@ -42,6 +42,7 @@ import androidx.compose.ui.unit.dp
 import bot.seira.companion.core.CompanionEndpoint
 import bot.seira.companion.core.Connection
 import bot.seira.companion.core.APIError
+import bot.seira.companion.core.CompanionClient
 import bot.seira.companion.core.EmailSignInInvite
 import bot.seira.companion.core.PairingInvite
 import bot.seira.companion.core.OffersTailscale
@@ -439,6 +440,7 @@ fun PairingScreen(onCancel: () -> Unit) {
                 EmailSignInCard(
                     confirmation = PairingConfirmation.of(selected, secrets),
                     kind = SettingsDesign.kindLabel(pairingRoutes(selected.connection).firstOrNull()?.kind),
+                    target = CompanionClient.emailSignInTarget(selected.connection).orEmpty(),
                     email = emailAddress,
                     onEmailChange = { emailAddress = it },
                     codeSent = emailAttempt != null,
@@ -818,6 +820,7 @@ private fun ConfirmationCard(
 private fun EmailSignInCard(
     confirmation: PairingConfirmation,
     kind: Int?,
+    target: String,
     email: String,
     onEmailChange: (String) -> Unit,
     codeSent: Boolean,
@@ -837,6 +840,11 @@ private fun EmailSignInCard(
             Text(confirmation.address, style = SeiraType.body, fontFamily = FontFamily.Monospace, color = colors.ink)
         }
         if (!codeSent) {
+            Text(
+                stringResource(R.string.email_sign_in_target, target),
+                style = SeiraType.callout,
+                color = colors.ink3,
+            )
             OutlinedTextField(
                 value = email,
                 onValueChange = onEmailChange,
@@ -854,6 +862,11 @@ private fun EmailSignInCard(
         } else {
             Text(
                 stringResource(R.string.email_sign_in_code_prompt, email),
+                style = SeiraType.callout,
+                color = colors.ink3,
+            )
+            Text(
+                stringResource(R.string.email_sign_in_code_check, target),
                 style = SeiraType.callout,
                 color = colors.ink3,
             )

@@ -33,4 +33,6 @@
     <string name="email_sign_in_new_code">Yeni kod gönder</string>
     <string name="email_sign_in_use_code">Bunun yerine giriş kodu kullan</string>
     <string name="email_sign_in_invalid_email">Geçerli bir e-posta adresi gir.</string>
+    <string name="email_sign_in_target">%1$s oturumu açılıyor</string>
+    <string name="email_sign_in_code_check">Kodu yalnızca e-postada %1$s adı geçiyorsa kullan.</string>
 </resources>

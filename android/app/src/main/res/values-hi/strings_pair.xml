@@ -33,4 +33,6 @@
     <string name="email_sign_in_new_code">नया कोड भेजें</string>
     <string name="email_sign_in_use_code">इसके बजाय साइन-इन कोड का उपयोग करें</string>
     <string name="email_sign_in_invalid_email">मान्य ईमेल पता दर्ज करें।</string>
+    <string name="email_sign_in_target">%1$s में साइन इन हो रहा है</string>
+    <string name="email_sign_in_code_check">कोड का उपयोग तभी करें जब ईमेल में %1$s का नाम हो।</string>
 </resources>

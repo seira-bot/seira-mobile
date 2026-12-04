@@ -1,6 +1,7 @@
 package bot.seira.companion.core
 
 import java.io.IOException
+import java.net.InetAddress
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.test.*
 import kotlinx.coroutines.*
@@ -8,7 +9,14 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import okhttp3.Dns
 import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.mockwebserver.Dispatcher
+import okhttp3.mockwebserver.MockResponse
+import okhttp3.mockwebserver.MockWebServer
+import okhttp3.mockwebserver.RecordedRequest
+import okhttp3.tls.HandshakeCertificates
+import okhttp3.tls.HeldCertificate
 import okhttp3.OkHttpClient
 import okhttp3.Protocol
 import okhttp3.Request
@@ -197,11 +205,103 @@ class EmailSignInTest {
         }
     }
 
+
+    @Test
+    fun startWaitsTwentySecondsAndVerifyEightSeconds() = runBlocking<Unit> {
+        val start = FakeServer { 200 to fixtureText("email-start-app") }
+        CompanionClient.startEmailSignIn(connection, "dana@example.com", start.http)
+        assertEquals(listOf(20_000), start.readTimeouts)
+        val verify = FakeServer { 200 to fixtureText("email-verify-app") }
+        CompanionClient.verifyEmailSignIn(connection, "dana@example.com", "12345678", "a", "Pixel", verify.http)
+        assertEquals(listOf(8_000), verify.readTimeouts)
+    }
+
+    @Test
+    fun anUnprotectedRouteSendsNothing() = runBlocking<Unit> {
+        val local = assertNotNull(Connection.parse("http://192.168.1.20:8799"))
+        val fake = FakeServer { 200 to fixtureText("environment-email-sign-in") }
+        assertNull(CompanionClient.emailSignInOffered(local, fake.http))
+        assertFailsWith<APIError.Transport> { CompanionClient.startEmailSignIn(local, "dana@example.com", fake.http) }
+        assertFailsWith<APIError.Transport> {
+            CompanionClient.verifyEmailSignIn(local, "dana@example.com", "12345678", "a", "Pixel", fake.http)
+        }
+        assertTrue(fake.requests.isEmpty())
+        assertNull(CompanionClient.emailSignInTarget(local))
+    }
+
+    @Test
+    fun aTailnetRouteIsProtected() = runBlocking<Unit> {
+        val tailnet = assertNotNull(Connection.parse("http://box.tail1234.ts.net:8799"))
+        val fake = FakeServer { 200 to fixtureText("email-start-app") }
+        CompanionClient.startEmailSignIn(tailnet, "dana@example.com", fake.http)
+        assertEquals(1, fake.requests.size)
+        assertEquals("box.tail1234.ts.net:8799", CompanionClient.emailSignInTarget(tailnet))
+    }
+
+    @Test
+    fun targetNamesTheHostTheWayTheEmailDoes() {
+        assertEquals("team.example.com", CompanionClient.emailSignInHost("https://team.example.com"))
+        assertEquals("team.example.com", CompanionClient.emailSignInHost("https://team.example.com:443"))
+        assertEquals("team.example.com:8443", CompanionClient.emailSignInHost("https://team.example.com:8443"))
+        assertEquals("100.64.0.5:8799", CompanionClient.emailSignInHost("http://100.64.0.5:8799"))
+        assertEquals("100.64.0.5", CompanionClient.emailSignInHost("http://100.64.0.5:80"))
+        assertEquals("[fd00::1]:8443", CompanionClient.emailSignInHost("https://[fd00::1]:8443"))
+        assertEquals("team.example.com", CompanionClient.emailSignInTarget(
+            assertNotNull(Connection.parse("https://team.example.com")),
+        ))
+    }
+
+    @Test
+    fun aRedirectIsAnErrorAndTheOtherHostGetsNothing() = runBlocking<Unit> {
+        val certificate = HeldCertificate.Builder()
+            .addSubjectAlternativeName("team.example.com")
+            .addSubjectAlternativeName("other.example.com")
+            .build()
+        val serverTls = HandshakeCertificates.Builder().heldCertificate(certificate).build()
+        val clientTls = HandshakeCertificates.Builder().addTrustedCertificate(certificate.certificate).build()
+        val other = MockWebServer().apply {
+            useHttps(serverTls.sslSocketFactory(), false)
+            enqueue(MockResponse().setBody(fixtureText("email-start-app")))
+            enqueue(MockResponse().setBody(fixtureText("email-verify-app")))
+            enqueue(MockResponse().setBody(fixtureText("environment-email-sign-in")))
+            start()
+        }
+        val team = MockWebServer().apply {
+            useHttps(serverTls.sslSocketFactory(), false)
+            dispatcher = object : Dispatcher() {
+                override fun dispatch(request: RecordedRequest) = MockResponse().setResponseCode(302)
+                    .setHeader("Location", "https://other.example.com:${other.port}${request.path}")
+            }
+            start()
+        }
+        try {
+            val http = OkHttpClient.Builder()
+                .sslSocketFactory(clientTls.sslSocketFactory(), clientTls.trustManager)
+                .dns(object : Dns {
+                    override fun lookup(hostname: String) = listOf(InetAddress.getLoopbackAddress())
+                })
+                .build()
+            val target = assertNotNull(Connection.parse("https://team.example.com:${team.port}"))
+            assertFailsWith<APIError.Status> { CompanionClient.startEmailSignIn(target, "dana@example.com", http) }
+            assertFailsWith<APIError.Status> {
+                CompanionClient.verifyEmailSignIn(target, "dana@example.com", "12345678", "a", "Pixel", http)
+            }
+            assertNull(CompanionClient.emailSignInOffered(target, http))
+            assertEquals(0, other.requestCount)
+            assertEquals(3, team.requestCount)
+        } finally {
+            team.shutdown()
+            other.shutdown()
+        }
+    }
+
     private class FakeServer(val answer: (Request) -> Pair<Int, String>) {
         val requests = CopyOnWriteArrayList<Request>()
+        val readTimeouts = CopyOnWriteArrayList<Int>()
         val http: OkHttpClient = OkHttpClient.Builder().addInterceptor { chain ->
             val request = chain.request()
             requests += request
+            readTimeouts += chain.readTimeoutMillis()
             val (status, body) = answer(request)
             Response.Builder().request(request).protocol(Protocol.HTTP_1_1).code(status).message("fixture")
                 .body(body.toResponseBody("application/json".toMediaType())).build()

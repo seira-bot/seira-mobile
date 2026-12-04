@@ -33,4 +33,6 @@
     <string name="email_sign_in_new_code">새 코드 보내기</string>
     <string name="email_sign_in_use_code">대신 로그인 코드 사용</string>
     <string name="email_sign_in_invalid_email">올바른 이메일 주소를 입력하세요.</string>
+    <string name="email_sign_in_target">%1$s에 로그인하는 중</string>
+    <string name="email_sign_in_code_check">이메일에 %1$s이(가) 적혀 있을 때만 코드를 사용하세요.</string>
 </resources>

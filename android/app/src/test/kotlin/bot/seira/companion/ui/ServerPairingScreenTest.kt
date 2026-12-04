@@ -198,52 +198,14 @@ class ServerPairingScreenTest {
     }
 
     @Test
-    fun emailSignInIsHiddenWhenTheServerDoesNotOfferIt() {
+    fun emailSignInIsNeverOfferedOverALocalHttpAddress() {
+        offerEmail = true
         chooseTypedServer()
-        compose.waitFor { requests.any { it.path?.contains("well-known") == true } }
+        compose.onNodeWithText("Connect").assertIsDisplayed()
         compose.waitForIdle()
         compose.onNodeWithText("Sign in with email").assertDoesNotExist()
-    }
-
-    @Test
-    fun emailSignInSendsACodeAndSignsIn() {
-        offerEmail = true
-        chooseTypedServer()
-        compose.waitFor { compose.onAllNodesWithText("Sign in with email").fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithText("Sign in with email").performScrollTo().performClick()
-        compose.onNode(hasSetTextAction()).performTextInput("dana@example.com")
-        compose.onNodeWithText("Send code").performScrollTo().performClick()
-        compose.waitFor { requests.any { it.path == "/api/auth/email/start" } }
-        compose.waitFor { compose.onAllNodesWithText("Enter the 8-digit code we sent to dana@example.com").fetchSemanticsNodes().isNotEmpty() }
-        compose.onNode(hasSetTextAction()).performTextInput("1234 5678")
-        compose.onNodeWithText("Sign in").performScrollTo().performClick()
-        awaitPairing()
-        val sent = CompanionJson.parseToJsonElement(
-            requests.single { it.path == "/api/auth/email/verify" }.body.readUtf8(),
-        ).jsonObject
-        assertEquals("12345678", sent["code"]?.jsonPrimitive?.content)
-        assertEquals("attempt-fixture", sent["attempt"]?.jsonPrimitive?.content)
-        assertEquals("dana@example.com", sent["email"]?.jsonPrimitive?.content)
-        assertTrue(requests.none { it.path == "/api/auth/pair" })
-    }
-
-    @Test
-    fun aWrongEmailCodeShowsTheMessageAndKeepsTheAddress() {
-        offerEmail = true
-        verifyStatus = 401
-        chooseTypedServer()
-        compose.waitFor { compose.onAllNodesWithText("Sign in with email").fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithText("Sign in with email").performScrollTo().performClick()
-        compose.onNode(hasSetTextAction()).performTextInput("dana@example.com")
-        compose.onNodeWithText("Send code").performScrollTo().performClick()
-        compose.waitFor { compose.onAllNodesWithText("Enter the 8-digit code we sent to dana@example.com").fetchSemanticsNodes().isNotEmpty() }
-        compose.onNode(hasSetTextAction()).performTextInput("12345678")
-        compose.onNodeWithText("Sign in").performScrollTo().performClick()
-        compose.waitFor {
-            compose.onAllNodesWithText("that code is wrong or has expired; request a new one").fetchSemanticsNodes().isNotEmpty()
-        }
-        compose.onAllNodesWithText("Enter the 8-digit code we sent to dana@example.com").assertCountEquals(1)
-        assertNull(scene.session.connection.value)
+        assertTrue(requests.none { it.path?.contains("well-known") == true }, "a local address must not be probed")
+        assertTrue(requests.none { it.path?.startsWith("/api/auth/email") == true })
     }
 
     private fun chooseTypedServer() {
