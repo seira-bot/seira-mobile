@@ -89,6 +89,41 @@ final class ActivityClientTests: XCTestCase {
         XCTAssertEqual(rows[0].outcome, "waiting")
     }
 
+    func testAClientScopeSessionNeverAsksForTheActivityLog() async throws {
+        ActivityRequestStub.statusCode = 403
+        ActivityRequestStub.responseBody = Data(#"{"error":"forbidden: this session lacks the admin scope"}"#.utf8)
+
+        let rows = try await scopedClient(["client"]).activityIfVisible(botId: "bot_1")
+
+        XCTAssertNil(rows)
+        XCTAssertNil(ActivityRequestStub.capturedRequest)
+    }
+
+    func testAnAdminScopeSessionReadsTheActivityLog() async throws {
+        ActivityRequestStub.responseBody = Data(#"{"rows":[{"at":"2026-09-07T09:00:00.000Z","threadId":"t1","tool":"GMAIL_SEND_EMAIL","app":"Gmail","label":"Send email","summary":"to finance@","outcome":"ran"}]}"#.utf8)
+
+        let rows = try await scopedClient(["admin", "client"]).activityIfVisible(botId: "bot_1", limit: 50)
+
+        let url = try XCTUnwrap(ActivityRequestStub.capturedRequest?.url)
+        XCTAssertEqual(url.path, "/api/bots/bot_1/activity")
+        XCTAssertEqual(url.query, "limit=50")
+        XCTAssertEqual(rows?.count, 1)
+    }
+
+    private func scopedClient(_ scopes: [String]) -> CompanionClient {
+        CompanionClient(
+            connection: Connection(
+                name: "Server",
+                host: "127.0.0.1",
+                port: 8810,
+                serverEnvironmentId: "env",
+                serverScopes: scopes
+            ),
+            token: "session-token",
+            session: session
+        )
+    }
+
     func testRefusesABotIdThatIsNotARouteId() async {
         do {
             _ = try await client.activity(botId: "../secrets")

@@ -62,6 +62,12 @@ struct BotActivityView: View {
 
     var body: some View {
         List {
+            if !session.canAdminister {
+                Section {
+                    Text("Activity needs admin access on this pairing.")
+                        .foregroundStyle(.secondary)
+                }
+            }
             if let rows, rows.isEmpty {
                 Section {
                     Text("Nothing yet. Once \(bot.name) runs a tool or asks for an approval, it shows up here.")
@@ -103,6 +109,7 @@ struct BotActivityView: View {
     }
 
     private func load() async {
+        guard session.canAdminister else { return }
         loadGeneration += 1
         let generation = loadGeneration
         let connectionID = session.connection?.id

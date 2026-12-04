@@ -26887,6 +26887,34 @@
           }
         }
       }
+    },
+    "Activity needs admin access on this pairing.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aktivitas butuh akses admin pada pairing ini."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A atividade precisa de acesso de administrador neste pareamento."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此配对需要管理员权限才能查看活动。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此配對需要管理員權限才能查看活動。"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

@@ -1396,6 +1396,14 @@ public struct CompanionClient: Sendable {
         return try await send(try makeRequest("GET", "/api/bots/\(botId)/activity", query: query), as: ActivityPage.self).rows
     }
 
+    /// The activity log, or nil when this pairing may not read it. The server
+    /// answers `/api/bots/:id/activity` only to an admin session and refuses
+    /// any other with 403, so a client-scope pairing makes no request.
+    public func activityIfVisible(botId: String, limit: Int = 200) async throws -> [ActivityRow]? {
+        guard connection.canAdminister else { return nil }
+        return try await activity(botId: botId, limit: limit)
+    }
+
     // MARK: - Team memory
 
     /// The section's shared people, places, decisions and terms. The

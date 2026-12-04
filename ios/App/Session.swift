@@ -3158,7 +3158,7 @@ final class Session: ObservableObject {
         guard let client else { return nil }
         let binding = bindRuntime()
         do {
-            let rows = try await client.activity(botId: bot.id)
+            let rows = try await client.activityIfVisible(botId: bot.id)
             guard !Task.isCancelled, isCurrent(binding) else { return nil }
             return rows
         } catch {
