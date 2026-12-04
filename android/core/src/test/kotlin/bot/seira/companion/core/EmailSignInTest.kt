@@ -3,6 +3,8 @@ package bot.seira.companion.core
 import java.io.IOException
 import java.net.InetAddress
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import kotlin.test.*
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.flow
@@ -143,6 +145,9 @@ class EmailSignInTest {
             "https://mini.example/pair?email=a%40b.c#code=ABCDEFGHJKLM",
             "https://user:pw@mini.example/pair?email=a%40b.c",
             "http://public.example/pair?email=a%40b.c",
+            "http://mini.example/pair?email=a%40b.c",
+            "https://mini.example/pair?email=%20a%40b.c",
+            "https://mini.example/pair?email=a%40b.c%20",
             "ftp://mini.example/pair",
         )) assertNull(EmailSignInInvite.parse(bad), bad)
     }
@@ -205,6 +210,39 @@ class EmailSignInTest {
         }
     }
 
+
+    @Test
+    fun linksArrivingWhileACodeIsRequestedAreHeldOrDropped() = runBlocking<Unit> {
+        val entered = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val fake = FakeServer {
+            entered.countDown()
+            release.await(30, TimeUnit.SECONDS)
+            200 to fixtureText("email-start-app")
+        }
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        val session = Session(
+            scope, Store(), Tokens(), InMemoryOnboardingStore(), { "Pixel" }, httpClient = fake.http,
+            eventsFn = { _, _, _ -> flow { awaitCancellation() } },
+        )
+        try {
+            session.beginPairing()
+            val start = scope.async { session.startEmailSignIn(connection, "dana@example.com") }
+            assertTrue(entered.await(30, TimeUnit.SECONDS))
+            session.receivePairingURL("https://other.example/pair#code=ABCD-EFGH-JKLM")
+            session.receivePairingURL("https://other.example/pair?email=a%40b.c")
+            assertNull(session.pairingInvite.value)
+            assertNull(session.emailSignInInvite.value)
+            release.countDown()
+            assertTrue(start.await().isNotEmpty())
+            assertEquals("https://other.example", session.pairingInvite.value?.connection?.activeEndpoint?.url)
+            assertNull(session.emailSignInInvite.value)
+        } finally {
+            release.countDown()
+            session.disconnect()
+            scope.cancel()
+        }
+    }
 
     @Test
     fun startWaitsTwentySecondsAndVerifyEightSeconds() = runBlocking<Unit> {

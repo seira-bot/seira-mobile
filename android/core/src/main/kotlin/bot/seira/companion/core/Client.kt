@@ -1845,6 +1845,10 @@ class CompanionClient(
         fun emailSignInTarget(connection: Connection): String? =
             runCatching { emailSignInHost(emailRoute(connection).activeEndpoint?.url.orEmpty()) }.getOrNull()
 
+        /** The URL the email requests go to, so a caller can tell that two requests use the same server. */
+        fun emailSignInOrigin(connection: Connection): String? =
+            runCatching { emailRoute(connection).activeEndpoint?.url }.getOrNull()
+
         internal fun emailSignInHost(url: String): String? {
             val parsed = url.toHttpUrlOrNull() ?: return null
             val host = if (':' in parsed.host) "[${parsed.host}]" else parsed.host

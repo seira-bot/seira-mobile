@@ -508,8 +508,18 @@ class Session(
     suspend fun emailSignInOffered(connection: Connection): ServerEnvironment? =
         CompanionClient.emailSignInOffered(connection, httpClient)
 
-    suspend fun startEmailSignIn(connection: Connection, email: String): String =
-        CompanionClient.startEmailSignIn(connection, email, httpClient)
+    suspend fun startEmailSignIn(connection: Connection, email: String): String {
+        awaitRestored()
+        return gate.withLock {
+            if (pairingInFlight) throw PairingInProgressException()
+            synchronized(inviteLock) { pairingInFlight = true }
+            try {
+                CompanionClient.startEmailSignIn(connection, email, httpClient)
+            } finally {
+                settlePairingAttempt()
+            }
+        }
+    }
 
     suspend fun signInWithEmail(
         connection: Connection,

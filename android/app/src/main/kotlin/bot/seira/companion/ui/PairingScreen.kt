@@ -99,7 +99,7 @@ fun PairingScreen(onCancel: () -> Unit) {
     var emailMode by rememberSaveable { mutableStateOf(false) }
     var emailAddress by rememberSaveable { mutableStateOf("") }
     var emailCode by remember { mutableStateOf("") }
-    var emailAttempt by remember { mutableStateOf<String?>(null) }
+    var emailAttempt by remember { mutableStateOf<EmailAttempt?>(null) }
     val invalidEmailMessage = stringResource(R.string.email_sign_in_invalid_email)
     fun resetEmail() {
         emailMode = false
@@ -172,10 +172,21 @@ fun PairingScreen(onCancel: () -> Unit) {
         if (missing.isNotEmpty()) environment.requestPermissions(missing)
     }
 
+    val emailProbe by produceState<Pair<String, Boolean>?>(null, pending?.handle) {
+        value = null
+        val target = pending ?: return@produceState
+        value = target.handle to (
+            !target.fromScan && target.credential() == null &&
+                session.emailSignInOffered(target.connection) != null
+            )
+    }
+    fun probedOffer(handle: String?): Boolean? = emailProbe?.takeIf { it.first == handle }?.second
+
     // The credential goes to the process-scoped store; only the handle is ever
     // held by composition state, and the handle is minted with the computer it
     // belongs to, so this screen never has two halves to line up.
     fun openPending(connection: Connection, fromScan: Boolean) {
+        if (pairing) return
         val opened = PendingPairing.opening(secrets, connection, fromScan) ?: return
         pending = opened
         code = ""
@@ -184,14 +195,15 @@ fun PairingScreen(onCancel: () -> Unit) {
     }
 
     val handedAddress by PairingAddressHandoff.address.collectAsState()
-    LaunchedEffect(handedAddress) {
-        if (handedAddress == null) return@LaunchedEffect
+    LaunchedEffect(handedAddress, pairing) {
+        if (handedAddress == null || pairing) return@LaunchedEffect
         val address = PairingAddressHandoff.take() ?: return@LaunchedEffect
         Connection.parse(address)?.let { openPending(it, fromScan = false) }
     }
 
     val emailInvite by session.emailSignInInvite.collectAsState()
-    LaunchedEffect(emailInvite) {
+    LaunchedEffect(emailInvite, pairing) {
+        if (pairing) return@LaunchedEffect
         val accepted = emailInvite ?: return@LaunchedEffect
         session.consumeEmailSignInInvite()
         openPending(accepted.connection, fromScan = false)
@@ -241,6 +253,22 @@ fun PairingScreen(onCancel: () -> Unit) {
         environment.discovery.discover().collect { value = it }
     }
 
+    fun releaseAttempt(handle: String) {
+        val next = secrets.endAttemptTaking(
+            handle = handle,
+            current = pending,
+            invite = session.pairingInvite.value,
+            consume = session::consumePairingInvite,
+        )
+        if (next !== pending) {
+            pending = next
+            code = ""
+            failure = null
+            resetEmail()
+        }
+        pairing = false
+    }
+
     fun submit(connection: Connection, credential: String, cameFromScanner: Boolean) {
         val selectedHandle = pending?.handle
         val pairRequestId = secrets.pairRequestId(selectedHandle) ?: return
@@ -282,64 +310,78 @@ fun PairingScreen(onCancel: () -> Unit) {
                 // the window before Session marked this attempt was published
                 // rather than deferred, and refused above; this is where it is
                 // finally taken, in the same step that frees the slot.
-                val next = secrets.endAttemptTaking(
-                    handle = selectedHandle,
-                    current = pending,
-                    invite = session.pairingInvite.value,
-                    consume = session::consumePairingInvite,
-                )
-                if (next !== pending) {
-                    pending = next
-                    code = ""
-                    failure = null
-                    resetEmail()
-                }
-                pairing = false
+                releaseAttempt(selectedHandle)
             }
         }
     }
 
-    fun requestEmailCode(connection: Connection) {
+    fun requestEmailCode() {
+        val chosen = pending ?: return
+        if (pairing || probedOffer(chosen.handle) != true) return
         val address = EmailSignInInvite.validEmail(emailAddress)
         if (address == null) {
             failure = invalidEmailMessage
             return
         }
-        if (pairing) return
+        val handle = chosen.handle
+        val origin = CompanionClient.emailSignInOrigin(chosen.connection)
+        if (origin == null) {
+            failure = pairingFailedMessage
+            return
+        }
+        if (!secrets.beginAttempt(handle)) return
         pairing = true
         failure = null
         scope.launch {
             try {
-                emailAttempt = session.startEmailSignIn(connection, address)
-                emailAddress = address
-                emailCode = ""
+                val token = session.startEmailSignIn(chosen.connection, address)
+                // The attempt and the code stay bound to the server that sent them.
+                val now = pending
+                if (now != null && now.handle == handle && CompanionClient.emailSignInOrigin(now.connection) == origin) {
+                    emailAttempt = EmailAttempt(handle, origin, address, token)
+                    emailAddress = address
+                    emailCode = ""
+                }
             } catch (error: Throwable) {
                 if (error is kotlinx.coroutines.CancellationException) throw error
-                failure = error.message ?: pairingFailedMessage
+                if (pending?.handle == handle) failure = error.message ?: pairingFailedMessage
             } finally {
-                pairing = false
+                releaseAttempt(handle)
             }
         }
     }
 
-    fun signInWithEmail(connection: Connection, handle: String?) {
-        val attempt = emailAttempt ?: return
+    fun signInWithEmail() {
+        val record = emailAttempt ?: return
         if (pairing) return
+        val chosen = pending
+        if (chosen == null || chosen.handle != record.handle ||
+            CompanionClient.emailSignInOrigin(chosen.connection) != record.origin
+        ) {
+            resetEmail()
+            return
+        }
+        if (!secrets.beginAttempt(record.handle)) return
         pairing = true
         failure = null
         scope.launch {
             try {
-                session.signInWithEmail(connection, emailAddress, emailCode, attempt)
-                secrets.clear(handle)
-                resetEmail()
-                connectedName = connection.name
+                session.signInWithEmail(chosen.connection, record.email, emailCode, record.token)
+                secrets.clear(record.handle)
+                if (pending?.handle == record.handle) {
+                    resetEmail()
+                    connectedName = chosen.connection.name
+                }
             } catch (error: Throwable) {
                 if (error is kotlinx.coroutines.CancellationException) throw error
-                failure = session.actionError ?: error.message ?: pairingFailedMessage
+                val message = session.actionError ?: error.message ?: pairingFailedMessage
                 session.actionError = null
-                if (error is APIError.Status && (error.code == 400 || error.code == 401)) emailCode = ""
+                if (pending?.handle == record.handle) {
+                    failure = message
+                    if (error is APIError.Status && (error.code == 400 || error.code == 401)) emailCode = ""
+                }
             } finally {
-                pairing = false
+                releaseAttempt(record.handle)
             }
         }
     }
@@ -354,15 +396,7 @@ fun PairingScreen(onCancel: () -> Unit) {
     }
 
     val selected = pending
-    val emailOffered by produceState<Boolean?>(null, selected?.handle) {
-        value = null
-        val target = selected
-        if (target == null || target.fromScan || target.credential() != null) {
-            value = false
-            return@produceState
-        }
-        value = session.emailSignInOffered(target.connection) != null
-    }
+    val emailOffered = probedOffer(selected?.handle)
     val phase = PairDesign.phase(
         connected = connectedName != null,
         pairing = pairing,
@@ -443,17 +477,17 @@ fun PairingScreen(onCancel: () -> Unit) {
                     target = CompanionClient.emailSignInTarget(selected.connection).orEmpty(),
                     email = emailAddress,
                     onEmailChange = { emailAddress = it },
-                    codeSent = emailAttempt != null,
+                    codeSent = emailAttempt?.handle == selected.handle,
                     code = emailCode,
                     onCodeChange = { value -> emailCode = value.filter { it in '0'..'9' }.take(8) },
-                    busy = pairing,
+                    busy = pairing || emailOffered != true,
                     onSend = {
                         haptics.play(HapticCue.SELECT)
-                        requestEmailCode(selected.connection)
+                        requestEmailCode()
                     },
                     onSignIn = {
                         haptics.play(HapticCue.SELECT)
-                        signInWithEmail(selected.connection, selected.handle)
+                        signInWithEmail()
                     },
                     onUseCode = {
                         haptics.play(HapticCue.SELECT)
@@ -585,6 +619,13 @@ fun PairingScreen(onCancel: () -> Unit) {
         },
     )
 }
+
+private data class EmailAttempt(
+    val handle: String,
+    val origin: String,
+    val email: String,
+    val token: String,
+)
 
 internal enum class PairingFailureDisposition {
     RETAIN_ATTEMPT,

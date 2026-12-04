@@ -417,7 +417,7 @@ data class EmailSignInInvite(val connection: Connection, val email: String?) {
             runCatching { URI(url.trim()) }.getOrNull()?.let(::parse)
 
         fun parse(url: URI): EmailSignInInvite? {
-            if (!url.scheme.equals("https", true) && !url.scheme.equals("http", true)) return null
+            if (!url.scheme.equals("https", true)) return null
             if (url.host.isNullOrEmpty() || url.rawUserInfo != null || url.rawPath != "/pair" ||
                 url.rawFragment != null
             ) return null
@@ -430,7 +430,7 @@ data class EmailSignInInvite(val connection: Connection, val email: String?) {
                 val decoded = runCatching {
                     java.net.URLDecoder.decode(item.removePrefix("email=").replace("+", "%2B"), "UTF-8")
                 }.getOrNull() ?: return null
-                validEmail(decoded) ?: return null
+                validEmail(decoded)?.takeIf { it == decoded } ?: return null
             }
             val connection = Connection.parse("${url.scheme}://${url.rawAuthority}") ?: return null
             if (!connection.serverTransportAllowed) return null
