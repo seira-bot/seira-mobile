@@ -55,6 +55,9 @@ import bot.seira.companion.discovery.DiscoveryState
 import bot.seira.companion.discovery.toConnection
 import bot.seira.companion.ui.theme.Seira
 import bot.seira.companion.ui.theme.SeiraType
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -253,6 +256,8 @@ fun PairingScreen(onCancel: () -> Unit) {
         environment.discovery.discover().collect { value = it }
     }
 
+    // Releasing the slot is also the retry: an invite refused while the slot was
+    // claimed is taken here, in the same step that frees it.
     fun releaseAttempt(handle: String) {
         val next = secrets.endAttemptTaking(
             handle = handle,
@@ -278,7 +283,7 @@ fun PairingScreen(onCancel: () -> Unit) {
         if (!secrets.beginAttempt(selectedHandle)) return
         pairing = true
         failure = null
-        scope.launch {
+        scope.launchClaimed(release = { releaseAttempt(selectedHandle) }) {
             try {
                 session.pair(connection, credential, pairRequestId)
                 // Every cleanup below names the handle this attempt owns. The
@@ -305,12 +310,6 @@ fun PairingScreen(onCancel: () -> Unit) {
                         secrets.resetAttempt(selectedHandle)
                     }
                 }
-            } finally {
-                // Releasing the slot is also the retry. An invite that landed in
-                // the window before Session marked this attempt was published
-                // rather than deferred, and refused above; this is where it is
-                // finally taken, in the same step that frees the slot.
-                releaseAttempt(selectedHandle)
             }
         }
     }
@@ -332,7 +331,7 @@ fun PairingScreen(onCancel: () -> Unit) {
         if (!secrets.beginAttempt(handle)) return
         pairing = true
         failure = null
-        scope.launch {
+        scope.launchClaimed(release = { releaseAttempt(handle) }) {
             try {
                 val token = session.startEmailSignIn(chosen.connection, address)
                 // The attempt and the code stay bound to the server that sent them.
@@ -345,8 +344,6 @@ fun PairingScreen(onCancel: () -> Unit) {
             } catch (error: Throwable) {
                 if (error is kotlinx.coroutines.CancellationException) throw error
                 if (pending?.handle == handle) failure = error.message ?: pairingFailedMessage
-            } finally {
-                releaseAttempt(handle)
             }
         }
     }
@@ -364,7 +361,7 @@ fun PairingScreen(onCancel: () -> Unit) {
         if (!secrets.beginAttempt(record.handle)) return
         pairing = true
         failure = null
-        scope.launch {
+        scope.launchClaimed(release = { releaseAttempt(record.handle) }) {
             try {
                 session.signInWithEmail(chosen.connection, record.email, emailCode, record.token)
                 secrets.clear(record.handle)
@@ -380,8 +377,6 @@ fun PairingScreen(onCancel: () -> Unit) {
                     failure = message
                     if (error is APIError.Status && (error.code == 400 || error.code == 401)) emailCode = ""
                 }
-            } finally {
-                releaseAttempt(record.handle)
             }
         }
     }
@@ -619,6 +614,19 @@ fun PairingScreen(onCancel: () -> Unit) {
         },
     )
 }
+
+/**
+ * Starts [block] even when the scope is already cancelled, so [release] always
+ * runs and a slot claimed before the launch is never left claimed.
+ */
+internal fun CoroutineScope.launchClaimed(release: () -> Unit, block: suspend () -> Unit): Job =
+    launch(start = CoroutineStart.UNDISPATCHED) {
+        try {
+            block()
+        } finally {
+            release()
+        }
+    }
 
 private data class EmailAttempt(
     val handle: String,
