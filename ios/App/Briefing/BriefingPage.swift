@@ -22,14 +22,15 @@ struct BriefingPage: View {
     var body: some View {
         BriefingDeck(
             view: briefing.view,
+            binding: briefing.shownFor,
             loaded: loaded,
             busy: busy,
             failed: failed,
             attempt: attempt,
-            onSkip: { decide($0, .skip) },
-            onLater: { decide($0, .later) },
-            onPrimary: primary,
-            onOpenBrief: { if let home = briefing.view?.home { openChat(home.threadId) } }
+            onSkip: { decide($0, .skip, for: $1) },
+            onLater: { decide($0, .later, for: $1) },
+            onPrimary: { primary($0, for: $1) },
+            onOpenBrief: { openChat($0.threadId, for: $1) }
         )
         .background(Color.seiraApp.ignoresSafeArea())
         .navigationTitle(Text("Your morning"))
@@ -73,28 +74,28 @@ struct BriefingPage: View {
         }
     }
 
-    private func primary(_ card: BriefingCard) {
+    private func primary(_ card: BriefingCard, for bound: AccessBinding) {
         switch BriefingRules.primary(card) {
         case .accept:
-            decide(card, .accept)
+            decide(card, .accept, for: bound)
         case .openChat(let thread):
-            openChat(thread.threadId)
+            openChat(thread.threadId, for: bound)
             attempt += 1
         case .openPage(let url):
-            openURL(url)
+            if briefing.serves(bound) { openURL(url) }
             attempt += 1
         case .nothing:
             attempt += 1
         }
     }
 
-    private func openChat(_ threadId: String) {
-        guard let bound = briefing.shownFor, briefing.serves(bound) else { return }
+    private func openChat(_ threadId: String, for bound: AccessBinding) {
+        guard briefing.serves(bound) else { return }
         session.openChat(threadId: threadId)
     }
 
-    private func decide(_ card: BriefingCard, _ action: BriefingAction) {
-        guard !busy, let bound = briefing.shownFor else { return }
+    private func decide(_ card: BriefingCard, _ action: BriefingAction, for bound: AccessBinding) {
+        guard !busy, briefing.serves(bound) else { return }
         busy = true
         failed = false
         Task {
@@ -107,7 +108,7 @@ struct BriefingPage: View {
                 case .later: undo = PendingUndo(cardId: card.id, skipped: false, binding: bound)
                 default: undo = nil
                 }
-                if action == .accept, let open = answer.open { openChat(open.threadId) }
+                if action == .accept, let open = answer.open { openChat(open.threadId, for: bound) }
             case .failure:
                 failed = true
             }

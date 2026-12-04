@@ -2,16 +2,19 @@ import CompanionCore
 import SwiftUI
 
 /// The deck without its wiring: what is on screen for a deck, a busy call or an empty hand.
+/// Every callback gets the `binding` this body rendered with, so a gesture that ends late still acts for the deck
+/// it started on.
 struct BriefingDeck: View {
     let view: BriefingView?
+    let binding: AccessBinding?
     let loaded: Bool
     let busy: Bool
     let failed: Bool
     let attempt: Int
-    let onSkip: (BriefingCard) -> Void
-    let onLater: (BriefingCard) -> Void
-    let onPrimary: (BriefingCard) -> Void
-    let onOpenBrief: () -> Void
+    let onSkip: (BriefingCard, AccessBinding) -> Void
+    let onLater: (BriefingCard, AccessBinding) -> Void
+    let onPrimary: (BriefingCard, AccessBinding) -> Void
+    let onOpenBrief: (BriefingThread, AccessBinding) -> Void
 
     private var card: BriefingCard? { view?.cards.first }
 
@@ -30,24 +33,24 @@ struct BriefingDeck: View {
                 .padding(.horizontal, 16)
                 .padding(.vertical, 8)
             }
-            if let card {
-                buttons(for: card)
+            if let card, let binding {
+                buttons(for: card, binding)
             }
         }
     }
 
     @ViewBuilder
     private var content: some View {
-        if let card {
+        if let card, let binding {
             BriefingSwipeCard(
                 card: card,
                 rightLabel: BriefingRules.primaryLabel(card, open: String(localized: "Open")),
                 leftLabel: String(localized: "Skip"),
                 enabled: !busy,
-                onRight: { onPrimary(card) },
-                onLeft: { onSkip(card) }
+                onRight: { onPrimary(card, binding) },
+                onLeft: { onSkip(card, binding) }
             )
-            .id("\(card.id)#\(attempt)")
+            .id("\(card.id)#\(attempt)#\(binding.identity)")
             if failed {
                 Text("That didn't work. Try again.")
                     .font(.seira(13, relativeTo: .footnote))
@@ -62,8 +65,8 @@ struct BriefingDeck: View {
                     .foregroundStyle(Color.seiraInk)
                     .multilineTextAlignment(.center)
                     .accessibilityIdentifier("briefing-done")
-                if view?.home != nil {
-                    Button("Open your brief", action: onOpenBrief)
+                if let home = view?.home, let binding {
+                    Button("Open your brief") { onOpenBrief(home, binding) }
                         .buttonStyle(SeiraPrimaryButtonStyle())
                         .accessibilityIdentifier("briefing-open-brief")
                 }
@@ -73,20 +76,20 @@ struct BriefingDeck: View {
         }
     }
 
-    private func buttons(for card: BriefingCard) -> some View {
+    private func buttons(for card: BriefingCard, _ binding: AccessBinding) -> some View {
         VStack(spacing: 8) {
-            Button { if !busy { onPrimary(card) } } label: {
+            Button { if !busy { onPrimary(card, binding) } } label: {
                 Text(verbatim: BriefingRules.primaryLabel(card, open: String(localized: "Open")))
             }
             .buttonStyle(SeiraPrimaryButtonStyle())
             .accessibilityIdentifier("briefing-primary")
             HStack(spacing: 8) {
-                Button { if !busy { onSkip(card) } } label: {
+                Button { if !busy { onSkip(card, binding) } } label: {
                     Text("Skip").frame(maxWidth: .infinity)
                 }
                 .buttonStyle(SeiraControlButtonStyle())
                 .accessibilityIdentifier("briefing-skip")
-                Button { if !busy { onLater(card) } } label: {
+                Button { if !busy { onLater(card, binding) } } label: {
                     Text("Later").frame(maxWidth: .infinity)
                 }
                 .buttonStyle(SeiraControlButtonStyle())

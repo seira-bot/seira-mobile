@@ -440,6 +440,90 @@ final class BriefingTests: XCTestCase {
             .reread
         )
     }
+
+    func testARenderedCallbackKeepsItsBindingAfterTheBindingChanges() {
+        var shelf = BriefingShelf()
+        shelf.show(deck("a", "b"), for: runtimeTwo, current: runtimeTwo)
+
+        XCTAssertFalse(shelf.serves(runtimeOne, current: runtimeTwo))
+        XCTAssertTrue(shelf.serves(runtimeTwo, current: runtimeTwo))
+        XCTAssertNotEqual(runtimeOne.identity, runtimeTwo.identity)
+        XCTAssertNotEqual(runtimeOne.identity, accessLost.identity)
+        XCTAssertEqual(
+            shelf.settle(
+                BriefingActionAnswer(ok: true, view: deck("c")),
+                action: .accept, cardId: "a", for: runtimeOne, current: runtimeTwo
+            ),
+            .rejected
+        )
+        XCTAssertEqual(shelf.view?.cards.map(\.id), ["a", "b"])
+        XCTAssertEqual(shelf.shownFor, runtimeTwo)
+    }
+
+    func testARefusedActionIsABriefingRefusalNotAnUnpairing() async throws {
+        BriefingStub.statusCode = 403
+        BriefingStub.responseBody = Data(#"{"error":"Forbidden"}"#.utf8)
+        do {
+            _ = try await client.briefingAction(cardId: "card-email-1", action: .skip)
+            XCTFail("a refusal must throw")
+        } catch is BriefingRefused {
+            XCTAssertFalse(APIError.status(code: 403, message: nil).isUnauthorized)
+        }
+        BriefingStub.statusCode = 401
+        do {
+            _ = try await client.briefingAction(cardId: "card-email-1", action: .skip)
+            XCTFail("an unpaired answer must throw")
+        } catch let error as APIError {
+            XCTAssertTrue(error.isUnauthorized)
+        }
+    }
+
+    func testABriefingRefusalClearsTheShelfAndRejectsLaterActions() {
+        var shelf = BriefingShelf()
+        shelf.show(deck("a", "b", morningAt: 5_000), for: runtimeOne, current: runtimeOne)
+
+        XCTAssertTrue(shelf.refuse(runtimeOne, current: runtimeOne))
+
+        XCTAssertNil(shelf.view)
+        XCTAssertNil(shelf.shownFor)
+        XCTAssertNil(BriefingRules.notifyAt(shelf.view, now: Date(timeIntervalSince1970: 1)))
+        XCTAssertFalse(shelf.serves(runtimeOne, current: runtimeOne))
+        XCTAssertEqual(
+            shelf.settle(BriefingActionAnswer(ok: true), action: .undo, cardId: "a", for: runtimeOne, current: runtimeOne),
+            .rejected
+        )
+    }
+
+    func testARefusalForARetiredBindingChangesNothing() {
+        var shelf = BriefingShelf()
+        shelf.show(deck("a"), for: runtimeTwo, current: runtimeTwo)
+
+        XCTAssertFalse(shelf.refuse(runtimeOne, current: runtimeTwo))
+
+        XCTAssertEqual(shelf.view?.cards.map(\.id), ["a"])
+        XCTAssertTrue(shelf.serves(runtimeTwo, current: runtimeTwo))
+    }
+
+    func testADeckReadAfterARefusalIsServedAgain() {
+        var shelf = BriefingShelf()
+        shelf.show(deck("a"), for: runtimeOne, current: runtimeOne)
+        shelf.refuse(runtimeOne, current: runtimeOne)
+
+        shelf.show(deck("a"), for: runtimeOne, current: runtimeOne)
+
+        XCTAssertTrue(shelf.serves(runtimeOne, current: runtimeOne))
+        XCTAssertEqual(shelf.view?.cards.map(\.id), ["a"])
+    }
+
+    func testAReadThatFindsNoDeckClosesTheBriefForThatBinding() {
+        var shelf = BriefingShelf()
+        shelf.show(deck("a"), for: runtimeOne, current: runtimeOne)
+
+        shelf.show(nil, for: runtimeOne, current: runtimeOne)
+
+        XCTAssertNil(shelf.view)
+        XCTAssertFalse(shelf.serves(runtimeOne, current: runtimeOne))
+    }
 }
 
 actor SentStates {

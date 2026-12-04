@@ -56,6 +56,7 @@ final class BriefingStore: ObservableObject {
     func refresh() async {
         guard let session else { return }
         guard let binding = session.accessBinding() else { return clear() }
+        dropIfRetired()
         await reread(binding)
     }
 
@@ -68,11 +69,17 @@ final class BriefingStore: ObservableObject {
     /// refused before anything is sent. An answer that says the action did not happen, or that arrives after the
     /// binding ended, is a failure and changes nothing.
     func perform(_ cardId: String, _ action: BriefingAction, for binding: AccessBinding) async -> Result<BriefingActionAnswer, Error> {
-        guard let session, binding.isCurrent(against: session.accessBinding()) else {
+        guard let session, shelf.serves(binding, current: session.accessBinding()) else {
             return .failure(BriefingActionNotDone())
         }
         let result = await session.briefingAction(for: binding, cardId: cardId, action: action)
-        guard case let .success(answer) = result else { return result }
+        guard case let .success(answer) = result else {
+            if case .failure(let error) = result, error is BriefingRefused,
+               shelf.refuse(binding, current: session.accessBinding()) {
+                sync()
+            }
+            return result
+        }
         switch shelf.settle(answer, action: action, cardId: cardId, for: binding, current: session.accessBinding()) {
         case .applied:
             sync()
@@ -86,7 +93,7 @@ final class BriefingStore: ObservableObject {
 
     /// True while `binding` is still the one the app serves.
     func serves(_ binding: AccessBinding) -> Bool {
-        binding.isCurrent(against: session?.accessBinding())
+        shelf.serves(binding, current: session?.accessBinding())
     }
 
     func sceneBecameActive() {

@@ -223,10 +223,14 @@ extension CompanionClient {
         guard cardId.range(of: "^[A-Za-z0-9_.:-]{1,128}$", options: .regularExpression) != nil, cardId != ".", cardId != ".." else {
             throw APIError.badURL
         }
-        return try await send(
-            try makeRequest("POST", "/api/briefing/cards/\(cardId)", body: ["action": action.rawValue]),
-            as: BriefingActionAnswer.self
-        )
+        do {
+            return try await send(
+                try makeRequest("POST", "/api/briefing/cards/\(cardId)", body: ["action": action.rawValue]),
+                as: BriefingActionAnswer.self
+            )
+        } catch let APIError.status(code, _) where code == 403 {
+            throw BriefingRefused()
+        }
     }
 
     /// One presence ping. A computer that predates `state` ignores it.
@@ -250,6 +254,11 @@ public struct AccessBinding: Equatable, Sendable {
     public init(runtime: RuntimeBinding, access: Int) {
         self.runtime = runtime
         self.access = access
+    }
+
+    /// A string that differs for every pairing, runtime generation and access count. A view uses it as a key.
+    public var identity: String {
+        "\(runtime.connectionID ?? "")#\(runtime.generation)#\(access)"
     }
 
     /// True while this binding names the runtime the app serves now and access has not ended since.
@@ -376,20 +385,44 @@ public struct BriefingActionNotDone: Error, Equatable, Sendable {
     public init() {}
 }
 
+/// The computer refused the brief for this phone. It says nothing about the pairing itself.
+public struct BriefingRefused: Error, Equatable, Sendable {
+    public init() {}
+}
+
 /// The deck on screen and the runtime and access it came from. A deck, or an answer about it, is taken only while
-/// the binding it was asked of is still the one the app serves.
+/// the binding it was asked of is still the one the app serves. A binding for which the computer refused the brief
+/// stays refused until a read shows a deck for it again.
 public struct BriefingShelf: Equatable, Sendable {
     public private(set) var view: BriefingView?
     public private(set) var shownFor: AccessBinding?
+    private var refused: AccessBinding?
 
     public init() {}
 
+    /// True while `binding` is the one the app serves and the computer has not refused the brief for it.
+    public func serves(_ binding: AccessBinding, current: AccessBinding?) -> Bool {
+        binding.isCurrent(against: current) && refused != binding
+    }
+
     /// Shows `next` when `binding` is still `current`. Returns whether it was taken.
+    /// A read that finds no deck means the brief is closed for `binding`.
     @discardableResult
     public mutating func show(_ next: BriefingView?, for binding: AccessBinding, current: AccessBinding?) -> Bool {
         guard binding.isCurrent(against: current) else { return false }
         view = next
         shownFor = next == nil ? nil : binding
+        refused = next == nil ? binding : nil
+        return true
+    }
+
+    /// Ends the brief for `binding` after a refusal: clears its deck and rejects its later actions.
+    /// Returns whether the shelf took it.
+    @discardableResult
+    public mutating func refuse(_ binding: AccessBinding, current: AccessBinding?) -> Bool {
+        guard binding.isCurrent(against: current) else { return false }
+        refused = binding
+        if shownFor == binding { clear() }
         return true
     }
 
@@ -413,7 +446,7 @@ public struct BriefingShelf: Equatable, Sendable {
         for binding: AccessBinding,
         current: AccessBinding?
     ) -> BriefingSettlement {
-        guard binding.isCurrent(against: current), answer.ok else { return .rejected }
+        guard serves(binding, current: current), answer.ok else { return .rejected }
         if let next = answer.view {
             show(next, for: binding, current: current)
             return .applied
