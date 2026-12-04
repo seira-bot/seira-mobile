@@ -35,6 +35,7 @@ class MorningBriefingTest {
         manager = context.getSystemService(NotificationManager::class.java)
         manager.cancelAll()
         MorningPlan.clear(context)
+        MorningPlan.clearPosted(context)
         alarms = MorningAlarms(context)
     }
 
@@ -219,6 +220,51 @@ class MorningBriefingTest {
         assertEquals("c1", alarms.plannedConnection())
         alarms.cancel()
         assertNull(alarms.plannedConnection())
+    }
+
+    @Test
+    fun aDeliveredReminderKeepsItsConnectionAfterThePlanIsGone() {
+        alarms.schedule(5_000L, 2, "c1")
+        MorningNotification.deliver(context, alarm(5_000L, 2))
+
+        assertNull(alarms.plannedConnection())
+        assertEquals("c1", alarms.postedConnection())
+        alarms.cancel()
+        assertEquals("c1", alarms.postedConnection())
+        assertTrue(reminderShown())
+    }
+
+    @Test
+    fun aSwitchTakesDownAReminderThatWasDeliveredBeforeTheFirstRead() {
+        alarms.schedule(5_000L, 2, "c1")
+        MorningNotification.deliver(context, alarm(5_000L, 2))
+        assertTrue(reminderShown())
+
+        alarms.withdrawPosted()
+
+        assertFalse(reminderShown())
+        assertNull(alarms.postedConnection())
+    }
+
+    @Test
+    fun withdrawForgetsTheConnectionOfAShownReminder() {
+        alarms.schedule(5_000L, 2, "c1")
+        MorningNotification.deliver(context, alarm(5_000L, 2))
+
+        alarms.withdraw()
+
+        assertNull(alarms.postedConnection())
+    }
+
+    @Test
+    fun aNewPlanKeepsTheConnectionOfAShownReminder() {
+        alarms.schedule(5_000L, 2, "c1")
+        MorningNotification.deliver(context, alarm(5_000L, 2))
+
+        alarms.schedule(9_000L, 3, "c2")
+
+        assertEquals("c1", alarms.postedConnection())
+        assertTrue(reminderShown())
     }
 
     private fun legacyAlarm(create: Boolean): PendingIntent? {

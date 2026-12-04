@@ -28,6 +28,7 @@ internal object MorningPlan {
     private const val KEY_GENERATION = "generation"
     private const val KEY_ID = "id"
     private const val KEY_CONNECTION = "connection"
+    private const val POSTED_FILE = "morning_briefing_posted"
 
     /** Writes an edit to disk and says whether it landed. A test replaces it to fail a write. */
     internal var writer: (SharedPreferences.Editor) -> Boolean = { it.commit() }
@@ -48,6 +49,16 @@ internal object MorningPlan {
 
     /** The connection the stored plan was made for. */
     fun connection(context: Context): String? = prefs(context).getString(KEY_CONNECTION, null)
+
+    private fun posted(context: Context) = context.getSharedPreferences(POSTED_FILE, Context.MODE_PRIVATE)
+
+    /** Keeps the connection of the reminder that is shown. A plan change does not touch it. */
+    fun markPosted(context: Context, connectionId: String?): Boolean =
+        writer(posted(context).edit().clear().apply { if (connectionId != null) putString(KEY_CONNECTION, connectionId) })
+
+    fun clearPosted(context: Context): Boolean = writer(posted(context).edit().clear())
+
+    fun postedConnection(context: Context): String? = posted(context).getString(KEY_CONNECTION, null)
 
     fun matches(context: Context, at: Long, generation: Int, id: String?): Boolean {
         val prefs = prefs(context)
@@ -75,6 +86,15 @@ open class MorningAlarms(private val context: Context) : MorningAlarmSink {
 
     override fun plannedConnection(): String? = synchronized(MorningPlan.lock) { MorningPlan.connection(context) }
 
+    override fun postedConnection(): String? = synchronized(MorningPlan.lock) { MorningPlan.postedConnection(context) }
+
+    override fun withdrawPosted() {
+        synchronized(MorningPlan.lock) {
+            NotificationManagerCompat.from(context).cancel(MorningNotification.NOTIFICATION_ID)
+            MorningPlan.clearPosted(context)
+        }
+    }
+
     override fun cancel() {
         val manager = context.getSystemService(AlarmManager::class.java)
         synchronized(MorningPlan.lock) {
@@ -87,7 +107,7 @@ open class MorningAlarms(private val context: Context) : MorningAlarmSink {
     override fun withdraw() {
         synchronized(MorningPlan.lock) {
             cancel()
-            NotificationManagerCompat.from(context).cancel(MorningNotification.NOTIFICATION_ID)
+            withdrawPosted()
         }
     }
 
@@ -167,6 +187,7 @@ object MorningNotification {
         val plan = intent.getStringExtra(MorningAlarms.EXTRA_PLAN)
         synchronized(MorningPlan.lock) {
             if (!MorningPlan.matches(context, at, generation, plan)) return false
+            if (!MorningPlan.markPosted(context, MorningPlan.connection(context))) return false
             if (!MorningPlan.clear(context)) return false
             post(context)
             return true

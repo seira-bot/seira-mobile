@@ -21,6 +21,12 @@ interface MorningAlarmSink {
     /** The connection id stored with the saved plan, or null when there is none or it has no connection. */
     fun plannedConnection(): String?
 
+    /** The connection id of the reminder that is shown, or null when none is known. Survives [cancel]. */
+    fun postedConnection(): String?
+
+    /** Takes down the reminder that is shown and forgets its connection. A saved plan stays. */
+    fun withdrawPosted()
+
     /** Drops the alarm and its plan. A reminder that is already shown stays. */
     fun cancel()
 
@@ -117,8 +123,14 @@ class BriefingObserver(
             status.collectLatest { current ->
                 when (current) {
                     Session.Status.Unauthorized -> clear()
-                    Session.Status.Live -> refresh()
-                    else -> clearIfRetired()
+                    Session.Status.Live -> {
+                        withdrawIfSwitched()
+                        refresh()
+                    }
+                    else -> {
+                        clearIfRetired()
+                        withdrawIfSwitched()
+                    }
                 }
             }
         }
@@ -190,13 +202,17 @@ class BriefingObserver(
     }
 
     /**
-     * Once the restore is done, a saved plan of another computer ends. While the restore is pending the
+     * Once the restore is done and the active connection is known, a saved plan and a shown reminder of another
+     * computer end. While the restore is pending the
      * runtime epoch moves without any switch, so nothing is withdrawn.
      */
     private fun withdrawIfSwitched() {
         synchronized(lock) {
-            if (!restoreReady || shown.value != null) return
+            if (!restoreReady) return
             val active = activeConnection() ?: return
+            val posted = alarms.postedConnection()
+            if (posted != null && posted != active) alarms.withdrawPosted()
+            if (shown.value != null) return
             val planned = alarms.plannedConnection() ?: return
             if (active != planned) alarms.withdraw()
         }

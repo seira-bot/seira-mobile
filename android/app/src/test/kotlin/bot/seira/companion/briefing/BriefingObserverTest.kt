@@ -25,12 +25,16 @@ class BriefingObserverTest {
         var cancels = 0
         var withdrawals = 0
         var planned: String? = null
+        var posted: String? = null
+        var postedWithdrawals = 0
         override fun schedule(at: Long, generation: Int, connectionId: String?) {
             scheduled += at; generations += generation; planned = connectionId
         }
         override fun plannedConnection(): String? = planned
+        override fun postedConnection(): String? = posted
+        override fun withdrawPosted() { postedWithdrawals++; posted = null }
         override fun cancel() { cancels++; planned = null }
-        override fun withdraw() { withdrawals++; cancel() }
+        override fun withdraw() { withdrawals++; cancel(); withdrawPosted() }
     }
 
     private val now = 1_000L
@@ -618,6 +622,107 @@ class BriefingObserverTest {
         runCurrent()
 
         assertEquals(1, alarms.withdrawals)
+    }
+
+    @Test
+    fun aSwitchWhileTheBindingIsMissingIsCaughtWhenTheNewRuntimeGoesLiveWithAFailedRead() = runTest {
+        alarms.planned = "c1"
+        runtime = null
+        val epoch = MutableStateFlow(0)
+        val status = MutableStateFlow<Session.Status>(Session.Status.Connecting)
+        observer().start(backgroundScope, status, MutableStateFlow(Session.RestoreState.Ready), epoch, MutableStateFlow(0))
+        runCurrent()
+
+        epoch.value = 1
+        runCurrent()
+        assertEquals(0, alarms.withdrawals)
+
+        runtime = Session.RuntimeBinding("c2", 2)
+        loadResult = Result.failure(java.io.IOException("offline"))
+        status.value = Session.Status.Live
+        runCurrent()
+
+        assertEquals(1, alarms.withdrawals)
+        assertNull(alarms.planned)
+    }
+
+    @Test
+    fun aSwitchWhileTheBindingStillNamesTheOldRuntimeIsCaughtOnLive() = runTest {
+        alarms.planned = "c1"
+        val epoch = MutableStateFlow(0)
+        val status = MutableStateFlow<Session.Status>(Session.Status.Connecting)
+        observer().start(backgroundScope, status, MutableStateFlow(Session.RestoreState.Ready), epoch, MutableStateFlow(0))
+        runCurrent()
+
+        epoch.value = 1
+        runCurrent()
+        assertEquals(0, alarms.withdrawals)
+
+        runtime = Session.RuntimeBinding("c2", 2)
+        loadResult = Result.failure(java.io.IOException("offline"))
+        status.value = Session.Status.Live
+        runCurrent()
+
+        assertEquals(1, alarms.withdrawals)
+    }
+
+    @Test
+    fun aSwitchIsCaughtOnAnOfflineStatusOnceTheConnectionIsKnown() = runTest {
+        alarms.planned = "c1"
+        runtime = null
+        val status = MutableStateFlow<Session.Status>(Session.Status.Connecting)
+        observer().start(backgroundScope, status, MutableStateFlow(Session.RestoreState.Ready), MutableStateFlow(0), MutableStateFlow(0))
+        runCurrent()
+
+        runtime = Session.RuntimeBinding("c2", 2)
+        status.value = Session.Status.Offline("down")
+        runCurrent()
+
+        assertEquals(1, alarms.withdrawals)
+    }
+
+    @Test
+    fun aShownReminderOfAnotherConnectionIsTakenDownWithNoDeckAndNoPlan() = runTest {
+        alarms.posted = "c1"
+        val epoch = MutableStateFlow(0)
+        observer().start(
+            backgroundScope,
+            MutableStateFlow<Session.Status>(Session.Status.Connecting),
+            MutableStateFlow(Session.RestoreState.Ready),
+            epoch,
+            MutableStateFlow(0),
+        )
+        runCurrent()
+        assertEquals(0, alarms.postedWithdrawals)
+
+        runtime = Session.RuntimeBinding("c2", 2)
+        epoch.value = 1
+        runCurrent()
+
+        assertEquals(1, alarms.postedWithdrawals)
+        assertNull(alarms.posted)
+        assertEquals(0, alarms.withdrawals)
+    }
+
+    @Test
+    fun aShownReminderOfTheSameConnectionIsKept() = runTest {
+        alarms.posted = "c1"
+        val epoch = MutableStateFlow(0)
+        observer().start(
+            backgroundScope,
+            MutableStateFlow<Session.Status>(Session.Status.Connecting),
+            MutableStateFlow(Session.RestoreState.Ready),
+            epoch,
+            MutableStateFlow(0),
+        )
+        runCurrent()
+
+        runtime = second
+        epoch.value = 1
+        runCurrent()
+
+        assertEquals(0, alarms.postedWithdrawals)
+        assertEquals("c1", alarms.posted)
     }
 
     @Test
