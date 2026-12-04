@@ -155,6 +155,12 @@ final class NotificationCoordinator: NSObject, UNUserNotificationCenterDelegate 
         willPresent notification: UNNotification,
         withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void
     ) {
+        let request = notification.request
+        if request.identifier == MorningNotifier.identifier, !MorningNotifier.isCurrent(request.content.userInfo) {
+            center.removeDeliveredNotifications(withIdentifiers: [MorningNotifier.identifier])
+            completionHandler([])
+            return
+        }
         completionHandler([.banner, .list, .sound, .badge])
     }
 

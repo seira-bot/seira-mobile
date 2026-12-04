@@ -177,6 +177,12 @@ public enum BriefingRules {
     /// How long the server keeps a skip or a later undoable, in seconds.
     public static let undoWindow: TimeInterval = 30
 
+    /// True when a reminder that carries `carried` belongs to the plan that is `planned` now.
+    public static func shouldDeliver(planned: Int?, carried: Int?) -> Bool {
+        guard let planned, let carried else { return false }
+        return planned == carried
+    }
+
     public static func primary(_ card: BriefingCard) -> BriefingPrimary {
         if card.runsAction { return .accept(cardId: card.id) }
         guard let target = card.open else { return .nothing }
@@ -390,51 +396,76 @@ public struct BriefingRefused: Error, Equatable, Sendable {
     public init() {}
 }
 
-/// The deck on screen and the runtime and access it came from. A deck, or an answer about it, is taken only while
-/// the binding it was asked of is still the one the app serves. A binding for which the computer refused the brief
-/// stays refused until a read shows a deck for it again.
+/// An access binding together with the generation of the brief. A refusal of the brief by the computer ends the
+/// generation, so a binding of an older generation is never served again.
+public struct BriefBinding: Equatable, Sendable {
+    public let access: AccessBinding
+    public let generation: Int
+
+    public init(access: AccessBinding, generation: Int) {
+        self.access = access
+        self.generation = generation
+    }
+
+    /// A string that differs for every access binding and brief generation. A view uses it as a key.
+    public var identity: String { "\(access.identity)#\(generation)" }
+}
+
+/// The deck on screen and the brief binding it came from. A read, an action, an undo and a notification plan
+/// each start with `begin` and are taken only while that binding is still served: the runtime and access are
+/// current, and the computer has not refused the brief since. A refusal ends the generation. Only a read that
+/// starts after it can show a deck again, and that deck carries the new generation.
 public struct BriefingShelf: Equatable, Sendable {
     public private(set) var view: BriefingView?
-    public private(set) var shownFor: AccessBinding?
-    private var refused: AccessBinding?
+    public private(set) var shownFor: BriefBinding?
+    public private(set) var generation = 0
 
     public init() {}
 
-    /// True while `binding` is the one the app serves and the computer has not refused the brief for it.
-    public func serves(_ binding: AccessBinding, current: AccessBinding?) -> Bool {
-        binding.isCurrent(against: current) && refused != binding
+    /// The binding a read or an action that starts now works for.
+    public func begin(_ access: AccessBinding) -> BriefBinding {
+        BriefBinding(access: access, generation: generation)
     }
 
-    /// Shows `next` when `binding` is still `current`. Returns whether it was taken.
-    /// A read that finds no deck means the brief is closed for `binding`.
+    /// True while `binding` is of the current generation and its access is the one the app serves.
+    public func serves(_ binding: BriefBinding, current: AccessBinding?) -> Bool {
+        binding.generation == generation && binding.access.isCurrent(against: current)
+    }
+
+    /// Shows `next` when `binding` is still served. Returns whether it was taken.
+    /// A read that finds no deck means the computer closed the brief: that ends the generation.
     @discardableResult
-    public mutating func show(_ next: BriefingView?, for binding: AccessBinding, current: AccessBinding?) -> Bool {
-        guard binding.isCurrent(against: current) else { return false }
+    public mutating func show(_ next: BriefingView?, for binding: BriefBinding, current: AccessBinding?) -> Bool {
+        guard serves(binding, current: current) else { return false }
+        guard let next else {
+            clear()
+            return true
+        }
         view = next
-        shownFor = next == nil ? nil : binding
-        refused = next == nil ? binding : nil
+        shownFor = binding
         return true
     }
 
-    /// Ends the brief for `binding` after a refusal: clears its deck and rejects its later actions.
+    /// Ends the generation after a refusal: clears its deck and rejects its pending answers.
     /// Returns whether the shelf took it.
     @discardableResult
-    public mutating func refuse(_ binding: AccessBinding, current: AccessBinding?) -> Bool {
-        guard binding.isCurrent(against: current) else { return false }
-        refused = binding
-        if shownFor == binding { clear() }
+    public mutating func refuse(_ binding: BriefBinding, current: AccessBinding?) -> Bool {
+        guard serves(binding, current: current) else { return false }
+        clear()
         return true
     }
 
+    /// Ends the generation and clears the deck.
     public mutating func clear() {
+        generation += 1
         view = nil
         shownFor = nil
     }
 
-    /// Clears the deck when the binding it came from is gone. Returns whether it cleared.
+    /// Clears the deck when the access it came from is gone. Returns whether it cleared.
     @discardableResult
     public mutating func clearIfRetired(current: AccessBinding?) -> Bool {
-        guard let shownFor, !shownFor.isCurrent(against: current) else { return false }
+        guard let shownFor, !shownFor.access.isCurrent(against: current) else { return false }
         clear()
         return true
     }
@@ -443,7 +474,7 @@ public struct BriefingShelf: Equatable, Sendable {
         _ answer: BriefingActionAnswer,
         action: BriefingAction,
         cardId: String,
-        for binding: AccessBinding,
+        for binding: BriefBinding,
         current: AccessBinding?
     ) -> BriefingSettlement {
         guard serves(binding, current: current), answer.ok else { return .rejected }

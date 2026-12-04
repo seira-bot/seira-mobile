@@ -16,7 +16,7 @@ struct BriefingPage: View {
         let id = UUID()
         let cardId: String
         let skipped: Bool
-        let binding: AccessBinding
+        let binding: BriefBinding
     }
 
     var body: some View {
@@ -74,7 +74,7 @@ struct BriefingPage: View {
         }
     }
 
-    private func primary(_ card: BriefingCard, for bound: AccessBinding) {
+    private func primary(_ card: BriefingCard, for bound: BriefBinding) {
         switch BriefingRules.primary(card) {
         case .accept:
             decide(card, .accept, for: bound)
@@ -89,12 +89,12 @@ struct BriefingPage: View {
         }
     }
 
-    private func openChat(_ threadId: String, for bound: AccessBinding) {
+    private func openChat(_ threadId: String, for bound: BriefBinding) {
         guard briefing.serves(bound) else { return }
         session.openChat(threadId: threadId)
     }
 
-    private func decide(_ card: BriefingCard, _ action: BriefingAction, for bound: AccessBinding) {
+    private func decide(_ card: BriefingCard, _ action: BriefingAction, for bound: BriefBinding) {
         guard !busy, briefing.serves(bound) else { return }
         busy = true
         failed = false

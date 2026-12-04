@@ -6,15 +6,15 @@ import SwiftUI
 /// it started on.
 struct BriefingDeck: View {
     let view: BriefingView?
-    let binding: AccessBinding?
+    let binding: BriefBinding?
     let loaded: Bool
     let busy: Bool
     let failed: Bool
     let attempt: Int
-    let onSkip: (BriefingCard, AccessBinding) -> Void
-    let onLater: (BriefingCard, AccessBinding) -> Void
-    let onPrimary: (BriefingCard, AccessBinding) -> Void
-    let onOpenBrief: (BriefingThread, AccessBinding) -> Void
+    let onSkip: (BriefingCard, BriefBinding) -> Void
+    let onLater: (BriefingCard, BriefBinding) -> Void
+    let onPrimary: (BriefingCard, BriefBinding) -> Void
+    let onOpenBrief: (BriefingThread, BriefBinding) -> Void
 
     private var card: BriefingCard? { view?.cards.first }
 
@@ -76,7 +76,7 @@ struct BriefingDeck: View {
         }
     }
 
-    private func buttons(for card: BriefingCard, _ binding: AccessBinding) -> some View {
+    private func buttons(for card: BriefingCard, _ binding: BriefBinding) -> some View {
         VStack(spacing: 8) {
             Button { if !busy { onPrimary(card, binding) } } label: {
                 Text(verbatim: BriefingRules.primaryLabel(card, open: String(localized: "Open")))

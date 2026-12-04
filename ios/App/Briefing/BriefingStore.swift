@@ -9,8 +9,8 @@ import UserNotifications
 @MainActor
 final class BriefingStore: ObservableObject {
     @Published private(set) var view: BriefingView?
-    /// The runtime and access the shown deck came from. Actions take their binding from here.
-    @Published private(set) var shownFor: AccessBinding?
+    /// The brief binding the shown deck came from. Actions take their binding from here.
+    @Published private(set) var shownFor: BriefBinding?
 
     private var session: Session?
     private var statusWatch: AnyCancellable?
@@ -55,24 +55,24 @@ final class BriefingStore: ObservableObject {
 
     func refresh() async {
         guard let session else { return }
-        guard let binding = session.accessBinding() else { return clear() }
+        guard let access = session.accessBinding() else { return clear() }
         dropIfRetired()
-        await reread(binding)
+        await reread(shelf.begin(access))
     }
 
-    private func reread(_ binding: AccessBinding) async {
-        guard let session, case let .success(fresh) = await session.loadBriefing(for: binding) else { return }
-        if shelf.show(fresh, for: binding, current: session.accessBinding()) { sync() }
+    private func reread(_ started: BriefBinding) async {
+        guard let session, case let .success(fresh) = await session.loadBriefing(for: started.access) else { return }
+        if shelf.show(fresh, for: started, current: session.accessBinding()) { sync() }
     }
 
     /// Sends `action` for `cardId` for the deck that `binding` came with. A binding that is no longer served is
     /// refused before anything is sent. An answer that says the action did not happen, or that arrives after the
     /// binding ended, is a failure and changes nothing.
-    func perform(_ cardId: String, _ action: BriefingAction, for binding: AccessBinding) async -> Result<BriefingActionAnswer, Error> {
+    func perform(_ cardId: String, _ action: BriefingAction, for binding: BriefBinding) async -> Result<BriefingActionAnswer, Error> {
         guard let session, shelf.serves(binding, current: session.accessBinding()) else {
             return .failure(BriefingActionNotDone())
         }
-        let result = await session.briefingAction(for: binding, cardId: cardId, action: action)
+        let result = await session.briefingAction(for: binding.access, cardId: cardId, action: action)
         guard case let .success(answer) = result else {
             if case .failure(let error) = result, error is BriefingRefused,
                shelf.refuse(binding, current: session.accessBinding()) {
@@ -92,7 +92,7 @@ final class BriefingStore: ObservableObject {
     }
 
     /// True while `binding` is still the one the app serves.
-    func serves(_ binding: AccessBinding) -> Bool {
+    func serves(_ binding: BriefBinding) -> Bool {
         shelf.serves(binding, current: session?.accessBinding())
     }
 
@@ -119,7 +119,8 @@ final class BriefingStore: ObservableObject {
     private func sync() {
         view = shelf.view
         shownFor = shelf.shownFor
-        notifier.plan(at: BriefingRules.notifyAt(view, now: Date()))
+        guard view != nil else { return notifier.withdraw() }
+        notifier.plan(at: BriefingRules.notifyAt(view, now: Date()), generation: shelf.generation)
     }
 }
 
@@ -128,18 +129,40 @@ struct MorningNotifier {
     static let identifier = "bot.seira.companion.morning-briefing"
     static let routeKey = "seira.route"
     static let routeValue = "briefing"
+    static let generationKey = "seira.briefing-generation"
+    private static let plannedKey = "seira.briefing-planned-generation"
 
-    func plan(at date: Date?) {
+    func plan(at date: Date?, generation: Int) {
         let center = UNUserNotificationCenter.current()
         center.removePendingNotificationRequests(withIdentifiers: [Self.identifier])
-        guard let date else { return }
+        guard let date else {
+            UserDefaults.standard.removeObject(forKey: Self.plannedKey)
+            return
+        }
+        UserDefaults.standard.set(generation, forKey: Self.plannedKey)
         let content = UNMutableNotificationContent()
         content.title = String(localized: "Your morning is ready")
         content.body = String(localized: "Open it to go through what needs you.")
         content.sound = .default
-        content.userInfo = [Self.routeKey: Self.routeValue]
+        content.userInfo = [Self.routeKey: Self.routeValue, Self.generationKey: generation]
         let parts = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute, .second], from: date)
         let trigger = UNCalendarNotificationTrigger(dateMatching: parts, repeats: false)
         center.add(UNNotificationRequest(identifier: Self.identifier, content: content, trigger: trigger))
+    }
+
+    /// Ends the plan and takes down a reminder that is pending or already delivered.
+    func withdraw() {
+        let center = UNUserNotificationCenter.current()
+        UserDefaults.standard.removeObject(forKey: Self.plannedKey)
+        center.removePendingNotificationRequests(withIdentifiers: [Self.identifier])
+        center.removeDeliveredNotifications(withIdentifiers: [Self.identifier])
+    }
+
+    /// True while the reminder with `userInfo` belongs to the plan that is current now.
+    static func isCurrent(_ userInfo: [AnyHashable: Any]) -> Bool {
+        BriefingRules.shouldDeliver(
+            planned: UserDefaults.standard.object(forKey: plannedKey) as? Int,
+            carried: userInfo[generationKey] as? Int
+        )
     }
 }
