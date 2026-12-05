@@ -64,11 +64,12 @@ Do not advertise Android call mode or on-device voice key setup. This
 preparation work does not establish them (#739, #1531). Composer dictation is a
 separate feature. The old screenshots, including the call screen, are removed.
 
-The release build leaves out live calls and the always-on background
-connection (`LIVE_CALLS` and `ALWAYS_ON` are false, and
-`src/release/AndroidManifest.xml` removes their services and permissions). The
-release has no foreground service, so the Console foreground service form does
-not apply. Do not advertise notifications while the app is closed.
+The release build offers live calls and leaves out the always-on background
+connection (`LIVE_CALLS` is true and `ALWAYS_ON` is false, and
+`src/release/AndroidManifest.xml` removes the always-on service and
+permissions). The call service is a microphone foreground service, so the
+Console foreground service form applies before a release with calls ships.
+Do not advertise notifications while the app is closed.
 
 ### Screenshots and feature graphics
 

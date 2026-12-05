@@ -83,21 +83,21 @@ commit and artifact being submitted; unchecked items remain release work.
   rule does not apply (checked 2026-11-19). The account owner must declare
   trader status before February 2027.
   Done 2026-11-20: the app dashboard asks only for the release review and the send step.
-- [x] Compare the saved answers in `declarations-proposal.md` with the release
+- [ ] Compare the saved answers in `declarations-proposal.md` with the release
   build. Complete its "Langkah yang tersisa" list.
-  Done 2026-11-20: Console showed no permission or FGS error for 10001. The list now holds the 1.0.2 steps.
+  Reopened for the build with live calls (seira-bot/seira#823). Last done 2026-11-20 for a build without calls.
 - [x] Complete content, age-rating, target-audience, ads, permission, and other
   applicable forms from the shipped behavior; this checklist supplies no answers.
-  Done: saved on 2026-11-19. The release build has no foreground service, so no permission form applies.
-- [x] Review data flows across local connections, hosted access, model providers,
+  Done: saved on 2026-11-19 for a build without calls. With calls in release (seira-bot/seira#823) the foreground service form for type `microphone` is open: see `declarations-proposal.md`.
+- [ ] Review data flows across local connections, hosted access, model providers,
   speech recognition, attachments, identifiers, and enabled services before
   answering collection, sharing, retention, or deletion questions.
-  Done 2026-11-19: Data safety in `declarations-proposal.md`.
+  Reopened: live calls send voice and chat context to OpenAI. See "Panggilan langsung" in `declarations-proposal.md`. Last done 2026-11-19 for a build without calls.
 - [x] Account for supported cleartext LAN HTTP when assessing transit encryption.
   Done 2026-11-19: "encrypted in transit" is answered No.
-- [x] Verify the privacy policy and any stated deletion process; confirm they
+- [ ] Verify the privacy policy and any stated deletion process; confirm they
   match the release's actual behavior and deployed services.
-  Done 2026-11-19: `https://seira.bot/privacy` has the "Seira phone apps" section.
+  Reopened: check that `https://seira.bot/privacy` ("Seira phone apps") names live calls and OpenAI. Last done 2026-11-19.
 - [x] Compare Console-detected package/version and signing details with the
   recorded artifact, then resolve validation messages and required testing.
   Done 2026-11-20: Console shows `bot.seira.companion` 10001 (1.0.1). The required Wi-Fi

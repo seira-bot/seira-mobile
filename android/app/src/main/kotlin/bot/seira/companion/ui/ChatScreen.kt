@@ -823,7 +823,8 @@ private fun LoadedChat(
     val callAction = ChatCallRules.of(liveCall, state.liveCall, isBotChat = bot != null, callsEnabled = callsEnabled)
 
     // The one way a call starts: the header, the composer's ink circle, the
-    // sheet, and a request from outside the chat all come through here.
+    // sheet, and a tap on Home all come through here. An intent from outside
+    // the app never starts a call: it only opens this chat.
     fun beginCall() {
         val target = bot ?: return
         // MicPermissionController holds one pending callback:

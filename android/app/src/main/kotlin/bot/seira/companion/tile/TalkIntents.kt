@@ -6,21 +6,25 @@ import bot.seira.companion.MainActivity
 import bot.seira.companion.core.Bot
 import bot.seira.companion.core.Session
 import bot.seira.companion.shortcuts.talkChief
-import bot.seira.companion.ui.LiveCallUi
 import bot.seira.companion.ui.PendingThreadNavigation
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
-/** The request that starts a call with the chief of staff, from the tile or a launcher shortcut. */
+/**
+ * The request that opens the chat with the chief of staff, from the tile, a
+ * launcher shortcut or a widget.
+ *
+ * It only navigates. [MainActivity] is exported, so any app can send this
+ * action, and a call uses the microphone and sends voice to a third party: the
+ * call starts only from a tap inside the app, never from an intent.
+ */
 object TalkIntents {
     const val ACTION_TALK = "bot.seira.companion.action.TALK"
     const val CHIEF_WAIT_MS = 10_000L
-    const val REQUEST_TTL_MS = 15_000L
 
     fun intent(context: Context): Intent =
         Intent(context, MainActivity::class.java).apply {
@@ -30,10 +34,8 @@ object TalkIntents {
                 Intent.FLAG_ACTIVITY_SINGLE_TOP
         }
 
-    const val EXTRA_END_IF_ACTIVE = "seira.talk.endIfActive"
-
-    /** The Talk widget's tap: starts a call, or ends the one that runs. */
-    fun widgetIntent(context: Context): Intent = intent(context).putExtra(EXTRA_END_IF_ACTIVE, true)
+    /** The Talk widget's tap: opens the chat, where a call button starts the call. */
+    fun widgetIntent(context: Context): Intent = intent(context)
 
     /** The chief of staff once the roster is known; null when nothing is paired or no chief exists. */
     suspend fun awaitChief(session: Session, waitMs: Long = CHIEF_WAIT_MS): Bot? {
@@ -45,22 +47,15 @@ object TalkIntents {
     }
 }
 
-/** Turns a TALK intent into a call request for the chief of staff and opens that chat. */
+/** Turns a TALK intent into navigation to the chat of the chief of staff. It never starts a call. */
 class TalkRequestHandler(
     private val session: Session,
-    private val callUi: LiveCallUi,
     private val navigation: PendingThreadNavigation,
     private val scope: CoroutineScope,
     private val chiefWaitMs: Long = TalkIntents.CHIEF_WAIT_MS,
-    private val requestTtlMs: Long = TalkIntents.REQUEST_TTL_MS,
 ) {
     fun handle(): Job = scope.launch {
         val chief = TalkIntents.awaitChief(session, chiefWaitMs) ?: return@launch
-        callUi.request(chief.id)
         navigation.offer(chief.id, chief.threadId, fresh = true)
-        launch {
-            delay(requestTtlMs)
-            callUi.consume(chief.id)
-        }
     }
 }
