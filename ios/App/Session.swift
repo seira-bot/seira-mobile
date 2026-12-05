@@ -1117,6 +1117,19 @@ final class Session: ObservableObject {
         status = .connecting
     }
 
+#if DEBUG
+    /// Test seam. Serve `saved` through `testClient` with no Keychain, saved registry or live stream,
+    /// as a switch of the paired computer does: the runtime generation moves and the state starts empty.
+    func adoptRuntimeForTesting(connection saved: Connection, client testClient: CompanionClient) {
+        runtimeGeneration += 1
+        restorePending = false
+        connection = saved
+        client = testClient
+        state = CompanionState()
+        status = .live
+    }
+#endif
+
     private func stopActiveRuntime() {
         leavingComputer.send()
         resetCredentialEntry()
