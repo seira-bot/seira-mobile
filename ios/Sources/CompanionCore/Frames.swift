@@ -19,6 +19,26 @@ public struct NotificationFrame: Codable, Hashable, Sendable {
 
     /// A bot blocked on you, as opposed to one reporting in.
     public var isBlocking: Bool { kind == "approval" || kind == "question" }
+
+    /// The push relay's `aps.category` values. These wire names stay until the server and both apps move together.
+    public static let approvalCategory = "OPENMAUS_APPROVAL"
+    public static let questionCategory = "OPENMAUS_QUESTION"
+    public static let updateCategory = "OPENMAUS_UPDATE"
+
+    /// The category the push relay gives this kind, so a push and a local alert offer the same actions.
+    public var pushCategory: String {
+        switch kind {
+        case "approval": return Self.approvalCategory
+        case "question": return Self.questionCategory
+        default: return Self.updateCategory
+        }
+    }
+
+    /// The server sends `openmaus.<threadId>.<seq>` as the push collapse id, and Android uses it too.
+    /// A local alert with the same id replaces the push for the same frame instead of showing twice.
+    public func alertIdentifier(sequence: Int?) -> String {
+        "openmaus.\(threadId).\(sequence.map(String.init) ?? title)"
+    }
 }
 
 /// A canonical runtime event. The server has already folded these into
