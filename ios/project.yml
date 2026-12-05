@@ -52,10 +52,12 @@ schemes:
       targets:
         SeiraCompanion: all
         SeiraCompanionUITests: [test]
+        SeiraCompanionUnitTests: [test]
     test:
       config: Debug
       targets:
         - SeiraCompanionUITests
+        - SeiraCompanionUnitTests
   # Mac App Store screenshots. The iOS UI tests use iPhone-only APIs, so the
   # Mac Catalyst test bundle has its own target and scheme.
   SeiraCompanionMacStore:
@@ -195,6 +197,24 @@ targets:
               NSExceptionAllowsInsecureHTTPLoads: true
 
   # Native navigation coverage uses bundled synthetic data and no pairing.
+  # Tests of app-target code that the CompanionCore package cannot load, such
+  # as `Session`. The bundle runs inside the app on a simulator.
+  SeiraCompanionUnitTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: UnitTests
+    dependencies:
+      - target: SeiraCompanion
+      - package: CompanionCore
+        product: CompanionCore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: bot.seira.app.unittests
+        SWIFT_VERSION: "5.9"
+        TARGETED_DEVICE_FAMILY: "1,2"
+        GENERATE_INFOPLIST_FILE: YES
+
   SeiraCompanionUITests:
     type: bundle.ui-testing
     platform: iOS

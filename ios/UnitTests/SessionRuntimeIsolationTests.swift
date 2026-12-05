@@ -1,0 +1,340 @@
+import CompanionCore
+import XCTest
+@testable import SeiraCompanion
+
+/// A session call that is still in flight when the paired computer changes must
+/// not touch the new computer: no state commit, no error banner, no status
+/// change, no success result. Each test parks one request, switches the
+/// computer, releases the request and checks the new computer's view. Each
+/// path also has a control test with no switch, so a pass cannot come from a
+/// call that never works.
+///
+/// The Android model of this file is `SessionRuntimeIsolationTest`.
+@MainActor
+final class SessionRuntimeIsolationTests: XCTestCase {
+    private let air = Connection(id: "air", name: "MacBook Air", host: "air.local", port: 8810)
+    private let pro = Connection(id: "pro", name: "MacBook Pro", host: "pro.local", port: 8810)
+
+    private let botJSON = #"""
+    {"id":"bot-1","threadId":"thread-1","name":"Scout","title":"","description":"",
+     "notifications":true,"color":"green","unread":false,"pinned":false,"createdAt":1,
+     "modelSelection":{"instanceId":"codex","model":"gpt-5"}}
+    """#
+
+    private var scout: Bot {
+        try! JSONDecoder().decode(Bot.self, from: Data(botJSON.utf8))
+    }
+
+    private var card: OptionCard {
+        let json = #"""
+        {"title":"Run a command","subtitle":"","options":["Allow","Deny"],
+         "requestId":"request-1","tool":"Bash","allowSession":true}
+        """#
+        return try! JSONDecoder().decode(OptionCard.self, from: Data(json.utf8))
+    }
+
+    private var botReply: String { #"{"bot":\#(botJSON)}"# }
+    private var sectionReply: String { #"{"section":"Ops","bots":[\#(botJSON)],"sections":["Ops"]}"# }
+    private let oldComputerError = #"{"error":"old computer failed"}"#
+
+    override func setUp() {
+        super.setUp()
+        GateProtocol.reset()
+    }
+
+    // MARK: - allowForSession
+
+    func testAllowForSessionControlSendsTheGrantAndKeepsTheComputer() async {
+        let run = await drive(status: 200, body: "{}", switching: false) { session in
+            await session.allowForSession(chat: .bot(self.scout), card: self.card, advancedMode: true)
+        }
+        XCTAssertEqual(GateProtocol.paths, ["/api/threads/thread-1/respond"])
+        XCTAssertEqual(run.session.connection?.id, "air")
+        XCTAssertNil(run.session.actionError)
+        XCTAssertEqual(run.session.status, .live)
+    }
+
+    func testAllowForSessionControlShowsAnErrorOfTheSameComputer() async {
+        let run = await drive(status: 500, body: oldComputerError, switching: false) { session in
+            await session.allowForSession(chat: .bot(self.scout), card: self.card, advancedMode: true)
+        }
+        XCTAssertNotNil(run.session.actionError)
+    }
+
+    func testAllowForSessionControlMarksTheSameComputerUnauthorizedOn401() async {
+        let run = await drive(status: 401, body: oldComputerError, switching: false) { session in
+            await session.allowForSession(chat: .bot(self.scout), card: self.card, advancedMode: true)
+        }
+        XCTAssertEqual(run.session.status, .unauthorized)
+    }
+
+    func testAllowForSessionErrorOfTheOldComputerShowsNothingOnTheNewOne() async {
+        let run = await drive(status: 500, body: oldComputerError, switching: true) { session in
+            await session.allowForSession(chat: .bot(self.scout), card: self.card, advancedMode: true)
+        }
+        XCTAssertNil(run.session.actionError)
+        XCTAssertEqual(run.session.connection?.id, "pro")
+        XCTAssertEqual(run.session.status, .live)
+    }
+
+    func testAllowForSession401OfTheOldComputerDoesNotSignTheNewOneOut() async {
+        let run = await drive(status: 401, body: oldComputerError, switching: true) { session in
+            await session.allowForSession(chat: .bot(self.scout), card: self.card, advancedMode: true)
+        }
+        XCTAssertEqual(run.session.status, .live, "a 401 of the old computer must not change the new computer's status")
+        XCTAssertNil(run.session.actionError)
+    }
+
+    // MARK: - compact
+
+    func testCompactControlSucceeds() async {
+        let run = await drive(status: 200, body: "{}", switching: false) { session in
+            await session.compact(bot: self.scout)
+        }
+        XCTAssertTrue(run.result)
+        XCTAssertNil(run.session.actionError)
+    }
+
+    func testCompactControlShowsAnErrorOfTheSameComputer() async {
+        let run = await drive(status: 500, body: oldComputerError, switching: false) { session in
+            await session.compact(bot: self.scout)
+        }
+        XCTAssertFalse(run.result)
+        XCTAssertNotNil(run.session.actionError)
+    }
+
+    func testCompactAnsweredByTheOldComputerIsNotASuccessOnTheNewOne() async {
+        let run = await drive(status: 200, body: "{}", switching: true) { session in
+            await session.compact(bot: self.scout)
+        }
+        XCTAssertFalse(run.result)
+        XCTAssertNil(run.session.actionError)
+    }
+
+    func testCompactErrorOfTheOldComputerShowsNothingOnTheNewOne() async {
+        let run = await drive(status: 500, body: oldComputerError, switching: true) { session in
+            await session.compact(bot: self.scout)
+        }
+        XCTAssertFalse(run.result)
+        XCTAssertNil(run.session.actionError)
+        XCTAssertEqual(run.session.status, .live)
+    }
+
+    // MARK: - assignSection
+
+    func testAssignSectionControlFoldsTheBotIn() async {
+        let run = await drive(status: 200, body: sectionReply, switching: false) { session in
+            await session.assignSection(name: "Ops", botIds: ["bot-1"])
+        }
+        XCTAssertEqual(run.result?.map(\.id), ["bot-1"])
+        XCTAssertNotNil(run.session.state.bot("bot-1"))
+    }
+
+    func testAssignSectionAnsweredByTheOldComputerAddsNothingToTheNewOne() async {
+        let run = await drive(status: 200, body: sectionReply, switching: true) { session in
+            await session.assignSection(name: "Ops", botIds: ["bot-1"])
+        }
+        XCTAssertNil(run.result)
+        XCTAssertNil(run.session.state.bot("bot-1"), "the old computer's bot must not appear on the new one")
+        XCTAssertNil(run.session.actionError)
+    }
+
+    func testAssignSectionControlShowsAnErrorOfTheSameComputer() async {
+        let run = await drive(status: 500, body: oldComputerError, switching: false) { session in
+            await session.assignSection(name: "Ops", botIds: ["bot-1"])
+        }
+        XCTAssertNil(run.result)
+        XCTAssertNotNil(run.session.actionError)
+    }
+
+    func testAssignSectionErrorOfTheOldComputerShowsNothingOnTheNewOne() async {
+        let run = await drive(status: 403, body: oldComputerError, switching: true) { session in
+            await session.assignSection(name: "Ops", botIds: ["bot-1"])
+        }
+        XCTAssertNil(run.result)
+        XCTAssertNil(run.session.actionError)
+        XCTAssertEqual(run.session.status, .live)
+    }
+
+    // MARK: - setBotFlags
+
+    func testSetBotFlagsControlFoldsTheBotIn() async {
+        let run = await drive(status: 200, body: botReply, switching: false) { session in
+            await session.setBotFlags(botId: "bot-1", pinned: true)
+        }
+        XCTAssertTrue(run.result)
+        XCTAssertNotNil(run.session.state.bot("bot-1"))
+    }
+
+    func testSetBotFlagsAnsweredByTheOldComputerAddsNothingToTheNewOne() async {
+        let run = await drive(status: 200, body: botReply, switching: true) { session in
+            await session.setBotFlags(botId: "bot-1", pinned: true)
+        }
+        XCTAssertFalse(run.result)
+        XCTAssertNil(run.session.state.bot("bot-1"))
+        XCTAssertNil(run.session.actionError)
+    }
+
+    func testSetBotFlagsFailureOfTheOldComputerChangesNothingOnTheNewOne() async {
+        let run = await drive(status: 401, body: oldComputerError, switching: true) { session in
+            await session.setBotFlags(botId: "bot-1", unread: true)
+        }
+        XCTAssertFalse(run.result)
+        XCTAssertNil(run.session.actionError)
+        XCTAssertEqual(run.session.status, .live)
+    }
+
+    func testSetBotFlagsControlFailsWithoutFoldingAnything() async {
+        let run = await drive(status: 500, body: oldComputerError, switching: false) { session in
+            await session.setBotFlags(botId: "bot-1", pinned: true)
+        }
+        XCTAssertFalse(run.result)
+        XCTAssertNil(run.session.state.bot("bot-1"))
+    }
+
+    // MARK: - moveToDepartment
+
+    func testMoveToDepartmentControlFoldsTheBotIn() async {
+        let run = await drive(status: 200, body: sectionReply, switching: false) { session in
+            await session.moveToDepartment(botId: "bot-1", name: "Ops")
+        }
+        XCTAssertTrue(run.result)
+        XCTAssertNotNil(run.session.state.bot("bot-1"))
+    }
+
+    func testMoveToDepartmentAnsweredByTheOldComputerAddsNothingToTheNewOne() async {
+        let run = await drive(status: 200, body: sectionReply, switching: true) { session in
+            await session.moveToDepartment(botId: "bot-1", name: "Ops")
+        }
+        XCTAssertFalse(run.result)
+        XCTAssertNil(run.session.state.bot("bot-1"))
+        XCTAssertNil(run.session.actionError)
+    }
+
+    func testMoveToDepartmentErrorOfTheOldComputerShowsNothingOnTheNewOne() async {
+        let run = await drive(status: 403, body: oldComputerError, switching: true) { session in
+            await session.moveToDepartment(botId: "bot-1", name: "Ops")
+        }
+        XCTAssertFalse(run.result)
+        XCTAssertNil(run.session.actionError)
+        XCTAssertEqual(run.session.status, .live)
+    }
+
+    func testMoveToDepartmentControlFailsWithoutFoldingAnything() async {
+        let run = await drive(status: 500, body: oldComputerError, switching: false) { session in
+            await session.moveToDepartment(botId: "bot-1", name: "Ops")
+        }
+        XCTAssertFalse(run.result)
+        XCTAssertNil(run.session.state.bot("bot-1"))
+    }
+
+    // MARK: - Harness
+
+    /// Pairs a new `Session` with the air computer, parks the call's request,
+    /// optionally switches to the pro computer, then releases the request.
+    private func drive<T>(
+        status: Int,
+        body: String,
+        switching: Bool,
+        _ call: @escaping @MainActor (Session) async -> T
+    ) async -> (result: T, session: Session) {
+        GateProtocol.configure(status: status, body: body)
+        let session = Session()
+        session.adoptRuntimeForTesting(connection: air, client: client(for: air))
+        let pending = Task { @MainActor in await call(session) }
+        let parked = await GateProtocol.awaitParked()
+        XCTAssertTrue(parked, "the call never sent its request")
+        if switching {
+            session.adoptRuntimeForTesting(connection: pro, client: client(for: pro))
+        }
+        GateProtocol.releaseAll()
+        let result = await pending.value
+        return (result, session)
+    }
+
+    private func client(for connection: Connection) -> CompanionClient {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [GateProtocol.self]
+        return CompanionClient(
+            connection: connection,
+            token: "test-token-\(connection.id)",
+            session: URLSession(configuration: configuration)
+        )
+    }
+}
+
+/// Holds each request until the test releases it, then answers with one fixed
+/// reply. Only a test client uses it, through its own `URLSessionConfiguration`.
+private final class GateProtocol: URLProtocol {
+    private static let lock = NSLock()
+    private static var parked: [GateProtocol] = []
+    private static var status = 200
+    private static var body = Data()
+    private static var seenPaths: [String] = []
+
+    static var paths: [String] {
+        lock.lock(); defer { lock.unlock() }
+        return seenPaths
+    }
+
+    static func reset() {
+        lock.lock(); defer { lock.unlock() }
+        parked = []
+        status = 200
+        body = Data()
+        seenPaths = []
+    }
+
+    static func configure(status newStatus: Int, body newBody: String) {
+        lock.lock(); defer { lock.unlock() }
+        status = newStatus
+        body = Data(newBody.utf8)
+    }
+
+    /// True once a request is parked. Gives up after `timeout` seconds.
+    static func awaitParked(timeout: TimeInterval = 10) async -> Bool {
+        let deadline = Date().addingTimeInterval(timeout)
+        while Date() < deadline {
+            lock.lock()
+            let ready = !parked.isEmpty
+            lock.unlock()
+            if ready { return true }
+            try? await Task.sleep(nanoseconds: 10_000_000)
+        }
+        return false
+    }
+
+    static func releaseAll() {
+        lock.lock()
+        let held = parked
+        parked = []
+        let code = status
+        let payload = body
+        lock.unlock()
+        for item in held { item.answer(status: code, body: payload) }
+    }
+
+    override class func canInit(with request: URLRequest) -> Bool { true }
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+
+    override func startLoading() {
+        Self.lock.lock()
+        Self.seenPaths.append(request.url?.path ?? "")
+        Self.parked.append(self)
+        Self.lock.unlock()
+    }
+
+    override func stopLoading() {}
+
+    private func answer(status: Int, body: Data) {
+        guard let url = request.url,
+              let response = HTTPURLResponse(
+                  url: url, statusCode: status, httpVersion: "HTTP/1.1",
+                  headerFields: ["Content-Type": "application/json"]
+              )
+        else { return }
+        client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+        client?.urlProtocol(self, didLoad: body)
+        client?.urlProtocolDidFinishLoading(self)
+    }
+}
