@@ -1,5 +1,7 @@
 package bot.seira.companion.ui
 
+import bot.seira.companion.core.MarkdownAutolinks
+
 /** One styled run of inline text. */
 data class InlineSpan(
     val text: String,
@@ -32,7 +34,7 @@ enum class InlineStyle { BOLD, ITALIC, CODE, STRIKE }
 object InlineMarkdown {
 
     fun parse(source: String): List<InlineSpan> =
-        merge(render(source, emptySet(), null))
+        merge(render(MarkdownAutolinks.rewrite(source), emptySet(), null))
 
     /** Flatten the runs back to the text they render. */
     fun plain(spans: List<InlineSpan>): String = spans.joinToString("") { it.text }

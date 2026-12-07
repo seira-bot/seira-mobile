@@ -1,0 +1,157 @@
+package bot.seira.companion.core
+
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+/** The port of `ios/Tests/CompanionCoreTests/MarkdownAutolinksTests.swift`. Path cases come from `linkPlainPaths`. */
+class MarkdownAutolinksTest {
+
+    private fun targets(markdown: String): List<String> = MarkdownAutolinks.scan(markdown).map { it.target }
+
+    // ---- Paths (shared cases) -------------------------------------------------
+
+    @Test
+    fun linksPosixWindowsAndUncPathsInProseKeepingSpelling() {
+        assertEquals(listOf("/Users/me/reports/q3.md"), targets("I saved it to /Users/me/reports/q3.md, take a look."))
+        assertEquals(
+            listOf("""C:\Users\me\.seira\report.md"""),
+            targets("""Written to C:\Users\me\.seira\report.md."""),
+        )
+        assertEquals(
+            listOf("""\\fileserver\team\plans\roadmap.docx"""),
+            targets("""It's on \\fileserver\team\plans\roadmap.docx now."""),
+        )
+    }
+
+    @Test
+    fun linksAPathInBackticksSpacesAndFoldersIncluded() {
+        assertEquals(
+            listOf("/Users/me/My Reports/q3 final.md"),
+            targets("Open `/Users/me/My Reports/q3 final.md`."),
+        )
+        assertEquals(
+            listOf("""\\fileserver\team\plans"""),
+            targets("See `" + """\\fileserver\team\plans""" + "`"),
+        )
+        assertEquals(emptyList(), targets("Run `npm test` in `src`."))
+    }
+
+    @Test
+    fun readsAPosixPathsMarkdownEscapesAsEscapes() {
+        assertEquals(listOf("/tmp/out/my_notes.md"), targets("""Saved /tmp/out/my\_notes.md"""))
+    }
+
+    @Test
+    fun leavesProseCodeBlocksAndExistingLinksAlone() {
+        assertEquals(emptyList(), targets("Use and/or, see 1/2.5 or /etc alone."))
+        assertEquals(emptyList(), targets("```\ncat /Users/me/notes.md\n```"))
+        assertEquals(emptyList(), targets("[the report](/Users/me/report.md)"))
+        assertEquals(emptyList(), targets("[see /Users/me/report.md](https://example.com/a)"))
+    }
+
+    @Test
+    fun linksAWindowsPathInBackticksWithATrailingBackslashOrNone() {
+        fun code(path: String) = targets("`$path`")
+        assertEquals(listOf("""C:\Users\me\My Reports\q3 final.md"""), code("""C:\Users\me\My Reports\q3 final.md"""))
+        assertEquals(listOf("""C:\Users\me\"""), code("""C:\Users\me\"""))
+        assertEquals(emptyList(), code("""C:\"""))
+        assertEquals(emptyList(), code("""C:\a\\b"""))
+    }
+
+    @Test
+    fun answersAnAttackStringInUnder500Ms() {
+        val attacks = listOf(
+            """A:\""" + """\[""".repeat(30_000),
+            """A:\x""" + """\x""".repeat(30_000) + """\\""",
+            """A:\""" + """a\""".repeat(30_000) + """\\""",
+        )
+        for (attack in attacks) {
+            val started = System.nanoTime()
+            targets("`$attack`")
+            assertTrue((System.nanoTime() - started) / 1_000_000 < 500)
+        }
+    }
+
+    // ---- Web addresses --------------------------------------------------------
+
+    @Test
+    fun linksAPlainWebAddressAndKeepsTrailingPunctuationOut() {
+        assertEquals(listOf("https://example.com/docs"), targets("See https://example.com/docs for more."))
+        assertEquals(listOf("https://example.com/docs"), targets("Open https://example.com/docs."))
+        assertEquals(listOf("https://example.com/a?b=1"), targets("Is it https://example.com/a?b=1?"))
+        assertEquals(listOf("http://example.com"), targets("Go to http://example.com, then stop."))
+        assertEquals(listOf("https://example.com/a"), targets("**https://example.com/a**"))
+        assertEquals(listOf("https://example.com/a"), targets("Done: https://example.com/a; next."))
+    }
+
+    @Test
+    fun balancesParenthesesAtTheEndOfAnAddress() {
+        assertEquals(listOf("https://example.com/a_(b)"), targets("See https://example.com/a_(b)."))
+        assertEquals(listOf("https://example.com/a"), targets("(see https://example.com/a)"))
+        assertEquals(listOf("https://en.wikipedia.org/wiki/Foo_(bar)"), targets("https://en.wikipedia.org/wiki/Foo_(bar)"))
+    }
+
+    @Test
+    fun startsAnAddressOnlyAfterABoundary() {
+        assertEquals(emptyList(), targets("xhttps://example.com"))
+        assertEquals(emptyList(), targets("see ftp://example.com"))
+        assertEquals(emptyList(), targets("see https://localhost/a"))
+        assertEquals(emptyList(), targets("see https://exa_mple.com/a"))
+        assertEquals(listOf("https://example.com"), targets("(https://example.com)"))
+    }
+
+    @Test
+    fun leavesAddressesInCodeLinksAndAngleAutolinksAlone() {
+        assertEquals(emptyList(), targets("Run `curl https://example.com/a` now."))
+        assertEquals(emptyList(), targets("```\ncurl https://example.com/a\n```"))
+        assertEquals(emptyList(), targets("[docs](https://example.com/a)"))
+        assertEquals(emptyList(), targets("[https://example.com/a](https://example.com/b)"))
+        assertEquals(emptyList(), targets("<https://example.com/a>"))
+        assertEquals(emptyList(), targets("![chart](https://example.com/a.png)"))
+    }
+
+    @Test
+    fun doesNotLinkAFilePathInsideAnAddress() {
+        assertEquals(listOf("https://example.com/docs/guide.md"), targets("See https://example.com/docs/guide.md for more."))
+    }
+
+    @Test
+    fun linksAddressesAndPathsInOneSentence() {
+        assertEquals(
+            listOf("https://example.com/a", "/tmp/out/r.md"),
+            targets("Read https://example.com/a and /tmp/out/r.md."),
+        )
+    }
+
+    // ---- Rewrite --------------------------------------------------------------
+
+    @Test
+    fun rewritesEachMatchAsAnExplicitLink() {
+        assertEquals(
+            "See [https://example.com/a](<https://example.com/a>).",
+            MarkdownAutolinks.rewrite("See https://example.com/a."),
+        )
+        assertEquals(
+            "Open [`/Users/me/My Reports/q3.md`](</Users/me/My Reports/q3.md>)",
+            MarkdownAutolinks.rewrite("Open `/Users/me/My Reports/q3.md`"),
+        )
+        assertEquals(
+            """Saved [C:\\Users\\me\\r.md](<C:\\Users\\me\\r.md>)""",
+            MarkdownAutolinks.rewrite("""Saved C:\Users\me\r.md"""),
+        )
+    }
+
+    @Test
+    fun encodesCharactersAUriParserRejects() {
+        assertEquals("https://example.com/a%20b%7Cc", MarkdownAutolinks.encodeWeb("https://example.com/a b|c"))
+        assertEquals("https://example.com/100%25", MarkdownAutolinks.encodeWeb("https://example.com/100%"))
+        assertEquals("https://example.com/a%20b", MarkdownAutolinks.encodeWeb("https://example.com/a%20b"))
+    }
+
+    @Test
+    fun leavesAnUnfinishedLinkAndTheTextAfterItAlone() {
+        val source = "[docs](https://exam and https://example.com/a"
+        assertEquals(source, MarkdownAutolinks.rewrite(source))
+    }
+}

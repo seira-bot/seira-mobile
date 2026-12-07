@@ -1,0 +1,519 @@
+import Foundation
+
+/// Plain web addresses and file paths in a bot reply become links.
+///
+/// Address rules follow the GFM autolink literal. Path rules mirror
+/// `linkPlainPaths` in seira-bot/seira (`packages/phone-protocol`). The Kotlin
+/// twin is `android/core/.../MarkdownAutolinks.kt`; keep both in step.
+///
+/// `scan` reads one run of inline Markdown. Code spans, existing links and
+/// `<scheme:...>` autolinks are never searched, except a code span that is
+/// wholly a path. `rewrite` writes each match back as an explicit
+/// `[label](destination)` so Foundation needs no new rule.
+public enum MarkdownAutolinks {
+    public enum Kind: Equatable, Sendable {
+        case web, posix, windows, unc
+    }
+
+    /// `start` and `end` are UTF-16 offsets into the source. `code` is set for a code span.
+    public struct Match: Equatable, Sendable {
+        public let start: Int
+        public let end: Int
+        public let kind: Kind
+        public let target: String
+        public let code: Bool
+    }
+
+    public static func scan(_ source: String) -> [Match] {
+        let text = Array(source.utf16)
+        if text.count > maxSource { return [] }
+        var out: [Match] = []
+        var stretchStart = 0
+        var index = 0
+        while index < text.count {
+            let unit = text[index]
+            if unit == backslash, index + 1 < text.count, isAsciiPunctuation(text[index + 1]) {
+                index += 2
+            } else if unit == backtick {
+                let fence = runLength(text, index, backtick)
+                let close = findCodeClose(text, index + fence, fence)
+                if close < 0 {
+                    index += fence
+                } else {
+                    scanStretch(text, stretchStart, index, &out)
+                    if let match = codeMatch(text, index, close + fence, fence) { out.append(match) }
+                    index = close + fence
+                    stretchStart = index
+                }
+            } else if unit == openBracket {
+                let labelEnd = findLabelClose(text, index + 1)
+                if labelEnd >= 0, labelEnd + 1 < text.count, text[labelEnd + 1] == openParen {
+                    let end = findDestinationEnd(text, labelEnd + 2)
+                    scanStretch(text, stretchStart, index, &out)
+                    // A link still being typed: leave the rest as it is.
+                    if end < 0 { return out.sorted { $0.start < $1.start } }
+                    index = end + 1
+                    stretchStart = index
+                } else {
+                    index += 1
+                }
+            } else if unit == lessThan {
+                let end = angleAutolinkEnd(text, index)
+                if end > 0 {
+                    scanStretch(text, stretchStart, index, &out)
+                    index = end
+                    stretchStart = index
+                } else {
+                    index += 1
+                }
+            } else {
+                index += 1
+            }
+        }
+        scanStretch(text, stretchStart, text.count, &out)
+        return out.sorted { $0.start < $1.start }
+    }
+
+    public static func rewrite(_ source: String) -> String {
+        let matches = scan(source)
+        if matches.isEmpty { return source }
+        let text = Array(source.utf16)
+        var out = ""
+        var cursor = 0
+        for match in matches {
+            if match.start < cursor { continue }
+            out += string(text, cursor, match.start)
+            let raw = string(text, match.start, match.end)
+            if let destination = destination(for: match) {
+                out += "[" + label(for: match, raw: raw) + "](" + destination + ")"
+            } else {
+                out += raw
+            }
+            cursor = match.end
+        }
+        out += string(text, cursor, text.count)
+        return out
+    }
+
+    /// A URL string that `LocalMessageLink.resolve(_ url: URL)` reads back as the same address or path.
+    /// POSIX paths use the `file://` spelling. Windows and UNC paths are percent-encoded whole, so
+    /// their backslashes survive.
+    static func destination(for match: Match) -> String? {
+        switch match.kind {
+        case .web:
+            return encodeWeb(match.target)
+        case .posix:
+            return "file://" + percentEncode(match.target, keeping: "/")
+        case .windows, .unc:
+            return percentEncode(match.target, keeping: "")
+        }
+    }
+
+    private static func label(for match: Match, raw: String) -> String {
+        if match.code { return raw }
+        var needsEscape: Set<Character> = ["\\", "_", "*", "~"]
+        if match.kind == .web || match.kind == .posix { needsEscape = ["[", "]"] }
+        var escaped = ""
+        for character in raw {
+            if needsEscape.contains(character) { escaped.append("\\") }
+            escaped.append(character)
+        }
+        return escaped
+    }
+
+    // MARK: Stretches and tokens
+
+    private static func scanStretch(_ text: [UInt16], _ from: Int, _ to: Int, _ out: inout [Match]) {
+        var index = from
+        while index < to {
+            while index < to, isSpace(text[index]) { index += 1 }
+            let tokenStart = index
+            while index < to, !isSpace(text[index]) { index += 1 }
+            if index > tokenStart { scanToken(text, tokenStart, index, &out) }
+        }
+    }
+
+    private static func scanToken(_ text: [UInt16], _ from: Int, _ to: Int, _ out: inout [Match]) {
+        let webs = scanWeb(text, from, to)
+        out.append(contentsOf: webs)
+        if to - from > maxPathToken { return }
+        let token = string(text, from, to)
+        if !token.contains("/") && !token.contains("\\") { return }
+        let range = NSRange(location: 0, length: to - from)
+        for found in prosePath.matches(in: token, options: [], range: range) {
+            let start = from + found.range.location
+            let end = start + found.range.length
+            if webs.contains(where: { start < $0.end && $0.start < end }) { continue }
+            let spelled = string(text, start, end)
+            let kind: Kind
+            if spelled.hasPrefix("/") {
+                kind = .posix
+            } else if spelled.hasPrefix("\\\\") {
+                kind = .unc
+            } else {
+                kind = .windows
+            }
+            // POSIX backslashes are Markdown escapes; Windows and UNC ones are the path.
+            let target = kind == .posix ? unescape(spelled) : spelled
+            out.append(Match(start: start, end: end, kind: kind, target: target, code: false))
+        }
+    }
+
+    // MARK: Web addresses (GFM autolink literal)
+
+    private static func scanWeb(_ text: [UInt16], _ from: Int, _ to: Int) -> [Match] {
+        var out: [Match] = []
+        var index = from
+        while index < to {
+            let afterScheme = schemeEndIndex(text, index, to)
+            if afterScheme < 0 || !startsAutolink(text, index) {
+                index += 1
+                continue
+            }
+            let end = webEnd(text, index, afterScheme, to)
+            if end < 0 {
+                index += 1
+                continue
+            }
+            out.append(Match(start: index, end: end, kind: .web, target: string(text, index, end), code: false))
+            index = end
+        }
+        return out
+    }
+
+    private static func schemeEndIndex(_ text: [UInt16], _ at: Int, _ to: Int) -> Int {
+        for scheme in ["https://", "http://"] {
+            let letters = Array(scheme.utf16)
+            if at + letters.count > to { continue }
+            var same = true
+            for offset in 0..<letters.count where lowercase(text[at + offset]) != letters[offset] {
+                same = false
+                break
+            }
+            if same { return at + letters.count }
+        }
+        return -1
+    }
+
+    /// An address starts at a line start, after whitespace, or after one of `*_~(`.
+    private static func startsAutolink(_ text: [UInt16], _ at: Int) -> Bool {
+        if at == 0 { return true }
+        let previous = text[at - 1]
+        return isSpace(previous) || previous == asterisk || previous == underscore
+            || previous == tilde || previous == openParen
+    }
+
+    private static func webEnd(_ text: [UInt16], _ start: Int, _ domainStart: Int, _ to: Int) -> Int {
+        var domainEnd = domainStart
+        while domainEnd < to, isDomainUnit(text[domainEnd]) { domainEnd += 1 }
+        var trimmed = domainEnd
+        while trimmed > domainStart, text[trimmed - 1] == period { trimmed -= 1 }
+        let segments = text[domainStart..<trimmed].split(separator: period, omittingEmptySubsequences: false)
+        if segments.count < 2 || segments.contains(where: { $0.isEmpty }) { return -1 }
+        if segments.suffix(2).contains(where: { $0.contains(underscore) }) { return -1 }
+
+        var end = domainEnd
+        while end < to, text[end] != lessThan { end += 1 }
+        while end > trimmed {
+            let last = text[end - 1]
+            if trailingPunctuation.contains(last) {
+                end -= 1
+            } else if last == closeParen {
+                var opens = 0
+                var closes = 0
+                for position in start..<end {
+                    if text[position] == openParen {
+                        opens += 1
+                    } else if text[position] == closeParen {
+                        closes += 1
+                    }
+                }
+                if closes > opens { end -= 1 } else { break }
+            } else {
+                break
+            }
+        }
+        return end > domainStart ? end : -1
+    }
+
+    private static func isDomainUnit(_ unit: UInt16) -> Bool {
+        if unit >= 128 { return true }
+        return isAsciiAlphanumeric(unit) || unit == hyphen || unit == underscore || unit == period
+    }
+
+    private static let trailingPunctuation: Set<UInt16> = Set("?!.,:;*_~'\"]".utf16)
+
+    // MARK: Code spans
+
+    private static func codeMatch(_ text: [UInt16], _ start: Int, _ end: Int, _ fence: Int) -> Match? {
+        var content = string(text, start + fence, end - fence)
+        if content.count >= 2, content.hasPrefix(" "), content.hasSuffix(" "),
+           !content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            content = String(content.dropFirst().dropLast())
+        }
+        let path = content.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let kind = codePathKind(path) else { return nil }
+        return Match(start: start, end: end, kind: kind, target: path, code: true)
+    }
+
+    /// In backticks the whole span is the path, so spaces are allowed and no extension is needed.
+    static func codePathKind(_ path: String) -> Kind? {
+        let units = Array(path.utf16)
+        if units.count >= 2, units[0] == backslash, units[1] == backslash {
+            let parts = units[2...].split(separator: backslash, omittingEmptySubsequences: false)
+            return parts.count >= 2 && !parts.contains(where: { $0.isEmpty }) ? .unc : nil
+        }
+        if units.first == slash {
+            let parts = units[1...].split(separator: slash, omittingEmptySubsequences: false)
+            if parts.count < 2 { return nil }
+            for folder in parts.dropLast() where folder.isEmpty || isSpace(folder[folder.startIndex]) {
+                return nil
+            }
+            return parts[parts.count - 1].isEmpty ? nil : .posix
+        }
+        if units.count >= 4, isAsciiLetter(units[0]) {
+            if units[1] != colon || units[2] != backslash { return nil }
+            var rest = Array(units[3...])
+            if rest.last == backslash { rest.removeLast() }
+            let parts = rest.split(separator: backslash, omittingEmptySubsequences: false)
+            return parts.contains(where: { $0.isEmpty }) ? nil : .windows
+        }
+        return nil
+    }
+
+    // MARK: Skipping what is already a link or code
+
+    private static func runLength(_ text: [UInt16], _ from: Int, _ unit: UInt16) -> Int {
+        var length = 0
+        while from + length < text.count, text[from + length] == unit { length += 1 }
+        return length
+    }
+
+    private static func findCodeClose(_ text: [UInt16], _ from: Int, _ fence: Int) -> Int {
+        var index = from
+        while index < text.count {
+            if text[index] == backtick {
+                let run = runLength(text, index, backtick)
+                if run == fence { return index }
+                index += run
+            } else {
+                index += 1
+            }
+        }
+        return -1
+    }
+
+    private static func findLabelClose(_ text: [UInt16], _ from: Int) -> Int {
+        var depth = 0
+        var index = from
+        while index < text.count {
+            let current = text[index]
+            if current == backtick {
+                let fence = runLength(text, index, backtick)
+                let close = findCodeClose(text, index + fence, fence)
+                index = close >= 0 ? close + fence : index + fence
+                continue
+            }
+            if current == backslash, index + 1 < text.count {
+                index += 1
+            } else if current == openBracket {
+                depth += 1
+            } else if current == closeBracket {
+                if depth == 0 { return index }
+                depth -= 1
+            }
+            index += 1
+        }
+        return -1
+    }
+
+    /// The index of the `)` that closes a link destination read from `from`, or -1.
+    private static func findDestinationEnd(_ text: [UInt16], _ from: Int) -> Int {
+        var index = from
+        while index < text.count, text[index] == space || text[index] == tab { index += 1 }
+        if index < text.count, text[index] == lessThan {
+            index += 1
+            while index < text.count, text[index] != greaterThan {
+                if text[index] == backslash { index += 1 }
+                index += 1
+            }
+            if index >= text.count { return -1 }
+            index += 1
+        }
+        var depth = 0
+        while index < text.count {
+            let current = text[index]
+            if current == backslash {
+                index += 1
+            } else if current == openParen {
+                depth += 1
+            } else if current == closeParen {
+                if depth == 0 { return index }
+                depth -= 1
+            } else if current == newline, index + 1 < text.count, text[index + 1] == newline {
+                return -1
+            }
+            index += 1
+        }
+        return -1
+    }
+
+    /// `<scheme:...>` is an autolink that Markdown already links.
+    private static func angleAutolinkEnd(_ text: [UInt16], _ from: Int) -> Int {
+        var index = from + 1
+        if index >= text.count || !isAsciiLetter(text[index]) { return -1 }
+        while index < text.count,
+              isAsciiAlphanumeric(text[index]) || text[index] == plus || text[index] == period || text[index] == hyphen {
+            index += 1
+        }
+        if index >= text.count || text[index] != colon { return -1 }
+        index += 1
+        while index < text.count {
+            let current = text[index]
+            if current == greaterThan { return index + 1 }
+            if current == lessThan || isSpace(current) { return -1 }
+            index += 1
+        }
+        return -1
+    }
+
+    // MARK: Helpers
+
+    private static func string(_ text: [UInt16], _ from: Int, _ to: Int) -> String {
+        if to <= from { return "" }
+        return String(decoding: text[from..<to], as: UTF16.self)
+    }
+
+    private static func isSpace(_ unit: UInt16) -> Bool {
+        switch unit {
+        case 9...13, 32, 0xA0, 0x1680, 0x2000...0x200A, 0x2028, 0x2029, 0x202F, 0x205F, 0x3000, 0xFEFF:
+            return true
+        default:
+            return false
+        }
+    }
+
+    private static func isAsciiPunctuation(_ unit: UInt16) -> Bool {
+        (33...47).contains(unit) || (58...64).contains(unit) || (91...96).contains(unit) || (123...126).contains(unit)
+    }
+
+    private static func isAsciiLetter(_ unit: UInt16) -> Bool {
+        (65...90).contains(unit) || (97...122).contains(unit)
+    }
+
+    private static func isAsciiAlphanumeric(_ unit: UInt16) -> Bool {
+        isAsciiLetter(unit) || (48...57).contains(unit)
+    }
+
+    private static func lowercase(_ unit: UInt16) -> UInt16 {
+        (65...90).contains(unit) ? unit + 32 : unit
+    }
+
+    /// Removes Markdown's backslash escapes, the one decoding a plain path's text goes through.
+    private static func unescape(_ raw: String) -> String {
+        let units = Array(raw.utf16)
+        var out: [UInt16] = []
+        var index = 0
+        while index < units.count {
+            if units[index] == backslash, index + 1 < units.count, isAsciiPunctuation(units[index + 1]) {
+                out.append(units[index + 1])
+                index += 2
+            } else {
+                out.append(units[index])
+                index += 1
+            }
+        }
+        return String(decoding: out, as: UTF16.self)
+    }
+
+    /// Percent-encodes what a URL parser rejects, and parentheses so the address cannot end its link
+    /// early. Valid escapes stay as they are.
+    static func encodeWeb(_ raw: String) -> String {
+        let bytes = Array(raw.utf8)
+        var out = ""
+        var index = 0
+        let safe = Set("-._~:/?#@!$&'*+,;=".utf8)
+        while index < bytes.count {
+            let byte = bytes[index]
+            var keep = false
+            if byte < 128 {
+                if isAsciiAlphanumeric(UInt16(byte)) || safe.contains(byte) {
+                    keep = true
+                } else if byte == 37 {
+                    keep = index + 2 < bytes.count && isHex(bytes[index + 1]) && isHex(bytes[index + 2])
+                }
+            }
+            out += keep ? String(UnicodeScalar(byte)) : percent(byte)
+            index += 1
+        }
+        return out
+    }
+
+    private static func percentEncode(_ raw: String, keeping extra: String) -> String {
+        let kept = Set(extra.utf8)
+        var out = ""
+        for byte in raw.utf8 {
+            if byte < 128, isAsciiAlphanumeric(UInt16(byte)) || byte == 45 || byte == 46 || byte == 95 || byte == 126
+                || kept.contains(byte) {
+                out += String(UnicodeScalar(byte))
+            } else {
+                out += percent(byte)
+            }
+        }
+        return out
+    }
+
+    private static func percent(_ byte: UInt8) -> String {
+        let digits = Array("0123456789ABCDEF")
+        return "%" + String(digits[Int(byte >> 4)]) + String(digits[Int(byte & 15)])
+    }
+
+    private static func isHex(_ byte: UInt8) -> Bool {
+        (48...57).contains(byte) || (65...70).contains(byte) || (97...102).contains(byte)
+    }
+
+    private static let maxSource = 100_000
+    private static let maxPathToken = 2_048
+
+    private static let backslash: UInt16 = 92
+    private static let backtick: UInt16 = 96
+    private static let openBracket: UInt16 = 91
+    private static let closeBracket: UInt16 = 93
+    private static let openParen: UInt16 = 40
+    private static let closeParen: UInt16 = 41
+    private static let lessThan: UInt16 = 60
+    private static let greaterThan: UInt16 = 62
+    private static let asterisk: UInt16 = 42
+    private static let underscore: UInt16 = 95
+    private static let tilde: UInt16 = 126
+    private static let period: UInt16 = 46
+    private static let hyphen: UInt16 = 45
+    private static let plus: UInt16 = 43
+    private static let colon: UInt16 = 58
+    private static let slash: UInt16 = 47
+    private static let space: UInt16 = 32
+    private static let tab: UInt16 = 9
+    private static let newline: UInt16 = 10
+
+    private static let ext = #"\.[A-Za-z0-9]{1,10}"#
+    private static let posixPart = #"(?:[A-Za-z0-9_.@+~-]|\\[_*~.-])"#
+    private static let winPart = #"[^\s\\/:*?\x22<>|\x60()\[\]]"#
+
+    // A path needs a folder and a file name with an extension, so "and/or" or a lone "/etc" stays prose.
+    private static let prosePath: NSRegularExpression = {
+        let posix = [
+            #"(?<![A-Za-z0-9_.~/\\:@-])/(?:"#, posixPart, #"+/)+"#, posixPart,
+            #"*[A-Za-z0-9_@+~-]"#, ext, #"(?![A-Za-z0-9_/\\])"#,
+        ].joined()
+        let windows = [
+            #"(?<![A-Za-z0-9_\\/])[A-Za-z]:\\(?:"#, winPart, #"+\\)*"#, winPart,
+            #"*[^\s\\/:*?\x22<>|\x60()\[\].]"#, ext, #"(?![A-Za-z0-9_\\])"#,
+        ].joined()
+        let unc = [
+            #"(?<![A-Za-z0-9_\\])\\\\"#, winPart, #"+(?:\\"#, winPart, #"+)+"#, ext,
+            #"(?![A-Za-z0-9_\\])"#,
+        ].joined()
+        // swiftlint:disable:next force_try
+        return try! NSRegularExpression(pattern: [posix, windows, unc].joined(separator: "|"))
+    }()
+}

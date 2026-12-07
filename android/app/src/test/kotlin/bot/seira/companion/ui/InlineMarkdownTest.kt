@@ -1,5 +1,6 @@
 package bot.seira.companion.ui
 
+import bot.seira.companion.core.LocalMessageLink
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -422,5 +423,60 @@ class InlineMarkdownTest {
     fun `no span is empty`() {
         val spans = InlineMarkdown.parse("**a** `b` ~~c~~ [d](https://e) _f_")
         assertTrue(spans.all { it.text.isNotEmpty() })
+    }
+
+    @Test
+    fun `a plain web address becomes a link and keeps its text`() {
+        val spans = InlineMarkdown.parse("See https://example.com/docs. Then stop.")
+        assertEquals("See https://example.com/docs. Then stop.", InlineMarkdown.plain(spans))
+        val link = spans.single { it.link != null }
+        assertEquals("https://example.com/docs", link.text)
+        assertEquals("https://example.com/docs", link.link)
+        assertEquals(LocalMessageLink.Web("https://example.com/docs"), LocalMessageLink.resolve(link.link!!))
+    }
+
+    @Test
+    fun `an address inside a code span or an existing link stays as it is`() {
+        val code = InlineMarkdown.parse("Run `curl https://example.com/a` now")
+        assertTrue(code.all { it.link == null })
+        val existing = InlineMarkdown.parse("[https://example.com/a](https://example.com/b)")
+        assertEquals("https://example.com/b", existing.single().link)
+    }
+
+    @Test
+    fun `a plain path opens through the desktop file flow`() {
+        val cases = mapOf(
+            "Saved to /Users/me/reports/q3.md, done." to "/Users/me/reports/q3.md",
+            """Saved to C:\Users\me\.seira\report.md.""" to """C:\Users\me\.seira\report.md""",
+            """On \\fileserver\team\plans\roadmap.docx now""" to """\\fileserver\team\plans\roadmap.docx""",
+            "Open `/Users/me/My Reports/q3 final.md`." to "/Users/me/My Reports/q3 final.md",
+        )
+        for ((source, path) in cases) {
+            val link = InlineMarkdown.parse(source).single { it.link != null }.link!!
+            assertEquals(path, link, source)
+            assertEquals(LocalMessageLink.DesktopFile(path), LocalMessageLink.resolve(link), source)
+        }
+    }
+
+    @Test
+    fun `a linked code span path keeps its code style`() {
+        val span = InlineMarkdown.parse("Open `/Users/me/My Reports/q3.md`").single { it.link != null }
+        assertEquals("/Users/me/My Reports/q3.md", span.text)
+        assertEquals(setOf(InlineStyle.CODE), span.styles)
+    }
+
+    @Test
+    fun `a Windows path in prose keeps its backslashes on screen`() {
+        val spans = InlineMarkdown.parse("""Written to C:\Users\me\.seira\report.md.""")
+        assertEquals("""Written to C:\Users\me\.seira\report.md.""", InlineMarkdown.plain(spans))
+    }
+
+    @Test
+    fun `an address is linked while the reply is still being typed`() {
+        val full = "Read https://example.com/docs and /tmp/out/r.md now"
+        for (length in 1..full.length) {
+            val prefix = full.take(length)
+            assertEquals(prefix, InlineMarkdown.plain(InlineMarkdown.parse(prefix)), prefix)
+        }
     }
 }

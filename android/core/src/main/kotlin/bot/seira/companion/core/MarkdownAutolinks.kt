@@ -1,0 +1,435 @@
+package bot.seira.companion.core
+
+import java.util.regex.Pattern
+
+/**
+ * Plain web addresses and file paths in a bot reply become links.
+ *
+ * Address rules follow the GFM autolink literal. Path rules mirror
+ * `linkPlainPaths` in seira-bot/seira (`packages/phone-protocol`). The Swift
+ * twin is `ios/Sources/CompanionCore/MarkdownAutolinks.swift`; keep both in step.
+ *
+ * [scan] reads one run of inline Markdown. Code spans, existing links and
+ * `<scheme:...>` autolinks are never searched, except a code span that is wholly
+ * a path. [rewrite] writes each match back as an explicit `[label](destination)`
+ * so the inline parser needs no new rule.
+ */
+object MarkdownAutolinks {
+
+    enum class Kind { WEB, POSIX, WINDOWS, UNC }
+
+    /** [start] and [end] are source offsets. [code] is set for a code span. */
+    data class Match(
+        val start: Int,
+        val end: Int,
+        val kind: Kind,
+        val target: String,
+        val code: Boolean,
+    )
+
+    fun scan(source: String): List<Match> {
+        if (source.length > MAX_SOURCE) return emptyList()
+        val out = mutableListOf<Match>()
+        var stretchStart = 0
+        var index = 0
+        while (index < source.length) {
+            val character = source[index]
+            when {
+                character == '\\' && index + 1 < source.length && isAsciiPunctuation(source[index + 1]) ->
+                    index += 2
+                character == '`' -> {
+                    val fence = runLength(source, index, '`')
+                    val close = findCodeClose(source, index + fence, fence)
+                    if (close < 0) {
+                        index += fence
+                    } else {
+                        scanStretch(source, stretchStart, index, out)
+                        codeMatch(source, index, close + fence, fence)?.let { out += it }
+                        index = close + fence
+                        stretchStart = index
+                    }
+                }
+                character == '[' -> {
+                    val labelEnd = findLabelClose(source, index + 1)
+                    if (labelEnd >= 0 && source.getOrNull(labelEnd + 1) == '(') {
+                        val end = findDestinationEnd(source, labelEnd + 2)
+                        scanStretch(source, stretchStart, index, out)
+                        // A link still being typed: leave the rest as it is.
+                        if (end < 0) return out.sortedBy { it.start }
+                        index = end + 1
+                        stretchStart = index
+                    } else {
+                        index += 1
+                    }
+                }
+                character == '<' -> {
+                    val end = angleAutolinkEnd(source, index)
+                    if (end > 0) {
+                        scanStretch(source, stretchStart, index, out)
+                        index = end
+                        stretchStart = index
+                    } else {
+                        index += 1
+                    }
+                }
+                else -> index += 1
+            }
+        }
+        scanStretch(source, stretchStart, source.length, out)
+        return out.sortedBy { it.start }
+    }
+
+    fun rewrite(source: String): String {
+        val matches = scan(source)
+        if (matches.isEmpty()) return source
+        val out = StringBuilder(source.length + matches.size * 32)
+        var cursor = 0
+        for (match in matches) {
+            if (match.start < cursor) continue
+            out.append(source, cursor, match.start)
+            val raw = source.substring(match.start, match.end)
+            val destination = destination(match)
+            if (destination == null) {
+                out.append(raw)
+            } else {
+                out.append('[').append(label(match, raw)).append("](").append(destination).append(')')
+            }
+            cursor = match.end
+        }
+        out.append(source, cursor, source.length)
+        return out.toString()
+    }
+
+    internal fun destination(match: Match): String? {
+        val target = if (match.kind == Kind.WEB) encodeWeb(match.target) else match.target
+        if (target.any { it == '<' || it == '\n' || it == '\r' }) return null
+        return "<" + target.replace("\\", "\\\\").replace(">", "\\>") + ">"
+    }
+
+    private fun label(match: Match, raw: String): String {
+        if (match.code) return raw
+        val escaped = StringBuilder(raw.length + 4)
+        val needsEscape = if (match.kind == Kind.WEB || match.kind == Kind.POSIX) "[]" else "\\_*~"
+        for (character in raw) {
+            if (character in needsEscape) escaped.append('\\')
+            escaped.append(character)
+        }
+        return escaped.toString()
+    }
+
+    // ---- Stretches and tokens -------------------------------------------------
+
+    private fun scanStretch(source: String, from: Int, to: Int, out: MutableList<Match>) {
+        var index = from
+        while (index < to) {
+            while (index < to && isSpace(source[index])) index += 1
+            val tokenStart = index
+            while (index < to && !isSpace(source[index])) index += 1
+            if (index > tokenStart) scanToken(source, tokenStart, index, out)
+        }
+    }
+
+    private fun scanToken(source: String, from: Int, to: Int, out: MutableList<Match>) {
+        val webs = scanWeb(source, from, to)
+        out += webs
+        if (to - from > MAX_PATH_TOKEN) return
+        val token = source.substring(from, to)
+        if (token.indexOf('/') < 0 && token.indexOf('\\') < 0) return
+        val matcher = PROSE_PATH.matcher(token)
+        try {
+            while (matcher.find()) {
+                val start = from + matcher.start()
+                val end = from + matcher.end()
+                if (webs.any { start < it.end && it.start < end }) continue
+                val spelled = matcher.group()
+                val kind = when {
+                    spelled.startsWith("/") -> Kind.POSIX
+                    spelled.startsWith("\\\\") -> Kind.UNC
+                    else -> Kind.WINDOWS
+                }
+                // POSIX backslashes are Markdown escapes; Windows and UNC ones are the path.
+                val target = if (kind == Kind.POSIX) unescape(spelled) else spelled
+                out += Match(start, end, kind, target, code = false)
+            }
+        } catch (_: StackOverflowError) {
+            return
+        }
+    }
+
+    // ---- Web addresses (GFM autolink literal) --------------------------------
+
+    private fun scanWeb(source: String, from: Int, to: Int): List<Match> {
+        val out = mutableListOf<Match>()
+        var index = from
+        while (index < to) {
+            val schemeEnd = schemeEnd(source, index, to)
+            if (schemeEnd < 0 || !startsAutolink(source, index)) {
+                index += 1
+                continue
+            }
+            val end = webEnd(source, index, schemeEnd, to)
+            if (end < 0) {
+                index += 1
+                continue
+            }
+            out += Match(index, end, Kind.WEB, source.substring(index, end), code = false)
+            index = end
+        }
+        return out
+    }
+
+    private fun schemeEnd(source: String, at: Int, to: Int): Int {
+        for (scheme in arrayOf("https://", "http://")) {
+            if (at + scheme.length <= to && source.regionMatches(at, scheme, 0, scheme.length, ignoreCase = true)) {
+                return at + scheme.length
+            }
+        }
+        return -1
+    }
+
+    /** An address starts at a line start, after whitespace, or after one of `*_~(`. */
+    private fun startsAutolink(source: String, at: Int): Boolean {
+        if (at == 0) return true
+        val previous = source[at - 1]
+        return isSpace(previous) || previous in "*_~("
+    }
+
+    private fun webEnd(source: String, start: Int, domainStart: Int, to: Int): Int {
+        var domainEnd = domainStart
+        while (domainEnd < to && isDomainCharacter(source[domainEnd])) domainEnd += 1
+        var trimmed = domainEnd
+        while (trimmed > domainStart && source[trimmed - 1] == '.') trimmed -= 1
+        val segments = source.substring(domainStart, trimmed).split('.')
+        if (segments.size < 2 || segments.any { it.isEmpty() }) return -1
+        if (segments.takeLast(2).any { '_' in it }) return -1
+
+        var end = domainEnd
+        while (end < to && source[end] != '<') end += 1
+        while (end > trimmed) {
+            val last = source[end - 1]
+            if (last in TRAILING_PUNCTUATION) {
+                end -= 1
+            } else if (last == ')') {
+                var opens = 0
+                var closes = 0
+                for (position in start until end) {
+                    if (source[position] == '(') opens += 1 else if (source[position] == ')') closes += 1
+                }
+                if (closes > opens) end -= 1 else break
+            } else {
+                break
+            }
+        }
+        return if (end > domainStart) end else -1
+    }
+
+    private fun isDomainCharacter(character: Char): Boolean =
+        character.code >= 128 || character.isLetterOrDigit() || character == '-' || character == '_' || character == '.'
+
+    private const val TRAILING_PUNCTUATION = "?!.,:;*_~'\"]"
+
+    // ---- Code spans -----------------------------------------------------------
+
+    private fun codeMatch(source: String, start: Int, end: Int, fence: Int): Match? {
+        var content = source.substring(start + fence, end - fence)
+        if (content.length >= 2 && content.first() == ' ' && content.last() == ' ' && content.isNotBlank()) {
+            content = content.substring(1, content.length - 1)
+        }
+        val path = content.trim()
+        val kind = codePathKind(path) ?: return null
+        return Match(start, end, kind, path, code = true)
+    }
+
+    /** In backticks the whole span is the path, so spaces are allowed and no extension is needed. */
+    internal fun codePathKind(path: String): Kind? {
+        if (path.startsWith("\\\\")) {
+            val parts = path.substring(2).split('\\')
+            return if (parts.size >= 2 && parts.all { it.isNotEmpty() }) Kind.UNC else null
+        }
+        if (path.startsWith("/")) {
+            val parts = path.substring(1).split('/')
+            if (parts.size < 2) return null
+            val folders = parts.dropLast(1)
+            if (folders.any { it.isEmpty() || isSpace(it[0]) }) return null
+            return if (parts.last().isNotEmpty()) Kind.POSIX else null
+        }
+        if (path.length >= 4 && (path[0] in 'A'..'Z' || path[0] in 'a'..'z')) {
+            if (path[1] != ':' || path[2] != '\\') return null
+            var rest = path.substring(3)
+            if (rest.endsWith("\\")) rest = rest.dropLast(1)
+            val parts = rest.split('\\')
+            return if (parts.all { it.isNotEmpty() }) Kind.WINDOWS else null
+        }
+        return null
+    }
+
+    // ---- Skipping what is already a link or code ------------------------------
+
+    private fun runLength(source: String, from: Int, character: Char): Int {
+        var length = 0
+        while (from + length < source.length && source[from + length] == character) length += 1
+        return length
+    }
+
+    private fun findCodeClose(source: String, from: Int, fence: Int): Int {
+        var index = from
+        while (index < source.length) {
+            if (source[index] == '`') {
+                val run = runLength(source, index, '`')
+                if (run == fence) return index
+                index += run
+            } else {
+                index += 1
+            }
+        }
+        return -1
+    }
+
+    private fun findLabelClose(source: String, from: Int): Int {
+        var depth = 0
+        var index = from
+        while (index < source.length) {
+            val current = source[index]
+            if (current == '`') {
+                val fence = runLength(source, index, '`')
+                val close = findCodeClose(source, index + fence, fence)
+                index = if (close >= 0) close + fence else index + fence
+                continue
+            }
+            when {
+                current == '\\' && index + 1 < source.length -> index += 1
+                current == '[' -> depth += 1
+                current == ']' -> {
+                    if (depth == 0) return index
+                    depth -= 1
+                }
+            }
+            index += 1
+        }
+        return -1
+    }
+
+    /** The index of the `)` that closes a link destination read from [from], or -1. */
+    private fun findDestinationEnd(source: String, from: Int): Int {
+        var index = from
+        while (index < source.length && (source[index] == ' ' || source[index] == '\t')) index += 1
+        if (index < source.length && source[index] == '<') {
+            index += 1
+            while (index < source.length && source[index] != '>') {
+                if (source[index] == '\\') index += 1
+                index += 1
+            }
+            if (index >= source.length) return -1
+            index += 1
+        }
+        var depth = 0
+        while (index < source.length) {
+            val current = source[index]
+            when {
+                current == '\\' -> index += 1
+                current == '(' -> depth += 1
+                current == ')' -> {
+                    if (depth == 0) return index
+                    depth -= 1
+                }
+                current == '\n' && source.getOrNull(index + 1) == '\n' -> return -1
+            }
+            index += 1
+        }
+        return -1
+    }
+
+    /** `<scheme:...>` is an autolink that Markdown already links. */
+    private fun angleAutolinkEnd(source: String, from: Int): Int {
+        var index = from + 1
+        if (index >= source.length || source[index] !in 'A'..'Z' && source[index] !in 'a'..'z') return -1
+        while (index < source.length &&
+            (source[index].code < 128 && (source[index].isLetterOrDigit() || source[index] in "+.-"))
+        ) {
+            index += 1
+        }
+        if (index >= source.length || source[index] != ':') return -1
+        index += 1
+        while (index < source.length) {
+            val current = source[index]
+            if (current == '>') return index + 1
+            if (current == '<' || isSpace(current)) return -1
+            index += 1
+        }
+        return -1
+    }
+
+    // ---- Helpers --------------------------------------------------------------
+
+    private fun isSpace(character: Char): Boolean = when (character.code) {
+        in 9..13, 32, 0xA0, 0x1680, in 0x2000..0x200A, 0x2028, 0x2029, 0x202F, 0x205F, 0x3000, 0xFEFF -> true
+        else -> false
+    }
+
+    private fun isAsciiPunctuation(character: Char): Boolean =
+        character.code in 33..47 || character.code in 58..64 || character.code in 91..96 || character.code in 123..126
+
+    /** Removes Markdown's backslash escapes, the one decoding a plain path's text goes through. */
+    private fun unescape(raw: String): String {
+        if ('\\' !in raw) return raw
+        val out = StringBuilder(raw.length)
+        var index = 0
+        while (index < raw.length) {
+            val current = raw[index]
+            if (current == '\\' && index + 1 < raw.length && isAsciiPunctuation(raw[index + 1])) {
+                out.append(raw[index + 1])
+                index += 2
+            } else {
+                out.append(current)
+                index += 1
+            }
+        }
+        return out.toString()
+    }
+
+    /** Percent-encodes what a URI parser rejects and keeps valid escapes as they are. */
+    internal fun encodeWeb(raw: String): String {
+        val bytes = raw.toByteArray(Charsets.UTF_8)
+        val out = StringBuilder(bytes.size + 8)
+        var index = 0
+        while (index < bytes.size) {
+            val value = bytes[index].toInt() and 0xFF
+            val character = value.toChar()
+            val keep = when {
+                value >= 128 -> false
+                character.isLetterOrDigit() -> true
+                character == '%' ->
+                    index + 2 < bytes.size && isHex(bytes[index + 1]) && isHex(bytes[index + 2])
+                else -> character in "-._~:/?#@!$&'()*+,;="
+            }
+            if (keep) {
+                out.append(character)
+            } else {
+                out.append('%').append("0123456789ABCDEF"[value shr 4]).append("0123456789ABCDEF"[value and 15])
+            }
+            index += 1
+        }
+        return out.toString()
+    }
+
+    private fun isHex(byte: Byte): Boolean {
+        val character = (byte.toInt() and 0xFF).toChar()
+        return character in '0'..'9' || character in 'a'..'f' || character in 'A'..'F'
+    }
+
+    private const val MAX_SOURCE = 100_000
+    private const val MAX_PATH_TOKEN = 2_048
+
+    private const val EXT = """\.[A-Za-z0-9]{1,10}"""
+    private const val POSIX_PART = """(?:[A-Za-z0-9_.@+~-]|\\[_*~.-])"""
+    private const val WIN_PART = """[^\s\\/:*?\x22<>|\x60()\[\]]"""
+
+    // A path needs a folder and a file name with an extension, so "and/or" or a lone "/etc" stays prose.
+    private val PROSE_PATH: Pattern = Pattern.compile(
+        listOf(
+            """(?<![A-Za-z0-9_.~/\\:@-])/(?:$POSIX_PART+/)+$POSIX_PART*[A-Za-z0-9_@+~-]$EXT(?![A-Za-z0-9_/\\])""",
+            """(?<![A-Za-z0-9_\\/])[A-Za-z]:\\(?:$WIN_PART+\\)*$WIN_PART*[^\s\\/:*?\x22<>|\x60()\[\].]$EXT(?![A-Za-z0-9_\\])""",
+            """(?<![A-Za-z0-9_\\])\\\\$WIN_PART+(?:\\$WIN_PART+)+$EXT(?![A-Za-z0-9_\\])""",
+        ).joinToString("|"),
+    )
+}

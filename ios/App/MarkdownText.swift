@@ -437,7 +437,7 @@ struct MarkdownText: View {
         if let cached = Self.inlineCache.object(forKey: key) { return cached.text }
         if live, let cached = Self.liveInlineCache.object(forKey: key) { return cached.text }
         let attributed = (try? AttributedString(
-            markdown: text,
+            markdown: MarkdownAutolinks.rewrite(text),
             options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace)
         )) ?? AttributedString(text)
         let bytes = text.utf8.count
