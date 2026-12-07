@@ -207,6 +207,13 @@ class RedesignClientTest {
     }
 
     @Test
+    fun skillsAskForTheThreadsOwnSkills() = runBlocking {
+        server.enqueue(json("""{"skills":[]}"""))
+        client.skills("bot-1", threadId = "t1")
+        assertEquals("/api/bots/bot-1/skills?threadId=t1", server.takeRequest().path)
+    }
+
+    @Test
     fun botDataDecodesTheSheetAndTables() = runBlocking {
         server.enqueue(
             json(

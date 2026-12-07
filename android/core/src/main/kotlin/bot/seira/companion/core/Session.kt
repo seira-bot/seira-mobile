@@ -3070,6 +3070,19 @@ class Session(
 
     suspend fun botSkills(bot: Bot): List<BotSkill>? = mutateTask(null) { it.skills(bot.id) }
 
+    /** The skills for the slash menu. A failure reports no error: the menu keeps its built-in commands. */
+    suspend fun slashSkills(bot: Bot, threadId: String?): List<BotSkill>? {
+        val (activeClient, binding) = bound() ?: return null
+        val skills = try {
+            activeClient.skills(bot.id, threadId)
+        } catch (error: Throwable) {
+            if (error is CancellationException) throw error
+            null
+        }
+        currentCoroutineContext().ensureActive()
+        return if (binding.stillCurrent()) skills else null
+    }
+
     suspend fun botData(bot: Bot): BotData? = mutateTask(null) { it.botData(bot.id) }
 
     suspend fun botDataPage(bot: Bot, request: DataPageRequest): DataPage? =

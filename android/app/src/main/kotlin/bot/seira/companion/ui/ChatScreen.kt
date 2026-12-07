@@ -812,13 +812,11 @@ private fun LoadedChat(
     val bot = (chat as? Chat.BotChat)?.bot
     var slashSkills by remember(bot?.id) { mutableStateOf<List<BotSkill>>(emptyList()) }
     // The built-in commands show at once. Skills join them when the fetch ends, and a failed fetch leaves only the built-ins.
-    LaunchedEffect(hudOpen, bot?.id) {
+    LaunchedEffect(hudOpen, bot?.id, threadId) {
         slashSkills = emptyList()
         val target = bot
         if (!hudOpen || target == null) return@LaunchedEffect
-        val earlierError = session.actionError
-        val loaded = session.botSkills(target)
-        if (loaded == null) session.actionError = earlierError
+        val loaded = session.slashSkills(target, threadId)
         slashSkills = loaded.orEmpty()
     }
     val commands = SlashCommands.forChat(chat, skills = slashSkills)

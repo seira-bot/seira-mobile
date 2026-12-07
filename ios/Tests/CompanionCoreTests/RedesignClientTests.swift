@@ -223,6 +223,12 @@ final class RedesignClientTests: XCTestCase {
         XCTAssertEqual(line(), "GET /api/bots/bot-1/skills")
     }
 
+    func testSkillsAskForTheThreadsOwnSkills() async throws {
+        reply(#"{"skills":[]}"#)
+        _ = try await client.skills(botId: "bot-1", threadId: "t1")
+        XCTAssertEqual(line(), "GET /api/bots/bot-1/skills?threadId=t1")
+    }
+
     func testBotDataDecodesTheSheetAndTables() async throws {
         reply(#"{"sheet":{"version":1,"botId":"bot-1","updatedAt":"2026-11-26","sources":[],"cards":[{"id":"c_1","kind":"table","title":"Sales","status":"ready","sql":"select 1","result":"r1","rowCount":2,"by":"bot","createdAt":"a","updatedAt":"b","columns":[{"name":"n","type":"INTEGER"}],"chart":{"mark":"bar"}}]},"tables":[{"name":"sales","rowCount":2,"columns":[{"name":"n","type":"INTEGER","nullPct":0}]}]}"#)
         let data = try await client.botData(botId: "bot-1")

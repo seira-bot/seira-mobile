@@ -209,6 +209,8 @@ private struct CommandCardView: View {
                     Text(cmd.title)
                         .font(.system(size: 11.5, weight: .bold))
                         .foregroundColor(isDark ? .white : Color(hex: "#0F172A"))
+                        .lineLimit(1)
+                        .truncationMode(.tail)
                 }
                 
                 descriptionText

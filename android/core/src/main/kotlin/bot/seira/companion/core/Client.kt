@@ -703,8 +703,8 @@ class CompanionClient(
         return send<ActivityPage>(makeRequest("GET", "/api/bots/${segment(botId)}/activity", query)).rows
     }
 
-    suspend fun skills(botId: String): List<BotSkill> =
-        send<BotSkillsResponse>(makeRequest("GET", "/api/bots/${segment(botId)}/skills")).skills
+    suspend fun skills(botId: String, threadId: String? = null): List<BotSkill> =
+        send<BotSkillsResponse>(makeRequest("GET", "/api/bots/${segment(botId)}/skills", controlQuery(threadId))).skills
 
     suspend fun botData(botId: String): BotData =
         send(makeRequest("GET", "/api/bots/${segment(botId)}/data"))

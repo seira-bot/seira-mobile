@@ -3673,8 +3673,13 @@ final class Session: ObservableObject {
         return state.bot(bot.id)?.approvalLevel(in: threadId)
     }
 
-    func botSkills(for bot: Bot) async -> [BotSkill]? {
-        await call { try await $0.skills(botId: bot.id) }
+    /// The skills for the slash menu. A failure is not an error to show: the menu keeps its built-in commands.
+    func botSkills(for bot: Bot, threadId: String? = nil) async -> [BotSkill]? {
+        guard let client else { return nil }
+        let binding = bindRuntime()
+        let skills = try? await withClient(client) { try await $0.skills(botId: bot.id, threadId: threadId) }
+        guard !Task.isCancelled, isCurrent(binding) else { return nil }
+        return skills
     }
 
     func botData(for bot: Bot) async -> BotData? {

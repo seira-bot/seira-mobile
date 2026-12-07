@@ -59,9 +59,10 @@ extension CompanionClient {
         }
     }
 
-    public func skills(botId: String) async throws -> [BotSkill] {
+    public func skills(botId: String, threadId: String? = nil) async throws -> [BotSkill] {
         guard Self.validRouteID(botId) else { throw APIError.badURL }
-        return try await send(try makeRequest("GET", "/api/bots/\(botId)/skills"), as: BotSkillsResponse.self).skills ?? []
+        let request = try makeRequest("GET", "/api/bots/\(botId)/skills", query: controlQuery(threadId))
+        return try await send(request, as: BotSkillsResponse.self).skills ?? []
     }
 
     public func botData(botId: String) async throws -> BotData {

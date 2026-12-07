@@ -2093,7 +2093,7 @@ struct ChatView: View {
                     composerFocused = true
                 }
             }
-            .task { await loadSlashSkills() }
+            .task(id: threadId) { await loadSlashSkills() }
             .transition(.move(edge: .bottom).combined(with: .opacity))
         } else if text.wrappedValue.isEmpty && attachments.isEmpty && !current.busy
                     && !pendingApproval && !lastTurnFailed && !storedChips.isEmpty {
@@ -2120,10 +2120,8 @@ struct ChatView: View {
     private func loadSlashSkills() async {
         slashSkills = []
         guard let bot = currentBot else { return }
-        let earlierError = session.actionError
-        let loaded = await session.botSkills(for: bot)
+        let loaded = await session.botSkills(for: bot, threadId: threadId)
         guard !Task.isCancelled else { return }
-        if loaded == nil { session.actionError = earlierError }
         slashSkills = loaded ?? []
     }
 
