@@ -128,6 +128,30 @@ jobs:
             || { grep -E '(error|fatal error):' "$RUNNER_TEMP/xcodebuild.log" | sed -E 's#^.*/ios/#ios/#' | sort -u | head -200; tail -40 "$RUNNER_TEMP/xcodebuild.log"; exit 1; }
           tail -5 "$RUNNER_TEMP/xcodebuild.log"
 
+      - name: App-target unit tests on a new iPhone simulator
+        # Runs only SeiraCompanionUnitTests, which load app-target code such as
+        # Session with a stub transport. No computer is paired and no network is used.
+        run: |
+          set -euo pipefail
+          cd ios
+          xcrun simctl list runtimes -j > "$RUNNER_TEMP/runtimes.json"
+          picks=$(python3 AppStore/tools/pick-simulator.py "$RUNNER_TEMP/runtimes.json" pro)
+          read -r runtime_id type_id <<< "$picks"
+          simulator_id=$(xcrun simctl create "seira-unit-${GITHUB_RUN_ID}" "$type_id" "$runtime_id")
+          trap 'xcrun simctl delete "$simulator_id" >/dev/null 2>&1 || true' EXIT
+          xcodebuild \
+            -project SeiraCompanion.xcodeproj \
+            -scheme SeiraCompanion \
+            -configuration Debug \
+            -destination "platform=iOS Simulator,id=${simulator_id}" \
+            -derivedDataPath "$RUNNER_TEMP/derived-data" \
+            -clonedSourcePackagesDirPath "$HOME/spm-packages" \
+            -parallel-testing-enabled NO \
+            -only-testing:SeiraCompanionUnitTests \
+            ARCHS=arm64 \
+            CODE_SIGNING_ALLOWED=NO \
+            test-without-building
+
       - name: No Swift expression or body over the type-check limit
         # ios/project.yml makes the compiler warn at 500 ms for one
         # expression or function body. The shared runner is about 2x slower
@@ -244,21 +268,9 @@ jobs:
         run: |
           set -euo pipefail
           cd ios
-          runtime_id=$(xcrun simctl list runtimes -j | python3 -c '
-          import json, sys
-          runtimes = [r for r in json.load(sys.stdin)["runtimes"] if r.get("isAvailable") and r.get("identifier", "").startswith("com.apple.CoreSimulator.SimRuntime.iOS")]
-          if not runtimes: raise SystemExit("No iOS simulator runtime is available")
-          runtimes.sort(key=lambda r: tuple(int(p) for p in r["version"].split(".")))
-          print(runtimes[-1]["identifier"])
-          ')
-          type_id=$(xcrun simctl list devicetypes -j | python3 -c '
-          import json, sys
-          import re
-          types = [t for t in json.load(sys.stdin)["devicetypes"] if re.fullmatch(r"iPhone \d+ Pro", t["name"])]
-          if not types: raise SystemExit("No iPhone Pro simulator type is available")
-          types.sort(key=lambda t: int(re.search(r"\d+", t["name"]).group()))
-          print(types[-1]["identifier"])
-          ')
+          xcrun simctl list runtimes -j > "$RUNNER_TEMP/runtimes.json"
+          picks=$(python3 AppStore/tools/pick-simulator.py "$RUNNER_TEMP/runtimes.json" pro)
+          read -r runtime_id type_id <<< "$picks"
           simulator_id=$(xcrun simctl create "seira-ui-${GITHUB_RUN_ID}" "$type_id" "$runtime_id")
           trap 'xcrun simctl delete "$simulator_id" >/dev/null 2>&1 || true' EXIT
           only=()
