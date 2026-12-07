@@ -326,6 +326,8 @@ public struct Message: Codable, Hashable, Identifiable, Sendable {
         /// A page a bot showed. `app` carries the row; the HTML is fetched
         /// separately, so the message is never large.
         case app
+        /// A website sign-in a bot asks for. `signIn` carries the card.
+        case signin
         /// A kind this build has never heard of.
         ///
         /// Not decorative. `kind` is not optional, so without this a single
@@ -367,6 +369,8 @@ public struct Message: Codable, Hashable, Identifiable, Sendable {
     public var turnTerminal: Bool?
     public var card: OptionCard?
     public var secret: SecretRequestCardData?
+    /// `kind == .signin`: the website sign-in a bot asks for, patched in place as it moves.
+    public var signIn: SignInRequestCardData?
     public var tool: ToolActivity?
     public var threadRef: ThreadRef?
     /// `kind == .compaction`: the record itself.

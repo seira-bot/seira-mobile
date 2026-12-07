@@ -2436,6 +2436,53 @@ final class Session: ObservableObject {
         await edit(message, for: bot, text: message.text ?? "")
     }
 
+    /// The pairing whose computer refused this phone a continue at the limit
+    /// reset. A 403 hides the action for that pairing only.
+    @Published private(set) var limitResetRefusedFor: String?
+
+    var limitResetForbidden: Bool {
+        guard let id = connection?.id else { return false }
+        return limitResetRefusedFor == id
+    }
+
+    /// Ask the computer to continue this turn when the usage limit resets.
+    /// A refusal hides the action. Any other failure shows in `actionError`.
+    @discardableResult
+    func continueAtLimitReset(botId: String, threadId: String) async -> Bool {
+        guard let client, canAdminister else { return false }
+        let binding = bindRuntime()
+        do {
+            try await client.limitResetContinue(botId: botId, threadId: threadId)
+            return true
+        } catch let error as APIError where error.isUnauthorized {
+            guard isCurrent(binding) else { return false }
+            status = .unauthorized
+        } catch let APIError.status(code, _) where code == 403 {
+            if isCurrent(binding) { limitResetRefusedFor = binding.connectionID }
+        } catch {
+            report(error, for: binding)
+        }
+        return false
+    }
+
+    /// Answer a website sign-in card. Nil when the answer reached the computer;
+    /// otherwise the text of the failure, which the card shows in place.
+    func answerSignIn(botId: String, messageId: String, threadId: String, choice: SignInChoice) async -> String? {
+        guard let client else { return String(localized: "This computer is offline.") }
+        let binding = bindRuntime()
+        do {
+            try await client.answerSignIn(botId: botId, messageId: messageId, threadId: threadId, choice: choice)
+            return nil
+        } catch let error as APIError where error.isUnauthorized {
+            guard isCurrent(binding) else { return nil }
+            status = .unauthorized
+            return error.localizedDescription
+        } catch {
+            guard isCurrent(binding) else { return nil }
+            return error.localizedDescription
+        }
+    }
+
     /// Stop the turn running in this conversation — a bot's thread or a room.
     func interrupt(_ chat: Chat) async {
         switch chat {
