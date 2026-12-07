@@ -4,6 +4,7 @@ import bot.seira.companion.core.ChipTap
 import bot.seira.companion.core.ComposerChip
 import bot.seira.companion.core.AttachedMessageContent
 import bot.seira.companion.core.Bot
+import bot.seira.companion.core.BotSkill
 import bot.seira.companion.core.Chat
 import bot.seira.companion.core.ChatSummary
 import bot.seira.companion.core.ChatTarget
@@ -553,7 +554,7 @@ object Reactions {
 }
 
 /** The commands, by what selecting one does rather than by its label. */
-enum class SlashCommandId { COMPUTER, TASKS, DIFF, RETRY, STEER, GOAL, LEARN, SETUP, BURST }
+enum class SlashCommandId { COMPUTER, TASKS, DIFF, RETRY, STEER, GOAL, LEARN, SETUP, BURST, SKILL }
 
 /**
  * What a command *is*, which is not always a message.
@@ -582,6 +583,8 @@ data class SlashCommand(
     val title: String,
     val description: String,
     val effect: SlashEffect,
+    /** Set only for a skill of the bot. A built-in command has none. */
+    val skillName: String? = null,
 )
 
 /**
@@ -660,7 +663,38 @@ object SlashCommands {
      * Without gates every answer is a constant, so the composer can ask on every
      * recomposition without allocating a list per streamed token.
      */
-    fun forChat(chat: Chat, gates: SlashGates = SlashGates.NONE): List<SlashCommand> {
+    fun forChat(chat: Chat, gates: SlashGates = SlashGates.NONE, skills: List<BotSkill> = emptyList()): List<SlashCommand> {
+        val commands = builtIns(chat, gates)
+        if (skills.isEmpty() || chat !is Chat.BotChat) return commands
+        return commands + skillCommands(skills, commands)
+    }
+
+    /** Names the app already owns. A skill with one of these names keeps working when typed, but `/name` stays the built-in. */
+    private val RESERVED_SKILL_NAMES = setOf("goal", "learn", "setup", "burst", "todo")
+
+    private val SKILL_NAME = Regex("[a-z0-9]+(?:-[a-z0-9]+)*")
+
+    /** Whether a skill can be offered as `/name` without shadowing a built-in. Same rule as the web composer. */
+    fun offersSkillCommand(name: String): Boolean =
+        name.length in 1..64 && name !in RESERVED_SKILL_NAMES && SKILL_NAME.matches(name)
+
+    /** The enabled skills with a valid name, A to Z, after [shown]. A name that a shown command already uses is left out. */
+    internal fun skillCommands(skills: List<BotSkill>, shown: List<SlashCommand>): List<SlashCommand> {
+        val taken = shown.mapTo(mutableSetOf()) { it.title }
+        return skills.sortedBy { it.name }.mapNotNull { skill ->
+            val title = "/${skill.name}"
+            if (!skill.enabled || !offersSkillCommand(skill.name) || !taken.add(title)) return@mapNotNull null
+            SlashCommand(
+                id = SlashCommandId.SKILL,
+                title = title,
+                description = skill.description,
+                effect = SlashEffect.Insert("$title "),
+                skillName = skill.name,
+            )
+        }
+    }
+
+    private fun builtIns(chat: Chat, gates: SlashGates): List<SlashCommand> {
         val local = when (chat) {
             is Chat.BotChat -> LOCAL
             is Chat.RoomChat -> if (chat.supportsTasks) LOCAL_IN_ROOM else LOCAL_IN_LEGACY_ROOM
@@ -704,13 +738,16 @@ object SlashCommands {
     /**
      * Filtered by what is after the `/`, over the title *and* the description —
      * so `/git` finds `/diff` by what it does, not only by what it is called. A
-     * lone `/` filters nothing.
+     * lone `/` filters nothing. A skill matches on the start of its name or on
+     * its description, as on the web.
      */
     fun matching(commands: List<SlashCommand>, draft: String): List<SlashCommand> {
         if (!draft.startsWith("/") || draft.length <= 1) return commands
         val query = draft.drop(1).lowercase()
-        return commands.filter {
-            it.title.lowercase().contains(query) || it.description.lowercase().contains(query)
+        return commands.filter { command ->
+            val inDescription = command.description.lowercase().contains(query)
+            val name = command.skillName
+            if (name != null) name.startsWith(query) || inDescription else command.title.lowercase().contains(query) || inDescription
         }
     }
 

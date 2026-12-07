@@ -124,7 +124,7 @@ public enum QueuedSteering {
 }
 
 public enum SlashCommandID: String, CaseIterable, Sendable {
-    case computer, threads, diff, retry, steer, learn, setup, burst
+    case computer, threads, diff, retry, steer, learn, setup, burst, skill
 }
 
 /// What choosing a command does. Only `send` carries a prompt, so a command
@@ -142,6 +142,14 @@ public struct SlashCommand: Equatable, Identifiable, Sendable {
     public var title: String
     public var description: String
     public var effect: SlashEffect
+    /// Set only for a skill of the bot. A built-in command has none.
+    public var skillName: String? = nil
+
+    /// What tells one row from another. Every skill shares `.skill`.
+    public var key: String {
+        if let name = skillName { return "skill:" + name }
+        return id.rawValue
+    }
 }
 
 /// What the open chat allows. The gates follow the desktop composer.
@@ -169,7 +177,7 @@ public struct SlashGate: Equatable, Sendable {
 public enum SlashCommands {
     /// A goal needs the message to travel in goal mode, which the phone cannot
     /// send. So /goal is not offered at all.
-    public static func available(_ gate: SlashGate) -> [SlashCommand] {
+    public static func available(_ gate: SlashGate, skills: [BotSkill] = []) -> [SlashCommand] {
         var list: [SlashCommand] = []
         if gate.isBot {
             list.append(SlashCommand(
@@ -211,7 +219,43 @@ public enum SlashCommands {
                 effect: .insert("/burst ")
             ))
         }
+        if gate.isBot {
+            list.append(contentsOf: skillCommands(skills, shown: list))
+        }
         return list
+    }
+
+    /// The commands the app already owns. A skill with one of these names keeps working when typed, but `/name` stays the built-in.
+    static let reservedSkillNames: Set<String> = ["goal", "learn", "setup", "burst", "todo"]
+
+    /// Whether a skill can be offered as `/name` without shadowing a built-in. Same rule as the web composer.
+    public static func offersSkillCommand(_ name: String) -> Bool {
+        guard !name.isEmpty, name.count <= 64, !reservedSkillNames.contains(name) else { return false }
+        return name.split(separator: "-", omittingEmptySubsequences: false).allSatisfy { part in
+            !part.isEmpty && part.unicodeScalars.allSatisfy(isSkillNameScalar)
+        }
+    }
+
+    private static func isSkillNameScalar(_ scalar: Unicode.Scalar) -> Bool {
+        let isLetter = scalar.value >= 97 && scalar.value <= 122
+        let isDigit = scalar.value >= 48 && scalar.value <= 57
+        return isLetter || isDigit
+    }
+
+    /// The enabled skills with a valid name, A to Z, after the commands in `shown`. A name that a shown command already uses is left out.
+    static func skillCommands(_ skills: [BotSkill], shown: [SlashCommand]) -> [SlashCommand] {
+        var taken = Set(shown.map(\.title))
+        var commands: [SlashCommand] = []
+        for skill in skills.sorted(by: { $0.name < $1.name }) {
+            let title = "/" + skill.name
+            guard skill.enabled, offersSkillCommand(skill.name), !taken.contains(title) else { continue }
+            taken.insert(title)
+            commands.append(SlashCommand(
+                id: .skill, title: title, description: skill.description,
+                effect: .insert(title + " "), skillName: skill.name
+            ))
+        }
+        return commands
     }
 
     /// Typing a `/` opens the list, and typing anything after a space closes it.
@@ -219,13 +263,17 @@ public enum SlashCommands {
         draft.hasPrefix("/") && !draft.contains(where: { $0.isWhitespace })
     }
 
-    /// Filtered by what follows the `/`, over the title and the description.
+    /// Filtered by what follows the `/`. A command matches on its title or description. A skill matches on the start of its name or on its description, as on the web.
     public static func matching(_ commands: [SlashCommand], draft: String) -> [SlashCommand] {
         guard draft.hasPrefix("/"), draft.count > 1 else { return commands }
         let query = String(draft.dropFirst()).lowercased()
-        return commands.filter {
-            $0.title.lowercased().contains(query) || $0.description.lowercased().contains(query)
-        }
+        return commands.filter { matches($0, query: query) }
+    }
+
+    private static func matches(_ command: SlashCommand, query: String) -> Bool {
+        let inDescription = command.description.lowercased().contains(query)
+        if let name = command.skillName { return name.hasPrefix(query) || inDescription }
+        return command.title.lowercased().contains(query) || inDescription
     }
 }
 

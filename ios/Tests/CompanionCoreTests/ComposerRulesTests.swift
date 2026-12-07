@@ -140,6 +140,72 @@ final class ComposerRulesTests: XCTestCase {
         XCTAssertEqual(list.first { $0.id == .setup }?.effect, .insert("/setup "))
     }
 
+    private func skill(_ name: String, _ description: String = "", enabled: Bool = true) -> BotSkill {
+        let json = #"{"name":"\#(name)","description":"\#(description)","enabled":\#(enabled)}"#
+        return try! JSONDecoder().decode(BotSkill.self, from: Data(json.utf8))
+    }
+
+    private func titles(_ commands: [SlashCommand]) -> [String] { commands.map(\.title) }
+
+    func testSkillsFollowTheBuiltInCommandsFromAToZ() {
+        let skills = [skill("standup", "Writes the note."), skill("release-notes", "Drafts notes."), skill("a2")]
+        let list = SlashCommands.available(SlashGate(chat: .bot(bot())), skills: skills)
+        XCTAssertEqual(titles(list), ["/computer", "/threads", "/diff", "/retry", "/steer", "/a2", "/release-notes", "/standup"])
+        XCTAssertEqual(list.last?.description, "Writes the note.")
+        XCTAssertEqual(list.last?.id, .skill)
+    }
+
+    func testNoSkillIsOfferedWithoutSkills() {
+        let list = SlashCommands.available(SlashGate(chat: .bot(bot())), skills: [])
+        XCTAssertEqual(ids(list), [.computer, .threads, .diff, .retry, .steer])
+    }
+
+    func testARoomOffersNoSkills() {
+        let list = SlashCommands.available(SlashGate(chat: .room(room())), skills: [skill("standup")])
+        XCTAssertEqual(ids(list), [.threads, .diff, .retry, .steer])
+    }
+
+    func testOnlyAnEnabledSkillWithAValidNonClashingNameIsOffered() {
+        let skills = [
+            skill("goal"), skill("learn"), skill("setup"), skill("burst"), skill("todo"),
+            skill("diff"), skill("Upper"), skill("two words"), skill("-lead"), skill("trail-"), skill("a--b"),
+            skill("off", enabled: false), skill("good-1"), skill("good-1"),
+        ]
+        let list = SlashCommands.available(SlashGate(chat: .bot(bot())), skills: skills)
+        XCTAssertEqual(titles(list).suffix(1), ["/good-1"])
+        XCTAssertEqual(list.filter { $0.skillName != nil }.count, 1)
+        XCTAssertEqual(list.filter { $0.title == "/diff" }.count, 1)
+    }
+
+    func testTheNameRuleMatchesTheWeb() {
+        XCTAssertTrue(SlashCommands.offersSkillCommand("a"))
+        XCTAssertTrue(SlashCommands.offersSkillCommand("weekly-2"))
+        XCTAssertTrue(SlashCommands.offersSkillCommand(String(repeating: "a", count: 64)))
+        XCTAssertFalse(SlashCommands.offersSkillCommand(String(repeating: "a", count: 65)))
+        XCTAssertFalse(SlashCommands.offersSkillCommand(""))
+        XCTAssertFalse(SlashCommands.offersSkillCommand("todo"))
+        XCTAssertFalse(SlashCommands.offersSkillCommand("a_b"))
+        XCTAssertFalse(SlashCommands.offersSkillCommand("a\n"))
+    }
+
+    func testPickingASkillWritesItsNameIntoTheField() {
+        let list = SlashCommands.available(SlashGate(chat: .bot(bot())), skills: [skill("standup")])
+        let picked = list.first { $0.skillName == "standup" }
+        XCTAssertEqual(picked?.effect, .insert("/standup "))
+        XCTAssertEqual(picked?.key, "skill:standup")
+        XCTAssertEqual(list.first { $0.id == .diff }?.key, "diff")
+    }
+
+    func testTypingAfterTheSlashFiltersASkillByNamePrefixOrDescription() {
+        let skills = [skill("standup", "Writes the weekly note."), skill("release-notes", "Drafts changes.")]
+        let list = SlashCommands.available(SlashGate(chat: .bot(bot())), skills: skills)
+        XCTAssertEqual(titles(SlashCommands.matching(list, draft: "/sta")), ["/standup"])
+        XCTAssertEqual(titles(SlashCommands.matching(list, draft: "/WEEKLY")), ["/standup"])
+        XCTAssertEqual(titles(SlashCommands.matching(list, draft: "/tand")), [])
+        XCTAssertEqual(titles(SlashCommands.matching(list, draft: "/release")), ["/release-notes"])
+        XCTAssertEqual(SlashCommands.matching(list, draft: "/").count, list.count)
+    }
+
     func testTheListOpensOnASlashWordOnly() {
         XCTAssertTrue(SlashCommands.opensOnDraft("/"))
         XCTAssertTrue(SlashCommands.opensOnDraft("/dif"))

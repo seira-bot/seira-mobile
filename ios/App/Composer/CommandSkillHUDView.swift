@@ -8,14 +8,20 @@ public struct CommandSkillItem: Identifiable {
     public let iconName: String
     public let brandColor: Color
     public let command: String
+    /// A skill's description comes from the bot, so it is shown as written and never looked up as a key.
+    public let isSkill: Bool
     
-    public init(id: String, title: String, description: String, iconName: String, brandColor: Color, command: String) {
+    public init(
+        id: String, title: String, description: String, iconName: String, brandColor: Color, command: String,
+        isSkill: Bool = false
+    ) {
         self.id = id
         self.title = title
         self.description = description
         self.iconName = iconName
         self.brandColor = brandColor
         self.command = command
+        self.isSkill = isSkill
     }
 }
 
@@ -31,10 +37,12 @@ extension CommandSkillItem {
         case .learn: look = ("graduationcap", "#EC4899")
         case .setup: look = ("wand.and.stars", "#14B8A6")
         case .burst: look = ("bolt.fill", "#6366F1")
+        case .skill: look = ("sparkles", "#A78BFA")
         }
         self.init(
-            id: command.id.rawValue, title: command.title, description: command.description,
-            iconName: look.0, brandColor: Color(hex: look.1), command: command.title
+            id: command.key, title: command.title, description: command.description,
+            iconName: look.0, brandColor: Color(hex: look.1), command: command.title,
+            isSkill: command.skillName != nil
         )
     }
 }
@@ -105,16 +113,6 @@ public struct CommandSkillHUDView: View {
         self.onSelectCommand = onSelectCommand
     }
     
-    private var filteredCommands: [CommandSkillItem] {
-        if text.hasPrefix("/") && text.count > 1 {
-            let query = String(text.dropFirst()).lowercased()
-            return commands.filter {
-                $0.title.lowercased().contains(query) || $0.description.lowercased().contains(query)
-            }
-        }
-        return commands
-    }
-    
     public var body: some View {
         let isDark = colorScheme == .dark
         
@@ -123,7 +121,7 @@ public struct CommandSkillHUDView: View {
             
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
-                    ForEach(filteredCommands) { cmd in
+                    ForEach(commands) { cmd in
                         CommandCardView(cmd: cmd, isDark: isDark) {
                             onSelectCommand(cmd)
                             withAnimation { isVisible = false }
@@ -197,6 +195,10 @@ private struct CommandCardView: View {
     let isDark: Bool
     let action: () -> Void
     
+    private var descriptionText: Text {
+        cmd.isSkill ? Text(verbatim: cmd.description) : Text(LocalizedStringKey(cmd.description))
+    }
+    
     var body: some View {
         Button(action: action) {
             VStack(alignment: .leading, spacing: 3) {
@@ -209,7 +211,7 @@ private struct CommandCardView: View {
                         .foregroundColor(isDark ? .white : Color(hex: "#0F172A"))
                 }
                 
-                Text(LocalizedStringKey(cmd.description))
+                descriptionText
                     .font(.system(size: 9.5))
                     .foregroundColor(isDark ? Color(hex: "#94A3B8") : Color(hex: "#64748B"))
                     .lineLimit(2)

@@ -80,6 +80,7 @@ import bot.seira.companion.audio.MicrophoneAccess
 import bot.seira.companion.core.ActivityDetail
 import bot.seira.companion.core.AttachmentPolicy
 import bot.seira.companion.core.Bot
+import bot.seira.companion.core.BotSkill
 import bot.seira.companion.SeiraApp
 import bot.seira.companion.core.Chat
 import bot.seira.companion.core.SignInOpenTarget
@@ -809,7 +810,18 @@ private fun LoadedChat(
     }
 
     val bot = (chat as? Chat.BotChat)?.bot
-    val commands = SlashCommands.forChat(chat)
+    var slashSkills by remember(bot?.id) { mutableStateOf<List<BotSkill>>(emptyList()) }
+    // The built-in commands show at once. Skills join them when the fetch ends, and a failed fetch leaves only the built-ins.
+    LaunchedEffect(hudOpen, bot?.id) {
+        slashSkills = emptyList()
+        val target = bot
+        if (!hudOpen || target == null) return@LaunchedEffect
+        val earlierError = session.actionError
+        val loaded = session.botSkills(target)
+        if (loaded == null) session.actionError = earlierError
+        slashSkills = loaded.orEmpty()
+    }
+    val commands = SlashCommands.forChat(chat, skills = slashSkills)
     val contextMeter = remember(bot) { bot?.let { ChatAdvanced.contextMeter(ChatAdvanced.currentTask(it)) } }
     val goalRunning = remember(rawTranscript) { GoalChip.text(rawTranscript) != null }
     val composerTools = remember(chat, advanced, goalRunning, contextMeter) {

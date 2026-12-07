@@ -1,6 +1,7 @@
 package bot.seira.companion.ui
 
 import androidx.compose.runtime.saveable.SaverScope
+import bot.seira.companion.core.BotSkill
 import bot.seira.companion.core.Chat
 import bot.seira.companion.core.ChatTarget
 import bot.seira.companion.core.BotTask
@@ -208,6 +209,72 @@ class SlashCommandsTest {
         assertEquals("//", SlashCommands.draftAfterClose("//"))
         assertEquals("/ ", SlashCommands.draftAfterClose("/ "))
         assertEquals("what changed?", SlashCommands.draftAfterClose("what changed?"))
+    }
+}
+
+class SlashSkillsTest {
+    private val builtIns = listOf("/computer", "/threads", "/diff", "/retry", "/steer")
+
+    private fun skill(name: String, description: String = "", enabled: Boolean = true) =
+        BotSkill(name = name, description = description, enabled = enabled)
+
+    private fun botList(vararg skills: BotSkill) = SlashCommands.forChat(Chat.BotChat(bot()), skills = skills.toList())
+
+    @Test
+    fun `skills follow the built-in commands from A to Z`() {
+        val list = botList(skill("standup", "Writes the note."), skill("release-notes", "Drafts notes."), skill("a2"))
+        assertEquals(builtIns + listOf("/a2", "/release-notes", "/standup"), list.map { it.title })
+        assertEquals("Writes the note.", list.last().description)
+        assertEquals(SlashCommandId.SKILL, list.last().id)
+    }
+
+    @Test
+    fun `no skills leaves only the built-in commands`() {
+        assertEquals(builtIns, botList().map { it.title })
+    }
+
+    @Test
+    fun `a room offers no skills`() {
+        val list = SlashCommands.forChat(Chat.RoomChat(room()), skills = listOf(skill("standup")))
+        assertEquals(listOf("/diff", "/retry", "/steer"), list.map { it.title })
+    }
+
+    @Test
+    fun `only an enabled skill with a valid name that clashes with nothing is offered`() {
+        val list = botList(
+            skill("goal"), skill("learn"), skill("setup"), skill("burst"), skill("todo"),
+            skill("diff"), skill("Upper"), skill("two words"), skill("-lead"), skill("trail-"), skill("a--b"),
+            skill("off", enabled = false), skill("good-1"), skill("good-1"),
+        )
+        assertEquals(builtIns + "/good-1", list.map { it.title })
+    }
+
+    @Test
+    fun `the name rule matches the web`() {
+        assertTrue(SlashCommands.offersSkillCommand("a"))
+        assertTrue(SlashCommands.offersSkillCommand("weekly-2"))
+        assertTrue(SlashCommands.offersSkillCommand("a".repeat(64)))
+        assertFalse(SlashCommands.offersSkillCommand("a".repeat(65)))
+        assertFalse(SlashCommands.offersSkillCommand(""))
+        assertFalse(SlashCommands.offersSkillCommand("todo"))
+        assertFalse(SlashCommands.offersSkillCommand("a_b"))
+        assertFalse(SlashCommands.offersSkillCommand("a\n"))
+    }
+
+    @Test
+    fun `picking a skill writes its name into the field and sends nothing`() {
+        val picked = botList(skill("standup")).single { it.skillName == "standup" }
+        assertEquals(SlashEffect.Insert("/standup "), picked.effect)
+    }
+
+    @Test
+    fun `typing after the slash filters a skill by name prefix or description`() {
+        val list = botList(skill("standup", "Writes the weekly note."), skill("release-notes", "Drafts changes."))
+        assertEquals(listOf("/standup"), SlashCommands.matching(list, "/sta").map { it.title })
+        assertEquals(listOf("/standup"), SlashCommands.matching(list, "/WEEKLY").map { it.title })
+        assertEquals(emptyList(), SlashCommands.matching(list, "/tand").map { it.title })
+        assertEquals(listOf("/release-notes"), SlashCommands.matching(list, "/release").map { it.title })
+        assertEquals(list, SlashCommands.matching(list, "/"))
     }
 }
 

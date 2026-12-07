@@ -55,6 +55,7 @@ struct ChatView: View {
     @State private var findIndex = 0
     @State private var replyTarget: ReplyTarget?
     @State private var showCommandHUD = false
+    @State private var slashSkills: [BotSkill] = []
     @State private var shareFile: ShareFile?
     @State private var lastExportFolder: URL?
     @AppStorage(PrefKey.advancedMode) private var advancedMode = false
@@ -2070,14 +2071,14 @@ struct ChatView: View {
     @ViewBuilder
     private func composerSuggestions(_ text: Binding<String>, pendingApproval: Bool, lastTurnFailed: Bool) -> some View {
         if showCommandHUD {
-            let commands = slashCommands
+            let commands = SlashCommands.matching(slashCommands, draft: text.wrappedValue)
             CommandSkillHUDView(
                 text: text,
                 isVisible: $showCommandHUD,
                 commands: commands.map(CommandSkillItem.init(command:)),
                 accentColor: SeiraPalette.color(current.color)
             ) { item in
-                guard let command = commands.first(where: { $0.id.rawValue == item.id }) else { return }
+                guard let command = commands.first(where: { $0.key == item.id }) else { return }
                 switch command.effect {
                 case .openComputer:
                     draft = ""
@@ -2092,6 +2093,7 @@ struct ChatView: View {
                     composerFocused = true
                 }
             }
+            .task { await loadSlashSkills() }
             .transition(.move(edge: .bottom).combined(with: .opacity))
         } else if text.wrappedValue.isEmpty && attachments.isEmpty && !current.busy
                     && !pendingApproval && !lastTurnFailed && !storedChips.isEmpty {
@@ -2110,7 +2112,19 @@ struct ChatView: View {
 
     private var slashCommands: [SlashCommand] {
         let supportsAgents = currentBot.map { session.agentInstanceIds.contains($0.modelSelection.instanceId) } ?? false
-        return SlashCommands.available(SlashGate(chat: current, supportsAgents: supportsAgents))
+        let gate = SlashGate(chat: current, supportsAgents: supportsAgents)
+        return SlashCommands.available(gate, skills: slashSkills)
+    }
+
+    /// Runs while the menu is open. The built-in commands show at once. A failed fetch leaves only those and shows no error.
+    private func loadSlashSkills() async {
+        slashSkills = []
+        guard let bot = currentBot else { return }
+        let earlierError = session.actionError
+        let loaded = await session.botSkills(for: bot)
+        guard !Task.isCancelled else { return }
+        if loaded == nil { session.actionError = earlierError }
+        slashSkills = loaded ?? []
     }
 
     private var attachmentStrip: some View {

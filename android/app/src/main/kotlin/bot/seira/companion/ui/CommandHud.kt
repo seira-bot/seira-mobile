@@ -143,7 +143,7 @@ private fun CommandCard(command: SlashCommand, onSelect: () -> Unit) {
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                text = localizedSlashCommandDescription(command.id),
+                text = localizedSlashCommandDescription(command),
                 fontSize = 11.sp,
                 color = secondaryTint,
                 maxLines = 2,
@@ -154,7 +154,7 @@ private fun CommandCard(command: SlashCommand, onSelect: () -> Unit) {
 }
 
 @Composable
-private fun localizedSlashCommandDescription(id: SlashCommandId): String = when (id) {
+private fun localizedSlashCommandDescription(command: SlashCommand): String = when (command.id) {
     SlashCommandId.COMPUTER -> stringResource(R.string.mobile_slash_computer_description)
     SlashCommandId.TASKS -> stringResource(R.string.mobile_slash_threads_description)
     SlashCommandId.DIFF -> stringResource(R.string.mobile_slash_diff_description)
@@ -164,6 +164,7 @@ private fun localizedSlashCommandDescription(id: SlashCommandId): String = when 
     SlashCommandId.LEARN -> stringResource(R.string.composer_slash_learn)
     SlashCommandId.SETUP -> stringResource(R.string.composer_slash_setup)
     SlashCommandId.BURST -> stringResource(R.string.composer_slash_burst)
+    SlashCommandId.SKILL -> command.description
 }
 
 /**
@@ -205,4 +206,5 @@ private fun accent(id: SlashCommandId): Color = when (id) {
     SlashCommandId.LEARN -> Color(0xFF14B8A6)
     SlashCommandId.SETUP -> Color(0xFF6366F1)
     SlashCommandId.BURST -> Color(0xFFF43F5E)
+    SlashCommandId.SKILL -> Color(0xFFA78BFA)
 }
