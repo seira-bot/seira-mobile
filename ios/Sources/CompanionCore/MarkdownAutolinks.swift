@@ -28,6 +28,7 @@ public enum MarkdownAutolinks {
         let text = Array(source.utf16)
         if text.count > maxSource { return [] }
         var out: [Match] = []
+        var labelCloses: [Int: Int] = [:]
         var stretchStart = 0
         var index = 0
         while index < text.count {
@@ -41,17 +42,20 @@ public enum MarkdownAutolinks {
                     index += fence
                 } else {
                     scanStretch(text, stretchStart, index, &out)
-                    if let match = codeMatch(text, index, close + fence, fence) { out.append(match) }
+                    if index == 0 || text[index - 1] != exclamation,
+                       let match = codeMatch(text, index, close + fence, fence) {
+                        out.append(match)
+                    }
                     index = close + fence
                     stretchStart = index
                 }
             } else if unit == openBracket {
-                let labelEnd = findLabelClose(text, index + 1)
+                let labelEnd = findLabelClose(text, index, &labelCloses)
                 if labelEnd >= 0, labelEnd + 1 < text.count, text[labelEnd + 1] == openParen {
                     let end = findDestinationEnd(text, labelEnd + 2)
                     scanStretch(text, stretchStart, index, &out)
                     // A link still being typed: leave the rest as it is.
-                    if end < 0 { return out.sorted { $0.start < $1.start } }
+                    if end < 0 { return finish(out) }
                     index = end + 1
                     stretchStart = index
                 } else {
@@ -71,7 +75,14 @@ public enum MarkdownAutolinks {
             }
         }
         scanStretch(text, stretchStart, text.count, &out)
-        return out.sorted { $0.start < $1.start }
+        return finish(out)
+    }
+
+    /// A path the open flow would refuse gets no link.
+    private static func finish(_ out: [Match]) -> [Match] {
+        out.filter { match in
+            match.kind == .web || !match.target.unicodeScalars.contains(where: CharacterSet.controlCharacters.contains)
+        }.sorted { $0.start < $1.start }
     }
 
     public static func rewrite(_ source: String) -> String {
@@ -111,15 +122,28 @@ public enum MarkdownAutolinks {
 
     private static func label(for match: Match, raw: String) -> String {
         if match.code { return raw }
-        var needsEscape: Set<Character> = ["\\", "_", "*", "~"]
-        if match.kind == .web || match.kind == .posix { needsEscape = ["[", "]"] }
-        var escaped = ""
-        for character in raw {
-            if needsEscape.contains(character) { escaped.append("\\") }
-            escaped.append(character)
+        let windows = match.kind == .windows || match.kind == .unc
+        let units = Array(raw.utf16)
+        var escaped: [UInt16] = []
+        var index = 0
+        while index < units.count {
+            let unit = units[index]
+            if !windows, unit == backslash, index + 1 < units.count, isAsciiPunctuation(units[index + 1]) {
+                escaped.append(unit)
+                escaped.append(units[index + 1])
+                index += 2
+                continue
+            }
+            let escape = windows ? windowsLabelEscapes.contains(unit) : webLabelEscapes.contains(unit)
+            if escape { escaped.append(backslash) }
+            escaped.append(unit)
+            index += 1
         }
-        return escaped
+        return String(decoding: escaped, as: UTF16.self)
     }
+
+    private static let windowsLabelEscapes: Set<UInt16> = Set("\\_*~&".utf16)
+    private static let webLabelEscapes: Set<UInt16> = Set("[]\\".utf16)
 
     // MARK: Stretches and tokens
 
@@ -137,13 +161,14 @@ public enum MarkdownAutolinks {
         let webs = to - from > maxWebToken ? [] : scanWeb(text, from, to)
         out.append(contentsOf: webs)
         if to - from > maxPathToken { return }
+        if !text[from..<to].contains(where: { $0 == slash || $0 == backslash }) { return }
         let token = string(text, from, to)
-        if !token.contains("/") && !token.contains("\\") { return }
         let range = NSRange(location: 0, length: to - from)
         for found in prosePath.matches(in: token, options: [], range: range) {
             let start = from + found.range.location
             let end = start + found.range.length
             if webs.contains(where: { start < $0.end && $0.start < end }) { continue }
+            if start > 0, text[start - 1] == exclamation { continue }
             let spelled = string(text, start, end)
             let kind: Kind
             if spelled.hasPrefix("/") {
@@ -182,8 +207,8 @@ public enum MarkdownAutolinks {
     }
 
     private static func schemeEndIndex(_ text: [UInt16], _ at: Int, _ to: Int) -> Int {
-        for scheme in ["https://", "http://"] {
-            let letters = Array(scheme.utf16)
+        if lowercase(text[at]) != 104 { return -1 }
+        for letters in schemes {
             if at + letters.count > to { continue }
             var same = true
             for offset in 0..<letters.count where lowercase(text[at + offset]) != letters[offset] {
@@ -304,9 +329,11 @@ public enum MarkdownAutolinks {
         return -1
     }
 
-    private static func findLabelClose(_ text: [UInt16], _ from: Int) -> Int {
-        var depth = 0
-        var index = from
+    /// One walk records the close of every `[` it passes, so a run of `[` costs one pass, not one each.
+    private static func findLabelClose(_ text: [UInt16], _ open: Int, _ known: inout [Int: Int]) -> Int {
+        if let close = known[open] { return close }
+        var opens = [open]
+        var index = open + 1
         while index < text.count {
             let current = text[index]
             if current == backtick {
@@ -318,13 +345,14 @@ public enum MarkdownAutolinks {
             if current == backslash, index + 1 < text.count {
                 index += 1
             } else if current == openBracket {
-                depth += 1
+                opens.append(index)
             } else if current == closeBracket {
-                if depth == 0 { return index }
-                depth -= 1
+                known[opens.removeLast()] = index
+                if opens.isEmpty { return index }
             }
             index += 1
         }
+        for start in opens { known[start] = -1 }
         return -1
     }
 
@@ -362,12 +390,14 @@ public enum MarkdownAutolinks {
     /// `<scheme:...>` is an autolink that Markdown already links.
     private static func angleAutolinkEnd(_ text: [UInt16], _ from: Int) -> Int {
         var index = from + 1
+        let schemeStart = index
         if index >= text.count || !isAsciiLetter(text[index]) { return -1 }
         while index < text.count,
               isAsciiAlphanumeric(text[index]) || text[index] == plus || text[index] == period || text[index] == hyphen {
             index += 1
         }
         if index >= text.count || text[index] != colon { return -1 }
+        if index - schemeStart < 2 || index - schemeStart > 32 { return -1 }
         index += 1
         while index < text.count {
             let current = text[index]
@@ -473,6 +503,8 @@ public enum MarkdownAutolinks {
         (48...57).contains(byte) || (65...70).contains(byte) || (97...102).contains(byte)
     }
 
+    private static let schemes: [[UInt16]] = [Array("https://".utf16), Array("http://".utf16)]
+    private static let exclamation: UInt16 = 33
     private static let maxSource = 100_000
     private static let maxPathToken = 2_048
     private static let maxWebToken = 32_768
@@ -504,7 +536,7 @@ public enum MarkdownAutolinks {
     // A path needs a folder and a file name with an extension, so "and/or" or a lone "/etc" stays prose.
     private static let prosePath: NSRegularExpression = {
         let posix = [
-            #"(?<![A-Za-z0-9_.~/\\:@-])/(?:"#, posixPart, #"+/)+"#, posixPart,
+            #"(?<![A-Za-z0-9_.~/\\:@+-]|\\\*)/(?:"#, posixPart, #"+/)+"#, posixPart,
             #"*[A-Za-z0-9_@+~-]"#, ext, #"(?![A-Za-z0-9_/\\])"#,
         ].joined()
         let windows = [

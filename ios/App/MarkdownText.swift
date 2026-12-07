@@ -152,9 +152,15 @@ struct MarkdownText: View {
                 )
             }
         }
-        .environment(\.openURL, OpenURLAction { url in
-            openLink?(url) ?? .systemAction(url)
-        })
+        .environment(\.openURL, OpenURLAction(handler: handleLink))
+    }
+
+    /// Without an `openLink`, only a web address goes to the system. A desktop
+    /// path must never reach it.
+    private func handleLink(_ url: URL) -> OpenURLAction.Result {
+        if let openLink { return openLink(url) }
+        let scheme = url.scheme?.lowercased()
+        return scheme == "http" || scheme == "https" ? .systemAction(url) : .discarded
     }
 
     @ViewBuilder

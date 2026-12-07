@@ -227,7 +227,7 @@ private fun inline(text: String, tail: Boolean, muted: Color): AnnotatedString {
             // An empty destination is a legal link (`[x]()`), but there is
             // nothing to open — render the label and leave it inert rather than
             // handing the UriHandler a blank URI.
-            val url = span.link?.takeIf { it.isNotBlank() }
+            val url = span.link?.takeIf { it.isNotBlank() && (opener != null || handedToSystemSafely(it)) }
             if (url == null) {
                 withStyle(style) { append(span.text) }
             } else {
@@ -249,6 +249,17 @@ private fun inline(text: String, tail: Boolean, muted: Color): AnnotatedString {
         appendCaret(tail)
     }
 }
+
+/**
+ * Without an opener every link goes to the system. A desktop path or a `file:`
+ * address must never reach it, so those stay plain text.
+ */
+private fun handedToSystemSafely(url: String): Boolean {
+    val scheme = SYSTEM_SCHEME.find(url)?.groupValues?.get(1)?.lowercase() ?: return false
+    return scheme != "file"
+}
+
+private val SYSTEM_SCHEME = Regex("^([A-Za-z][A-Za-z0-9+.-]+):")
 
 /** The id the caret's inline content is registered under. */
 private const val CARET_ID = "stream-caret"

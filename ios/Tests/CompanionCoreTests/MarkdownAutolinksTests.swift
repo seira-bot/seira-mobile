@@ -153,6 +153,50 @@ final class MarkdownAutolinksTests: XCTestCase {
         XCTAssertEqual(MarkdownAutolinks.rewrite(source), source)
     }
 
+    func testWalksALongRunOfOpeningBracketsOnce() {
+        let started = Date()
+        let source = String(repeating: "[", count: 90_000) + " see https://example.com/a"
+        XCTAssertEqual(targets(source), ["https://example.com/a"])
+        XCTAssertLessThan(Date().timeIntervalSince(started), 0.5)
+    }
+
+    func testDoesNotStartAPosixPathAfterAPlusOrAnEscapedStar() {
+        XCTAssertEqual(targets("x+/a/b.md"), [])
+        XCTAssertEqual(targets(#"\*/a/b.md"#), [])
+        XCTAssertEqual(targets("(/a/b.md)"), ["/a/b.md"])
+    }
+
+    func testKeepsABackslashFromBreakingTheLabel() {
+        XCTAssertEqual(
+            MarkdownAutolinks.rewrite(#"https://e.com/a\]b"#),
+            #"[https://e.com/a\]b](https://e.com/a%5C%5Db)"#
+        )
+        XCTAssertEqual(
+            MarkdownAutolinks.rewrite(#"https://e.com/a\"#),
+            #"[https://e.com/a\\](https://e.com/a%5C)"#
+        )
+    }
+
+    func testEscapesAnAmpersandInAWindowsLabel() {
+        let rewritten = MarkdownAutolinks.rewrite(#"See C:\a\&copy;.md"#)
+        XCTAssertTrue(rewritten.hasPrefix(#"See [C:\\a\\\&copy;.md]("#), rewritten)
+    }
+
+    func testDoesNotTreatAWindowsPathAsAnAngleAutolink() {
+        XCTAssertEqual(targets(#"<C:\Users\me\r.md>"#), [#"C:\Users\me\r.md"#])
+        XCTAssertEqual(targets("<https://example.com/a>"), [])
+    }
+
+    func testLeavesAMatchAfterAnExclamationMarkAsText() {
+        XCTAssertEqual(targets("Done!/a/b.md"), [])
+        XCTAssertEqual(targets("Done!`/a/b.md`"), [])
+    }
+
+    func testGivesNoLinkToAPathWithAControlCharacter() {
+        XCTAssertEqual(targets("`/a/b\tc.md`"), [])
+        XCTAssertEqual(targets("`/a/b\u{0}c.md`"), [])
+    }
+
     // MARK: Tapping
 
     func testATappedPathOpensThroughTheDesktopFileFlow() throws {

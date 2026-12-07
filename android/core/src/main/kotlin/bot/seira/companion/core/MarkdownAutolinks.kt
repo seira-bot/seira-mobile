@@ -30,6 +30,7 @@ object MarkdownAutolinks {
     fun scan(source: String): List<Match> {
         if (source.length > MAX_SOURCE) return emptyList()
         val out = mutableListOf<Match>()
+        val labelCloses = HashMap<Int, Int>()
         var stretchStart = 0
         var index = 0
         while (index < source.length) {
@@ -44,18 +45,18 @@ object MarkdownAutolinks {
                         index += fence
                     } else {
                         scanStretch(source, stretchStart, index, out)
-                        codeMatch(source, index, close + fence, fence)?.let { out += it }
+                        if (index == 0 || source[index - 1] != '!') codeMatch(source, index, close + fence, fence)?.let { out += it }
                         index = close + fence
                         stretchStart = index
                     }
                 }
                 character == '[' -> {
-                    val labelEnd = findLabelClose(source, index + 1)
+                    val labelEnd = findLabelClose(source, index, labelCloses)
                     if (labelEnd >= 0 && source.getOrNull(labelEnd + 1) == '(') {
                         val end = findDestinationEnd(source, labelEnd + 2)
                         scanStretch(source, stretchStart, index, out)
                         // A link still being typed: leave the rest as it is.
-                        if (end < 0) return out.sortedBy { it.start }
+                        if (end < 0) return finish(out)
                         index = end + 1
                         stretchStart = index
                     } else {
@@ -76,8 +77,11 @@ object MarkdownAutolinks {
             }
         }
         scanStretch(source, stretchStart, source.length, out)
-        return out.sortedBy { it.start }
+        return finish(out)
     }
+
+    private fun finish(out: List<Match>): List<Match> =
+        out.filter { it.kind == Kind.WEB || it.target.none(Char::isISOControl) }.sortedBy { it.start }
 
     fun rewrite(source: String): String {
         val matches = scan(source)
@@ -108,11 +112,20 @@ object MarkdownAutolinks {
 
     private fun label(match: Match, raw: String): String {
         if (match.code) return raw
+        val windows = match.kind == Kind.WINDOWS || match.kind == Kind.UNC
         val escaped = StringBuilder(raw.length + 4)
-        val needsEscape = if (match.kind == Kind.WEB || match.kind == Kind.POSIX) "[]" else "\\_*~"
-        for (character in raw) {
-            if (character in needsEscape) escaped.append('\\')
+        var index = 0
+        while (index < raw.length) {
+            val character = raw[index]
+            if (!windows && character == '\\' && index + 1 < raw.length && isAsciiPunctuation(raw[index + 1])) {
+                escaped.append(character).append(raw[index + 1])
+                index += 2
+                continue
+            }
+            val escape = if (windows) character in "\\_*~&" else character == '[' || character == ']' || character == '\\'
+            if (escape) escaped.append('\\')
             escaped.append(character)
+            index += 1
         }
         return escaped.toString()
     }
@@ -141,6 +154,7 @@ object MarkdownAutolinks {
                 val start = from + matcher.start()
                 val end = from + matcher.end()
                 if (webs.any { start < it.end && it.start < end }) continue
+                if (start > 0 && source[start - 1] == '!') continue
                 val spelled = matcher.group()
                 val kind = when {
                     spelled.startsWith("/") -> Kind.POSIX
@@ -286,9 +300,12 @@ object MarkdownAutolinks {
         return -1
     }
 
-    private fun findLabelClose(source: String, from: Int): Int {
-        var depth = 0
-        var index = from
+    /** One walk records the close of every `[` it passes, so a run of `[` costs one pass, not one each. */
+    private fun findLabelClose(source: String, open: Int, known: HashMap<Int, Int>): Int {
+        known[open]?.let { return it }
+        val opens = ArrayList<Int>()
+        opens.add(open)
+        var index = open + 1
         while (index < source.length) {
             val current = source[index]
             if (current == '`') {
@@ -297,16 +314,17 @@ object MarkdownAutolinks {
                 index = if (close >= 0) close + fence else index + fence
                 continue
             }
-            when {
-                current == '\\' && index + 1 < source.length -> index += 1
-                current == '[' -> depth += 1
-                current == ']' -> {
-                    if (depth == 0) return index
-                    depth -= 1
-                }
+            if (current == '\\' && index + 1 < source.length) {
+                index += 1
+            } else if (current == '[') {
+                opens.add(index)
+            } else if (current == ']') {
+                known[opens.removeAt(opens.size - 1)] = index
+                if (opens.isEmpty()) return index
             }
             index += 1
         }
+        for (start in opens) known[start] = -1
         return -1
     }
 
@@ -343,6 +361,7 @@ object MarkdownAutolinks {
     /** `<scheme:...>` is an autolink that Markdown already links. */
     private fun angleAutolinkEnd(source: String, from: Int): Int {
         var index = from + 1
+        val schemeStart = index
         if (index >= source.length || source[index] !in 'A'..'Z' && source[index] !in 'a'..'z') return -1
         while (index < source.length &&
             (source[index].code < 128 && (source[index].isLetterOrDigit() || source[index] in "+.-"))
@@ -350,6 +369,7 @@ object MarkdownAutolinks {
             index += 1
         }
         if (index >= source.length || source[index] != ':') return -1
+        if (index - schemeStart !in 2..32) return -1
         index += 1
         while (index < source.length) {
             val current = source[index]
@@ -429,7 +449,7 @@ object MarkdownAutolinks {
     // A path needs a folder and a file name with an extension, so "and/or" or a lone "/etc" stays prose.
     private val PROSE_PATH: Pattern = Pattern.compile(
         listOf(
-            """(?<![A-Za-z0-9_.~/\\:@-])/(?:$POSIX_PART+/)+$POSIX_PART*[A-Za-z0-9_@+~-]$EXT(?![A-Za-z0-9_/\\])""",
+            """(?<![A-Za-z0-9_.~/\\:@+-]|\\\*)/(?:$POSIX_PART+/)+$POSIX_PART*[A-Za-z0-9_@+~-]$EXT(?![A-Za-z0-9_/\\])""",
             """(?<![A-Za-z0-9_\\/])[A-Za-z]:\\(?:$WIN_PART+\\)*$WIN_PART*[^\s\\/:*?\x22<>|\x60()\[\].]$EXT(?![A-Za-z0-9_\\])""",
             """(?<![A-Za-z0-9_\\])\\\\$WIN_PART+(?:\\$WIN_PART+)+$EXT(?![A-Za-z0-9_\\])""",
         ).joinToString("|"),

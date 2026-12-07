@@ -162,4 +162,55 @@ class MarkdownAutolinksTest {
         val source = "[docs](https://exam and https://example.com/a"
         assertEquals(source, MarkdownAutolinks.rewrite(source))
     }
+
+    @Test
+    fun walksALongRunOfOpeningBracketsOnce() {
+        val started = System.nanoTime()
+        val source = "[".repeat(90_000) + " see https://example.com/a"
+        assertEquals(listOf("https://example.com/a"), targets(source))
+        assertTrue((System.nanoTime() - started) / 1_000_000 < 500)
+    }
+
+    @Test
+    fun doesNotStartAPosixPathAfterAPlusOrAnEscapedStar() {
+        assertEquals(emptyList(), targets("x+/a/b.md"))
+        assertEquals(emptyList(), targets("""\*/a/b.md"""))
+        assertEquals(listOf("/a/b.md"), targets("(/a/b.md)"))
+    }
+
+    @Test
+    fun keepsABackslashFromBreakingTheLabel() {
+        assertEquals(
+            """[https://e.com/a\]b](<https://e.com/a%5C%5Db>)""",
+            MarkdownAutolinks.rewrite("""https://e.com/a\]b"""),
+        )
+        assertEquals(
+            """[https://e.com/a\\](<https://e.com/a%5C>)""",
+            MarkdownAutolinks.rewrite("""https://e.com/a\"""),
+        )
+    }
+
+    @Test
+    fun escapesAnAmpersandInAWindowsLabel() {
+        val rewritten = MarkdownAutolinks.rewrite("""See C:\a\&copy;.md""")
+        assertTrue(rewritten.startsWith("""See [C:\\a\\\&copy;.md]("""), rewritten)
+    }
+
+    @Test
+    fun doesNotTreatAWindowsPathAsAnAngleAutolink() {
+        assertEquals(listOf("""C:\Users\me\r.md"""), targets("""<C:\Users\me\r.md>"""))
+        assertEquals(emptyList(), targets("<https://example.com/a>"))
+    }
+
+    @Test
+    fun leavesAMatchAfterAnExclamationMarkAsText() {
+        assertEquals(emptyList(), targets("Done!/a/b.md"))
+        assertEquals(emptyList(), targets("Done!`/a/b.md`"))
+    }
+
+    @Test
+    fun givesNoLinkToAPathWithAControlCharacter() {
+        assertEquals(emptyList(), targets("`/a/b\tc.md`"))
+        assertEquals(emptyList(), targets("`/a/b\u0000c.md`"))
+    }
 }
