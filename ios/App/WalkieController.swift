@@ -137,7 +137,7 @@ final class WalkieController: ObservableObject {
         guard speech == .authorized, await MicrophonePermission.request() else {
             return fail(String(localized: "Walkie needs Microphone and Speech Recognition access. Turn them on in Settings."))
         }
-        recognizer = Dictation.localeCandidates()
+        recognizer = Dictation.localeCandidates(chosenLanguage: VoiceLanguages.stored)
             .compactMap { SFSpeechRecognizer(locale: $0) }
             .first { $0.isAvailable }
         guard recognizer != nil else {

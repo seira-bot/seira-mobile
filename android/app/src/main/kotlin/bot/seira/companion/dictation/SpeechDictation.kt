@@ -58,6 +58,7 @@ class SpeechDictation internal constructor(
     private val focus: DictationAudioFocus,
     private val preferredLanguages: () -> List<String>,
     private val currentLocale: () -> Locale,
+    private val chosenLanguage: () -> String? = { null },
     private val postMain: (() -> Unit) -> Unit = { block ->
         Handler(Looper.getMainLooper()).post(block)
     },
@@ -69,6 +70,7 @@ class SpeechDictation internal constructor(
         requestRecordAudio: (onResult: (Boolean) -> Unit) -> Unit,
         preferredLanguages: () -> List<String>,
         currentLocale: () -> Locale = { Locale.getDefault() },
+        chosenLanguage: () -> String? = { null },
     ) : this(
         engineFactory = AndroidSpeechEngineFactory(context.applicationContext),
         hasRecordAudio = hasRecordAudio,
@@ -76,6 +78,7 @@ class SpeechDictation internal constructor(
         focus = DictationAudioFocusGate(context.applicationContext),
         preferredLanguages = preferredLanguages,
         currentLocale = currentLocale,
+        chosenLanguage = chosenLanguage,
     )
 
     private val lock = Any()
@@ -215,6 +218,7 @@ class SpeechDictation internal constructor(
         val locales = Dictation.localeCandidates(
             preferredLanguages = preferredLanguages(),
             current = currentLocale(),
+            chosenLanguage = chosenLanguage(),
         )
         attemptLocked(openers, locales, openerIndex = 0, localeIndex = 0, gen = gen)
     }

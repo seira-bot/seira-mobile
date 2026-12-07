@@ -4,12 +4,12 @@ import android.Manifest
 import android.animation.ValueAnimator
 import android.app.UiModeManager
 import android.graphics.Color
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
-import android.os.LocaleList
 import android.os.SystemClock
 import android.provider.Settings
 import androidx.activity.ComponentActivity
@@ -25,6 +25,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.core.app.LocaleManagerCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
@@ -41,6 +42,7 @@ import bot.seira.companion.ui.theme.themeRevealSurface
 import kotlinx.coroutines.launch
 import bot.seira.companion.dictation.SpeechDictation
 import bot.seira.companion.lifecycle.AlwaysOnConnectionService
+import bot.seira.companion.locale.AppLanguage
 import bot.seira.companion.notifications.NotificationIntents
 import bot.seira.companion.notifications.notificationTarget
 import bot.seira.companion.tile.TalkIntents
@@ -126,6 +128,10 @@ class MainActivity : ComponentActivity() {
         if (permission != null) {
             permissionRequests.onResults(mapOf(permission to granted))
         }
+    }
+
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(AppLanguage.wrap(newBase))
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -227,6 +233,7 @@ class MainActivity : ComponentActivity() {
             hasRecordAudio = { app.permissions.recordAudioGranted() },
             requestRecordAudio = { onResult -> mic.ensure(onResult) },
             preferredLanguages = ::preferredLanguageTags,
+            chosenLanguage = { app.chatPreferences.voiceLanguage.value },
         )
         // Process memory only — outlives ChatScreen when Computer is on top,
         // dies with the Activity so rotation never restores spoken text.
@@ -449,11 +456,13 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    // The phone's own languages, not the app language: a person who reads the
+    // app in one language can still dictate in another.
     private fun preferredLanguageTags(): List<String> {
-        val list = LocaleList.getDefault()
+        val list = LocaleManagerCompat.getSystemLocales(this)
         return buildList(list.size()) {
             for (i in 0 until list.size()) {
-                add(list[i].toLanguageTag())
+                list[i]?.let { add(it.toLanguageTag()) }
             }
         }
     }

@@ -7,6 +7,7 @@ import bot.seira.companion.core.forTask
 import bot.seira.companion.core.ActivityDetail
 import bot.seira.companion.core.QuickReply
 import bot.seira.companion.core.RosterDensity
+import bot.seira.companion.core.VoiceLanguages
 import bot.seira.companion.ui.theme.ThemeMode
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -45,6 +46,20 @@ class ChatPreferences(
      */
     private val _rosterDensity = MutableStateFlow(RosterDensity.fromWire(prefs.getString(ROSTER_DENSITY, null)))
     val rosterDensity: StateFlow<RosterDensity> = _rosterDensity.asStateFlow()
+
+    /**
+     * The language dictation tries first, as a BCP-47 tag. Null follows the
+     * phone's languages. A tag this build does not list reads as null.
+     */
+    private val _voiceLanguage = MutableStateFlow(VoiceLanguages.fromStored(prefs.getString(VOICE_LANGUAGE, null)))
+    val voiceLanguage: StateFlow<String?> = _voiceLanguage.asStateFlow()
+
+    fun setVoiceLanguage(tag: String?) {
+        val value = VoiceLanguages.fromStored(tag)
+        if (_voiceLanguage.value == value && prefs.contains(VOICE_LANGUAGE) == (value != null)) return
+        prefs.edit().apply { if (value == null) remove(VOICE_LANGUAGE) else putString(VOICE_LANGUAGE, value) }.commit()
+        _voiceLanguage.value = value
+    }
 
     /** Whether a Live call shows the spoken words. Per phone; Settings and the call screen share it. */
     private val _liveCaptions = MutableStateFlow(prefs.getBoolean(LIVE_CAPTIONS, true))
@@ -145,6 +160,7 @@ class ChatPreferences(
         private const val QUICK_REPLIES = "companion.prefs.quickReplies"
         private const val THEME_MODE = "companion.prefs.themeMode"
         private const val ROSTER_DENSITY = "companion.prefs.rosterDensity"
+        private const val VOICE_LANGUAGE = "companion.prefs.voiceLanguage"
         private const val LIVE_CAPTIONS = "companion.prefs.liveCaptions"
         private const val ADVANCED_MODE = "companion.prefs.advancedMode"
         private const val FOLDED_GROUPS = "companion.prefs.foldedGroups"

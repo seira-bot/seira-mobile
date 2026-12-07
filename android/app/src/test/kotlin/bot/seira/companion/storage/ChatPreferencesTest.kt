@@ -39,6 +39,29 @@ class ChatPreferencesTest {
     }
 
     @Test
+    fun `voice language follows the phone until the person picks one`() {
+        assertEquals(null, store("chat-voice-fresh").voiceLanguage.value)
+    }
+
+    @Test
+    fun `voice language survives a new preferences instance and can return to the phone`() {
+        val name = "chat-voice-saved"
+        store(name).setVoiceLanguage("id-ID")
+        assertEquals("id-ID", store(name).voiceLanguage.value)
+
+        store(name).setVoiceLanguage(null)
+        assertEquals(null, store(name).voiceLanguage.value)
+    }
+
+    @Test
+    fun `a voice language this build does not list reads as the phone`() {
+        val name = "chat-voice-unknown"
+        context.getSharedPreferences(name, Context.MODE_PRIVATE).edit()
+            .putString("companion.prefs.voiceLanguage", "xx-XX").commit()
+        assertEquals(null, store(name).voiceLanguage.value)
+    }
+
+    @Test
     fun `no group is folded on a fresh install`() {
         assertEquals(emptySet(), store("chat-folded-fresh").foldedGroups.value)
     }

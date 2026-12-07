@@ -880,4 +880,8 @@
     <string name="avatar_upload_hint">PNG、JPEG、GIF、WebP（10 MBまで）。</string>
     <string name="avatar_upload_use">この画像を使う</string>
     <string name="avatar_upload_remove">画像を削除</string>
+    <string name="settings_language_title">言語</string>
+    <string name="settings_language_follow_phone">電話に合わせる</string>
+    <string name="settings_voice_language_title">音声の言語</string>
+    <string name="settings_voice_language_body">音声入力はまずこの言語で聞き取ります</string>
 </resources>

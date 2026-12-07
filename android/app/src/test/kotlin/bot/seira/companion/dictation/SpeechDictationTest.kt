@@ -391,6 +391,44 @@ class SpeechDictationTest {
     }
 
     @Test
+    fun chosenVoiceLanguageIsTriedFirst() {
+        val fake = FakeEngineFactory()
+        val chosen: String? = "id-ID"
+        val dictation = SpeechDictation(
+            engineFactory = fake,
+            hasRecordAudio = { true },
+            requestRecordAudio = { it(true) },
+            focus = FakeFocus(grant = true),
+            preferredLanguages = { listOf("pt-BR") },
+            currentLocale = { Locale.FRANCE },
+            chosenLanguage = { chosen },
+            postMain = { it() },
+        )
+        dictation.toggle(capturing = "a")
+        assertEquals("id-ID", fake.engine!!.lastRequest!!.languageTag)
+
+        fake.engine!!.listener!!.onError(SpeechEngine.ErrorKind.LANGUAGE)
+        assertEquals("pt-BR", fake.engine!!.lastRequest!!.languageTag)
+    }
+
+    @Test
+    fun noChosenVoiceLanguageKeepsThePhoneOrder() {
+        val fake = FakeEngineFactory()
+        val dictation = SpeechDictation(
+            engineFactory = fake,
+            hasRecordAudio = { true },
+            requestRecordAudio = { it(true) },
+            focus = FakeFocus(grant = true),
+            preferredLanguages = { listOf("pt-BR") },
+            currentLocale = { Locale.FRANCE },
+            chosenLanguage = { null },
+            postMain = { it() },
+        )
+        dictation.toggle(capturing = "a")
+        assertEquals("pt-BR", fake.engine!!.lastRequest!!.languageTag)
+    }
+
+    @Test
     fun finalResultStopsListening() {
         val fake = FakeEngineFactory()
         val dictation = newDictation(fake, granted = true)

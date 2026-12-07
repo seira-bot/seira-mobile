@@ -11,6 +11,7 @@ struct SettingsView: View {
     @AppStorage(PrefKey.activityDetail) private var activityDetail = ActivityDetail.phoneDefault.rawValue
     @AppStorage(PrefKey.islandIntro) private var islandIntro = IslandIntro.oncePerBot.rawValue
     @AppStorage(PrefKey.language) private var language = AppLanguage.system.rawValue
+    @AppStorage(PrefKey.voiceLanguage) private var voiceLanguage = ""
     @AppStorage(PrefKey.rosterDensity) private var rosterDensity = RosterDensity.default.rawValue
     @AppStorage(PrefKey.notifyApprovals) private var notifyApprovals = true
     @AppStorage(PrefKey.notifyUpdates) private var notifyUpdates = true
@@ -34,6 +35,7 @@ struct SettingsView: View {
                 chatSection
                 Group {
                     languageSection
+                    voiceLanguageSection
                     workspaceSection
                     helpSection
                     signOutButton
@@ -300,6 +302,43 @@ struct SettingsView: View {
             }
             SettingsCaption(text: Text("Changes the language inside Seira. Buttons drawn by iOS itself follow the phone's language, which you can set for this app in iOS Settings."))
         }
+    }
+
+    private var voiceLanguageSection: some View {
+        VStack(spacing: 0) {
+            SettingsSectionHeader(title: "Voice language")
+            SettingsCard {
+                SettingsMenuRow(
+                    symbol: "mic",
+                    title: "Voice language",
+                    value: voiceLanguageValue
+                ) {
+                    Picker("Voice language", selection: voiceLanguageBinding) {
+                        Text("Follow the system").tag("")
+                        ForEach(VoiceLanguages.choices, id: \.tag) { option in
+                            Text(verbatim: option.name).tag(option.tag)
+                        }
+                    }
+                }
+            }
+            SettingsCaption(text: Text("Dictation listens in this language first."))
+        }
+    }
+
+    // Bound through the resolved value, so a stored tag this build does not
+    // list shows the choice actually in use.
+    private var voiceLanguageBinding: Binding<String> {
+        Binding(
+            get: { VoiceLanguages.fromStored(voiceLanguage) ?? "" },
+            set: { voiceLanguage = $0 }
+        )
+    }
+
+    private var voiceLanguageValue: Text {
+        guard let choice = VoiceLanguages.choices.first(where: { $0.tag == voiceLanguage }) else {
+            return Text("Follow the system")
+        }
+        return Text(verbatim: choice.name)
     }
 
     @ViewBuilder private var workspaceSection: some View {

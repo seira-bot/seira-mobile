@@ -41,10 +41,13 @@ import bot.seira.companion.BuildConfig
 import bot.seira.companion.R
 import bot.seira.companion.character.SeiraCharacter
 import bot.seira.companion.core.ActivityDetail
+import bot.seira.companion.core.AppLanguages
 import bot.seira.companion.core.AiUsageRules
 import bot.seira.companion.core.RosterDensity
 import bot.seira.companion.core.SeiraLook
 import bot.seira.companion.core.Session
+import bot.seira.companion.core.VoiceLanguages
+import bot.seira.companion.locale.AppLanguage
 import bot.seira.companion.ui.home.PageTopBar
 import bot.seira.companion.ui.settings.ChatRowKind
 import bot.seira.companion.ui.settings.Chevron
@@ -54,6 +57,7 @@ import bot.seira.companion.ui.settings.ConfirmSheet
 import bot.seira.companion.ui.settings.GroupCard
 import bot.seira.companion.ui.settings.GroupNote
 import bot.seira.companion.ui.settings.GroupTitle
+import bot.seira.companion.ui.settings.LanguageSheet
 import bot.seira.companion.ui.settings.RowDivider
 import bot.seira.companion.ui.settings.SettingsGroup
 import bot.seira.companion.ui.settings.SettingsLayout
@@ -91,6 +95,7 @@ internal fun SettingsScreen(
     val activityDetail by environment.chatPreferences.activityDetail.collectAsState()
     val themeMode by environment.chatPreferences.themeMode.collectAsState()
     val rosterDensity by environment.chatPreferences.rosterDensity.collectAsState()
+    val voiceLanguage by environment.chatPreferences.voiceLanguage.collectAsState()
     val liveCaptions by environment.chatPreferences.liveCaptions.collectAsState()
     val advancedMode by environment.chatPreferences.advancedMode.collectAsState()
     val alwaysOnEnabled by environment.alwaysOnEnabled.collectAsState()
@@ -101,6 +106,10 @@ internal fun SettingsScreen(
 
     var confirmingSignOut by remember { mutableStateOf(false) }
     var choosingActivity by remember { mutableStateOf(false) }
+    var choosingVoiceLanguage by remember { mutableStateOf(false) }
+    var choosingDisplayLanguage by remember { mutableStateOf(false) }
+    val appLanguage = remember(context) { AppLanguage(context) }
+    var displayLanguage by remember { mutableStateOf(appLanguage.current()) }
     var editingQuickReplies by remember { mutableStateOf(false) }
     var showingLiveSettings by rememberSaveable { mutableStateOf(false) }
     var liveVoice by remember { mutableStateOf<String?>(null) }
@@ -113,6 +122,7 @@ internal fun SettingsScreen(
     LifecycleResumeEffect(Unit) {
         environment.notifications.refresh()
         channelStates = readChannelStates(context)
+        displayLanguage = appLanguage.current()
         onPauseOrDispose {}
     }
 
@@ -225,6 +235,17 @@ internal fun SettingsScreen(
                                 selected = themeMode,
                                 onSelect = { environment.chatPreferences.setThemeMode(it) },
                             )
+                            RowDivider()
+                            DesignRow(
+                                title = stringResource(R.string.settings_language_title),
+                                onClick = { choosingDisplayLanguage = true },
+                                trailing = {
+                                    ValueWithChevron(
+                                        displayLanguage?.let(::appLanguageName)
+                                            ?: stringResource(R.string.settings_language_follow_phone),
+                                    )
+                                },
+                            )
                         }
                         GroupNote(stringResource(R.string.settings_appearance_caption))
                     }
@@ -297,6 +318,18 @@ internal fun SettingsScreen(
                                             options = RosterDensity.entries.map { localizedMobileCopy(it.label) },
                                             selectedIndex = RosterDensity.entries.indexOf(rosterDensity),
                                             onSelect = { environment.chatPreferences.setRosterDensity(RosterDensity.entries[it]) },
+                                        )
+
+                                        ChatRowKind.VOICE_LANGUAGE -> DesignRow(
+                                            title = stringResource(R.string.settings_voice_language_title),
+                                            subtitle = stringResource(R.string.settings_voice_language_body),
+                                            onClick = { choosingVoiceLanguage = true },
+                                            trailing = {
+                                                ValueWithChevron(
+                                                    voiceLanguage?.let(::voiceLanguageName)
+                                                        ?: stringResource(R.string.settings_language_follow_phone),
+                                                )
+                                            },
                                         )
 
                                         ChatRowKind.VOICE -> DesignRow(
@@ -505,6 +538,33 @@ internal fun SettingsScreen(
         )
     }
 
+    if (choosingDisplayLanguage) {
+        LanguageSheet(
+            title = stringResource(R.string.settings_language_title),
+            followLabel = stringResource(R.string.settings_language_follow_phone),
+            options = AppLanguages.choices,
+            selected = displayLanguage,
+            onChoose = { tag ->
+                displayLanguage = AppLanguages.fromStored(tag)
+                if (appLanguage.set(tag)) (context as? Activity)?.recreate()
+            },
+            onDismiss = { choosingDisplayLanguage = false },
+            tag = "display-language-sheet",
+        )
+    }
+
+    if (choosingVoiceLanguage) {
+        LanguageSheet(
+            title = stringResource(R.string.settings_voice_language_title),
+            followLabel = stringResource(R.string.settings_language_follow_phone),
+            options = VoiceLanguages.choices,
+            selected = voiceLanguage,
+            onChoose = environment.chatPreferences::setVoiceLanguage,
+            onDismiss = { choosingVoiceLanguage = false },
+            tag = "voice-language-sheet",
+        )
+    }
+
     if (editingQuickReplies) {
         QuickRepliesEditor(
             preferences = environment.chatPreferences,
@@ -512,6 +572,12 @@ internal fun SettingsScreen(
         )
     }
 }
+
+private fun appLanguageName(tag: String): String =
+    AppLanguages.choices.firstOrNull { it.tag == tag }?.name ?: tag
+
+private fun voiceLanguageName(tag: String): String =
+    VoiceLanguages.choices.firstOrNull { it.tag == tag }?.name ?: tag
 
 private fun openLink(context: Context, url: String) {
     try {

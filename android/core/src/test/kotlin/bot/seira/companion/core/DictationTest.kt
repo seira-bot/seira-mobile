@@ -244,6 +244,64 @@ class DictationTest {
         assertEquals(listOf("ja_jp", "en_us"), keys.takeLast(2))
     }
 
+    @Test
+    fun chosenLanguageComesBeforeThePhoneOrder() {
+        val locales = Dictation.localeCandidates(
+            preferredLanguages = listOf("fr-FR", "de-DE"),
+            current = Locale.forLanguageTag("en-US"),
+            chosenLanguage = "id-ID",
+        )
+        assertEquals(
+            listOf("id_id", "fr_fr", "de_de", "en_us"),
+            locales.map(Dictation::canonicalIdentifier),
+        )
+    }
+
+    @Test
+    fun chosenLanguageIsNotDuplicatedWhenThePhoneAlsoHasIt() {
+        val locales = Dictation.localeCandidates(
+            preferredLanguages = listOf("fr-FR", "id-ID"),
+            current = Locale.forLanguageTag("en-US"),
+            chosenLanguage = "id_ID",
+        )
+        assertEquals(
+            listOf("id_id", "fr_fr", "en_us"),
+            locales.map(Dictation::canonicalIdentifier),
+        )
+    }
+
+    @Test
+    fun noChosenLanguageKeepsThePhoneOrder() {
+        val phone = Dictation.localeCandidates(
+            preferredLanguages = listOf("fr-FR", "de-DE"),
+            current = Locale.forLanguageTag("ja-JP"),
+        )
+        val followed = Dictation.localeCandidates(
+            preferredLanguages = listOf("fr-FR", "de-DE"),
+            current = Locale.forLanguageTag("ja-JP"),
+            chosenLanguage = null,
+        )
+        val blank = Dictation.localeCandidates(
+            preferredLanguages = listOf("fr-FR", "de-DE"),
+            current = Locale.forLanguageTag("ja-JP"),
+            chosenLanguage = " ",
+        )
+        assertEquals(listOf("fr_fr", "de_de", "ja_jp", "en_us"), phone.map(Dictation::canonicalIdentifier))
+        assertEquals(phone, followed)
+        assertEquals(phone, blank)
+    }
+
+    @Test
+    fun voiceLanguageListHasIndonesianAndEnglishAndNoDuplicates() {
+        val tags = VoiceLanguages.choices.map { it.tag }
+        assertTrue("id-ID" in tags)
+        assertTrue("en-US" in tags)
+        assertEquals(tags.size, tags.toSet().size)
+        assertEquals("id-ID", VoiceLanguages.fromStored("id-ID"))
+        assertEquals(null, VoiceLanguages.fromStored("xx-XX"))
+        assertEquals(null, VoiceLanguages.fromStored(null))
+    }
+
     // --- Provenance: typed snapshot vs volatile draft --------------------
 
     @Test

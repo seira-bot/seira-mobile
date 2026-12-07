@@ -13,7 +13,7 @@ internal enum class SettingsGroup {
     UPDATES,
 }
 
-internal enum class ChatRowKind { ACTIVITY, QUICK_REPLIES, DENSITY, VOICE, CAPTIONS }
+internal enum class ChatRowKind { ACTIVITY, QUICK_REPLIES, DENSITY, VOICE_LANGUAGE, VOICE, CAPTIONS }
 
 internal object SettingsLayout {
     fun groups(
@@ -39,6 +39,7 @@ internal object SettingsLayout {
         add(ChatRowKind.ACTIVITY)
         add(ChatRowKind.QUICK_REPLIES)
         add(ChatRowKind.DENSITY)
+        add(ChatRowKind.VOICE_LANGUAGE)
         if (paired && callsEnabled) {
             add(ChatRowKind.VOICE)
             add(ChatRowKind.CAPTIONS)

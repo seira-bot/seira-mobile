@@ -208,4 +208,55 @@ final class DictationTests: XCTestCase {
         XCTAssertFalse(keys.contains("pt_br"))
         XCTAssertEqual(Array(keys.suffix(2)), ["ja_jp", "en_us"])
     }
+
+    func testChosenLanguageComesBeforeThePhoneOrder() {
+        let locales = Dictation.localeCandidates(
+            preferredLanguages: ["fr-FR", "de-DE"],
+            current: Locale(identifier: "en-US"),
+            chosenLanguage: "id-ID"
+        )
+        XCTAssertEqual(
+            locales.map(Dictation.canonicalIdentifier),
+            ["id_id", "fr_fr", "de_de", "en_us"]
+        )
+    }
+
+    func testChosenLanguageIsNotDuplicatedWhenThePhoneAlsoHasIt() {
+        let locales = Dictation.localeCandidates(
+            preferredLanguages: ["fr-FR", "id-ID"],
+            current: Locale(identifier: "en-US"),
+            chosenLanguage: "id_ID"
+        )
+        XCTAssertEqual(locales.map(Dictation.canonicalIdentifier), ["id_id", "fr_fr", "en_us"])
+    }
+
+    func testNoChosenLanguageKeepsThePhoneOrder() {
+        let phone = Dictation.localeCandidates(
+            preferredLanguages: ["fr-FR", "de-DE"],
+            current: Locale(identifier: "ja-JP")
+        )
+        let followed = Dictation.localeCandidates(
+            preferredLanguages: ["fr-FR", "de-DE"],
+            current: Locale(identifier: "ja-JP"),
+            chosenLanguage: nil
+        )
+        let blank = Dictation.localeCandidates(
+            preferredLanguages: ["fr-FR", "de-DE"],
+            current: Locale(identifier: "ja-JP"),
+            chosenLanguage: " "
+        )
+        XCTAssertEqual(phone.map(Dictation.canonicalIdentifier), ["fr_fr", "de_de", "ja_jp", "en_us"])
+        XCTAssertEqual(followed.map(Dictation.canonicalIdentifier), phone.map(Dictation.canonicalIdentifier))
+        XCTAssertEqual(blank.map(Dictation.canonicalIdentifier), phone.map(Dictation.canonicalIdentifier))
+    }
+
+    func testVoiceLanguageListHasIndonesianAndEnglishAndNoDuplicates() {
+        let tags = VoiceLanguages.choices.map(\.tag)
+        XCTAssertTrue(tags.contains("id-ID"))
+        XCTAssertTrue(tags.contains("en-US"))
+        XCTAssertEqual(tags.count, Set(tags).count)
+        XCTAssertEqual(VoiceLanguages.fromStored("id-ID"), "id-ID")
+        XCTAssertNil(VoiceLanguages.fromStored("xx-XX"))
+        XCTAssertNil(VoiceLanguages.fromStored(nil))
+    }
 }
