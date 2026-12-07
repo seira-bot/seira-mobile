@@ -1,13 +1,13 @@
 """Print "<runtime id> <device type id>" for the newest iOS runtime that has the device.
 
-Usage: pick-simulator.py <output of `xcrun simctl list runtimes -j`> <iphone|ipad|duo>
+Usage: pick-simulator.py <output of `xcrun simctl list runtimes -j`> <iphone|ipad|duo|pro>
 """
 
 import json
 import re
 import sys
 
-PATTERNS = {"iphone": r"iPhone \d+ Pro Max", "ipad": r"iPad Pro 13-inch.*", "duo": r"iPhone Duo.*"}
+PATTERNS = {"iphone": r"iPhone \d+ Pro Max", "pro": r"iPhone \d+ Pro", "ipad": r"iPad Pro 13-inch.*", "duo": r"iPhone Duo.*"}
 
 
 def version_key(runtime):

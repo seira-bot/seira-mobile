@@ -191,6 +191,29 @@ struct TranscriptActions: Equatable {
         try await session.updateClaude(instanceId: instanceId)
     }
 
+    /// Tell the bot that the person signed in or will not. The text of the
+    /// failure, or nil when the answer reached the computer.
+    @MainActor
+    func answerSignIn(_ message: Message, choice: SignInChoice) async -> String? {
+        guard let chat = liveChat else { return nil }
+        var botId: String?
+        switch chat {
+        case let .bot(bot): botId = bot.id
+        case .room: botId = message.from?.botId
+        }
+        guard let botId else { return String(localized: "This computer is offline.") }
+        return await session.answerSignIn(
+            botId: botId, messageId: message.id, threadId: threadId, choice: choice
+        )
+    }
+
+    /// Ask the computer to continue this thread's turn when the usage limit resets.
+    @MainActor
+    func continueAtLimitReset() async {
+        guard case let .bot(bot) = liveChat else { return }
+        await session.continueAtLimitReset(botId: bot.id, threadId: threadId)
+    }
+
     // MARK: Credentials
 
     @MainActor
@@ -286,6 +309,8 @@ struct TranscriptRowContext: Equatable {
     /// sends again. Nil while the bot works or an edit is on its way.
     let retryOfferId: String?
     let retryMessage: Message?
+    /// This phone may ask the computer to continue a turn at the limit reset.
+    let limitResetAllowed: Bool
     let credentials: CredentialAccess
     /// The bot's profile for avatars, in a bot chat; nil in a room.
     let faceBot: Bot?
