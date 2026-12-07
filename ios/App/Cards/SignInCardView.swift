@@ -18,17 +18,20 @@ struct SignInCardView: View {
 
     @ViewBuilder
     var body: some View {
-        if card.answeredInChat == true {
-            closedLine(String(localized: "\(card.site) · You answered in the chat"))
-        } else if card.superseded == true {
-            closedLine(String(localized: "\(card.site) · Replaced by a newer request"))
-        } else if card.stopped == true && card.outcome == nil {
-            closedLine(String(localized: "\(card.site) · Stopped"))
+        if let closedText {
+            closedLine(closedText)
         } else if let outcome = card.outcome {
             settled(outcome)
         } else {
             asking
         }
+    }
+
+    private var closedText: String? {
+        if card.answeredInChat == true { return String(localized: "\(card.site) · You answered in the chat") }
+        if card.superseded == true { return String(localized: "\(card.site) · Replaced by a newer request") }
+        if card.stopped == true, card.outcome == nil { return String(localized: "\(card.site) · Stopped") }
+        return nil
     }
 
     private func closedLine(_ text: String) -> some View {
@@ -104,8 +107,12 @@ struct SignInCardView: View {
                 .strokeBorder(tint.opacity(0.65), lineWidth: 1.25)
         }
         .accessibilityElement(children: .contain)
-        .accessibilityLabel(String(localized: "Sign-in request from \(botName) for \(card.site)"))
+        .accessibilityLabel(accessibilityText)
         .modifier(SignInSpokenError(text: shownError))
+    }
+
+    private var accessibilityText: String {
+        String(localized: "Sign-in request from \(botName) for \(card.site)")
     }
 
     private var heading: some View {
