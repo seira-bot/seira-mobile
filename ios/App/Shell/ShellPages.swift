@@ -54,6 +54,7 @@ struct TeamMapPage: View {
             AddDepartmentSheet().environmentObject(session)
         }
         .navigationTitle("Team map")
+        .seiraPageChrome()
         .navigationBarTitleDisplayMode(.inline)
         .task { map = await session.teamMap() }
         .refreshable { map = await session.teamMap() }
@@ -104,6 +105,7 @@ struct DepartmentMemoryPage: View {
             }
         }
         .navigationTitle("Department memory")
+        .seiraPageChrome()
         .navigationBarTitleDisplayMode(.inline)
     }
 }
@@ -161,6 +163,7 @@ struct ComputersPage: View {
             }
         }
         .navigationTitle("Computers")
+        .seiraPageChrome()
         .navigationBarTitleDisplayMode(.inline)
     }
 
@@ -198,6 +201,7 @@ struct BotProfilesPage: View {
             }
         }
         .navigationTitle("Bot profiles")
+        .seiraPageChrome()
         .navigationBarTitleDisplayMode(.inline)
     }
 }

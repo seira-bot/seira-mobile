@@ -21,22 +21,18 @@ struct InboxTab: View {
         let finished = InboxLogic.finishedRuns(runs)
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 12) {
-                Text("Inbox")
-                    .font(.seira(28, .semibold, relativeTo: .largeTitle))
-                    .foregroundStyle(Color.seiraInk)
-                    .padding(.horizontal, HomeRowMetrics.side)
-                    .accessibilityAddTraits(.isHeader)
+                HomeTitle(text: "Inbox")
                 if BriefingRules.showsEntry(briefing.view) {
                     briefingEntry
                 }
                 if decisions.isEmpty {
                     quietCard
                 } else {
-                    ForEach(decisions) { DecisionCard(update: $0, open: open) }
+                    DecisionDeck(decisions: decisions, open: open)
                 }
                 news(reviews: reviews, finished: finished)
             }
-            .padding(.vertical, 12)
+            .padding(.bottom, 12)
         }
         .refreshable { await reload() }
         .task { await reload() }
@@ -62,71 +58,108 @@ struct InboxTab: View {
             .padding(16)
             .frame(minHeight: 64)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .seiraCard(radius: 20)
+            .inboxPanel()
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .padding(.horizontal, 16)
+        .padding(.horizontal, HomeRowMetrics.side)
         .accessibilityIdentifier("briefing-entry")
     }
 
     private var quietCard: some View {
-        Text("All quiet. Nothing needs you.")
-            .font(.seira(15, relativeTo: .body))
-            .foregroundStyle(Color.seiraInk2)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(16)
-            .seiraCard(radius: 20)
-            .padding(.horizontal, 16)
+        VStack(spacing: 6) {
+            Text("All caught up")
+                .font(.seira(19, .semibold, relativeTo: .title3))
+                .foregroundStyle(Color.seiraInk)
+            Text("Nothing waits for your answer right now.")
+                .font(.seira(15, relativeTo: .body))
+                .foregroundStyle(Color.seiraInk2)
+        }
+        .multilineTextAlignment(.center)
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 34)
+        .padding(.horizontal, 16)
+        .inboxPanel()
+        .padding(.horizontal, HomeRowMetrics.side)
     }
 
     @ViewBuilder
     private func news(reviews: [ChatUpdate], finished: [RoutineRun]) -> some View {
-        HomeSectionTitle(text: Text("News")).padding(.top, 8)
+        Text("Updates")
+            .font(.seira(19, .semibold, relativeTo: .title3))
+            .foregroundStyle(Color.seiraInk)
+            .padding(.horizontal, HomeRowMetrics.side + 2)
+            .padding(.top, 14)
+            .accessibilityAddTraits(.isHeader)
         if reviews.isEmpty && finished.isEmpty {
             Text("Finished and failed work shows up here.")
                 .font(.seira(14, relativeTo: .subheadline))
                 .foregroundStyle(Color.seiraInk3)
-                .padding(.horizontal, HomeRowMetrics.side)
-        }
-        ForEach(reviews) { update in
-            Button { open(update.chat) } label: {
-                newsRow(title: update.chat.name, line: update.line, symbol: "checkmark.circle.fill", tint: .seiraOk)
+                .padding(.horizontal, HomeRowMetrics.side + 2)
+        } else {
+            VStack(spacing: 0) {
+                ForEach(Array(reviews.enumerated()), id: \.element.id) { index, update in
+                    if index > 0 { rowDivider }
+                    Button { open(update.chat) } label: {
+                        newsRow(title: update.chat.name, line: update.line) {
+                            ChatAvatarView(
+                                chat: update.chat, size: 40,
+                                state: CharacterMood.forChat(update.chat, in: session.state),
+                                members: session.state.members(of: update.chat)
+                            )
+                        }
+                    }
+                    .buttonStyle(HomeRowButtonStyle())
+                }
+                ForEach(Array(finished.enumerated()), id: \.element.id) { index, run in
+                    if index > 0 || !reviews.isEmpty { rowDivider }
+                    Button { openRun(run) } label: {
+                        newsRow(title: run.routineName, line: run.error ?? run.output ?? "") {
+                            Image(systemName: run.status.routineStatusSymbol)
+                                .font(.system(size: 18, weight: .medium))
+                                .foregroundStyle(run.status.routineStatusTint)
+                                .frame(width: 40, height: 40)
+                                .background(Color.seiraS2, in: Circle())
+                        }
+                    }
+                    .buttonStyle(HomeRowButtonStyle())
+                }
             }
-            .buttonStyle(HomeRowButtonStyle())
-        }
-        ForEach(finished) { run in
-            Button { openRun(run) } label: {
-                newsRow(
-                    title: run.routineName,
-                    line: run.error ?? run.output ?? "",
-                    symbol: run.status.routineStatusSymbol,
-                    tint: run.status.routineStatusTint
-                )
-            }
-            .buttonStyle(HomeRowButtonStyle())
+            .inboxPanel()
+            .padding(.horizontal, HomeRowMetrics.side)
         }
     }
 
-    private func newsRow(title: String, line: String, symbol: String, tint: Color) -> some View {
-        HStack(alignment: .top, spacing: 12) {
-            Image(systemName: symbol).foregroundStyle(tint).frame(width: 28, height: 28)
+    private var rowDivider: some View {
+        Rectangle()
+            .fill(Color.seiraLine)
+            .frame(height: 0.5)
+            .padding(.leading, 69)
+    }
+
+    private func newsRow<Leading: View>(title: String, line: String, @ViewBuilder leading: () -> Leading) -> some View {
+        HStack(spacing: 13) {
+            leading()
+                .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: title)
-                    .font(.seira(16, .medium, relativeTo: .body))
+                    .font(.seira(16.5, .medium, relativeTo: .body))
                     .foregroundStyle(Color.seiraInk)
+                    .lineLimit(1)
                 if !line.isEmpty {
                     Text(verbatim: line)
-                        .font(.seira(13, relativeTo: .caption))
+                        .font(.seira(13.5, relativeTo: .caption))
                         .foregroundStyle(Color.seiraInk2)
                         .lineLimit(2)
                 }
             }
             Spacer(minLength: 0)
+            SeiraGlyph(icon: .right, size: 16, weight: 2.2)
+                .foregroundStyle(Color.seiraInk3)
         }
-        .padding(.horizontal, HomeRowMetrics.side)
+        .padding(.horizontal, 16)
         .padding(.vertical, 8)
-        .frame(minHeight: 56)
+        .frame(minHeight: 60)
         .contentShape(Rectangle())
     }
 
@@ -169,9 +202,10 @@ private struct DecisionCard: View {
             }
             actions
         }
-        .padding(16)
-        .seiraCard(radius: 20)
-        .padding(.horizontal, 16)
+        .padding(18)
+        .background(Color.seiraS1, in: RoundedRectangle(cornerRadius: 30, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 30, style: .continuous).strokeBorder(Color.seiraLine, lineWidth: 0.5))
+        .shadow(color: .black.opacity(0.18), radius: 18, y: 8)
     }
 
     @ViewBuilder private var actions: some View {
@@ -213,4 +247,185 @@ private struct DecisionCard: View {
             answering = false
         }
     }
+}
+
+/// The decisions as a stack of cards, one in front. A swipe never answers: right asks to confirm the
+/// main answer (seira-bot/seira#602), left only moves the card to the back of the stack. The confirmation
+/// shows the request itself and holds only for that request on the runtime it was shown for.
+private struct DecisionDeck: View {
+    let decisions: [ChatUpdate]
+    let open: (Chat) -> Void
+
+    @EnvironmentObject private var session: Session
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var later: [String] = []
+    @State private var dragX: CGFloat = 0
+    @State private var confirming: ChatUpdate?
+    @State private var confirmingRuntime: RuntimeBinding?
+
+    private static let threshold: CGFloat = 110
+
+    private var deck: [ChatUpdate] {
+        let back = later.compactMap { id in decisions.first { $0.id == id } }
+        return decisions.filter { !later.contains($0.id) } + back
+    }
+
+    var body: some View {
+        let cards = deck
+        VStack(spacing: 10) {
+            ZStack(alignment: .top) {
+                ForEach(Array(cards.prefix(3).enumerated().reversed()), id: \.element.id) { index, update in
+                    card(update, index: index)
+                }
+            }
+            .padding(.bottom, CGFloat(min(cards.count, 3) - 1) * 12)
+            hint(count: cards.count)
+        }
+        .padding(.horizontal, HomeRowMetrics.side)
+        .confirmationDialog(
+            Text(confirmTitle),
+            isPresented: Binding(get: { confirming != nil }, set: { if !$0 { endConfirming() } }),
+            titleVisibility: .visible,
+            presenting: confirming
+        ) { update in
+            if case let .options(_, primary?) = InboxLogic.action(for: update.card) {
+                Button { confirm(update, primary) } label: { Text(verbatim: primary) }
+            }
+            Button("Open in chat") { open(update.chat) }
+            Button("Cancel", role: .cancel) {}
+        } message: { update in
+            Text(verbatim: Self.request(update))
+        }
+        // The confirmation belongs to one request on one runtime: it closes when either goes away.
+        .onValueChange(of: session.runtimeGeneration) { _ in endConfirming() }
+        .onValueChange(of: decisions.compactMap { $0.card?.requestId }) { pending in
+            guard let id = confirming?.card?.requestId, !pending.contains(id) else { return }
+            endConfirming()
+        }
+    }
+
+    /// What the person is asked to approve, as the card says it: its title, what it does, the card's line and the tool.
+    static func request(_ update: ChatUpdate) -> String {
+        let card = update.card
+        var shown: [String] = []
+        for part in [card?.title, card?.subtitle, update.line, card?.tool] {
+            let text = part?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            if !text.isEmpty, !shown.contains(text) { shown.append(text) }
+        }
+        return shown.joined(separator: "\n")
+    }
+
+    private func beginConfirming(_ update: ChatUpdate) {
+        confirmingRuntime = session.currentRuntimeBinding()
+        confirming = update
+    }
+
+    private func endConfirming() {
+        confirming = nil
+        confirmingRuntime = nil
+    }
+
+    /// Sends the answer only if the same request still waits, on the runtime the confirmation was shown for.
+    private func confirm(_ update: ChatUpdate, _ choice: String) {
+        let runtime = confirmingRuntime
+        endConfirming()
+        guard let runtime, session.isCurrent(runtime),
+              let requestId = update.card?.requestId,
+              let current = decisions.first(where: { $0.card?.requestId == requestId }) else {
+            Haptics.notification(.error)
+            return
+        }
+        answer(current, choice, confirmedFor: runtime)
+    }
+
+    private var confirmTitle: String {
+        guard let confirming else { return "" }
+        return String(localized: "Answer \(confirming.chat.name)?")
+    }
+
+    private func card(_ update: ChatUpdate, index: Int) -> some View {
+        let front = index == 0
+        return DecisionCard(update: update, open: open)
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier(front ? "decision-card" : "decision-card-behind")
+            .allowsHitTesting(front)
+            .accessibilityHidden(!front)
+            .scaleEffect(1 - CGFloat(index) * 0.05, anchor: .top)
+            .offset(y: CGFloat(index) * 12)
+            .opacity(front ? 1 : 0.75 - Double(index) * 0.2)
+            .offset(x: front ? dragX : 0)
+            .rotationEffect(.degrees(front ? Double(dragX / 28) : 0), anchor: .bottom)
+            .simultaneousGesture(swipe(update))
+            .accessibilityAction(named: Text("Later")) { moveBack(update) }
+    }
+
+    private func swipe(_ update: ChatUpdate) -> some Gesture {
+        DragGesture(minimumDistance: 24)
+            .onChanged { value in
+                guard abs(value.translation.width) > abs(value.translation.height) else { return }
+                dragX = value.translation.width
+            }
+            .onEnded { value in
+                let x = value.translation.width
+                if x > Self.threshold {
+                    Haptics.selection()
+                    if case .options(_, _?) = InboxLogic.action(for: update.card) {
+                        beginConfirming(update)
+                    } else {
+                        open(update.chat)
+                    }
+                } else if x < -Self.threshold {
+                    moveBack(update)
+                }
+                withAnimation(reduceMotion ? nil : .spring(response: 0.42, dampingFraction: 0.72)) { dragX = 0 }
+            }
+    }
+
+    private func moveBack(_ update: ChatUpdate) {
+        guard decisions.count > 1 else { return }
+        Haptics.selection()
+        withAnimation(reduceMotion ? nil : .spring(response: 0.42, dampingFraction: 0.8)) {
+            later.removeAll { $0 == update.id }
+            later.append(update.id)
+        }
+    }
+
+    private func hint(count: Int) -> some View {
+        HStack {
+            Text(verbatim: "← ") + Text("Later")
+            Spacer(minLength: 8)
+            Text(count == 1 ? "1 waiting" : "\(count) waiting")
+            Spacer(minLength: 8)
+            Text("Answer") + Text(verbatim: " →")
+        }
+        .font(.seira(13, relativeTo: .caption))
+        .foregroundStyle(Color.seiraInk3)
+        .padding(.horizontal, 6)
+        .accessibilityHidden(true)
+    }
+
+    /// The task carries the runtime the person confirmed. The session checks it again when the request goes out,
+    /// against the live pending state of this thread and request, and sends nothing if either has changed since.
+    private func answer(_ update: ChatUpdate, _ choice: String, confirmedFor runtime: RuntimeBinding) {
+        guard let card = update.card else { return }
+        Haptics.selection()
+        Task {
+            await session.answer(
+                chat: update.chat, card: card, choice: choice, rememberingPermission: false, confirmedFor: runtime
+            )
+        }
+    }
+}
+
+/// The plain grouped surface of the Inbox: a soft panel with a hairline.
+private struct InboxPanel: ViewModifier {
+    func body(content: Content) -> some View {
+        content
+            .background(Color.seiraPanel, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 28, style: .continuous).strokeBorder(Color.seiraLine, lineWidth: 0.5))
+    }
+}
+
+private extension View {
+    func inboxPanel() -> some View { modifier(InboxPanel()) }
 }

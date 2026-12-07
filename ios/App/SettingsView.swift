@@ -28,13 +28,13 @@ struct SettingsView: View {
             VStack(spacing: 0) {
                 title
                 computerSection
+                advancedSection
                 appearanceSection
                 notificationsSection
                 chatSection
                 Group {
                     languageSection
                     workspaceSection
-                    advancedSection
                     helpSection
                     signOutButton
                     SettingsFooter()
@@ -42,14 +42,14 @@ struct SettingsView: View {
             }
             .padding(.horizontal, 16)
         }
-        .background(Color.seiraApp.ignoresSafeArea())
+        .background(SeiraWall())
         .navigationTitle("")
         .navigationBarTitleDisplayMode(.inline)
         .navigationBarBackButtonHidden(true)
         .toolbar {
             ToolbarItem(placement: .navigationBarLeading) { SettingsBackButton() }
         }
-        .toolbarBackground(Color.seiraApp, for: .navigationBar)
+        .toolbarBackground(.hidden, for: .navigationBar)
         .background(SwipeBackBridge())
         .task { await session.refreshNotificationAuthorization() }
         .confirmationDialog(
@@ -313,6 +313,22 @@ struct SettingsView: View {
                         SettingsLinkLabel(symbol: "calendar.badge.clock", title: "Threads & Routines")
                     }
                     .buttonStyle(SettingsRowButtonStyle())
+                    if session.canAdminister {
+                        SettingsDivider()
+                        NavigationLink {
+                            UsageView()
+                        } label: {
+                            SettingsLinkLabel(symbol: "gauge.with.dots.needle.50percent", title: "AI usage")
+                        }
+                        .buttonStyle(SettingsRowButtonStyle())
+                        SettingsDivider()
+                        NavigationLink {
+                            ConnectedAppsView()
+                        } label: {
+                            SettingsLinkLabel(symbol: "powerplug", title: "Connected apps")
+                        }
+                        .buttonStyle(SettingsRowButtonStyle())
+                    }
                 }
             }
         }
@@ -575,6 +591,7 @@ struct ConnectedComputersView: View {
         .settingsListChrome()
         .task { await loadUsageSupport() }
         .navigationTitle("Computers")
+        .seiraPageChrome()
         .navigationBarTitleDisplayMode(.inline)
         .confirmationDialog(
             removalTitle,
@@ -767,6 +784,7 @@ struct ConnectionSecurityView: View {
         }
         .settingsListChrome()
         .navigationTitle("Connection & Security")
+        .seiraPageChrome()
         .navigationBarTitleDisplayMode(.inline)
         .alert("Edit address", isPresented: $editingAddress) {
             TextField("Computer address", text: $addressText)

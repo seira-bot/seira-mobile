@@ -9,25 +9,28 @@ enum CompactPhase: Equatable {
 struct ComposerToolChips: View {
     let tools: [ComposerTool]
     let contextPercent: Int?
+    /// The approval-mode chip, first in the row.
+    var leading: AnyView? = nil
     let onTool: (ComposerTool) -> Void
 
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
+                if let leading { leading }
                 ForEach(tools, id: \.self) { tool in
                     Button {
                         Haptics.selection()
                         onTool(tool)
                     } label: {
                         Text(title(tool))
-                            .font(.seira(14, .medium, relativeTo: .subheadline))
+                            .font(.seira(14.5, .medium, relativeTo: .subheadline))
                             .foregroundStyle(Color.seiraInk)
-                            .padding(.horizontal, 14)
-                            .frame(minHeight: 44)
-                            .background(Color.seiraControl, in: Capsule())
+                            .padding(.horizontal, 15)
+                            .frame(minHeight: 38)
                             .contentShape(Capsule())
                     }
                     .buttonStyle(.plain)
+                    .glassCapsule()
                     .accessibilityLabel(accessibilityLabel(tool))
                     .accessibilityIdentifier("composer-tool-\(tool.rawValue)")
                 }

@@ -20,17 +20,14 @@ struct AutomationsTab: View {
     @State private var asking = false
     @State private var pendingDraft: RoutineDraft?
     @State private var draft: RoutineDraft?
+    @State private var acting: Routine?
 
     var body: some View {
         VStack(spacing: 0) {
-            header
-            Picker("View", selection: $mode) {
-                Text("List").tag(Mode.list)
-                Text("Calendar").tag(Mode.calendar)
-            }
-            .pickerStyle(.segmented)
-            .padding(.horizontal, 16)
-            .padding(.bottom, 8)
+            HomeTitle(text: "Automations")
+            SeiraSegments(selection: $mode, options: [(Mode.list, "List"), (Mode.calendar, "Calendar")])
+                .padding(.horizontal, HomeRowMetrics.side)
+                .padding(.bottom, 14)
             switch mode {
             case .list: list
             case .calendar: RoutineCalendarView(embedded: true)
@@ -55,6 +52,22 @@ struct AutomationsTab: View {
             RoutineEditorView(routine: routine) { await reload() }
         }
         .confirmationDialog(
+            Text(verbatim: acting?.name ?? ""),
+            isPresented: Binding(get: { acting != nil }, set: { if !$0 { acting = nil } }),
+            titleVisibility: .visible,
+            presenting: acting
+        ) { routine in
+            Button("Run now") { Task { await runNow(routine) } }
+            Button("Edit") { editing = routine }
+            if routine.canToggle() {
+                Button(routine.enabled ? LocalizedStringKey("Pause") : LocalizedStringKey("Resume")) { Task { await toggle(routine, enabled: !routine.enabled) } }
+            }
+            Button("Delete", role: .destructive) { deleting = routine }
+            Button("Cancel", role: .cancel) {}
+        } message: { routine in
+            Text(verbatim: routineLine(routine))
+        }
+        .confirmationDialog(
             "Delete \(deleting?.name ?? "this routine")?",
             isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
             titleVisibility: .visible
@@ -72,24 +85,9 @@ struct AutomationsTab: View {
         .task { await reload() }
     }
 
-    private var header: some View {
-        HStack {
-            Text("Automations")
-                .font(.seira(28, .semibold, relativeTo: .largeTitle))
-                .foregroundStyle(Color.seiraInk)
-                .accessibilityAddTraits(.isHeader)
-            Spacer()
-            Button { creating = true } label: {
-                Image(systemName: "plus")
-                    .font(.system(size: 18, weight: .medium))
-                    .foregroundStyle(Color.seiraInk)
-            }
-            .buttonStyle(SeiraCircleButtonStyle(size: 48, fill: .seiraS1))
-            .accessibilityLabel("New routine")
-            .accessibilityIdentifier("new-routine")
-        }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 8)
+    private func routineLine(_ routine: Routine) -> String {
+        let who = session.state.bot(routine.botId)?.name
+        return [who, routine.schedule.summary].compactMap { $0 }.joined(separator: " · ")
     }
 
     private var whatShouldHappenEntry: some View {
@@ -103,14 +101,14 @@ struct AutomationsTab: View {
                 .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
                 .padding(.horizontal, 16)
                 .overlay(
-                    RoundedRectangle(cornerRadius: 18)
+                    RoundedRectangle(cornerRadius: 22, style: .continuous)
                         .strokeBorder(Color.seiraLine2, style: StrokeStyle(lineWidth: 1, dash: [6, 4]))
                 )
-                .contentShape(RoundedRectangle(cornerRadius: 18))
+                .contentShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
         }
         .buttonStyle(.plain)
-        .padding(.horizontal, 16)
-        .padding(.bottom, 8)
+        .padding(.horizontal, HomeRowMetrics.side)
+        .padding(.bottom, 14)
         .accessibilityIdentifier("automations-what-should-happen")
     }
 
@@ -133,21 +131,36 @@ struct AutomationsTab: View {
     }
 
     private var routineList: some View {
-        List {
-            ForEach(routines) { routine in
-                AutomationRow(
-                    routine: routine,
-                    bot: session.state.bot(routine.botId),
-                    toggle: { enabled in Task { await toggle(routine, enabled: enabled) } },
-                    edit: { editing = routine },
-                    runNow: { Task { await runNow(routine) } },
-                    delete: { deleting = routine }
-                )
-                .listRowBackground(Color.seiraS1)
+        ScrollView {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Routines")
+                    .font(.seira(15, .semibold, relativeTo: .subheadline))
+                    .foregroundStyle(Color.seiraInk2)
+                    .padding(.horizontal, 6)
+                    .accessibilityAddTraits(.isHeader)
+                VStack(spacing: 0) {
+                    ForEach(Array(routines.enumerated()), id: \.element.id) { index, routine in
+                        if index > 0 {
+                            Rectangle().fill(Color.seiraLine).frame(height: 0.5).padding(.leading, 71)
+                        }
+                        AutomationRow(
+                            routine: routine,
+                            bot: session.state.bot(routine.botId),
+                            line: routineLine(routine),
+                            toggle: { enabled in Task { await toggle(routine, enabled: enabled) } },
+                            open: { Haptics.selection(); acting = routine },
+                            edit: { editing = routine },
+                            runNow: { Task { await runNow(routine) } },
+                            delete: { deleting = routine }
+                        )
+                    }
+                }
+                .background(Color.seiraPanel, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 28, style: .continuous).strokeBorder(Color.seiraLine, lineWidth: 0.5))
             }
+            .padding(.horizontal, HomeRowMetrics.side)
+            .padding(.bottom, 24)
         }
-        .listStyle(.insetGrouped)
-        .scrollContentBackground(.hidden)
         .refreshable { await reload() }
     }
 
@@ -175,17 +188,21 @@ struct AutomationsTab: View {
 private struct AutomationRow: View {
     let routine: Routine
     let bot: Bot?
+    let line: String
     let toggle: (Bool) -> Void
+    let open: () -> Void
     let edit: () -> Void
     let runNow: () -> Void
     let delete: () -> Void
 
     var body: some View {
         HStack(spacing: 12) {
-            Button(action: edit) { summary }
+            Button(action: open) { summary }
                 .buttonStyle(.plain)
             control
         }
+        .padding(.horizontal, 16)
+        .frame(minHeight: 66)
         .contextMenu {
             Button(action: runNow) { Label("Run now", systemImage: "play.fill") }
             Button(action: edit) { Label("Edit", systemImage: "pencil") }
@@ -194,19 +211,19 @@ private struct AutomationRow: View {
     }
 
     private var summary: some View {
-        HStack(spacing: 12) {
+        HStack(spacing: 13) {
             if let bot {
-                SeiraAvatar(bot: bot, size: 40)
+                SeiraAvatar(bot: bot, size: 42)
             } else {
-                Image(systemName: "calendar.badge.exclamationmark").frame(width: 40, height: 40)
+                Image(systemName: "calendar.badge.exclamationmark").frame(width: 42, height: 42)
             }
             VStack(alignment: .leading, spacing: 3) {
                 Text(verbatim: routine.name)
-                    .font(.seira(16, .medium, relativeTo: .body))
+                    .font(.seira(16.5, .medium, relativeTo: .body))
                     .foregroundStyle(Color.seiraInk)
                     .lineLimit(2)
-                Text(verbatim: routine.schedule.summary)
-                    .font(.seira(13, relativeTo: .caption))
+                Text(verbatim: line)
+                    .font(.seira(13.5, relativeTo: .caption))
                     .foregroundStyle(Color.seiraInk2)
                     .lineLimit(2)
             }

@@ -335,15 +335,19 @@ struct TranscriptRowView: View, Equatable {
             // on every message is just noise
             if let stamp {
                 Text(RelativeStamp.separator(stamp))
-                    .font(.seira(12, .regular, relativeTo: .caption))
-                    .foregroundStyle(Color.seiraInk3)
+                    .font(.seira(13, .medium, relativeTo: .caption))
+                    .foregroundStyle(Color.seiraDim)
                     .frame(maxWidth: .infinity)
                     .padding(.top, 10)
                     .padding(.bottom, 4)
             }
-            replyHeader
-            content
-                .background(findFill, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            if case let .message(message) = row, message.role == .bot, message.kind == .text {
+                botLine(message)
+            } else {
+                content
+                    .background(findFill, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .padding(.leading, isActivity ? Self.faceColumn : 0)
+            }
         }
         // Never wider than the column, whatever is inside. A frame with only
         // a maximum takes its content's width when that is wider, and one
@@ -362,15 +366,47 @@ struct TranscriptRowView: View, Equatable {
         }
     }
 
-    @ViewBuilder private var replyHeader: some View {
-        if startsRun, case let .message(message) = row, message.role == .bot, message.kind == .text {
-            let own = message.from.map { $0.botId == context.botId } ?? true
-            BotReplyHeader(
-                name: message.from?.name ?? context.name, date: message.date,
-                faceBot: own ? context.faceBot : nil, isChief: own && context.isChief
-            )
-            .padding(.top, 18)
+    /// The bot's face beside the first reply of a run; later replies line up under it.
+    private static let faceSize: CGFloat = 34
+    private static let faceColumn: CGFloat = faceSize + 8
+
+    private var isActivity: Bool {
+        switch row {
+        case .activityRun, .assistantTurn: return true
+        case .message: return false
         }
+    }
+
+    private func botLine(_ message: Message) -> some View {
+        let own = message.from.map { $0.botId == context.botId } ?? true
+        let name = message.from?.name ?? context.name
+        return HStack(alignment: .top, spacing: 8) {
+            Group {
+                if startsRun {
+                    if own, let face = context.faceBot {
+                        SeiraAvatar(bot: face, size: Self.faceSize)
+                    } else {
+                        SeiraInitials(text: String(name.prefix(1)).uppercased(), size: Self.faceSize, style: .tint)
+                    }
+                } else {
+                    Color.clear
+                }
+            }
+            .frame(width: Self.faceSize, height: Self.faceSize)
+            .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 4) {
+                if startsRun, !own {
+                    Text(verbatim: name)
+                        .font(.seira(12.5, .medium, relativeTo: .caption))
+                        .foregroundStyle(Color.seiraDim)
+                }
+                content
+                    .background(findFill, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            }
+            // A reply keeps clear of the far side, so it reads as the bot's, as a bubble does.
+            Spacer(minLength: 48)
+        }
+        .padding(.top, startsRun ? 12 : 0)
     }
 
     private var alignment: Alignment {

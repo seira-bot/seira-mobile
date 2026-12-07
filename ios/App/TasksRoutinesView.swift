@@ -75,6 +75,7 @@ struct TasksRoutinesView: View {
             }
         }
         .navigationTitle("Threads & Routines")
+        .seiraPageChrome()
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Button("New routine", systemImage: "plus") { editor = .new }
@@ -216,6 +217,15 @@ struct RoutineEditorView: View {
     @State private var advancedExpanded: Bool
     @State private var saving = false
 
+    private var canSave: Bool {
+        !(saving || kind == .unknown
+            || name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            || prompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            || botId.isEmpty
+            || (kind == .daily && weekdays.isEmpty)
+            || (kind == .interval && selectedIntervalMinutes == nil))
+    }
+
     init(routine: Routine?, draftPrompt: String = "", draftBotId: String = "", onSaved: @escaping () async -> Void) {
         self.routine = routine
         self.onSaved = onSaved
@@ -297,14 +307,22 @@ struct RoutineEditorView: View {
                         DatePicker("Run", selection: $onceAt, in: Date()...)
                     } else if kind == .daily {
                         DatePicker("Time", selection: $dailyTime, displayedComponents: .hourAndMinute)
-                        HStack {
+                        HStack(spacing: 6) {
                             ForEach(0..<7) { day in
-                                Button(Self.dayLetters[day]) {
-                                    if weekdays.contains(day) { weekdays.remove(day) } else { weekdays.insert(day) }
+                                let on = weekdays.contains(day)
+                                Button {
+                                    Haptics.selection()
+                                    if on { weekdays.remove(day) } else { weekdays.insert(day) }
+                                } label: {
+                                    Text(verbatim: Self.dayLetters[day])
+                                        .font(.seira(14, .semibold, relativeTo: .subheadline))
+                                        .foregroundStyle(on ? Color.seiraOnInv : Color.seiraFg)
+                                        .frame(maxWidth: .infinity, minHeight: 38)
+                                        .background(on ? Color.seiraInv : Color.seiraS2, in: Capsule())
                                 }
-                                .buttonStyle(.bordered)
-                                .tint(weekdays.contains(day) ? .accentColor : .secondary)
+                                .buttonStyle(.plain)
                                 .accessibilityLabel(Self.dayNames[day])
+                                .accessibilityAddTraits(on ? .isSelected : [])
                             }
                         }
                     } else if kind == .interval {
@@ -387,6 +405,21 @@ struct RoutineEditorView: View {
                         Text("Optional. The clock starts when work actually begins and does not control how often the routine starts.")
                     }
                 }
+
+                Section {
+                    Button { Task { await save() } } label: {
+                        Text("Save routine")
+                            .font(.seira(17, .semibold, relativeTo: .body))
+                            .foregroundStyle(Color.seiraOnAcc)
+                            .frame(maxWidth: .infinity, minHeight: 54)
+                            .background(Color.seiraAcc, in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(!canSave)
+                    .opacity(canSave ? 1 : 0.5)
+                }
+                .listRowBackground(Color.clear)
+                .listRowInsets(EdgeInsets())
             }
             .navigationTitle(routine == nil ? "New routine" : "Edit routine")
             .navigationBarTitleDisplayMode(.inline)
@@ -394,14 +427,7 @@ struct RoutineEditorView: View {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save") { Task { await save() } }
-                        .disabled(
-                            saving || kind == .unknown
-                                || name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                                || prompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                                || botId.isEmpty
-                                || (kind == .daily && weekdays.isEmpty)
-                                || (kind == .interval && selectedIntervalMinutes == nil)
-                        )
+                        .disabled(!canSave)
                 }
             }
             .onAppear { if botId.isEmpty { botId = session.state.bots.first(where: { $0.hidden != true })?.id ?? "" } }

@@ -50,12 +50,10 @@ struct UnevenRoundedShape: InsettableShape {
     }
 }
 
-/// Geist for the one place SwiftUI cannot reach: measuring text in UIKit.
+/// The chat's face for the one place SwiftUI cannot reach: measuring text in UIKit.
 enum ChatFont {
     static func ui(_ size: CGFloat, medium: Bool = false, style: UIFont.TextStyle = .body) -> UIFont {
-        let name = medium ? "Geist-Medium" : "Geist-Regular"
-        let base = UIFont(name: name, size: size)
-            ?? UIFont.systemFont(ofSize: size, weight: medium ? .medium : .regular)
+        let base = UIFont.systemFont(ofSize: size, weight: medium ? .medium : .regular)
         return UIFontMetrics(forTextStyle: style).scaledFont(for: base)
     }
 }

@@ -34,21 +34,28 @@ final class NotificationCoordinator: NSObject, UNUserNotificationCenterDelegate 
             title: String(localized: "Review"),
             options: [.foreground]
         )
-        let blocking = UNNotificationCategory(
-            identifier: "OPENMAUS_APPROVAL",
+        let approval = UNNotificationCategory(
+            identifier: NotificationFrame.approvalCategory,
             actions: [review],
             intentIdentifiers: [],
             hiddenPreviewsBodyPlaceholder: String(localized: "Needs your OK"),
             options: []
         )
+        let question = UNNotificationCategory(
+            identifier: NotificationFrame.questionCategory,
+            actions: [review],
+            intentIdentifiers: [],
+            hiddenPreviewsBodyPlaceholder: String(localized: "Needs your answer"),
+            options: []
+        )
         let update = UNNotificationCategory(
-            identifier: "OPENMAUS_UPDATE",
+            identifier: NotificationFrame.updateCategory,
             actions: [],
             intentIdentifiers: [],
             hiddenPreviewsBodyPlaceholder: "",
             options: []
         )
-        return [blocking, update]
+        return [approval, question, update]
     }
 
     func authorizationStatus() async -> UNAuthorizationStatus {
@@ -84,7 +91,7 @@ final class NotificationCoordinator: NSObject, UNUserNotificationCenterDelegate 
         content.title = notification.title
         content.body = CloudComputerNotice.words(notification.body)
         content.sound = .default
-        content.categoryIdentifier = notification.isBlocking ? "OPENMAUS_APPROVAL" : "OPENMAUS_UPDATE"
+        content.categoryIdentifier = notification.pushCategory
         content.threadIdentifier = "bot.\(notification.botId)"
         content.userInfo = [
             "threadId": notification.threadId,
@@ -95,9 +102,8 @@ final class NotificationCoordinator: NSObject, UNUserNotificationCenterDelegate 
 
         // A replay after a short disconnect must reconcile a missed alert,
         // but a repeated frame must not draw it twice.
-        let identifier = "seira.\(notification.threadId).\(sequence.map(String.init) ?? notification.title)"
         center.add(UNNotificationRequest(
-            identifier: identifier,
+            identifier: notification.alertIdentifier(sequence: sequence),
             content: communicationContent(from: content, notification: notification, avatar: avatar),
             trigger: nil
         ))

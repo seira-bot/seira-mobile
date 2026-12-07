@@ -16,15 +16,22 @@ struct ChatListView: View {
     /// cannot push without a tap, and a new bot appearing silently at the
     /// bottom of the roster is a poor answer to pressing +.
     @State private var path = NavigationPath()
+    /// The right side of iPhone Duo open: the chat or page picked on the left.
+    @State private var detailPath = NavigationPath()
+    @State private var duoForm = DuoForm.none
+    @State private var screenWidth: CGFloat = 0
+    /// The tab bar folds to one round button while the list scrolls down, as on the design.
+    @State private var barMinimized = false
+    @State private var scrollTracker = RosterScrollTracker()
     @State private var tab = HomeTab.chats
     @AppStorage(PrefKey.advancedMode) private var advancedMode = false
     /// Folded group keys; a group that is not listed is open.
     @SceneStorage("home.foldedGroups") private var foldedGroups = ""
-    @State private var departmentMenu: HomeDepartmentTarget?
-    @State private var afterMenu: DepartmentAction?
     @State private var addingBotsTo: HomeDepartmentTarget?
     @State private var newBotIn: HomeDepartmentTarget?
-    @State private var drawerOpen = false
+    @State private var showingWorkspaces = false
+    @State private var showingNewBot = false
+    @State private var showingNewRoutine = false
     @State private var showingNewChat = false
     @State private var showingUpdates = false
     @State private var showingWalkie = false
@@ -47,58 +54,132 @@ struct ChatListView: View {
     private static let listBottomMargin: CGFloat = 16
 
     var body: some View {
-        let _ = busyFleetPass("home")
-        NavigationStack(path: $path) {
-            HomeDrawerLayer(
-                open: $drawerOpen,
-                name: session.connection?.name ?? "You",
-                select: { path.append($0) }
-            ) {
-                CoveredHome(covered: !path.isEmpty) {
-                    let _ = busyFleetPass("homeColumn")
-                    // Read once per render. The island, the pill (twice: the
-                    // bar lays out both of its widths) and every row's
-                    // waiting hand all start from the same approvals, and
-                    // each walk of them visits every thread.
-                    let approvals = session.state.pendingApprovals
-                    let updates = busyFleetMeasured("updates") { session.state.updates(detail: activity, pendingApprovals: approvals) }
-                    homeColumn(updates: updates, waiting: waitingChats(approvals))
-                }
-                .equatable()
+        HStack(spacing: 0) {
+            homeStack
+                .frame(width: duoForm == .open ? screenWidth / 2 : nil)
+            if duoForm == .open { detailStack }
+            if duoForm != .none {
+                homeRail(updates: session.state.updates(detail: activity))
+                    .frame(width: HomeRail.width)
             }
-            .background(Color.seiraApp.ignoresSafeArea())
+        }
+        // The shape of the screen, measured past the keyboard: a keyboard must not turn an iPhone into a Duo.
+        .background {
+            GeometryReader { proxy in
+                Color.clear
+                    .onAppear { measure(proxy.size) }
+                    .onValueChange(of: proxy.size) { measure($0) }
+            }
+            .ignoresSafeArea(.keyboard)
+        }
+        // The rail stays beside a pushed chat; picking a tab there goes back to the list.
+        .onValueChange(of: tab) { _ in
+            barMinimized = false
+            if duoForm == .closed || duoForm == .tall { path = NavigationPath() }
+        }
+    }
+
+    private func measure(_ size: CGSize) {
+        screenWidth = size.width
+        let form = DuoForm.of(size)
+        if form != duoForm { duoForm = form }
+    }
+
+    /// The chat or page on the right of iPhone Duo open. Empty, it opens the chief, or the first bot.
+    private var detailStack: some View {
+        NavigationStack(path: $detailPath) {
+            SeiraWall()
+                .toolbar(.hidden, for: .navigationBar)
+                .navigationDestination(for: Chat.self) { ChatView(chat: $0) }
+                .navigationDestination(for: HomeRoute.self) { route in
+                    routePage(route).environment(\.returnToChats, { resetNavigation() })
+                }
+                .task {
+                    if detailPath.isEmpty,
+                       let first = homeChief ?? session.state.bots.first(where: { $0.hidden != true }) {
+                        detailPath.append(Chat.bot(first))
+                    }
+                }
+        }
+        .overlay(alignment: .leading) {
+            Rectangle().fill(Color.seiraLine).frame(width: 0.5).ignoresSafeArea()
+        }
+    }
+
+    /// Opens a chat or page: over the list on a phone, on the right of iPhone Duo open.
+    private func show<Value: Hashable>(_ value: Value) {
+        if duoForm == .open {
+            detailPath = NavigationPath()
+            detailPath.append(value)
+        } else {
+            path.append(value)
+        }
+    }
+
+    private func resetNavigation() {
+        path = NavigationPath()
+        detailPath = NavigationPath()
+    }
+
+    private func homeRail(updates: [ChatUpdate]) -> some View {
+        HomeRail(
+            tab: $tab,
+            inboxCount: InboxLogic.badgeCount(updates),
+            updates: updates,
+            openUpdates: { Haptics.selection(); showingUpdates = true },
+            openSearch: { Haptics.selection(); show(HomeRoute.search) },
+            route: { show($0) },
+            new: startNew
+        )
+    }
+
+    private var homeStack: some View {
+        let _ = busyFleetPass("home")
+        return NavigationStack(path: $path) {
+            CoveredHome(covered: !path.isEmpty) {
+                let _ = busyFleetPass("homeColumn")
+                // Read once per render. The island, the pill (twice: the
+                // bar lays out both of its widths) and every row's
+                // waiting hand all start from the same approvals, and
+                // each walk of them visits every thread.
+                let approvals = session.state.pendingApprovals
+                let updates = busyFleetMeasured("updates") { session.state.updates(detail: activity, pendingApprovals: approvals) }
+                homeColumn(updates: updates, waiting: waitingChats(approvals))
+            }
+            .equatable()
+            .background(SeiraWall())
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: Chat.self) { ChatView(chat: $0) }
             .navigationDestination(for: HomeRoute.self) { route in
-                routePage(route).environment(\.returnToChats, { path = NavigationPath() })
+                routePage(route).environment(\.returnToChats, { resetNavigation() })
             }
             .onValueChange(of: router.briefingRequest) { _ in
-                path = NavigationPath()
-                path.append(HomeRoute.briefing)
+                resetNavigation()
+                show(HomeRoute.briefing)
             }
             .onValueChange(of: session.notificationChat) { chat in
                 guard let chat else { return }
-                path.append(chat)
+                show(chat)
                 session.consumeNotificationChat()
             }
             // The computer moved to another workspace: a chat of the old one has no meaning here.
             .onValueChange(of: session.workspaceEpoch) { _ in
-                path = NavigationPath()
+                resetNavigation()
                 managingThreads = nil
                 changingLook = nil
             }
             .onValueChange(of: session.pendingChat) { chat in
                 guard let chat else { return }
-                path.append(chat)
+                show(chat)
                 session.consumePendingChat()
             }
             .task {
                 if let chat = session.notificationChat {
-                    path.append(chat)
+                    show(chat)
                     session.consumeNotificationChat()
                 }
                 if let chat = session.pendingChat {
-                    path.append(chat)
+                    show(chat)
                     session.consumePendingChat()
                 }
             }
@@ -115,7 +196,7 @@ struct ChatListView: View {
                 if ProcessInfo.processInfo.arguments.contains("-open-first"),
                    path.isEmpty,
                    let first = rosterSummaries(previews: false).first(where: { if case .bot = $0.chat { return true } else { return false } }) {
-                    path.append(first.chat)
+                    show(first.chat)
                 }
                 // On the 1x display of a CI Mac, XCUITest clicks did not reach the Mac Catalyst app
                 // (Xcode 27.1), so the Mac screenshot test opens its screens with these arguments.
@@ -126,7 +207,7 @@ struct ChatListView: View {
                 }
                 if let threadId = value(after: "-open-thread"), path.isEmpty,
                    let chat = session.state.chat(forThread: threadId) {
-                    path.append(chat)
+                    show(chat)
                 }
                 if let botId = value(after: "-open-change-look"), let bot = session.state.bot(botId) {
                     changingLook = bot
@@ -140,7 +221,7 @@ struct ChatListView: View {
             .sheet(isPresented: $showingUpdates) {
                 UpdatesSheet { chat in
                     showingUpdates = false
-                    path.append(chat)
+                    show(chat)
                 }
             }
             .sheet(isPresented: $showingNewChat) {
@@ -148,7 +229,7 @@ struct ChatListView: View {
                     chief: homeChief,
                     openBot: { openBot($0) },
                     newChatWithChief: { newChat() },
-                    openGroup: { path.append(Chat.room($0)) },
+                    openGroup: { show(Chat.room($0)) },
                     newSection: { openNewSection() },
                     walkie: { Haptics.selection(); showingWalkie = true },
                     walkieDisabled: liveCall.machine.isActive
@@ -158,25 +239,31 @@ struct ChatListView: View {
             .fullScreenCover(isPresented: $showingWalkie) {
                 WalkieView { chat in
                     showingWalkie = false
-                    path.append(chat)
+                    show(chat)
                 }
                 .environmentObject(session)
             }
             .sheet(isPresented: $showingNewGroup) {
                 NewGroupSheet { room in
                     showingNewGroup = false
-                    path.append(Chat.room(room))
+                    show(Chat.room(room))
                 }
             }
             .sheet(isPresented: $showingNewSection) {
                 NewSectionSheet()
             }
-            .sheet(item: $departmentMenu, onDismiss: runAfterMenu) { target in
-                DepartmentMenuSheet(
-                    department: target.name,
-                    addBots: { afterMenu = .addBots(target); departmentMenu = nil },
-                    newBot: { afterMenu = .newBot(target); departmentMenu = nil }
-                )
+            .sheet(isPresented: $showingNewBot) {
+                NewBotForm(picksDepartment: true) { bot in
+                    showingNewBot = false
+                    openBot(bot)
+                }
+                .environmentObject(session)
+            }
+            .sheet(isPresented: $showingNewRoutine) {
+                RoutineEditorView(routine: nil) {
+                    await MainActor.run { tab = .automations }
+                }
+                .environmentObject(session)
             }
             .sheet(item: $addingBotsTo) { target in
                 AddBotsSheet(department: target.name)
@@ -190,7 +277,7 @@ struct ChatListView: View {
                 TaskManagerView(chat: chat) { threadId in
                     guard let bot = session.state.bot(forThread: threadId) else { return }
                     managingThreads = nil
-                    path.append(Chat.bot(bot))
+                    show(Chat.bot(bot))
                 }
             }
             .alert(
@@ -225,31 +312,29 @@ struct ChatListView: View {
     private func homeColumn(updates: [ChatUpdate], waiting: Set<String>) -> some View {
         VStack(spacing: 0) {
             HomeTopBar(
-                profileName: session.connection?.name ?? "You",
-                needsYou: !waiting.isEmpty,
-                openMenu: { Haptics.selection(); drawerOpen = true },
-                openSeira: { Haptics.selection(); showingUpdates = true },
-                openProfile: { path.append(HomeRoute.settings) }
+                workspaces: session.workspacePicker,
+                openWorkspaces: { showingWorkspaces = true },
+                route: { show($0) },
+                new: startNew,
+                showsActions: duoForm == .none
             )
             WorkspaceStrip(
                 model: session.workspacePicker,
                 computerID: session.connection?.id,
-                live: session.status == .live
+                live: session.status == .live,
+                showingSheet: $showingWorkspaces,
+                showsChip: false
             )
             StatusBanner()
             LiveCallBanner { target in
                 if let bot = session.state.bot(target.botId)?.projected(forThread: target.threadId) {
-                    path.append(Chat.bot(bot))
+                    show(Chat.bot(bot))
                 }
             }
             tabContent(updates: updates, waiting: waiting)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                 .safeAreaInset(edge: .bottom, spacing: 0) {
-                    HomeTabBar(
-                        tab: $tab,
-                        inboxCount: InboxLogic.badgeCount(updates),
-                        openSearch: { Haptics.selection(); path.append(HomeRoute.search) }
-                    )
+                    if duoForm == .none { bottomBar(updates: updates) }
                 }
         }
         .frame(maxWidth: CompanionLayout.rosterWidth, maxHeight: .infinity, alignment: .top)
@@ -258,17 +343,87 @@ struct ChatListView: View {
     }
 
     @ViewBuilder
+    private func bottomBar(updates: [ChatUpdate]) -> some View {
+        if barMinimized {
+            minimizedBar(updates: updates)
+        } else {
+            fullBar(updates: updates)
+        }
+    }
+
+    private func minimizedBar(updates: [ChatUpdate]) -> some View {
+        HStack(spacing: 10) {
+            Button {
+                withSeiraAnimation(SeiraMotion.base) { barMinimized = false }
+            } label: {
+                SeiraGlyph(icon: tab.icon, size: 23, filled: true)
+                    .foregroundStyle(Color.seiraAccFg)
+                    .frame(width: 52, height: 52)
+                    .contentShape(Circle())
+            }
+            .buttonStyle(.plain)
+            .glassCapsule()
+            .accessibilityLabel(Text(tab.title))
+            .accessibilityHint(Text("Shows the tabs"))
+            .accessibilityAddTraits(.isSelected)
+            .accessibilityIdentifier("tab-\(tab.rawValue)")
+            if !updates.isEmpty {
+                UpdatesPill(updates: updates) {
+                    Haptics.selection()
+                    showingUpdates = true
+                }
+                .frame(height: 52)
+            } else {
+                Spacer(minLength: 0)
+            }
+            GlassIconButton(icon: .search, size: 52, glyph: 24) {
+                Haptics.selection()
+                show(HomeRoute.search)
+            }
+            .accessibilityLabel("Search chats and bots")
+            .accessibilityIdentifier("home-search")
+        }
+        .frame(maxWidth: 440)
+        .padding(.horizontal, HomeRowMetrics.side)
+        .padding(.top, 8)
+        .padding(.bottom, 4)
+        .frame(maxWidth: .infinity)
+        .transition(.opacity.combined(with: .scale(scale: 0.96, anchor: .bottom)))
+    }
+
+    private func rosterScrolled(to offset: CGFloat) {
+        guard duoForm == .none, path.isEmpty, let minimize = scrollTracker.move(to: offset), minimize != barMinimized else { return }
+        withSeiraAnimation(SeiraMotion.base) { barMinimized = minimize }
+    }
+
+    private func fullBar(updates: [ChatUpdate]) -> some View {
+        VStack(spacing: 0) {
+            if !updates.isEmpty {
+                UpdatesPill(updates: updates) {
+                    Haptics.selection()
+                    showingUpdates = true
+                }
+                .frame(height: 52)
+                .frame(maxWidth: 440)
+                .padding(.horizontal, HomeRowMetrics.side)
+                .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
+            HomeTabBar(
+                tab: $tab,
+                inboxCount: InboxLogic.badgeCount(updates),
+                openSearch: { Haptics.selection(); show(HomeRoute.search) }
+            )
+        }
+        .seiraAnimation(SeiraMotion.base, value: updates.isEmpty)
+    }
+
+    @ViewBuilder
     private func tabContent(updates: [ChatUpdate], waiting: Set<String>) -> some View {
         switch tab {
         case .chats:
-            VStack(spacing: 0) {
-                HomeChatsHeader(
-                    newChat: { Haptics.selection(); showingNewChat = true }
-                )
-                rosterScroll(waiting: waiting)
-            }
+            rosterScroll(waiting: waiting)
         case .inbox:
-            InboxTab(open: { path.append($0) }, openBriefing: { path.append(HomeRoute.briefing) })
+            InboxTab(open: { show($0) }, openBriefing: { show(HomeRoute.briefing) })
         case .automations:
             AutomationsTab()
         }
@@ -277,13 +432,19 @@ struct ChatListView: View {
     @ViewBuilder
     private func routePage(_ route: HomeRoute) -> some View {
         switch route {
-        case .search: SearchPage { path.append($0) }
+        case .search: SearchPage { show($0) }
         case .settings: SettingsView()
         case .teamMap: TeamMapPage()
         case .departmentMemory: DepartmentMemoryPage()
         case .computers: ComputersPage()
         case .botProfiles: BotProfilesPage()
         case .briefing: BriefingPage()
+        case .connectedApps: ConnectedAppsView()
+        case .usage: UsageView()
+        case let .botProfile(botId):
+            BotProfilePage(botId: botId, onDeleted: { resetNavigation() }, onMessage: {
+                if let bot = session.state.bot(botId) { show(Chat.bot(bot)) }
+            })
         }
     }
 
@@ -329,6 +490,11 @@ struct ChatListView: View {
         let home = busyFleetMeasured("roster") { homeContext(waiting: waiting) }
         return ScrollView {
             LazyVStack(alignment: .leading, spacing: 0) {
+                GeometryReader { proxy in
+                    Color.clear.preference(key: RosterOffsetKey.self, value: proxy.frame(in: .named("roster")).minY)
+                }
+                .frame(height: 0)
+                HomeTitle(text: "Chats")
                 ForEach(home.items) { item in
                     itemView(item, home: home)
                 }
@@ -336,6 +502,8 @@ struct ChatListView: View {
             .padding(.top, Self.listTopInset)
             .padding(.bottom, Self.listBottomMargin)
         }
+        .coordinateSpace(name: "roster")
+        .onPreferenceChange(RosterOffsetKey.self) { rosterScrolled(to: $0) }
         .refreshable { await session.refresh() }
         .accessibilityIdentifier("roster-list")
         .overlay { emptyState() }
@@ -368,9 +536,20 @@ struct ChatListView: View {
         return state.unsectionedChief ?? state.bots.first { $0.hidden != true && $0.chiefOfStaff == true }
     }
 
+    private func startNew(_ action: HomeNewAction) {
+        Haptics.selection()
+        switch action {
+        case .chat: showingNewChat = true
+        case .bot: showingNewBot = true
+        case .group: showingNewGroup = true
+        case .routine: showingNewRoutine = true
+        case .department: openNewSection()
+        }
+    }
+
     private func openBot(_ bot: Bot) {
         Haptics.selection()
-        path.append(session.threadSelection.restoringThread(.bot(bot), connectionID: session.connection?.id))
+        show(session.threadSelection.restoringThread(.bot(bot), connectionID: session.connection?.id))
     }
 
     private func talkTo(_ bot: Bot) {
@@ -394,17 +573,13 @@ struct ChatListView: View {
             defer { creatingThreads.remove(chief.id) }
             if let created = await session.createRosterThread(for: chief) {
                 Haptics.success()
-                path.append(Chat.bot(created))
+                show(Chat.bot(created))
             }
         }
     }
 
     // MARK: - Groups
 
-    private enum DepartmentAction: Equatable {
-        case addBots(HomeDepartmentTarget)
-        case newBot(HomeDepartmentTarget)
-    }
 
     @ViewBuilder
     private func itemView(_ item: HomeItem, home: HomeContext) -> some View {
@@ -444,12 +619,13 @@ struct ChatListView: View {
             let name = group.name ?? ""
             let target = HomeDepartmentTarget(name: name)
             HomeGroupHeader(title: name, folded: folded, toggle: toggle, waiting: waiting) {
-                HomeGroupIconButton(symbol: "ellipsis", label: Text("Actions for \(name) department")) {
-                    Haptics.selection()
-                    departmentMenu = target
-                }
+                DepartmentMenuButton(
+                    department: name,
+                    addBots: { Haptics.selection(); addingBotsTo = target },
+                    newBot: { Haptics.selection(); newBotIn = target }
+                )
                 if advancedMode {
-                    HomeGroupIconButton(symbol: "plus", label: Text("Add or remove bots in \(name)")) {
+                    HomeGroupIconButton(icon: .plus, label: Text("Add or remove bots in \(name)")) {
                         Haptics.selection()
                         addingBotsTo = target
                     }
@@ -457,7 +633,7 @@ struct ChatListView: View {
             }
         case .groups:
             HomeGroupHeader(title: String(localized: "Group chats"), folded: folded, toggle: toggle) {
-                HomeGroupIconButton(symbol: "plus", label: Text("New group")) {
+                HomeGroupIconButton(icon: .plus, label: Text("New group")) {
                     Haptics.selection()
                     showingNewGroup = true
                 }
@@ -493,13 +669,13 @@ struct ChatListView: View {
 
     /// One row of up to four tiles; a short last row keeps the tiles' width.
     private func tileRow(_ bots: [Bot], home: HomeContext) -> some View {
-        HStack(alignment: .top, spacing: 4) {
+        HStack(alignment: .top, spacing: 6) {
             ForEach(bots) { bot in
                 let dot = HomeDotRules.of(bot, bot.rosterStatus(hasPendingCard: home.waiting.contains(bot.id)))
                 Button { openBot(bot) } label: {
                     BotTile(bot: bot, dot: dot).equatable()
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(SeiraPressStyle())
                 .accessibilityIdentifier("chat-row.\(bot.id)")
                 .contextMenu { botMenu(bot) }
             }
@@ -507,16 +683,41 @@ struct ChatListView: View {
                 Color.clear.frame(maxWidth: .infinity, minHeight: 1)
             }
         }
-        .padding(.horizontal, 12)
-        .padding(.bottom, 8)
+        .padding(.horizontal, HomeRowMetrics.side)
+        .padding(.bottom, 14)
     }
 
     @ViewBuilder
     private func botMenu(_ bot: Bot) -> some View {
-        Button { changingLook = bot } label: { Label("Change look", systemImage: "face.smiling") }
+        Button { openBot(bot) } label: { Label { Text("Open chat") } icon: { SeiraIcon.chat.menuImage() } }
+        Button { show(HomeRoute.botProfile(bot.id)) } label: { Label { Text("Profile") } icon: { SeiraIcon.user.menuImage() } }
         if !liveCall.machine.isActive, liveCall.machine.allowsStart(onThread: bot.threadId),
            session.state.liveCall?.isRunning != true {
-            Button { talkTo(bot) } label: { Label("Talk", systemImage: "waveform") }
+            Button { talkTo(bot) } label: { Label { Text("Talk") } icon: { SeiraIcon.phone.menuImage() } }
+        }
+        Button { newThread(for: bot) } label: { Label { Text("New thread") } icon: { SeiraIcon.compose.menuImage() } }
+        Button { togglePin(bot) } label: {
+            Label { Text(BotActionRules.isPinned(bot) ? "Unpin" : "Pin") } icon: { SeiraIcon.pin.menuImage() }
+        }
+        Button { changingLook = bot } label: { Label("Change look", systemImage: "face.smiling") }
+    }
+
+    private func newThread(for bot: Bot) {
+        guard creatingThreads.insert(bot.id).inserted else { return }
+        Haptics.selection()
+        Task {
+            defer { creatingThreads.remove(bot.id) }
+            if let created = await session.createRosterThread(for: bot) {
+                Haptics.success()
+                show(Chat.bot(created))
+            }
+        }
+    }
+
+    private func togglePin(_ bot: Bot) {
+        let pin = !BotActionRules.isPinned(bot)
+        Task {
+            if await session.setBotFlags(botId: bot.id, pinned: pin) { Haptics.success() }
         }
     }
 
@@ -544,14 +745,6 @@ struct ChatListView: View {
         .contextMenu { botMenu(bot) }
     }
 
-    private func runAfterMenu() {
-        guard let action = afterMenu else { return }
-        afterMenu = nil
-        switch action {
-        case let .addBots(target): addingBotsTo = target
-        case let .newBot(target): newBotIn = target
-        }
-    }
 
     private func toggleGroup(_ key: String, keys: Set<String>) {
         Haptics.selection()
@@ -602,7 +795,7 @@ struct ChatListView: View {
             queuedThreadIds: queued,
             heldThreadIds: held,
             session: session,
-            open: { chat in path.append(chat) },
+            open: { chat in show(chat) },
             manage: { chat in managingThreads = chat }
         )
         .equatable()
@@ -841,5 +1034,27 @@ enum RelativeStamp {
         if calendar.isDateInToday(date) { return "Today \(time)" }
         if calendar.isDateInYesterday(date) { return "Yesterday \(time)" }
         return "\(date.formatted(.dateTime.day().month(.abbreviated))) \(time)"
+    }
+}
+
+private struct RosterOffsetKey: PreferenceKey {
+    static var defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() }
+}
+
+/// Where the list was, kept outside SwiftUI state so a scroll redraws nothing until the bar should change.
+private final class RosterScrollTracker {
+    private var last: CGFloat = 0
+
+    /// true to fold the bar, false to open it, nil to leave it: down past 60 points folds, up or near the top opens.
+    func move(to offset: CGFloat) -> Bool? {
+        let delta = offset - last
+        guard abs(delta) >= 5 else { return nil }
+        last = offset
+        // A jump this large is the list being laid out again, after a pushed page or a refresh, not a scroll.
+        guard abs(delta) < 240 else { return nil }
+        if delta < 0, offset < -60 { return true }
+        if delta > 4 || offset > -30 { return false }
+        return nil
     }
 }

@@ -46,6 +46,7 @@ struct UsageView: View {
             }
         }
         .navigationTitle("AI usage")
+        .seiraPageChrome()
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .primaryAction) {

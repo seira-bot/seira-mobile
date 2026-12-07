@@ -38,6 +38,12 @@ struct LiveCallScreen: View {
     var body: some View {
         ZStack {
             Color.seiraCallApp.ignoresSafeArea()
+            RadialGradient(
+                colors: [Color.seiraAcc.opacity(0.30), Color.seiraAcc.opacity(0)],
+                center: UnitPoint(x: 0.5, y: 0.36), startRadius: 10, endRadius: 420
+            )
+            .ignoresSafeArea()
+            .accessibilityHidden(true)
             content
         }
         .seiraAnimation(SeiraMotion.fast, value: liveCall.isMuted)
@@ -195,6 +201,7 @@ private struct LiveCallRings: View {
                 .fill(Color.seiraRing1)
                 .padding(side * 0.2)
             LiveCallAvatar(botId: botId, name: name, size: side * 156 / 300, speaking: speaking)
+                .modifier(SeiraFloat())
         }
         .frame(width: side, height: side)
         .accessibilityHidden(true)
@@ -412,7 +419,7 @@ private struct LiveCallControls: View {
     @State private var endTaps = 0
 
     var body: some View {
-        HStack(alignment: .top, spacing: 20) {
+        HStack(alignment: .top, spacing: 14) {
             muteButton
             speakerSlot
             captionsButton
@@ -465,8 +472,8 @@ private struct LiveCallControls: View {
     private var routeColumn: some View {
         VStack(spacing: 8) {
             LiveCallRoutePicker()
-                .frame(width: 64, height: 64)
-                .background(Color.seiraCallControl, in: Circle())
+                .frame(width: 72, height: 72)
+                .glassCapsule()
             LiveCallControlLabel(title: "Audio")
         }
     }
@@ -513,13 +520,17 @@ private struct LiveCallRoundButton: View {
     let action: () -> Void
 
     var body: some View {
-        VStack(spacing: 8) {
+        let glassy = !active && identifier != "live-call-screen-hangup"
+        return VStack(spacing: 8) {
             Button(action: action) {
-                Image(systemName: symbol)
-                    .font(.system(size: 24, weight: .regular))
+                DesignSymbol(symbol: symbol, size: 28)
                     .foregroundStyle(ink)
+                    .frame(width: 72, height: 72)
+                    .background(glassy ? Color.clear : fill, in: Circle())
+                    .contentShape(Circle())
             }
-            .buttonStyle(SeiraCircleButtonStyle(size: 64, fill: fill))
+            .buttonStyle(.plain)
+            .modifier(CallGlass(on: glassy))
             .seiraAnimation(SeiraMotion.fast, value: active)
             .accessibilityLabel(accessibilityName)
             .accessibilityAddTraits(active ? .isSelected : [])
@@ -538,7 +549,7 @@ private struct LiveCallControlLabel: View {
             .foregroundStyle(Color.seiraInk3)
             .lineLimit(1)
             .minimumScaleFactor(0.7)
-            .frame(width: 64)
+            .frame(width: 72)
             .accessibilityHidden(true)
     }
 }
@@ -599,6 +610,19 @@ private struct LiveCallStoppedContent: View {
             .buttonStyle(SeiraControlButtonStyle())
             .padding(.top, 20)
             .accessibilityIdentifier("live-call-screen-retry")
+        }
+    }
+}
+
+/// An idle call control is glass; a control that is on keeps its solid fill.
+private struct CallGlass: ViewModifier {
+    let on: Bool
+
+    func body(content: Content) -> some View {
+        if on {
+            content.glassCapsule()
+        } else {
+            content
         }
     }
 }

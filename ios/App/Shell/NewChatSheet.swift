@@ -97,23 +97,54 @@ struct NewChatSheet: View {
 
 /// Asks who the bot is. Nothing is created until the person taps Create bot.
 struct NewBotForm: View {
+    /// Offers the departments as chips; off where the caller already knows the department.
+    var picksDepartment = false
     let created: (Bot) -> Void
 
     @EnvironmentObject private var session: Session
     @Environment(\.dismiss) private var dismiss
     @State private var draft = NewBotDraft()
     @State private var creating = false
+    @State private var department: String?
+
+    private var departments: [String] { session.state.sidebarSections.map(\.name) }
 
     var body: some View {
         NavigationStack {
             Form {
                 Section {
-                    TextField("Name", text: $draft.name)
+                    TextField("Name", text: $draft.name, prompt: Text(verbatim: "Nova"))
                         .autocorrectionDisabled()
-                    TextField("What does it do?", text: $draft.job)
+                    TextField("What should it do?", text: $draft.job, axis: .vertical)
+                        .lineLimit(3...6)
                 } footer: {
-                    Text("You can change the name and job later in the bot's profile.")
+                    Text("The bot is created after you tap Create.")
                 }
+                if picksDepartment, !departments.isEmpty {
+                    Section("Department") {
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: 8) {
+                                departmentChip(nil)
+                                ForEach(departments, id: \.self) { departmentChip($0) }
+                            }
+                            .padding(.vertical, 4)
+                        }
+                    }
+                }
+                Section {
+                    Button { create() } label: {
+                        Text("Create bot")
+                            .font(.seira(17, .semibold, relativeTo: .body))
+                            .foregroundStyle(Color.seiraOnAcc)
+                            .frame(maxWidth: .infinity, minHeight: 54)
+                            .background(Color.seiraAcc, in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(!draft.canCreate || creating)
+                    .opacity(draft.canCreate ? 1 : 0.5)
+                }
+                .listRowBackground(Color.clear)
+                .listRowInsets(EdgeInsets())
             }
             .navigationTitle("New bot")
             .navigationBarTitleDisplayMode(.inline)
@@ -121,13 +152,28 @@ struct NewBotForm: View {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") { dismiss() }
                 }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Create bot") { create() }
-                        .disabled(!draft.canCreate || creating)
-                }
             }
         }
-        .presentationDetents([.medium])
+        .presentationDetents([.large])
+    }
+
+    private func departmentChip(_ name: String?) -> some View {
+        let chosen = department == name
+        return Button {
+            Haptics.selection()
+            department = name
+        } label: {
+            Group {
+                if let name { Text(verbatim: name) } else { Text("None") }
+            }
+            .font(.seira(14.5, .medium, relativeTo: .subheadline))
+            .foregroundStyle(chosen ? Color.seiraOnInv : Color.seiraFg)
+            .padding(.horizontal, 15)
+            .frame(minHeight: 38)
+            .background(chosen ? Color.seiraInv : Color.seiraS2, in: Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(chosen ? .isSelected : [])
     }
 
     private func create() {
@@ -139,6 +185,9 @@ struct NewBotForm: View {
             creating = false
             if let bot {
                 Haptics.success()
+                if picksDepartment, let department {
+                    _ = await session.assignSection(name: department, botIds: [bot.id], reportsError: false)
+                }
                 created(bot)
             }
         }

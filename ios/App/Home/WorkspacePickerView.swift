@@ -36,7 +36,9 @@ struct WorkspaceStrip: View {
     @ObservedObject var model: WorkspacePickerModel
     let computerID: String?
     let live: Bool
-    @State private var showingSheet = false
+    @Binding var showingSheet: Bool
+    /// The chip itself; the home bar's menu can open the sheet instead.
+    var showsChip = true
 
     private struct Reading: Hashable {
         var computerID: String?
@@ -49,7 +51,7 @@ struct WorkspaceStrip: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            if model.state.visible, let current = model.state.current {
+            if showsChip, model.state.visible, let current = model.state.current {
                 HStack(spacing: 0) {
                     WorkspaceChip(name: WorkspacePicker.name(current) ?? String(localized: "Unnamed workspace")) {
                         Haptics.selection()

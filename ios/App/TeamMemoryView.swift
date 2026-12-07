@@ -109,6 +109,7 @@ struct TeamMemoryView: View {
             }
         }
         .navigationTitle(page.map { "\($0.label) team memory" } ?? "Team memory")
+        .seiraPageChrome()
         .overlay { if loading && page == nil { ProgressView() } }
         .task(id: session.connection?.id) {
             page = nil

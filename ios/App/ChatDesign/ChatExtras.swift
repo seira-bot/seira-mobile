@@ -55,11 +55,8 @@ struct DaySeparator: View {
 
     var body: some View {
         Text(verbatim: text)
-            .font(.seira(12, .semibold, relativeTo: .caption))
-            .foregroundStyle(Color.seiraMut)
-            .padding(.horizontal, 12)
-            .padding(.vertical, 4)
-            .background(Color.seiraS2, in: Capsule())
+            .font(.seira(13, .medium, relativeTo: .caption))
+            .foregroundStyle(Color.seiraDim)
             .frame(maxWidth: .infinity)
             .padding(.top, 10)
             .accessibilityAddTraits(.isHeader)

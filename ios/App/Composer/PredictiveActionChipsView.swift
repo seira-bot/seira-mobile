@@ -45,8 +45,6 @@ public struct PredictiveActionChipsView: View {
     }
     
     public var body: some View {
-        let isDark = colorScheme == .dark
-        
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 6) {
                 ForEach(chips) { chip in
@@ -60,19 +58,15 @@ public struct PredictiveActionChipsView: View {
                                 .foregroundColor(accentColor)
                             
                             Text(chip.title)
-                                .font(.caption2.weight(.semibold))
-                                .foregroundColor(isDark ? Color(hex: "#E2E8F0") : Color(hex: "#334155"))
+                                .font(.seira(14.5, .medium, relativeTo: .subheadline))
+                                .foregroundStyle(Color.seiraInk)
                         }
-                        .padding(.horizontal, 9)
-                        .padding(.vertical, 4.5)
-                        .background(isDark ? Color.white.opacity(0.08) : Color.black.opacity(0.05))
-                        .clipShape(Capsule())
-                        .overlay(
-                            Capsule()
-                                .stroke(isDark ? Color.white.opacity(0.08) : Color.black.opacity(0.06), lineWidth: 0.5)
-                        )
+                        .padding(.horizontal, 15)
+                        .frame(minHeight: 38)
+                        .contentShape(Capsule())
                     }
                     .buttonStyle(.plain)
+                    .glassCapsule()
                 }
             }
             .padding(.horizontal, 14)

@@ -6,6 +6,8 @@ struct BotProfilePage: View {
     let botId: String
     var initialTab: ProfileTab = .activity
     var onDeleted: () -> Void = {}
+    /// Opens the bot's chat; absent where the page sits over that chat already.
+    var onMessage: (() -> Void)? = nil
 
     @EnvironmentObject private var session: Session
     @State private var tab: ProfileTab = .activity
@@ -25,9 +27,10 @@ struct BotProfilePage: View {
                 EmptyStateView(String(localized: "This bot is gone"), systemImage: "person.crop.circle.badge.xmark")
             }
         }
-        .background(Color.seiraBg)
-        .navigationTitle(bot?.name ?? "")
+        .background(SeiraWall())
+        .navigationTitle("")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbarBackground(.hidden, for: .navigationBar)
         .onAppear { tab = initialTab }
         .sheet(isPresented: $showingChangeLook) {
             if let bot {
@@ -36,52 +39,73 @@ struct BotProfilePage: View {
         }
     }
 
+    /// The bot large on its own light, its name, what it does, and the two things to do with it.
     private func header(_ bot: Bot) -> some View {
-        HStack(spacing: 14) {
-            Button { showingChangeLook = true } label: {
-                BotAvatarView(bot: bot, size: 56, state: .idle)
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Change look")
-            VStack(alignment: .leading, spacing: 2) {
-                Text(verbatim: bot.name)
-                    .font(.seira(20, .semibold, relativeTo: .title3))
-                    .foregroundStyle(Color.seiraFg)
-                if !bot.title.isEmpty {
-                    Text(verbatim: bot.title)
-                        .font(.seira(14, relativeTo: .subheadline))
-                        .foregroundStyle(Color.seiraMut)
+        let tint = SeiraIdentity.color(hex: bot.color)
+        return VStack(spacing: 6) {
+            BotAvatarView(bot: bot, size: 120, state: .idle)
+                .shadow(color: .black.opacity(0.35), radius: 18, y: 14)
+                .accessibilityHidden(true)
+            Text(verbatim: bot.name)
+                .font(.seiraDisplay(32))
+                .tracking(-0.8)
+                .foregroundStyle(Color.seiraFg)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+                .padding(.top, 4)
+            Text(verbatim: statusLine(bot))
+                .font(.seira(16, relativeTo: .subheadline))
+                .foregroundStyle(Color.seiraMut)
+                .lineLimit(1)
+            GlassGroup(spacing: 10) {
+                HStack(spacing: 10) {
+                    if let onMessage {
+                        heroButton("Message", symbol: "bubble.left", action: onMessage)
+                    }
+                    heroButton("Change look", symbol: "face.smiling") { showingChangeLook = true }
                 }
             }
-            Spacer(minLength: 0)
+            .padding(.top, 10)
         }
+        .frame(maxWidth: .infinity)
         .padding(.horizontal, 16)
-        .padding(.vertical, 12)
+        .padding(.top, 4)
+        .padding(.bottom, 16)
+        .background(
+            RadialGradient(colors: [tint.opacity(0.32), tint.opacity(0)], center: .top, startRadius: 10, endRadius: 260)
+                .ignoresSafeArea()
+        )
+    }
+
+    private func statusLine(_ bot: Bot) -> String {
+        let doing = bot.busy == true ? String(localized: "Working") : String(localized: "Idle")
+        let role = bot.title.trimmingCharacters(in: .whitespacesAndNewlines)
+        return role.isEmpty ? doing : "\(role) · \(doing)"
+    }
+
+    private func heroButton(_ title: LocalizedStringKey, symbol: String, action: @escaping () -> Void) -> some View {
+        Button {
+            Haptics.selection()
+            action()
+        } label: {
+            HStack(spacing: 8) {
+                DesignSymbol(symbol: symbol, size: 19)
+                Text(title)
+            }
+                .font(.seira(15.5, .semibold, relativeTo: .subheadline))
+                .foregroundStyle(Color.seiraInk)
+                .padding(.horizontal, 20)
+                .frame(height: 46)
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .glassCapsule()
     }
 
     private var tabBar: some View {
-        HStack(spacing: 8) {
-            ForEach(ProfileTab.allCases, id: \.self) { item in
-                let selected = item == tab
-                let fill: Color = selected ? .seiraAcc : .seiraS2
-                let ink: Color = selected ? .seiraOnAcc : .seiraFg
-                Button { tab = item } label: {
-                    Text(title(of: item))
-                        .font(.seira(14, .semibold, relativeTo: .subheadline))
-                        .foregroundStyle(ink)
-                        .padding(.horizontal, 14)
-                        .frame(minHeight: 44)
-                        .background(fill, in: Capsule())
-                        .contentShape(Capsule())
-                }
-                .buttonStyle(.plain)
-                .accessibilityAddTraits(selected ? .isSelected : [])
-                .accessibilityIdentifier("profile-tab-\(item.rawValue)")
-            }
-            Spacer(minLength: 0)
-        }
-        .padding(.horizontal, 16)
-        .padding(.bottom, 8)
+        SeiraSegments(selection: $tab, options: ProfileTab.allCases.map { (value: $0, title: title(of: $0)) })
+            .padding(.horizontal, 16)
+            .padding(.bottom, 10)
     }
 
     private func title(of tab: ProfileTab) -> LocalizedStringKey {

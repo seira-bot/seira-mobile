@@ -79,7 +79,8 @@ struct ConnectedAppsView: View {
                 connectorSection(card)
             }
         }
-        .navigationTitle("Connected Apps")
+        .navigationTitle("Connected apps")
+        .seiraPageChrome()
         .searchable(text: $query, prompt: "Search apps")
         .toolbar {
             ToolbarItem(placement: .primaryAction) {

@@ -22,31 +22,30 @@ struct HomeGroupHeader<Trailing: View>: View {
             Spacer(minLength: 0)
             trailing()
         }
-        .padding(.leading, HomeRowMetrics.side)
-        .padding(.trailing, 6)
-        .frame(minHeight: 48)
+        .padding(.leading, HomeRowMetrics.side + 2)
+        .padding(.trailing, 8)
+        .padding(.top, 8)
+        .frame(minHeight: 44)
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
     }
 
     private var titleText: some View {
         Text(verbatim: title)
             .font(.seira(15, .semibold, relativeTo: .body))
-            .foregroundStyle(Color.seiraInk)
+            .foregroundStyle(Color.seiraInk2)
             .lineLimit(1)
     }
 
     @ViewBuilder private var titleBlock: some View {
         if let folded {
             Button(action: toggle) {
-                HStack(spacing: 8) {
-                    Image(systemName: "chevron.right")
-                        .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(Color.seiraInk3)
-                        .rotationEffect(.degrees(folded ? 0 : 90))
-                        .frame(width: 14)
+                HStack(spacing: 6) {
                     titleText
+                    SeiraGlyph(icon: .downc, size: 15, weight: 2.4)
+                        .foregroundStyle(Color.seiraInk3)
+                        .rotationEffect(.degrees(folded ? -90 : 0))
                 }
-                .frame(minHeight: 48)
+                .frame(minHeight: 44)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -87,16 +86,15 @@ struct HomeWaitingBadge: View {
 }
 
 struct HomeGroupIconButton: View {
-    let symbol: String
+    let icon: SeiraIcon
     let label: Text
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
-            Image(systemName: symbol)
-                .font(.system(size: 17, weight: .medium))
+            SeiraGlyph(icon: icon, size: 21)
                 .foregroundStyle(Color.seiraInk3)
-                .frame(width: 48, height: 48)
+                .frame(width: 44, height: 44)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -104,15 +102,23 @@ struct HomeGroupIconButton: View {
     }
 }
 
-/// A small coloured dot for a bot that waits or has a problem.
+/// A small coloured dot for a bot that waits, works or has a problem.
 struct HomeDotBadge: View {
     let dot: HomeDot
 
+    private var color: Color {
+        switch dot {
+        case .problem: return .seiraBad
+        case .working: return .seiraOk
+        default: return .seiraWarning
+        }
+    }
+
     var body: some View {
         Circle()
-            .fill(dot == .problem ? Color.seiraBad : Color.seiraWarning)
-            .frame(width: 12, height: 12)
-            .overlay(Circle().stroke(Color.seiraApp, lineWidth: 2))
+            .fill(color)
+            .frame(width: 14, height: 14)
+            .overlay(Circle().stroke(Color.seiraApp, lineWidth: 2.5))
             .accessibilityHidden(true)
     }
 }
@@ -127,33 +133,33 @@ struct BotTile: View, Equatable {
         var parts = [bot.name]
         if bot.chiefOfStaff == true { parts.append(String(localized: "Chief of Staff")) }
         if dot == .waiting { parts.append(String(localized: "Waiting for you")) }
+        if dot == .working { parts.append(String(localized: "Working")) }
         if dot == .problem { parts.append(String(localized: "Needs a look")) }
         return parts.joined(separator: ", ")
     }
 
     var body: some View {
         let _ = busyFleetPass("homeTile")
-        VStack(spacing: 6) {
-            SeiraAvatar(bot: bot, size: 56)
-                .overlay(alignment: .topTrailing) {
-                    if HomeDotRules.tileShows(dot) { HomeDotBadge(dot: dot) }
-                }
-                .overlay(alignment: .topLeading) {
+        VStack(spacing: 8) {
+            SeiraAvatar(bot: bot, size: 70)
+                .overlay(alignment: .bottomTrailing) {
                     if bot.chiefOfStaff == true {
-                        Image(systemName: "crown.fill")
-                            .font(.system(size: 9))
-                            .foregroundStyle(Color.seiraOnInv)
-                            .padding(4)
-                            .background(Color.seiraInv, in: Circle())
-                            .offset(x: -4, y: -4)
+                        SeiraGlyph(icon: .crown, size: 14, weight: 2.2)
+                            .foregroundStyle(Color.white)
+                            .frame(width: 24, height: 24)
+                            .background(Color.seiraCrown, in: Circle())
+                            .overlay(Circle().stroke(Color.seiraApp, lineWidth: 2.5))
+                            .offset(x: 2, y: 2)
+                    } else if dot != .none {
+                        HomeDotBadge(dot: dot).offset(x: -2, y: -3)
                     }
                 }
             Text(verbatim: bot.name)
-                .font(.seira(12, .medium, relativeTo: .caption))
+                .font(.seira(14.5, .medium, relativeTo: .caption))
                 .foregroundStyle(Color.seiraInk)
                 .lineLimit(1)
         }
-        .frame(maxWidth: .infinity, minHeight: 84)
+        .frame(maxWidth: .infinity, minHeight: 100)
         .contentShape(Rectangle())
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(label)
@@ -199,11 +205,10 @@ struct AdvancedBotRow: View, Equatable {
         let _ = busyFleetPass("homeRow")
         HStack(spacing: 0) {
             Button(action: toggle) {
-                Image(systemName: "chevron.right")
-                    .font(.system(size: 12, weight: .semibold))
+                SeiraGlyph(icon: .right, size: 14, weight: 2.2)
                     .foregroundStyle(Color.seiraInk3)
                     .rotationEffect(.degrees(expanded ? 90 : 0))
-                    .frame(width: 44, height: max(44, rowHeight))
+                    .frame(width: 34, height: max(44, rowHeight))
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -254,36 +259,24 @@ struct HomeDepartmentTarget: Identifiable, Equatable {
     var id: String { name }
 }
 
-/// The department's menu: add bots, or make a bot there.
-struct DepartmentMenuSheet: View {
+/// The department's actions, as a menu from its "…" button.
+struct DepartmentMenuButton: View {
     let department: String
     let addBots: () -> Void
     let newBot: () -> Void
 
     var body: some View {
-        NavigationStack {
-            List {
-                Button {
-                    Haptics.selection()
-                    addBots()
-                } label: {
-                    Label("Add bots", systemImage: "person.badge.plus")
-                        .foregroundStyle(Color.seiraInk)
-                        .frame(minHeight: 44)
-                }
-                Button {
-                    Haptics.selection()
-                    newBot()
-                } label: {
-                    Label("New bot here", systemImage: "plus.circle")
-                        .foregroundStyle(Color.seiraInk)
-                        .frame(minHeight: 44)
-                }
-            }
-            .navigationTitle(Text(verbatim: department))
-            .navigationBarTitleDisplayMode(.inline)
+        Menu {
+            Button(action: addBots) { Label { Text("Add bots") } icon: { SeiraIcon.plus.menuImage() } }
+            Button(action: newBot) { Label { Text("New bot here") } icon: { SeiraIcon.user.menuImage() } }
+        } label: {
+            SeiraGlyph(icon: .more, size: 21)
+                .foregroundStyle(Color.seiraInk3)
+                .frame(width: 44, height: 44)
+                .contentShape(Rectangle())
         }
-        .presentationDetents([.height(240)])
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text("Actions for \(department) department"))
     }
 }
 

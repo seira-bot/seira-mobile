@@ -5,6 +5,7 @@ struct SearchPage: View {
     let open: (Chat) -> Void
 
     @EnvironmentObject private var session: Session
+    @Environment(\.dismiss) private var dismiss
     @State private var query = ""
     @State private var filter = HomeSearchFilter.all
     @State private var hits: [SearchHit] = []
@@ -32,13 +33,21 @@ struct SearchPage: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            field
+            HStack {
+                GlassIconButton(icon: .back, size: 46) { dismiss() }
+                    .accessibilityLabel("Back")
+                Spacer()
+            }
+            .padding(.horizontal, HomeRowMetrics.side)
+            .padding(.top, 4)
+            HomeTitle(text: "Search")
             chips
             results
         }
-        .background(Color.seiraBg.ignoresSafeArea())
-        .navigationTitle("Search")
-        .navigationBarTitleDisplayMode(.inline)
+        .safeAreaInset(edge: .bottom, spacing: 0) { field }
+        .background(SeiraWall())
+        .toolbar(.hidden, for: .navigationBar)
+        .background(SwipeBackBridge())
         .onAppear { focused = true }
         .task { routines = await session.loadRoutines().routines }
         .task(id: query) { await runSearch() }
@@ -46,8 +55,10 @@ struct SearchPage: View {
 
     private var field: some View {
         HStack(spacing: 8) {
-            Image(systemName: "magnifyingglass").foregroundStyle(Color.seiraDim)
-            TextField("Search", text: $query)
+            SeiraGlyph(icon: .search, size: 22).foregroundStyle(Color.seiraDim)
+            TextField("Search chats and bots", text: $query)
+                .font(.seira(17, relativeTo: .body))
+                .accessibilityIdentifier("Search")
                 .focused($focused)
                 .submitLabel(.search)
                 .autocorrectionDisabled()
@@ -60,39 +71,42 @@ struct SearchPage: View {
                 .accessibilityLabel("Clear")
             }
         }
-        .padding(.horizontal, 16)
-        .frame(minHeight: 48)
-        .background(Color.seiraS1, in: Capsule())
-        .padding(.horizontal, 16)
+        .padding(.leading, 18)
+        .padding(.trailing, 4)
+        .frame(minHeight: 52)
+        .glassCapsule(interactive: false)
+        .padding(.horizontal, HomeRowMetrics.side)
         .padding(.top, 8)
+        .padding(.bottom, 6)
     }
 
     private var chips: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
                 chip(.all, "All")
-                chip(.messages, "Messages")
                 chip(.bots, "Bots")
                 chip(.groups, "Groups")
+                chip(.messages, "Messages")
                 chip(.routines, "Routines")
             }
-            .padding(.horizontal, 16)
+            .padding(.horizontal, HomeRowMetrics.side)
         }
-        .padding(.vertical, 10)
+        .padding(.bottom, 12)
     }
 
     private func chip(_ value: HomeSearchFilter, _ title: LocalizedStringKey) -> some View {
         let selected = filter == value
-        let fill: Color = selected ? .seiraInv : .seiraS1
+        let fill: Color = selected ? .seiraInv : .seiraS2
         let ink: Color = selected ? .seiraOnInv : .seiraFg
         return Button {
+            Haptics.selection()
             filter = value
         } label: {
             Text(title)
-                .font(.seira(14, .medium, relativeTo: .subheadline))
+                .font(.seira(14.5, .medium, relativeTo: .subheadline))
                 .foregroundStyle(ink)
-                .padding(.horizontal, 16)
-                .frame(minHeight: 40)
+                .padding(.horizontal, 15)
+                .frame(minHeight: 38)
                 .background(fill, in: Capsule())
         }
         .buttonStyle(.plain)
@@ -101,6 +115,12 @@ struct SearchPage: View {
 
     @ViewBuilder private var results: some View {
         if HomeSearch.normalized(query).isEmpty {
+            Text("Type to search your messages.")
+                .font(.seira(15, relativeTo: .body))
+                .foregroundStyle(Color.seiraInk3)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, HomeRowMetrics.side + 2)
+                .padding(.top, 8)
             Spacer()
         } else if isEmpty && !searching {
             EmptyStateView(
@@ -113,55 +133,59 @@ struct SearchPage: View {
                 LazyVStack(alignment: .leading, spacing: 0) {
                     botSection
                     roomSection
-                    routineSection
                     messageSection
+                    routineSection
                 }
+                .padding(.bottom, 16)
             }
         }
     }
 
     @ViewBuilder private var botSection: some View {
         if !bots.isEmpty {
-            HomeSectionTitle(text: Text("Bots")).padding(.vertical, 8)
-            ForEach(bots) { bot in
-                Button { open(.bot(bot)) } label: { nameRow(bot.name, bot.title, bot: bot) }
-                    .buttonStyle(HomeRowButtonStyle())
+            SearchGroup(title: "Bots") {
+                ForEach(bots) { bot in
+                    Button { open(.bot(bot)) } label: { nameRow(bot.name, bot.title, bot: bot) }
+                        .buttonStyle(HomeRowButtonStyle())
+                }
             }
         }
     }
 
     @ViewBuilder private var roomSection: some View {
         if !rooms.isEmpty {
-            HomeSectionTitle(text: Text("Groups")).padding(.vertical, 8)
-            ForEach(rooms) { room in
-                Button { open(.room(room)) } label: { nameRow(room.name, "", bot: nil) }
-                    .buttonStyle(HomeRowButtonStyle())
+            SearchGroup(title: "Groups") {
+                ForEach(rooms) { room in
+                    Button { open(.room(room)) } label: { nameRow(room.name, "", bot: nil) }
+                        .buttonStyle(HomeRowButtonStyle())
+                }
             }
         }
     }
 
     @ViewBuilder private var routineSection: some View {
         if !matchedRoutines.isEmpty {
-            HomeSectionTitle(text: Text("Routines")).padding(.vertical, 8)
-            ForEach(matchedRoutines) { routine in
-                nameRow(routine.name, routine.schedule.summary, bot: session.state.bot(routine.botId))
+            SearchGroup(title: "Routines") {
+                ForEach(matchedRoutines) { routine in
+                    nameRow(routine.name, routine.schedule.summary, bot: session.state.bot(routine.botId))
+                }
             }
         }
     }
 
     @ViewBuilder private var messageSection: some View {
         if !shownHits.isEmpty {
-            HomeSectionTitle(text: Text("Messages")).padding(.vertical, 8)
-            ForEach(shownHits) { hit in
-                Button {
-                    Task {
-                        if let chat = await session.open(hit) { open(chat) }
+            SearchGroup(title: "Messages") {
+                ForEach(shownHits) { hit in
+                    Button {
+                        Task {
+                            if let chat = await session.open(hit) { open(chat) }
+                        }
+                    } label: {
+                        SearchHitRow(hit: hit).padding(.horizontal, 16)
                     }
-                } label: {
-                    SearchHitRow(hit: hit)
+                    .buttonStyle(HomeRowButtonStyle())
                 }
-                .buttonStyle(HomeRowButtonStyle())
-                .padding(.horizontal, HomeRowMetrics.side)
             }
         }
     }
@@ -188,9 +212,11 @@ struct SearchPage: View {
                 }
             }
             Spacer(minLength: 0)
+            SeiraGlyph(icon: .right, size: 16, weight: 2.2)
+                .foregroundStyle(Color.seiraInk3)
         }
-        .padding(.horizontal, HomeRowMetrics.side)
-        .frame(minHeight: 56)
+        .padding(.horizontal, 16)
+        .frame(minHeight: 58)
         .contentShape(Rectangle())
     }
 
@@ -208,5 +234,27 @@ struct SearchPage: View {
         guard !Task.isCancelled, query == expected else { return }
         hits = found
         searching = false
+    }
+}
+
+/// One kind of result: a quiet title over a grouped panel.
+private struct SearchGroup<Content: View>: View {
+    let title: LocalizedStringKey
+    @ViewBuilder let content: () -> Content
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(title)
+                .font(.seira(15, .semibold, relativeTo: .subheadline))
+                .foregroundStyle(Color.seiraInk2)
+                .padding(.horizontal, 6)
+                .accessibilityAddTraits(.isHeader)
+            VStack(spacing: 0, content: content)
+                .background(Color.seiraPanel, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 28, style: .continuous).strokeBorder(Color.seiraLine, lineWidth: 0.5))
+                .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
+        }
+        .padding(.horizontal, HomeRowMetrics.side)
+        .padding(.bottom, 16)
     }
 }

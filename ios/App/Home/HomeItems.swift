@@ -36,7 +36,7 @@ enum HomeItems {
             if expandedBots.contains(bot.id) { items.append(.threads(bot)) }
         }
         if advanced, layout.department == nil {
-            if let chief = layout.chief { advancedRow(chief, group: "chief", highlighted: true) }
+            if let chief = layout.chief { advancedRow(chief, group: "chief", highlighted: false) }
         }
         for group in layout.groups {
             let foldable = group.kind == .department || advanced

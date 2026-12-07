@@ -2093,8 +2093,21 @@ final class Session: ObservableObject {
         try? FileManager.default.removeItem(at: root)
     }
 
-    func answer(chat: Chat, card: OptionCard, choice: String, rememberingPermission: Bool = true) async {
+    /// `confirmedFor` is the runtime a dialog showed when the person confirmed. With it, the answer is checked again
+    /// at the request boundary: it goes out only while that runtime is the active one and the same request still
+    /// waits in this thread. Otherwise nothing is sent.
+    func answer(
+        chat: Chat,
+        card: OptionCard,
+        choice: String,
+        rememberingPermission: Bool = true,
+        confirmedFor runtime: RuntimeBinding? = nil
+    ) async {
         guard let requestId = card.requestId else { return }
+        if let runtime {
+            let confirmed = ConfirmedAnswer(runtime: runtime, threadId: chat.threadId, requestId: requestId)
+            guard confirmed.authorizes(current: bindRuntime(), in: state) else { return }
+        }
         if rememberingPermission, card.shouldRememberPermission(for: choice), case let .bot(bot) = chat {
             await alwaysAllow(bot: bot, card: card)
         }
@@ -2104,7 +2117,8 @@ final class Session: ObservableObject {
             choice: choice,
             isPermission: card.isPermission,
             behavior: card.responseBehavior(for: choice),
-            reviewedSha256: card.skillRequest?.reviewedSha256
+            reviewedSha256: card.skillRequest?.reviewedSha256,
+            confirmedFor: runtime
         )
     }
 
@@ -2274,8 +2288,15 @@ final class Session: ObservableObject {
         choice: String,
         isPermission: Bool,
         behavior preset: String? = nil,
-        reviewedSha256: String? = nil
+        reviewedSha256: String? = nil,
+        confirmedFor runtime: RuntimeBinding? = nil
     ) async {
+        // The request boundary: no suspension point lies between this check and the client `perform` takes, so the
+        // client that sends is the one of the runtime that was confirmed.
+        if let runtime {
+            let confirmed = ConfirmedAnswer(runtime: runtime, threadId: threadId, requestId: requestId)
+            guard confirmed.authorizes(current: bindRuntime(), in: state) else { return }
+        }
 #if DEBUG
         if answerListingDemo(threadId: threadId, requestId: requestId, choice: choice) { return }
 #endif

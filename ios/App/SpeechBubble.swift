@@ -91,6 +91,9 @@ enum BubbleColor {
     /// What you said. The palette's blue, not the system's.
     static let mine = SeiraPalette.color("blue")
     static let mineText = Color.white
+    /// Your bubble in the chat: the accent, lit from above.
+    static let mineTop = Color(red: 0.941, green: 0.200, blue: 0.373)
+    static let mineBottom = Color(red: 0.702, green: 0.090, blue: 0.247)
 
     /// What a bot said. Near-black on dark, a soft grey on light.
     static let theirs = Color(uiColor: UIColor { trait in

@@ -78,3 +78,22 @@ struct GlassButton: View {
         .glassCapsule()
     }
 }
+
+/// A round glass button with one of the design's own icons.
+struct GlassIconButton: View {
+    let icon: SeiraIcon
+    var size: CGFloat = 44
+    var glyph: CGFloat = 22
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            SeiraGlyph(icon: icon, size: glyph)
+                .foregroundStyle(Color.seiraInk)
+                .frame(width: size, height: size)
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .glassCapsule()
+    }
+}

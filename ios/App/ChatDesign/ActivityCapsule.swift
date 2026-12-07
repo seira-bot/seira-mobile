@@ -15,17 +15,16 @@ struct ActivityCapsule: View {
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: 8) {
+            HStack(spacing: 6) {
                 avatars
                 Text(verbatim: text)
-                    .font(.seira(13, .regular, relativeTo: .subheadline))
-                    .foregroundStyle(Color.seiraInk2)
+                    .font(.seira(14, .regular, relativeTo: .subheadline))
+                    .foregroundStyle(Color.seiraDim)
                     .lineLimit(1)
                 chevron
             }
-            .padding(.horizontal, 12)
-            .frame(height: 32)
-            .background(Color.seiraTint, in: Capsule())
+            .padding(.horizontal, 4)
+            .frame(minHeight: 32)
             .padding(.vertical, 6)
             .contentShape(Rectangle())
         }
@@ -37,10 +36,9 @@ struct ActivityCapsule: View {
     }
 
     private var chevron: some View {
-        Image(systemName: "chevron.down")
-            .font(.system(size: 10, weight: .semibold))
-            .foregroundStyle(Color.seiraInk3)
-            .rotationEffect(.degrees(expanded ? 180 : 0))
+        SeiraGlyph(icon: .right, size: 14, weight: 2.2)
+            .foregroundStyle(Color.seiraDim)
+            .rotationEffect(.degrees(expanded ? 90 : 0))
             .animation(reduceMotion ? nil : Animation.seira(SeiraMotion.base), value: expanded)
     }
 
@@ -72,7 +70,7 @@ struct ActivityStepList<Content: View>: View {
         .overlay(alignment: .leading) {
             Rectangle()
                 .fill(Color.seiraChatHairline)
-                .frame(width: 1)
+                .frame(width: 1.5)
         }
         .padding(.leading, 12)
     }

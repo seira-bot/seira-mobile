@@ -480,12 +480,11 @@ struct CompactRoomRow: View, Equatable {
 /// text size instead of outgrowing it at the largest ones.
 struct ChiefBadge: View {
     /// Caption's size at the default text size, scaled as the name's body is.
-    @ScaledMetric(relativeTo: .body) private var size: CGFloat = 12
+    @ScaledMetric(relativeTo: .body) private var size: CGFloat = 14
 
     var body: some View {
-        Image(systemName: "crown.fill")
-            .font(.system(size: size))
-            .foregroundStyle(Color.seiraInk2)
+        SeiraGlyph(icon: .crown, size: size + 2, weight: 2)
+            .foregroundStyle(Color.seiraGold)
             .accessibilityLabel("Chief of Staff")
             .accessibilityIdentifier("chief-badge")
     }

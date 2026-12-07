@@ -26,27 +26,31 @@ private func seiraDynamic(_ light: UInt32, _ dark: UInt32) -> Color {
 }
 
 extension Color {
-    static let seiraBg = seiraDynamic(0xF4F4F6, 0x0B0C0E)
-    static let seiraS1 = seiraDynamic(0xFFFFFF, 0x15171B)
-    static let seiraS2 = seiraDynamic(0xE9EAEE, 0x1F2228)
-    static let seiraS3 = seiraDynamic(0xD9DBE1, 0x2C3038)
+    // The prototype's palette: a warm near-black and a warm paper white, with rose as the accent.
+    static let seiraBg = seiraDynamic(0xF4EFF1, 0x0B0709)
+    static let seiraS1 = seiraDynamic(0xFFFFFF, 0x22191D)
+    static let seiraS2 = seiraDynamic(0xE8E0E3, 0x1F1A1C)
+    static let seiraS3 = seiraDynamic(0xDFD4D8, 0x302A2C)
     static let seiraLine = seiraDynamic(
-        SeiraRGBA(hex: 0x0A0B0D, alpha: 0.10), SeiraRGBA(hex: 0xFFFFFF, alpha: 0.08))
+        SeiraRGBA(hex: 0x3C1423, alpha: 0.10), SeiraRGBA(hex: 0xFFEBF0, alpha: 0.10))
     static let seiraLine2 = seiraDynamic(
-        SeiraRGBA(hex: 0x0A0B0D, alpha: 0.20), SeiraRGBA(hex: 0xFFFFFF, alpha: 0.17))
-    static let seiraFg = seiraDynamic(0x121317, 0xEDEEF0)
-    static let seiraMut = seiraDynamic(0x454A53, 0xA8ADB5)
-    static let seiraDim = seiraDynamic(0x5C626D, 0x8B919B)
-    static let seiraAcc = seiraDynamic(0xC42A4D, 0xFF3D67)
-    static let seiraAccFg = seiraDynamic(0xA81E3D, 0xFF7D98)
+        SeiraRGBA(hex: 0x3C1423, alpha: 0.20), SeiraRGBA(hex: 0xFFEBF0, alpha: 0.20))
+    static let seiraFg = seiraDynamic(0x1B1115, 0xF8F2F3)
+    static let seiraMut = seiraDynamic(0x5D4E54, 0xB1A9AB)
+    static let seiraDim = seiraDynamic(0x716469, 0x908889)
+    static let seiraAcc = seiraDynamic(0xD0224C, 0xFF3D67)
+    static let seiraAccFg = seiraDynamic(0xB01A40, 0xFF7F9A)
     static let seiraAccSoft = seiraDynamic(
-        SeiraRGBA(hex: 0xC42A4D, alpha: 0.10), SeiraRGBA(hex: 0xFF3D67, alpha: 0.16))
-    static let seiraOnAcc = seiraDynamic(0xFFFFFF, 0x1B0409)
-    static let seiraOk = seiraDynamic(0x0A6A44, 0x3DDC97)
-    static let seiraWarn = seiraDynamic(0x7D4E00, 0xFFB547)
+        SeiraRGBA(hex: 0xD0224C, alpha: 0.12), SeiraRGBA(hex: 0xFF3D67, alpha: 0.18))
+    static let seiraOnAcc = seiraDynamic(0xFFFFFF, 0xFFFFFF)
+    static let seiraOk = seiraDynamic(0x08683F, 0x3DDC97)
+    static let seiraWarn = seiraDynamic(0x8A5200, 0xFFB547)
     static let seiraBad = seiraDynamic(0xB3261E, 0xFF8A80)
-    static let seiraInv = seiraDynamic(0x121317, 0xF2F3F5)
-    static let seiraOnInv = seiraDynamic(0xFFFFFF, 0x0B0C0E)
+    static let seiraInv = seiraDynamic(0x1B1115, 0xFBF6F7)
+    static let seiraGold = seiraDynamic(0x7D5A22, 0xECD3AB)
+    static let seiraCrown = seiraDynamic(0xD97F12, 0xF0952B)
+    static let seiraPanel = seiraDynamic(SeiraRGBA(hex: 0xFFFFFF, alpha: 0.62), SeiraRGBA(hex: 0xFFF0F4, alpha: 0.055))
+    static let seiraOnInv = seiraDynamic(0xFFFFFF, 0x160D10)
 
     static let seiraApp = seiraBg
     static let seiraTint = seiraS1

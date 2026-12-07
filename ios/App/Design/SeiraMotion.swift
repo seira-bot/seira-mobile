@@ -39,3 +39,30 @@ func withSeiraAnimation<R>(_ duration: Double, _ body: () throws -> R) rethrows 
         duration, reduceMotion: UIAccessibility.isReduceMotionEnabled)
     return try withAnimation(animation, body)
 }
+
+/// A press that grows the thing a little and springs back, as the design's tiles and pills do.
+struct SeiraPressStyle: ButtonStyle {
+    var scale: CGFloat = 1.05
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed && !reduceMotion ? scale : 1)
+            .animation(.spring(response: 0.3, dampingFraction: 0.55), value: configuration.isPressed)
+    }
+}
+
+/// A slow rise and fall, for a face that is talking on a call.
+struct SeiraFloat: ViewModifier {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var up = false
+
+    func body(content: Content) -> some View {
+        content
+            .offset(y: up ? -8 : 0)
+            .onAppear {
+                guard !reduceMotion else { return }
+                withAnimation(.easeInOut(duration: 2).repeatForever(autoreverses: true)) { up = true }
+            }
+    }
+}

@@ -2,12 +2,13 @@ import CompanionCore
 import SwiftUI
 
 enum HomeRowMetrics {
-    static let minHeight: CGFloat = 68
+    static let minHeight: CGFloat = 66
     static let compactHeight: CGFloat = 56
     static let side: CGFloat = 20
-    static let avatar: CGFloat = 48
-    static let gap: CGFloat = 12
-    static let groupFace: CGFloat = 32
+    static let avatar: CGFloat = 46
+    static let gap: CGFloat = 13
+    static let groupFace: CGFloat = 42
+    static let groupFacesWidth: CGFloat = 62
     static let nameInset: CGFloat = side + avatar + gap
 }
 
@@ -36,7 +37,7 @@ struct HomeRoomFaces: View {
 
     var body: some View {
         faces
-            .frame(width: HomeRowMetrics.avatar, height: HomeRowMetrics.avatar)
+            .frame(width: members.count >= 2 ? HomeRowMetrics.groupFacesWidth : HomeRowMetrics.avatar, height: HomeRowMetrics.avatar)
             .accessibilityHidden(true)
     }
 
@@ -54,15 +55,14 @@ struct HomeRoomFaces: View {
         }
     }
 
+    /// Two faces side by side, the second in front with a ring of the page.
     private func stacked(_ first: Bot, _ second: Bot) -> some View {
-        ZStack {
+        ZStack(alignment: .leading) {
             SeiraAvatar(bot: first, size: HomeRowMetrics.groupFace)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             SeiraAvatar(bot: second, size: HomeRowMetrics.groupFace)
                 .padding(2.5)
                 .background(Color.seiraApp, in: Circle())
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
-                .offset(x: 2.5, y: 2.5)
+                .offset(x: HomeRowMetrics.groupFacesWidth - HomeRowMetrics.groupFace - 2.5)
         }
     }
 }
@@ -129,7 +129,7 @@ struct HomeRowLabels: View {
     private var titleText: some View {
         HStack(spacing: 6) {
             Text(verbatim: title)
-                .font(.seira(15, unread ? .semibold : .medium, relativeTo: .body))
+                .font(.seira(16.5, .semibold, relativeTo: .body))
                 .foregroundStyle(Color.seiraInk)
             if showsCrown { ChiefBadge() }
         }
@@ -142,7 +142,7 @@ struct HomeRowLabels: View {
                 .accessibilityLabel(spinnerLabel)
         } else if !stamp.isEmpty {
             Text(verbatim: stamp)
-                .font(.seira(12, relativeTo: .caption))
+                .font(.seira(13, relativeTo: .caption))
                 .monospacedDigit()
                 .foregroundStyle(Color.seiraInk3)
                 .fixedSize()
@@ -153,7 +153,7 @@ struct HomeRowLabels: View {
         let color: Color = detailWaiting ? .seiraWarningText : .seiraInk2
         return HStack(spacing: 10) {
             Text(verbatim: detail.isEmpty ? " " : detail)
-                .font(.seira(13, relativeTo: .subheadline))
+                .font(.seira(14.5, relativeTo: .subheadline))
                 .foregroundStyle(color)
                 .lineLimit(typeSize.isAccessibilitySize ? 3 : 1)
             Spacer(minLength: 0)

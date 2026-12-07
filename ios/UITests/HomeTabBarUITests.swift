@@ -6,7 +6,7 @@ final class HomeTabBarUITests: XCTestCase {
     func testTapsChangeTheTab() {
         let app = launchPreview()
         app.buttons["tab-inbox"].tap()
-        XCTAssertTrue(app.staticTexts["News"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Updates"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["tab-inbox"].isSelected)
         recordScreenshot("Inbox", in: app)
 
@@ -22,7 +22,7 @@ final class HomeTabBarUITests: XCTestCase {
         let end = app.buttons["tab-automations"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
         start.press(forDuration: 0.1, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.3)
 
-        XCTAssertTrue(app.buttons["new-routine"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["automations-what-should-happen"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["tab-automations"].isSelected)
         recordScreenshot("Automations after a drag", in: app)
     }

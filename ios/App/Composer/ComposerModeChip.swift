@@ -74,12 +74,12 @@ struct ComposerModeChip: View {
                     .foregroundStyle(Color.seiraInk3)
             }
             .foregroundStyle(Color.seiraInk)
-            .padding(.horizontal, 12)
-            .frame(minHeight: 36)
-            .background(Capsule().fill(Color.seiraControl))
+            .padding(.horizontal, 14)
+            .frame(minHeight: 38)
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)
+        .glassCapsule()
         .accessibilityLabel("Approvals")
         .accessibilityValue(Text(mode.title))
         .accessibilityIdentifier("composer-mode-chip")

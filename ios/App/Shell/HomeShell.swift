@@ -19,6 +19,14 @@ enum HomeTab: String, CaseIterable, Hashable {
         case .automations: "clock.arrow.circlepath"
         }
     }
+
+    var icon: SeiraIcon {
+        switch self {
+        case .chats: .chat
+        case .inbox: .inbox
+        case .automations: .clock
+        }
+    }
 }
 
 enum HomeRoute: Hashable {
@@ -29,69 +37,159 @@ enum HomeRoute: Hashable {
     case computers
     case botProfiles
     case briefing
+    case connectedApps
+    case usage
+    case botProfile(String)
 }
 
+/// What the + in the home bar can make.
+enum HomeNewAction: Hashable {
+    case chat, bot, group, routine, department
+}
+
+/// The floating bar over every home tab: the computer and its pages on the left, new things and Settings on the right.
 struct HomeTopBar: View {
-    let profileName: String
-    let needsYou: Bool
-    let openMenu: () -> Void
-    let openSeira: () -> Void
-    let openProfile: () -> Void
+    @EnvironmentObject private var session: Session
+    @ObservedObject var workspaces: WorkspacePickerModel
+    let openWorkspaces: () -> Void
+    let route: (HomeRoute) -> Void
+    let new: (HomeNewAction) -> Void
+    /// On iPhone Duo the + and Settings move to the rail.
+    var showsActions = true
+
+    private var live: Bool { session.status == .live }
+
+    private var workspaceName: String? {
+        guard workspaces.state.visible, let current = workspaces.state.current else { return nil }
+        return WorkspacePicker.name(current) ?? String(localized: "Unnamed workspace")
+    }
 
     var body: some View {
-        HStack(spacing: 12) {
-            Button(action: openMenu) {
-                Image(systemName: "line.3.horizontal")
-                    .font(.system(size: 18, weight: .medium))
-                    .foregroundStyle(Color.seiraInk)
-                    .frame(width: 48, height: 48)
-                    .contentShape(Circle())
-            }
-            .buttonStyle(.plain)
-            .glassCapsule()
-            .accessibilityLabel("Menu")
-            .accessibilityIdentifier("home-menu")
-
+        HStack(spacing: 10) {
+            computerMenu
             Spacer(minLength: 0)
-
-            Button(action: openSeira) {
-                seiraFace
-                    .frame(width: 48, height: 48)
-                    .contentShape(Circle())
-            }
-                .buttonStyle(.plain)
-                .glassCapsule()
-                .accessibilityLabel(needsYou ? "Updates, a decision is waiting" : "Updates")
-                .accessibilityIdentifier("updates-button")
-
-            Spacer(minLength: 0)
-
-            Button(action: openProfile) {
-                ProfileAvatar(name: profileName, size: 40)
-                    .frame(width: 48, height: 48)
-                    .contentShape(Circle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Settings")
-            .accessibilityIdentifier("home-profile")
+            if showsActions { HomeActionsCapsule(vertical: false, route: route, new: new) }
         }
-        .padding(.horizontal, 16)
+        .padding(.horizontal, HomeRowMetrics.side)
         .padding(.top, 4)
         .frame(minHeight: 56)
     }
 
-    private var seiraFace: some View {
-        ZStack(alignment: .topTrailing) {
-            SeiraMark(size: 26)
-                .colorMultiply(needsYou ? Color.seiraWarn : Color.white)
-            if needsYou {
-                Circle()
-                    .fill(Color.seiraWarn)
-                    .frame(width: 10, height: 10)
-                    .overlay(Circle().stroke(Color.seiraS1, lineWidth: 2))
-                    .offset(x: 4, y: -4)
+    private var computerMenu: some View {
+        Menu {
+            Section("Computers") {
+                ForEach(session.connections) { computer in
+                    Button {
+                        if computer.id != session.connection?.id { session.switchComputer(to: computer.id) }
+                    } label: {
+                        if computer.id == session.connection?.id {
+                            Label { Text(verbatim: computer.name) } icon: { SeiraIcon.check.menuImage() }
+                        } else {
+                            Label { Text(verbatim: computer.name) } icon: { SeiraIcon.laptop.menuImage() }
+                        }
+                    }
+                }
+                Button { session.beginPairing() } label: { Label { Text("Pair a computer") } icon: { SeiraIcon.plus.menuImage() } }
             }
+            Section("Workspace") {
+                if let workspaceName {
+                    Button(action: openWorkspaces) {
+                        Label { Text(verbatim: workspaceName) } icon: { SeiraIcon.layers.menuImage() }
+                    }
+                }
+                Button { route(.teamMap) } label: { Label { Text("Team map") } icon: { SeiraIcon.map.menuImage() } }
+                if session.canAdminister {
+                    Button { route(.departmentMemory) } label: { Label { Text("Department memory") } icon: { SeiraIcon.book.menuImage() } }
+                }
+                Button { route(.computers) } label: { Label { Text("Computers") } icon: { SeiraIcon.monitor.menuImage() } }
+                Button { route(.botProfiles) } label: { Label { Text("Bot profiles") } icon: { SeiraIcon.users.menuImage() } }
+                if session.canAdminister {
+                    Button { route(.connectedApps) } label: { Label { Text("Connected apps") } icon: { SeiraIcon.plug.menuImage() } }
+                    Button { route(.usage) } label: { Label { Text("AI usage") } icon: { SeiraIcon.gauge.menuImage() } }
+                }
+            }
+        } label: {
+            HStack(spacing: 9) {
+                Circle()
+                    .fill(live ? Color.seiraOk : Color.seiraInk3)
+                    .frame(width: 8, height: 8)
+                    .shadow(color: live ? Color.seiraOk.opacity(0.6) : .clear, radius: 4)
+                Text(verbatim: session.connection?.name ?? String(localized: "Not connected"))
+                    .font(.seira(15, .semibold, relativeTo: .subheadline))
+                    .foregroundStyle(Color.seiraInk)
+                    .lineLimit(1)
+                SeiraGlyph(icon: .downc, size: 14, weight: 2.4)
+                    .foregroundStyle(Color.seiraInk2)
+            }
+            .padding(.horizontal, 16)
+            .frame(height: 46)
+            .contentShape(Capsule())
         }
+        .buttonStyle(SeiraPressStyle(scale: 1.1))
+        .glassCapsule()
+        .accessibilityLabel(Text("Computer and workspace"))
+        .accessibilityIdentifier("home-menu")
+    }
+}
+
+/// The + menu and the Settings button on one glass capsule, across in the home bar or down in the Duo rail.
+struct HomeActionsCapsule: View {
+    @EnvironmentObject private var session: Session
+    let vertical: Bool
+    let route: (HomeRoute) -> Void
+    let new: (HomeNewAction) -> Void
+
+    var body: some View {
+        let layout = vertical ? AnyLayout(VStackLayout(spacing: 0)) : AnyLayout(HStackLayout(spacing: 0))
+        return layout {
+            Menu {
+                Button { new(.chat) } label: { Label { Text("New chat") } icon: { SeiraIcon.compose.menuImage() } }
+                Button { new(.bot) } label: { Label { Text("New bot") } icon: { SeiraIcon.user.menuImage() } }
+                Button { new(.group) } label: { Label { Text("New group") } icon: { SeiraIcon.users.menuImage() } }
+                Button { new(.routine) } label: { Label { Text("New routine") } icon: { SeiraIcon.clock.menuImage() } }
+                if session.canAdminister {
+                    Divider()
+                    Button { new(.department) } label: { Label { Text("New department") } icon: { SeiraIcon.folder.menuImage() } }
+                }
+            } label: {
+                glyph(.plus)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(Text("New"))
+            .accessibilityIdentifier("home-new-chat")
+            Button { route(.settings) } label: { glyph(.user) }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Text("Settings"))
+                .accessibilityIdentifier("home-profile")
+        }
+        .padding(3)
+        .glassCapsule()
+    }
+
+    private func glyph(_ icon: SeiraIcon) -> some View {
+        SeiraGlyph(icon: icon, size: 22)
+            .foregroundStyle(Color.seiraInk)
+            .frame(width: vertical ? 42 : 44, height: vertical ? 44 : 40)
+            .contentShape(Capsule())
+    }
+}
+
+/// A home tab's title, under the floating bar.
+struct HomeTitle: View {
+    let text: LocalizedStringKey
+
+    var body: some View {
+        Text(text)
+            .font(.seiraDisplay(34))
+            .tracking(-0.9)
+            .foregroundStyle(Color.seiraInk)
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, HomeRowMetrics.side + 2)
+            .padding(.top, 4)
+            .padding(.bottom, 10)
+            .accessibilityAddTraits(.isHeader)
     }
 }
 
@@ -105,13 +203,13 @@ struct HomeTabBar: View {
     @GestureState private var lensX: CGFloat?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    private static let height: CGFloat = 60
+    private static let height: CGFloat = 64
     private static let inset: CGFloat = 4
 
     var body: some View {
         HStack(spacing: 10) {
             tabs
-            GlassButton(systemImage: "magnifyingglass", size: Self.height, action: openSearch)
+            GlassIconButton(icon: .search, size: Self.height, glyph: 26, action: openSearch)
                 .accessibilityLabel("Search chats and bots")
                 .accessibilityIdentifier("home-search")
         }
@@ -193,16 +291,15 @@ struct HomeTabBar: View {
 
     private func label(for item: HomeTab, selected: Bool) -> some View {
         let tint: Color = selected ? .seiraAccFg : .seiraInk
-        let scale: CGFloat = selected && lensX != nil ? 1.12 : 1
+        let scale: CGFloat = selected && lensX != nil ? 1.17 : 1
         return VStack(spacing: 2) {
             ZStack(alignment: .topTrailing) {
-                Image(systemName: item.symbol)
-                    .font(.system(size: 20, weight: .medium))
-                    .frame(height: 24)
+                SeiraGlyph(icon: item.icon, size: 25, filled: selected)
+                    .frame(height: 26)
                 if item == .inbox, inboxCount > 0 { badge }
             }
             Text(item.title)
-                .font(.seira(11, .medium, relativeTo: .caption2))
+                .font(.seira(11, .semibold, relativeTo: .caption2))
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
                 .dynamicTypeSize(...DynamicTypeSize.xxLarge)
@@ -215,10 +312,10 @@ struct HomeTabBar: View {
 
     private var badge: some View {
         Text(verbatim: inboxCount > 99 ? "99+" : "\(inboxCount)")
-            .font(.system(size: 10, weight: .bold))
+            .font(.system(size: 12, weight: .bold))
             .foregroundStyle(Color.seiraOnAcc)
             .padding(.horizontal, 5)
-            .frame(minWidth: 16, minHeight: 16)
+            .frame(minWidth: 19, minHeight: 19)
             .background(Color.seiraAcc, in: Capsule())
             .offset(x: 12, y: -4)
             .accessibilityLabel("\(inboxCount) waiting")
@@ -233,7 +330,7 @@ private struct HomeTabLens: View {
         Capsule()
             .fill(Color.seiraInk.opacity(lifted ? 0.06 : 0.10))
             .modifier(HomeTabLensGlass(lifted: lifted))
-            .scaleEffect(x: lifted ? 1.1 : 1, y: lifted ? 1.24 : 1)
+            .scaleEffect(x: lifted ? 1.16 : 1, y: lifted ? 1.34 : 1)
             .accessibilityHidden(true)
     }
 }
@@ -246,98 +343,6 @@ private struct HomeTabLensGlass: ViewModifier {
             content.glassEffect(lifted ? .clear : .identity, in: Capsule())
         } else {
             content.overlay(Capsule().strokeBorder(Color.seiraLine2, lineWidth: lifted ? 1 : 0))
-        }
-    }
-}
-
-struct HomeDrawer: View {
-    @EnvironmentObject private var session: Session
-    let name: String
-    let close: () -> Void
-    let select: (HomeRoute) -> Void
-
-    static let width: CGFloat = 308
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 12) {
-                ProfileAvatar(name: name, size: 40)
-                Text(verbatim: name)
-                    .font(.seira(17, .semibold, relativeTo: .headline))
-                    .foregroundStyle(Color.seiraInk)
-                    .lineLimit(1)
-                Spacer(minLength: 0)
-            }
-            .padding(.horizontal, 20)
-            .padding(.top, 24)
-            .padding(.bottom, 16)
-
-            item("Team map", symbol: "point.3.connected.trianglepath.dotted", route: .teamMap)
-            if session.canAdminister {
-                item("Department memory", symbol: "brain", route: .departmentMemory)
-            }
-            item("Computers", symbol: "desktopcomputer", route: .computers)
-            item("Bot profiles", symbol: "person.crop.square", route: .botProfiles)
-            item("Settings", symbol: "gearshape", route: .settings)
-            Spacer(minLength: 0)
-        }
-        .frame(width: Self.width, alignment: .leading)
-        .frame(maxHeight: .infinity, alignment: .top)
-        .background(Color.seiraS1.ignoresSafeArea())
-        .accessibilityIdentifier("home-drawer")
-    }
-
-    private func item(_ title: LocalizedStringKey, symbol: String, route: HomeRoute) -> some View {
-        Button {
-            Haptics.selection()
-            close()
-            select(route)
-        } label: {
-            HStack(spacing: 14) {
-                Image(systemName: symbol)
-                    .font(.system(size: 18, weight: .medium))
-                    .frame(width: 26)
-                Text(title)
-                    .font(.seira(16, .medium, relativeTo: .body))
-                Spacer(minLength: 0)
-            }
-            .foregroundStyle(Color.seiraInk)
-            .padding(.horizontal, 20)
-            .frame(minHeight: 52)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(HomeRowButtonStyle())
-    }
-}
-
-/// The side drawer over the home screen. The main layer slides right and
-/// dims while the drawer is open.
-struct HomeDrawerLayer<Content: View>: View {
-    @Binding var open: Bool
-    let name: String
-    let select: (HomeRoute) -> Void
-    @ViewBuilder let content: () -> Content
-
-    var body: some View {
-        ZStack(alignment: .leading) {
-            content()
-                .offset(x: open ? HomeDrawer.width : 0)
-                .overlay { scrim }
-            HomeDrawer(name: name, close: { open = false }, select: select)
-                .offset(x: open ? 0 : -HomeDrawer.width)
-                .allowsHitTesting(open)
-                .accessibilityHidden(!open)
-        }
-        .seiraAnimation(SeiraMotion.slow, value: open)
-    }
-
-    @ViewBuilder private var scrim: some View {
-        if open {
-            Color.seiraScrim
-                .contentShape(Rectangle())
-                .onTapGesture { open = false }
-                .accessibilityLabel("Close menu")
-                .accessibilityAddTraits(.isButton)
         }
     }
 }

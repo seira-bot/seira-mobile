@@ -65,14 +65,13 @@ final class ImageAttachmentLayoutUITests: XCTestCase {
         }
     }
 
-    /// Back, the computer and the composer are the controls a wide row cut
+    /// Back, the menu and the composer are the controls a wide row cut
     /// off; the chat fits the phone when all three are wholly on screen.
     @MainActor
     private func assertChatOnScreen(_ app: XCUIApplication, window: CGRect, while name: String) {
-        let computer = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Watch Iris")).firstMatch
         let controls = [
             ("Back", app.buttons["Back"]),
-            ("the computer button", computer),
+            ("the menu", app.buttons["chat-menu"]),
             ("the composer", app.descendants(matching: .any)["message-input"]),
         ]
         for (label, control) in controls {

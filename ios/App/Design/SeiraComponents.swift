@@ -410,3 +410,4 @@ struct SeiraFade: View {
         }
     }
 }
+
