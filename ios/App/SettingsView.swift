@@ -313,7 +313,7 @@ struct SettingsView: View {
                     title: "Voice language",
                     value: voiceLanguageValue
                 ) {
-                    Picker("Voice language", selection: $voiceLanguage) {
+                    Picker("Voice language", selection: voiceLanguageBinding) {
                         Text("Follow the system").tag("")
                         ForEach(VoiceLanguages.choices, id: \.tag) { option in
                             Text(verbatim: option.name).tag(option.tag)
@@ -323,6 +323,15 @@ struct SettingsView: View {
             }
             SettingsCaption(text: Text("Dictation listens in this language first."))
         }
+    }
+
+    // Bound through the resolved value, so a stored tag this build does not
+    // list shows the choice actually in use.
+    private var voiceLanguageBinding: Binding<String> {
+        Binding(
+            get: { VoiceLanguages.fromStored(voiceLanguage) ?? "" },
+            set: { voiceLanguage = $0 }
+        )
     }
 
     private var voiceLanguageValue: Text {

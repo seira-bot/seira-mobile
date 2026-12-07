@@ -161,7 +161,7 @@ class ChatPreferences(
         private const val THEME_MODE = "companion.prefs.themeMode"
         private const val ROSTER_DENSITY = "companion.prefs.rosterDensity"
         private const val VOICE_LANGUAGE = "companion.prefs.voiceLanguage"
-        private const val LIVE_CAPTIONS ="companion.prefs.liveCaptions"
+        private const val LIVE_CAPTIONS = "companion.prefs.liveCaptions"
         private const val ADVANCED_MODE = "companion.prefs.advancedMode"
         private const val FOLDED_GROUPS = "companion.prefs.foldedGroups"
 
