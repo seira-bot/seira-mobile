@@ -1,0 +1,6 @@
+Masuk ke server dengan kode dari email undangan.
+"Your morning" menampilkan harimu sebagai tumpukan kartu, dengan notifikasi pagi.
+Ketik / di chat bot untuk melihat skill bot.
+Alamat web dan path berkas di balasan bot bisa dibuka dengan sekali ketuk.
+Pilih bahasa suara untuk dikte, dan bahasa app di Settings.
+Pairing khusus chat bisa mengirim gambar, dan menyembunyikan halaman yang butuh akses admin.

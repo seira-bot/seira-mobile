@@ -1,7 +1,11 @@
-Seira kini berbahasa Indonesia. Pilih Bahasa Indonesia di Settings. Jawaban Allow dan Deny juga tampil dalam bahasamu.
+Tampilan baru: Liquid Glass di iPhone, dengan tata letak untuk iPhone Duo.
 
-Sambutan baru: empat slide singkat menunjukkan kerja Seira sebelum kamu menghubungkan komputer.
+Masuk ke server dengan kode dari email undangan.
 
-Tab beranda kini melayang di atas kaca, dengan tombol cari bulat di sampingnya. Geser jari di sepanjang bar untuk pindah tab.
+"Your morning" menampilkan harimu sebagai tumpukan kartu, dengan notifikasi pagi.
 
-Dikte tidak lagi mengulang kata saat memperbaiki tanda baca atau huruf besar.
+Ketik / di chat bot untuk melihat skill bot. Alamat web dan path berkas di balasan bot bisa dibuka dengan sekali ketuk.
+
+Jawab permintaan sign-in dari bot langsung di chat, dan lanjutkan giliran yang berhenti saat limit AI-mu reset.
+
+Pilih bahasa suara untuk dikte di Settings.

@@ -1,7 +1,11 @@
-Seira speaks Indonesian. Choose Bahasa Indonesia in Settings. Allow and Deny answers show in your language too.
+A new look: Liquid Glass on iPhone, with layouts for iPhone Duo.
 
-A new welcome: four short slides show what Seira does before you connect your computer.
+Sign in to your server with the code from your invite email.
 
-The home tabs float on glass, with search in one round button beside them. Drag along the bar to change tabs.
+"Your morning" shows your day as a stack of cards, with a morning notification.
 
-Dictation no longer repeats words when it corrects punctuation or capital letters.
+Type / in a bot chat to see the bot's skills. Web addresses and file paths in bot replies open with a tap.
+
+Answer a bot's sign-in request in the chat, and continue a stopped turn when your AI limit resets.
+
+Choose the voice language for dictation in Settings.
