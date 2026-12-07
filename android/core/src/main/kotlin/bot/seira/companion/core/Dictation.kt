@@ -171,14 +171,15 @@ object Dictation {
     /**
      * Locales to try, in order. First available recognizer wins.
      *
-     * Preferred languages, then the current locale, then en-US as a last
-     * resort so a device with no speech support for the user's language
-     * still has something to attempt rather than failing closed with no
-     * explanation.
+     * The language chosen in Settings (when there is one), then preferred
+     * languages, then the current locale, then en-US as a last resort so a
+     * device with no speech support for the user's language still has
+     * something to attempt rather than failing closed with no explanation.
      */
     fun localeCandidates(
         preferredLanguages: List<String>,
         current: Locale = Locale.getDefault(),
+        chosenLanguage: String? = null,
     ): List<Locale> {
         val seen = linkedSetOf<String>()
         val result = ArrayList<Locale>()
@@ -191,6 +192,7 @@ object Dictation {
             if (!seen.add(key)) return
             result += locale
         }
+        chosenLanguage?.takeIf(String::isNotBlank)?.let { add(localeFromTag(it)) }
         for (language in preferredLanguages.take(MAXIMUM_PREFERRED_LANGUAGES)) {
             add(localeFromTag(language))
         }

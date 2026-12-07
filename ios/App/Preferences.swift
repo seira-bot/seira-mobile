@@ -14,6 +14,8 @@ enum PrefKey {
     static let activityDetail = "companion.prefs.activityDetail"
     static let quickReplies = "companion.prefs.quickReplies"
     static let language = "companion.prefs.language"
+    /// The language dictation tries first. Empty follows the phone.
+    static let voiceLanguage = "companion.prefs.voiceLanguage"
     /// Per device, like the desktop's sidebar density: a phone and a laptop
     /// have different room for a list.
     static let rosterDensity = "companion.prefs.rosterDensity"
@@ -62,5 +64,13 @@ enum IslandSeen {
         guard let data = json.data(using: .utf8),
               let list = try? JSONDecoder().decode([String].self, from: data) else { return [] }
         return Set(list)
+    }
+}
+
+extension VoiceLanguages {
+    /// The language chosen for dictation, or nil to follow the phone. Read for
+    /// code that is not a view, like the recognizer setup.
+    static var stored: String? {
+        fromStored(UserDefaults.standard.string(forKey: PrefKey.voiceLanguage))
     }
 }

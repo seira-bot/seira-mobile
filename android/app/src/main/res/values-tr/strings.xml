@@ -896,4 +896,8 @@
     <string name="avatar_upload_hint">PNG, JPEG, GIF veya WebP, en fazla 10 MB.</string>
     <string name="avatar_upload_use">Bu resmi kullan</string>
     <string name="avatar_upload_remove">Resmi kaldır</string>
+    <string name="settings_language_title">Dil</string>
+    <string name="settings_language_follow_phone">Telefonu izle</string>
+    <string name="settings_voice_language_title">Ses dili</string>
+    <string name="settings_voice_language_body">Dikte önce bu dilde dinler</string>
 </resources>

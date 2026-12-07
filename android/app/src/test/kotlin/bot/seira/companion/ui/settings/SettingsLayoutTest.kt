@@ -64,7 +64,7 @@ class SettingsLayoutTest {
 
     @Test
     fun `voice and captions need a pairing and a build with calls`() {
-        val base = listOf(ChatRowKind.ACTIVITY, ChatRowKind.QUICK_REPLIES, ChatRowKind.DENSITY)
+        val base = listOf(ChatRowKind.ACTIVITY, ChatRowKind.QUICK_REPLIES, ChatRowKind.DENSITY, ChatRowKind.VOICE_LANGUAGE)
         assertEquals(base + listOf(ChatRowKind.VOICE, ChatRowKind.CAPTIONS), SettingsLayout.chatRows(paired = true, callsEnabled = true))
         assertEquals(base, SettingsLayout.chatRows(paired = true, callsEnabled = false))
         assertEquals(base, SettingsLayout.chatRows(paired = false, callsEnabled = true))

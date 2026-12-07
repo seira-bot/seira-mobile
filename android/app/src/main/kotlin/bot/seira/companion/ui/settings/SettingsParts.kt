@@ -16,6 +16,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
@@ -45,6 +47,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import bot.seira.companion.R
+import bot.seira.companion.core.LanguageChoice
 import bot.seira.companion.ui.MIN_TOUCH_TARGET
 import bot.seira.companion.ui.theme.Seira
 import bot.seira.companion.ui.theme.SeiraIcons
@@ -339,6 +342,64 @@ internal fun <T> ChoiceSheet(
                         Text(label(option), style = SeiraType.bodyMedium.copy(fontSize = 16.sp), color = colors.ink)
                         Text(caption(option), style = SeiraType.callout, color = colors.ink2)
                     }
+                    if (isSelected) {
+                        Icon(SeiraIcons.Check, contentDescription = null, tint = colors.ink, modifier = Modifier.size(20.dp))
+                    }
+                }
+            }
+        }
+        SheetTextButton(text = stringResource(R.string.mobile_cancel_77dfd213), onClick = onDismiss)
+    }
+}
+
+/**
+ * A scrolling list of languages, each in its own name, with the follow-the-phone
+ * choice first. A null [selected] means that first choice.
+ */
+@Composable
+internal fun LanguageSheet(
+    title: String,
+    followLabel: String,
+    options: List<LanguageChoice>,
+    selected: String?,
+    onChoose: (String?) -> Unit,
+    onDismiss: () -> Unit,
+    tag: String,
+) {
+    val colors = Seira.colors
+    val rows = listOf<LanguageChoice?>(null) + options
+    SettingsSheet(title = title, onDismiss = onDismiss, tag = tag) {
+        Column(
+            modifier = Modifier
+                .heightIn(max = 480.dp)
+                .verticalScroll(rememberScrollState())
+                .selectableGroup(),
+        ) {
+            rows.forEach { option ->
+                val isSelected = option?.tag == selected
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 52.dp)
+                        .testTag("$tag-${option?.tag ?: "follow"}")
+                        .selectable(
+                            selected = isSelected,
+                            role = Role.RadioButton,
+                            onClick = {
+                                onChoose(option?.tag)
+                                onDismiss()
+                            },
+                        )
+                        .padding(vertical = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        option?.name ?: followLabel,
+                        style = SeiraType.bodyMedium.copy(fontSize = 16.sp),
+                        color = colors.ink,
+                        modifier = Modifier.weight(1f),
+                    )
                     if (isSelected) {
                         Icon(SeiraIcons.Check, contentDescription = null, tint = colors.ink, modifier = Modifier.size(20.dp))
                     }

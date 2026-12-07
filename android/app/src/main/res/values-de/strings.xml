@@ -896,4 +896,8 @@
     <string name="avatar_upload_hint">PNG, JPEG, GIF oder WebP, bis zu 10 MB.</string>
     <string name="avatar_upload_use">Dieses Bild verwenden</string>
     <string name="avatar_upload_remove">Bild entfernen</string>
+    <string name="settings_language_title">Sprache</string>
+    <string name="settings_language_follow_phone">Dem Telefon folgen</string>
+    <string name="settings_voice_language_title">Sprachsprache</string>
+    <string name="settings_voice_language_body">Das Diktat hört zuerst in dieser Sprache zu</string>
 </resources>

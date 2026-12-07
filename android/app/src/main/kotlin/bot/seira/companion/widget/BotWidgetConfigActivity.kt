@@ -1,6 +1,7 @@
 package bot.seira.companion.widget
 
 import android.appwidget.AppWidgetManager
+import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -35,11 +36,16 @@ import bot.seira.companion.R
 import bot.seira.companion.SeiraApp
 import bot.seira.companion.core.Bot
 import bot.seira.companion.core.Chat
+import bot.seira.companion.locale.AppLanguage
 import kotlinx.coroutines.launch
 
 /** Lets the person pick the bot that a Bot widget follows. The widget stays off the screen until a bot is picked. */
 class BotWidgetConfigActivity : ComponentActivity() {
     private var appWidgetId = AppWidgetManager.INVALID_APPWIDGET_ID
+
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(AppLanguage.wrap(newBase))
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)

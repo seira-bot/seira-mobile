@@ -130,7 +130,7 @@ final class SpeechDictation: ObservableObject {
     // MARK: - Capture
 
     private func beginCapture(generation gen: Int) throws {
-        let recognizer = Dictation.localeCandidates()
+        let recognizer = Dictation.localeCandidates(chosenLanguage: VoiceLanguages.stored)
             .compactMap { SFSpeechRecognizer(locale: $0) }
             .first { $0.isAvailable }
         guard let recognizer else {

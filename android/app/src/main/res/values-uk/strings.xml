@@ -928,4 +928,8 @@
     <string name="avatar_upload_hint">PNG, JPEG, GIF або WebP, до 10 МБ.</string>
     <string name="avatar_upload_use">Використати це зображення</string>
     <string name="avatar_upload_remove">Видалити зображення</string>
+    <string name="settings_language_title">Мова</string>
+    <string name="settings_language_follow_phone">Як на телефоні</string>
+    <string name="settings_voice_language_title">Мова голосу</string>
+    <string name="settings_voice_language_body">Диктування спочатку слухає цією мовою</string>
 </resources>

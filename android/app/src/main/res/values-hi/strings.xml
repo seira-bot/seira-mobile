@@ -896,4 +896,8 @@
     <string name="avatar_upload_hint">PNG, JPEG, GIF या WebP, अधिकतम 10 MB।</string>
     <string name="avatar_upload_use">यह तस्वीर इस्तेमाल करें</string>
     <string name="avatar_upload_remove">तस्वीर हटाएँ</string>
+    <string name="settings_language_title">भाषा</string>
+    <string name="settings_language_follow_phone">फ़ोन के अनुसार</string>
+    <string name="settings_voice_language_title">आवाज़ की भाषा</string>
+    <string name="settings_voice_language_body">डिक्टेशन पहले इसी भाषा में सुनता है</string>
 </resources>

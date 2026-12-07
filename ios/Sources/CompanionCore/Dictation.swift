@@ -101,13 +101,14 @@ public enum Dictation {
 
     /// Locales to try, in order. First available recognizer wins.
     ///
-    /// Preferred languages, then the current locale, then en-US as a last
-    /// resort so a device with no speech support for the user's language
-    /// still has something to attempt rather than failing closed with no
-    /// explanation.
+    /// The language chosen in Settings (when there is one), then preferred
+    /// languages, then the current locale, then en-US as a last resort so a
+    /// device with no speech support for the user's language still has
+    /// something to attempt rather than failing closed with no explanation.
     public static func localeCandidates(
         preferredLanguages: [String] = Locale.preferredLanguages,
-        current: Locale = .current
+        current: Locale = .current,
+        chosenLanguage: String? = nil
     ) -> [Locale] {
         var seen = Set<String>()
         var result: [Locale] = []
@@ -118,6 +119,9 @@ public enum Dictation {
             let key = canonicalIdentifier(locale)
             guard seen.insert(key).inserted else { return }
             result.append(locale)
+        }
+        if let chosen = chosenLanguage?.trimmingCharacters(in: .whitespaces), !chosen.isEmpty {
+            add(Locale(identifier: chosen))
         }
         for language in preferredLanguages.prefix(maximumPreferredLanguages) {
             add(Locale(identifier: language))
