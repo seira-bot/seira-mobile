@@ -787,6 +787,7 @@ struct ChatView: View {
             worksOn: worksOnState(bot: bot, noticeId: snapshot.worksOnNoticeId),
             retryOfferId: bot != nil && bot?.busy != true && !editPending ? snapshot.retryOfferId : nil,
             retryMessage: snapshot.retryMessage,
+            limitResetAllowed: bot != nil && session.canAdminister && !session.limitResetForbidden,
             credentials: CredentialAccess(
                 connectionId: connection?.id,
                 pairedForSecrets: connection.map { $0.secretPublicKey != nil && $0.companionDeviceId != nil } ?? false,
@@ -2576,11 +2577,14 @@ struct MessageRow: View, Equatable {
     private var retryCard: some View {
         let offersSwitch = context.switchModelOfferId == message.id && context.modelSelection != nil
         let retryMessage = context.retryOfferId == message.id ? context.retryMessage : nil
-        if offersSwitch || retryMessage != nil {
+        let continueAt = context.retryOfferId == message.id && context.limitResetAllowed
+            ? LimitResetOffer.resetDate(of: message) : nil
+        if offersSwitch || retryMessage != nil || continueAt != nil {
             SwitchModelCard(
                 selection: context.modelSelection,
                 offersSwitch: offersSwitch,
                 retry: retryMessage.map { target in { Task { await actions.retry(target) } } },
+                continueAt: continueAt,
                 tint: SeiraPalette.color(context.color),
                 actions: actions
             )
@@ -2620,6 +2624,12 @@ struct MessageRow: View, Equatable {
             retryCard
             if let worksOn = context.worksOn, worksOn.noticeId == message.id {
                 WorksOnCard(state: worksOn, busy: context.busy || context.editPending, actions: actions)
+            }
+        case .signin:
+            if let card = message.signIn, card.isReadable {
+                SignInCardView(message: message, card: card, context: context, actions: actions)
+            } else if let text = message.text, !text.isEmpty {
+                bubble(presentation)
             }
         case .compaction:
             ReceiptChip(icon: "square.3.layers.3d", label: message.compaction?.chipText ?? message.text ?? "") {

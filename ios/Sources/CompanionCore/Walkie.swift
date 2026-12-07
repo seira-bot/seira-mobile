@@ -25,7 +25,7 @@ public enum Walkie {
 
     private static func spoken(_ message: Message) -> String? {
         switch message.kind {
-        case .text, .app, .unknown:
+        case .text, .app, .signin, .unknown:
             let text = message.text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
             return text.isEmpty ? nil : text
         case .options:
