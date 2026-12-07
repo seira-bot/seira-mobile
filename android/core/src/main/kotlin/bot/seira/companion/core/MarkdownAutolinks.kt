@@ -130,7 +130,7 @@ object MarkdownAutolinks {
     }
 
     private fun scanToken(source: String, from: Int, to: Int, out: MutableList<Match>) {
-        val webs = scanWeb(source, from, to)
+        val webs = if (to - from > MAX_WEB_TOKEN) emptyList() else scanWeb(source, from, to)
         out += webs
         if (to - from > MAX_PATH_TOKEN) return
         val token = source.substring(from, to)
@@ -205,17 +205,18 @@ object MarkdownAutolinks {
 
         var end = domainEnd
         while (end < to && source[end] != '<') end += 1
+        var opens = 0
+        var closes = 0
+        for (position in start until end) {
+            if (source[position] == '(') opens += 1 else if (source[position] == ')') closes += 1
+        }
         while (end > trimmed) {
             val last = source[end - 1]
             if (last in TRAILING_PUNCTUATION) {
                 end -= 1
-            } else if (last == ')') {
-                var opens = 0
-                var closes = 0
-                for (position in start until end) {
-                    if (source[position] == '(') opens += 1 else if (source[position] == ')') closes += 1
-                }
-                if (closes > opens) end -= 1 else break
+            } else if (last == ')' && closes > opens) {
+                end -= 1
+                closes -= 1
             } else {
                 break
             }
@@ -419,6 +420,7 @@ object MarkdownAutolinks {
 
     private const val MAX_SOURCE = 100_000
     private const val MAX_PATH_TOKEN = 2_048
+    private const val MAX_WEB_TOKEN = 32_768
 
     private const val EXT = """\.[A-Za-z0-9]{1,10}"""
     private const val POSIX_PART = """(?:[A-Za-z0-9_.@+~-]|\\[_*~.-])"""

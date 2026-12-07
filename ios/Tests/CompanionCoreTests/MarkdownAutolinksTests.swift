@@ -86,6 +86,13 @@ final class MarkdownAutolinksTests: XCTestCase {
         )
     }
 
+    func testTrimsALongRunOfClosingParenthesesQuickly() {
+        let started = Date()
+        let found = targets("See https://example.com/a" + String(repeating: ")", count: 20_000))
+        XCTAssertEqual(found, ["https://example.com/a"])
+        XCTAssertLessThan(Date().timeIntervalSince(started), 0.5)
+    }
+
     func testStartsAnAddressOnlyAfterABoundary() {
         XCTAssertEqual(targets("xhttps://example.com"), [])
         XCTAssertEqual(targets("see ftp://example.com"), [])

@@ -134,7 +134,7 @@ public enum MarkdownAutolinks {
     }
 
     private static func scanToken(_ text: [UInt16], _ from: Int, _ to: Int, _ out: inout [Match]) {
-        let webs = scanWeb(text, from, to)
+        let webs = to - from > maxWebToken ? [] : scanWeb(text, from, to)
         out.append(contentsOf: webs)
         if to - from > maxPathToken { return }
         let token = string(text, from, to)
@@ -214,21 +214,22 @@ public enum MarkdownAutolinks {
 
         var end = domainEnd
         while end < to, text[end] != lessThan { end += 1 }
+        var opens = 0
+        var closes = 0
+        for position in start..<end {
+            if text[position] == openParen {
+                opens += 1
+            } else if text[position] == closeParen {
+                closes += 1
+            }
+        }
         while end > trimmed {
             let last = text[end - 1]
             if trailingPunctuation.contains(last) {
                 end -= 1
-            } else if last == closeParen {
-                var opens = 0
-                var closes = 0
-                for position in start..<end {
-                    if text[position] == openParen {
-                        opens += 1
-                    } else if text[position] == closeParen {
-                        closes += 1
-                    }
-                }
-                if closes > opens { end -= 1 } else { break }
+            } else if last == closeParen, closes > opens {
+                end -= 1
+                closes -= 1
             } else {
                 break
             }
@@ -474,6 +475,7 @@ public enum MarkdownAutolinks {
 
     private static let maxSource = 100_000
     private static let maxPathToken = 2_048
+    private static let maxWebToken = 32_768
 
     private static let backslash: UInt16 = 92
     private static let backtick: UInt16 = 96

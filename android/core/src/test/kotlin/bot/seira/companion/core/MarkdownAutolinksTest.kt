@@ -93,6 +93,14 @@ class MarkdownAutolinksTest {
     }
 
     @Test
+    fun trimsALongRunOfClosingParenthesesQuickly() {
+        val started = System.nanoTime()
+        val found = targets("See https://example.com/a" + ")".repeat(20_000))
+        assertEquals(listOf("https://example.com/a"), found)
+        assertTrue((System.nanoTime() - started) / 1_000_000 < 500)
+    }
+
+    @Test
     fun startsAnAddressOnlyAfterABoundary() {
         assertEquals(emptyList(), targets("xhttps://example.com"))
         assertEquals(emptyList(), targets("see ftp://example.com"))
