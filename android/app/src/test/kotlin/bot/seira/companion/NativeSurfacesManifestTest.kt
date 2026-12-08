@@ -21,6 +21,15 @@ class NativeSurfacesManifestTest {
     }
 
     @Test
+    fun `the PDF preview uses a private isolated render service`() {
+        val service = component("service", ".pdf.PdfRenderService")
+        assertEquals("false", service.getAttributeNS(android, "exported"))
+        assertEquals("true", service.getAttributeNS(android, "isolatedProcess"))
+        assertEquals(":pdf_renderer", service.getAttributeNS(android, "process"))
+        assertEquals(0, service.getElementsByTagName("intent-filter").length)
+    }
+
+    @Test
     fun `the tile service is bound only by the system`() {
         val service = component("service", ".tile.TalkTileService")
 
