@@ -900,4 +900,5 @@
     <string name="settings_language_follow_phone">Seguir o telefone</string>
     <string name="settings_voice_language_title">Idioma de voz</string>
     <string name="settings_voice_language_body">O ditado escuta primeiro neste idioma</string>
+    <string name="file_preview_wrap_lines">Quebrar linhas</string>
 </resources>

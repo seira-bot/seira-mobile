@@ -3,6 +3,8 @@ package bot.seira.companion.ui
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -43,9 +45,11 @@ class FilePreviewWrapTest {
     @Test
     fun `wrap lines control restores horizontal scrolling and wraps again`() {
         showTextPreview()
-        compose.onNodeWithText("Wrap lines").performClick()
+        compose.onNodeWithText("Wrap lines").assertIsSelected().performClick()
+        compose.onNodeWithText("Wrap lines").assertIsNotSelected()
         compose.onAllNodes(horizontalScroll, useUnmergedTree = true).assertCountEquals(1)
         compose.onNodeWithText("Wrap lines").performClick()
+        compose.onNodeWithText("Wrap lines").assertIsSelected()
         compose.onAllNodes(horizontalScroll, useUnmergedTree = true).assertCountEquals(0)
         compose.onNodeWithText(prose).assertExists()
     }

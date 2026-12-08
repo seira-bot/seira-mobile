@@ -884,4 +884,5 @@
     <string name="settings_language_follow_phone">Theo điện thoại</string>
     <string name="settings_voice_language_title">Ngôn ngữ giọng nói</string>
     <string name="settings_voice_language_body">Tính năng đọc chính tả nghe bằng ngôn ngữ này trước</string>
+    <string name="file_preview_wrap_lines">Ngắt dòng</string>
 </resources>

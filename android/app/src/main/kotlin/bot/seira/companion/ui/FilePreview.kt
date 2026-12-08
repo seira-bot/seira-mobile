@@ -30,6 +30,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -472,6 +473,7 @@ internal fun FilePreviewSheet(
     onOpen: () -> String?,
 ) {
     var actionError by remember(item.file.absolutePath) { mutableStateOf<String?>(null) }
+    var wrapLines by remember(item.file.absolutePath) { mutableStateOf(true) }
     val uriHandler = LocalUriHandler.current
     Dialog(
         onDismissRequest = onDismiss,
@@ -495,6 +497,15 @@ internal fun FilePreviewSheet(
                     )
                     TextButton(onClick = { actionError = onShare() }) { Text(stringResource(R.string.mobile_share_09ca55ca)) }
                     TextButton(onClick = { actionError = onOpen() }) { Text(stringResource(R.string.mobile_open_cf9b7706)) }
+                }
+                if (item.kind == FilePreviewKind.TEXT) {
+                    Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+                        FilterChip(
+                            selected = wrapLines,
+                            onClick = { wrapLines = !wrapLines },
+                            label = { Text(stringResource(R.string.file_preview_wrap_lines)) },
+                        )
+                    }
                 }
                 HorizontalDivider()
                 actionError?.let { message ->
@@ -538,7 +549,7 @@ internal fun FilePreviewSheet(
                                 modifier = Modifier
                                     .fillMaxSize()
                                     .verticalScroll(rememberScrollState())
-                                    .horizontalScroll(rememberScrollState())
+                                    .then(if (wrapLines) Modifier else Modifier.horizontalScroll(rememberScrollState()))
                                     .padding(20.dp),
                             )
                         }

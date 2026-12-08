@@ -932,4 +932,5 @@
     <string name="settings_language_follow_phone">Как на телефоне</string>
     <string name="settings_voice_language_title">Язык голоса</string>
     <string name="settings_voice_language_body">Диктовка сначала слушает на этом языке</string>
+    <string name="file_preview_wrap_lines">Переносить строки</string>
 </resources>

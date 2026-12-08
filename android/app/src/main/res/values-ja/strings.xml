@@ -884,4 +884,5 @@
     <string name="settings_language_follow_phone">電話に合わせる</string>
     <string name="settings_voice_language_title">音声の言語</string>
     <string name="settings_voice_language_body">音声入力はまずこの言語で聞き取ります</string>
+    <string name="file_preview_wrap_lines">行を折り返す</string>
 </resources>

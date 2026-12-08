@@ -900,4 +900,5 @@
     <string name="settings_language_follow_phone">Telefonu izle</string>
     <string name="settings_voice_language_title">Ses dili</string>
     <string name="settings_voice_language_body">Dikte önce bu dilde dinler</string>
+    <string name="file_preview_wrap_lines">Satırları kaydır</string>
 </resources>

@@ -1019,4 +1019,5 @@
     <string name="settings_language_follow_phone">Follow the phone</string>
     <string name="settings_voice_language_title">Voice language</string>
     <string name="settings_voice_language_body">Dictation listens in this language first</string>
+    <string name="file_preview_wrap_lines">Wrap lines</string>
 </resources>
