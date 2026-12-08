@@ -206,10 +206,12 @@ struct MarkdownText: View {
 
         case let .code(language, text):
             VStack(alignment: .leading, spacing: 4) {
-                if let language, !language.isEmpty {
-                    Text(language)
+                HStack {
+                    Text(language ?? "")
                         .font(.system(size: 11, weight: .medium, design: .monospaced))
                         .foregroundStyle(Color.seiraInk3)
+                    Spacer(minLength: 8)
+                    CodeCopyButton(text: text)
                 }
                 // Horizontal scroll rather than wrapping: wrapped code is
                 // harder to read than code you have to push sideways, and
@@ -461,5 +463,31 @@ struct MarkdownText: View {
         guard tail else { return Text("") }
         let ink = caretVisible ? Color.seiraInk.opacity(0.7) : Color.clear
         return Text("\u{2007}") + Text(Self.caretImage).baselineOffset(-3).foregroundColor(ink)
+    }
+}
+
+private struct CodeCopyButton: View {
+    let text: String
+    @State private var copied = false
+
+    var body: some View {
+        Button {
+            PlatformBridge.copyToPasteboard(text)
+            copied = true
+        } label: {
+            Text(copied ? "Copied" : "Copy")
+                .font(.system(size: 12, weight: .medium))
+                .foregroundStyle(Color.seiraInk3)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 6)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("code-copy")
+        .task(id: copied) {
+            guard copied else { return }
+            try? await Task.sleep(for: .seconds(2))
+            copied = false
+        }
     }
 }
