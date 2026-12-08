@@ -665,7 +665,7 @@ internal class CardClipboard(
 
 /** One clipboard write and one tick, reused by both cards. */
 @Composable
-private fun rememberCopy(): CardClipboard {
+internal fun rememberCopy(): CardClipboard {
     val clipboard = LocalClipboard.current
     val scope = rememberCoroutineScope()
     val haptics = rememberHaptics()

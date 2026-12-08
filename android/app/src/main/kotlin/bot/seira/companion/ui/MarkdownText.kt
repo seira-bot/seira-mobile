@@ -8,7 +8,16 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.text.InlineTextContent
 import androidx.compose.foundation.text.appendInlineContent
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import kotlinx.coroutines.delay
+import bot.seira.companion.R
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.Placeholder
@@ -164,14 +173,19 @@ private fun MarkdownBlockView(block: MarkdownBlock, tail: Boolean) {
                     .padding(10.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                block.language?.takeIf { it.isNotEmpty() }?.let {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
                     Text(
-                        text = it,
+                        text = block.language.orEmpty(),
                         fontSize = 11.sp,
                         fontFamily = FontFamily.Monospace,
                         fontWeight = FontWeight.Medium,
                         color = muted,
+                        modifier = Modifier.weight(1f),
                     )
+                    CodeCopyButton(block.text, muted)
                 }
                 // Horizontal scroll rather than wrapping: wrapped code is harder
                 // to read than code you have to push sideways, and indentation is
@@ -194,6 +208,34 @@ private fun MarkdownBlockView(block: MarkdownBlock, tail: Boolean) {
         MarkdownBlock.Rule -> HorizontalDivider(Modifier.padding(vertical = 2.dp))
     }
 }
+
+@Composable
+private fun CodeCopyButton(text: String, tint: Color) {
+    val copy = rememberCopy()
+    var copied by remember(text) { mutableStateOf(false) }
+    LaunchedEffect(copied) {
+        if (copied) {
+            delay(COPIED_VISIBLE_MS)
+            copied = false
+        }
+    }
+    Text(
+        text = stringResource(if (copied) R.string.mobile_copied_8e3df45a else R.string.mobile_copy_af74f7c5),
+        fontSize = 12.sp,
+        fontWeight = FontWeight.Medium,
+        color = tint,
+        modifier = Modifier
+            .testTag(CODE_COPY_TAG)
+            .clickable(role = Role.Button) {
+                copy(text)
+                copied = true
+            }
+            .padding(horizontal = 8.dp, vertical = 6.dp),
+    )
+}
+
+internal const val CODE_COPY_TAG = "code-copy"
+private const val COPIED_VISIBLE_MS = 2000L
 
 @Composable
 private fun MarkerRow(symbol: String, indent: Int, text: String, tail: Boolean, muted: Color) {
