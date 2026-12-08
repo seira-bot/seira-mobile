@@ -68,9 +68,19 @@ class AttachmentRulesTest {
         assertEquals(FilePreviewKind.MARKDOWN, FilePreviewRules.kind("application/octet-stream", "README.md"))
         assertEquals(FilePreviewKind.TEXT, FilePreviewRules.kind("text/plain", "notes"))
         assertEquals(FilePreviewKind.TEXT, FilePreviewRules.kind("application/json", "data.json"))
-        assertEquals(FilePreviewKind.OTHER, FilePreviewRules.kind("application/pdf", "report.pdf"))
+        assertEquals(FilePreviewKind.OTHER, FilePreviewRules.kind("application/zip", "report.zip"))
         assertEquals("report.pdf", FilePreviewRules.nameForOpening("/Users/x/report.pdf"))
         assertEquals("report.pdf", FilePreviewRules.nameForOpening("""C:\Users\x\report.pdf"""))
+    }
+
+    @Test
+    fun `a PDF MIME type selects the native preview even without an extension`() {
+        assertEquals("PDF", FilePreviewRules.kind("application/pdf", "report").name)
+    }
+
+    @Test
+    fun `a PDF suffix selects the native preview when MIME is generic`() {
+        assertEquals("PDF", FilePreviewRules.kind("application/octet-stream", "report.PDF").name)
     }
 
     @Test
