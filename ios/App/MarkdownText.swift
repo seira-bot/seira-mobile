@@ -475,7 +475,7 @@ private struct CodeCopyButton: View {
             PlatformBridge.copyToPasteboard(text)
             copied = true
         } label: {
-            Text(copied ? "Copied" : "Copy")
+            (copied ? Text("Copied") : Text("Copy"))
                 .font(.system(size: 12, weight: .medium))
                 .foregroundStyle(Color.seiraInk3)
                 .padding(.horizontal, 8)
