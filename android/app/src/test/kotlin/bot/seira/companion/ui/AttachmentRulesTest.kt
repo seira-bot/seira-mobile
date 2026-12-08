@@ -84,6 +84,29 @@ class AttachmentRulesTest {
     }
 
     @Test
+    fun `PDF render bounds preserve shape and reject invalid dimensions`() {
+        assertEquals(IntSize(768, 1536), PdfPreviewRules.bitmapSize(500, 1000))
+        assertEquals(IntSize(1536, 768), PdfPreviewRules.bitmapSize(Int.MAX_VALUE - 1, Int.MAX_VALUE / 2))
+        assertEquals(IntSize.Zero, PdfPreviewRules.bitmapSize(0, 200))
+        assertTrue(PdfPreviewRules.canPreview(1, 1))
+        assertFalse(PdfPreviewRules.canPreview(0, 1))
+        assertFalse(PdfPreviewRules.canPreview(PdfPreviewRules.MAXIMUM_FILE_BYTES + 1, 1))
+        assertFalse(PdfPreviewRules.canPreview(1, PdfPreviewRules.MAXIMUM_PAGES + 1))
+        assertFalse(PdfPreviewRules.canPreview(1, 0))
+    }
+
+    @Test
+    fun `PDF preview falls back on a protected or unreadable document`() {
+        assertEquals(null, PdfPreviewRules.orNull<Int> { throw SecurityException("Password required") })
+        assertEquals(null, PdfPreviewRules.orNull<Int> { throw java.io.IOException("Unreadable") })
+        assertEquals(null, PdfPreviewRules.orNull<Int> { throw IllegalArgumentException("Invalid page") })
+        assertEquals(2, PdfPreviewRules.orNull { 2 })
+        kotlin.test.assertFailsWith<kotlinx.coroutines.CancellationException> {
+            PdfPreviewRules.orNull<Int> { throw kotlinx.coroutines.CancellationException() }
+        }
+    }
+
+    @Test
     fun `large attachment images decode near the requested display edge`() {
         assertEquals(4, AttachmentImageRules.sampleSize(4_000, 2_000, 768))
         assertEquals(2, AttachmentImageRules.sampleSize(1_600, 1_200, 768))
