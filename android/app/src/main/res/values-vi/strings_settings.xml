@@ -2,6 +2,11 @@
 <resources>
     <string name="settings_your_computer">Máy tính của bạn</string>
     <string name="settings_appearance_caption">Tự động theo cài đặt của điện thoại bạn.</string>
+    <string name="settings_appearance_computer_note">Giao diện, độ rộng cuộc trò chuyện, phông chữ và bố cục được đặt trên máy tính.</string>
+    <string name="settings_bubble_bot_color_title">Dùng màu của bot cho tin nhắn của tôi</string>
+    <string name="settings_bubble_bot_color_body">Trong cuộc trò chuyện 1-1, tin nhắn của bạn được tô bằng dải màu chuyển sắc theo màu của bot đó. Các phòng vẫn giữ bong bóng màu trung tính.</string>
+    <string name="settings_text_size_title">Cỡ chữ</string>
+    <string name="settings_text_size_body">Làm chữ và các nút điều khiển lớn hơn hoặc nhỏ hơn trên thiết bị này.</string>
     <string name="settings_pair_another">Ghép nối máy tính khác</string>
     <string name="settings_state_same_wifi">Đã kết nối · cùng Wi-Fi</string>
     <string name="settings_state_tailscale">Đã kết nối · Tailscale</string>

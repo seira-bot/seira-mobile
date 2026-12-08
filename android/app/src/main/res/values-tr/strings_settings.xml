@@ -2,6 +2,11 @@
 <resources>
     <string name="settings_your_computer">Bilgisayarınız</string>
     <string name="settings_appearance_caption">Otomatik, telefonunuzun ayarını izler.</string>
+    <string name="settings_appearance_computer_note">Temalar, sohbet genişliği, yazı tipi ve düzen bilgisayarda ayarlanır.</string>
+    <string name="settings_bubble_bot_color_title">Mesajlarım için botun rengini kullan</string>
+    <string name="settings_bubble_bot_color_body">Bire bir sohbette mesajlarınız o botun renginden bir renk geçişiyle doldurulur. Odalarda nötr balon korunur.</string>
+    <string name="settings_text_size_title">Metin boyutu</string>
+    <string name="settings_text_size_body">Bu cihazda metni ve denetimleri büyütür veya küçültür.</string>
     <string name="settings_pair_another">Başka bir bilgisayarı eşle</string>
     <string name="settings_state_same_wifi">Bağlı · aynı Wi-Fi</string>
     <string name="settings_state_tailscale">Bağlı · Tailscale</string>

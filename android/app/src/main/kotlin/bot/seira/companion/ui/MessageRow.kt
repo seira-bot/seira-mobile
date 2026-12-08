@@ -100,6 +100,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
@@ -129,6 +130,7 @@ import bot.seira.companion.core.DownloadedFile
 import bot.seira.companion.core.Message
 import bot.seira.companion.core.OptionCard
 import bot.seira.companion.core.ThreadRef
+import bot.seira.companion.core.UserBubbleTint
 import bot.seira.companion.core.ToolActivity
 import bot.seira.companion.core.forTask
 import bot.seira.companion.core.isStoppedTurn
@@ -606,6 +608,16 @@ private fun TextBubble(
     // Only what you sent sits in a bubble. A reply is plain text under its
     // speaker's header, and a card brings its own surface.
     val bubble = mine && card == null
+    val preferences = LocalCompanion.current.chatPreferences
+    val advancedMode by preferences.advancedMode.collectAsState()
+    val botColorOn by preferences.botColorBubbles.collectAsState()
+    val tint = remember(advancedMode, botColorOn, chat, webhook != null) {
+        UserBubbleTint.colorName(advancedMode, botColorOn, chat is Chat.BotChat, chat.color, isWebhook = webhook != null)?.let(UserBubbleTint::fill)
+    }
+    val bubbleBrush = tint?.let { fill ->
+        Brush.verticalGradient(listOf(Color(0xFF000000 or fill.top.toLong()), Color(0xFF000000 or fill.bottom.toLong())))
+    }
+    val userInk = if (tint != null) Color.White else colors.ink
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = if (mine) Arrangement.End else Arrangement.Start,
@@ -617,8 +629,7 @@ private fun TextBubble(
                 .widthIn(max = if (mine) USER_BUBBLE_MAX_WIDTH else 640.dp)
                 .then(
                     if (bubble) {
-                        Modifier
-                            .background(colors.bubble, userBubbleShape())
+                        (if (bubbleBrush != null) Modifier.background(bubbleBrush, userBubbleShape()) else Modifier.background(colors.bubble, userBubbleShape()))
                             .padding(horizontal = 16.dp, vertical = 11.dp)
                     } else {
                         Modifier
@@ -647,7 +658,7 @@ private fun TextBubble(
             message.attachedFiles.forEach { attachment ->
                 SharedAttachmentView(
                     threadId, message, attachment, openAttachment,
-                    foreground = if (mine) colors.ink else MaterialTheme.colorScheme.onSurface,
+                    foreground = if (mine) userInk else MaterialTheme.colorScheme.onSurface,
                 )
             }
             // Bots get markdown, you do not — the same split the desktop makes.
@@ -677,7 +688,7 @@ private fun TextBubble(
                             Text(
                                 text = attached.text,
                                 style = SeiraType.body,
-                                color = colors.ink,
+                                color = userInk,
                             )
                         }
                     }

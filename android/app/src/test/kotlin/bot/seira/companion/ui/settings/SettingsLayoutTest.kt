@@ -75,4 +75,25 @@ class SettingsLayoutTest {
         assertFalse(SettingsLayout.removesOneOfMany(1))
         assertTrue(SettingsLayout.removesOneOfMany(2))
     }
+
+    @Test
+    fun `simple mode keeps the two appearance rows it always had`() {
+        assertEquals(
+            listOf(AppearanceRowKind.THEME, AppearanceRowKind.DISPLAY_LANGUAGE),
+            SettingsLayout.appearanceRows(advancedMode = false),
+        )
+    }
+
+    @Test
+    fun `advanced mode adds the bot color switch and the text size`() {
+        assertEquals(
+            listOf(
+                AppearanceRowKind.THEME,
+                AppearanceRowKind.DISPLAY_LANGUAGE,
+                AppearanceRowKind.BOT_COLOR_BUBBLES,
+                AppearanceRowKind.TEXT_SIZE,
+            ),
+            SettingsLayout.appearanceRows(advancedMode = true),
+        )
+    }
 }

@@ -7,8 +7,10 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.unit.Density
 import bot.seira.companion.ui.theme.LocalSeiraColors
 import bot.seira.companion.ui.theme.SeiraColors
 import bot.seira.companion.ui.theme.SeiraTypography
@@ -132,10 +134,14 @@ fun CompanionTheme(
     mode: ThemeMode = ThemeMode.DEFAULT,
     /** Forces light or dark for previews and UI tests. */
     darkTheme: Boolean? = null,
+    /** Multiplies the phone's font scale for every `sp` text under the theme. */
+    textScale: Float = 1f,
     content: @Composable () -> Unit,
 ) {
     val seira = SeiraColors.of(darkTheme ?: mode.resolvesDark())
-    CompositionLocalProvider(LocalSeiraColors provides seira) {
+    val density = LocalDensity.current
+    val scaled = if (textScale == 1f) density else Density(density.density, density.fontScale * textScale)
+    CompositionLocalProvider(LocalSeiraColors provides seira, LocalDensity provides scaled) {
         MaterialTheme(
             colorScheme = seira.toColorScheme(),
             typography = SeiraTypography,

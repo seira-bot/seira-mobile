@@ -2,6 +2,11 @@
 <resources>
     <string name="settings_your_computer">आपका कंप्यूटर</string>
     <string name="settings_appearance_caption">ऑटो में आपके फ़ोन की सेटिंग लागू होती है।</string>
+    <string name="settings_appearance_computer_note">थीम, चैट की चौड़ाई, फ़ॉन्ट और लेआउट कंप्यूटर पर सेट किए जाते हैं।</string>
+    <string name="settings_bubble_bot_color_title">मेरे संदेशों के लिए बॉट का रंग इस्तेमाल करें</string>
+    <string name="settings_bubble_bot_color_body">एक-से-एक चैट में आपके संदेश उस बॉट के रंग के ग्रेडिएंट से भरे होते हैं। रूम्स में तटस्थ बबल रहता है।</string>
+    <string name="settings_text_size_title">टेक्स्ट का आकार</string>
+    <string name="settings_text_size_body">इस डिवाइस पर टेक्स्ट और कंट्रोल को बड़ा या छोटा करता है।</string>
     <string name="settings_pair_another">दूसरा कंप्यूटर जोड़ें</string>
     <string name="settings_state_same_wifi">कनेक्ट है · वही Wi-Fi</string>
     <string name="settings_state_tailscale">कनेक्ट है · Tailscale</string>

@@ -18,6 +18,7 @@ struct SettingsView: View {
     @AppStorage(PrefKey.notifyRoutines) private var notifyRoutines = true
     @AppStorage(PrefKey.liveCaptions) private var liveCaptions = true
     @AppStorage(PrefKey.advancedMode) private var advancedMode = false
+    @AppStorage(PrefKey.botColorBubbles) private var botColorBubbles = false
     private let onConnect: (() -> Void)?
 
     init(onConnect: (() -> Void)? = nil) {
@@ -87,7 +88,55 @@ struct SettingsView: View {
                 .padding(6)
                 .seiraCard(radius: 22)
             SettingsCaption(text: Text("Auto follows your phone setting."))
+            advancedAppearanceRows
         }
+    }
+
+    private var appearanceRows: [AppearanceRow] { AppearanceRow.rows(advancedMode: advancedMode) }
+
+    @ViewBuilder private var advancedAppearanceRows: some View {
+        if appearanceRows.contains(.botColorBubbles) || appearanceRows.contains(.textSize) {
+            SettingsCard {
+                if appearanceRows.contains(.botColorBubbles) {
+                    SettingsToggleRow(
+                        symbol: "paintpalette",
+                        title: "Use the bot's color for my messages",
+                        subtitle: "In a one-to-one chat, your messages are filled with a gradient of that bot's color. Rooms keep the neutral bubble.",
+                        isOn: $botColorBubbles
+                    )
+                    .accessibilityIdentifier("bot-color-bubbles")
+                }
+                if appearanceRows.contains(.botColorBubbles) && appearanceRows.contains(.textSize) {
+                    SettingsDivider()
+                }
+                if appearanceRows.contains(.textSize) {
+                    textSizeRow
+                }
+            }
+            .padding(.top, 16)
+        }
+        if appearanceRows.contains(.computerNote) {
+            SettingsCaption(text: Text("Themes, chat width, font and layout are set on the computer."))
+        }
+    }
+
+    private var textSizeRow: some View {
+        HStack(spacing: 14) {
+            SettingsRowIcon(symbol: "textformat.size")
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Text size")
+                    .font(.seira(16, .medium))
+                    .foregroundStyle(Color.seiraInk)
+                Text("Follows the text size in iPhone Settings.")
+                    .font(.seira(12, .regular, relativeTo: .caption))
+                    .foregroundStyle(Color.seiraInk3)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 10)
+        .frame(minHeight: 56)
+        .accessibilityElement(children: .combine)
     }
 
     private var computerSection: some View {

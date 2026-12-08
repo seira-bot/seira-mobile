@@ -39,6 +39,40 @@ class ChatPreferencesTest {
     }
 
     @Test
+    fun `bot color bubbles are off until the person turns them on and survive a restart`() {
+        val name = "chat-bot-color"
+        assertEquals(false, store(name).botColorBubbles.value)
+
+        store(name).setBotColorBubbles(true)
+        assertEquals(true, store(name).botColorBubbles.value)
+
+        store(name).setBotColorBubbles(false)
+        assertEquals(false, store(name).botColorBubbles.value)
+    }
+
+    @Test
+    fun `text size starts at 100 percent and a chosen step survives a restart`() {
+        val name = "chat-text-scale"
+        assertEquals(100, store(name).textScalePercent.value)
+
+        val first = store(name)
+        first.setTextScalePercent(125)
+        assertEquals(125, first.textScalePercent.value)
+        assertEquals(125, store(name).textScalePercent.value)
+    }
+
+    @Test
+    fun `a text size that is not a step is stored as the default`() {
+        val name = "chat-text-scale-unknown"
+        store(name).setTextScalePercent(137)
+        assertEquals(100, store(name).textScalePercent.value)
+
+        context.getSharedPreferences(name, Context.MODE_PRIVATE).edit()
+            .putInt("companion.prefs.textScalePercent", 400).commit()
+        assertEquals(100, store(name).textScalePercent.value)
+    }
+
+    @Test
     fun `voice language follows the phone until the person picks one`() {
         assertEquals(null, store("chat-voice-fresh").voiceLanguage.value)
     }

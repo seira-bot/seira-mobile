@@ -13,6 +13,8 @@ internal enum class SettingsGroup {
     UPDATES,
 }
 
+internal enum class AppearanceRowKind { THEME, DISPLAY_LANGUAGE, BOT_COLOR_BUBBLES, TEXT_SIZE }
+
 internal enum class ChatRowKind { ACTIVITY, QUICK_REPLIES, DENSITY, VOICE_LANGUAGE, VOICE, CAPTIONS }
 
 internal object SettingsLayout {
@@ -33,6 +35,16 @@ internal object SettingsLayout {
         add(SettingsGroup.HELP)
         if (paired) add(SettingsGroup.SIGN_OUT)
         if (updatesAvailable) add(SettingsGroup.UPDATES)
+    }
+
+    /** The first two rows are the phone's own; the others come with Advanced mode. */
+    fun appearanceRows(advancedMode: Boolean): List<AppearanceRowKind> = buildList {
+        add(AppearanceRowKind.THEME)
+        add(AppearanceRowKind.DISPLAY_LANGUAGE)
+        if (advancedMode) {
+            add(AppearanceRowKind.BOT_COLOR_BUBBLES)
+            add(AppearanceRowKind.TEXT_SIZE)
+        }
     }
 
     fun chatRows(paired: Boolean, callsEnabled: Boolean): List<ChatRowKind> = buildList {

@@ -2,6 +2,11 @@
 <resources>
     <string name="settings_your_computer">Ваш комп’ютер</string>
     <string name="settings_appearance_caption">Автоматично відповідає налаштуванню телефона.</string>
+    <string name="settings_appearance_computer_note">Теми, ширина чату, шрифт і макет налаштовуються на комп’ютері.</string>
+    <string name="settings_bubble_bot_color_title">Колір бота для моїх повідомлень</string>
+    <string name="settings_bubble_bot_color_body">В особистому чаті ваші повідомлення заповнені градієнтом кольору бота. Кімнати зберігають нейтральну бульбашку.</string>
+    <string name="settings_text_size_title">Розмір тексту</string>
+    <string name="settings_text_size_body">Збільшує або зменшує текст і елементи керування на цьому пристрої.</string>
     <string name="settings_pair_another">Під’єднати ще один комп’ютер</string>
     <string name="settings_state_same_wifi">Підключено · той самий Wi-Fi</string>
     <string name="settings_state_tailscale">Підключено · Tailscale</string>

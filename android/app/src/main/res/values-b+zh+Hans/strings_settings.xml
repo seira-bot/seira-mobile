@@ -2,6 +2,11 @@
 <resources>
     <string name="settings_your_computer">你的电脑</string>
     <string name="settings_appearance_caption">“自动”会跟随手机的设置。</string>
+    <string name="settings_appearance_computer_note">主题、聊天宽度、字体和布局在电脑上设置。</string>
+    <string name="settings_bubble_bot_color_title">用机器人的颜色显示我的消息</string>
+    <string name="settings_bubble_bot_color_body">在一对一聊天中，你的消息会填充该机器人的颜色渐变。群组聊天仍使用中性气泡。</string>
+    <string name="settings_text_size_title">文字大小</string>
+    <string name="settings_text_size_body">让此设备上的文字和控件变大或变小。</string>
     <string name="settings_pair_another">配对另一台电脑</string>
     <string name="settings_state_same_wifi">已连接 · 同一 Wi-Fi</string>
     <string name="settings_state_tailscale">已连接 · Tailscale</string>

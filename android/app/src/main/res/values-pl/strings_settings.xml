@@ -2,6 +2,11 @@
 <resources>
     <string name="settings_your_computer">Twój komputer</string>
     <string name="settings_appearance_caption">Automatyczny wygląd zależy od ustawienia telefonu.</string>
+    <string name="settings_appearance_computer_note">Motywy, szerokość czatu, czcionkę i układ ustawia się na komputerze.</string>
+    <string name="settings_bubble_bot_color_title">Używaj koloru bota dla moich wiadomości</string>
+    <string name="settings_bubble_bot_color_body">W czacie jeden na jeden twoje wiadomości mają tło z gradientu w kolorze tego bota. Pokoje zachowują neutralny dymek.</string>
+    <string name="settings_text_size_title">Rozmiar tekstu</string>
+    <string name="settings_text_size_body">Powiększa lub zmniejsza tekst i elementy sterujące na tym urządzeniu.</string>
     <string name="settings_pair_another">Sparuj kolejny komputer</string>
     <string name="settings_state_same_wifi">Połączono · ta sama sieć Wi-Fi</string>
     <string name="settings_state_tailscale">Połączono · Tailscale</string>

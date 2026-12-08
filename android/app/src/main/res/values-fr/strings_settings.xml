@@ -2,6 +2,11 @@
 <resources>
     <string name="settings_your_computer">Votre ordinateur</string>
     <string name="settings_appearance_caption">Automatique suit le réglage de votre téléphone.</string>
+    <string name="settings_appearance_computer_note">Les thèmes, la largeur du chat, la police et la mise en page se règlent sur l\'ordinateur.</string>
+    <string name="settings_bubble_bot_color_title">Utiliser la couleur du bot pour mes messages</string>
+    <string name="settings_bubble_bot_color_body">En tête-à-tête, vos messages sont remplis d\'un dégradé de la couleur du bot. Les salons gardent la bulle neutre.</string>
+    <string name="settings_text_size_title">Taille du texte</string>
+    <string name="settings_text_size_body">Agrandit ou réduit le texte et les commandes sur cet appareil.</string>
     <string name="settings_pair_another">Associer un autre ordinateur</string>
     <string name="settings_state_same_wifi">Connecté · même Wi-Fi</string>
     <string name="settings_state_tailscale">Connecté · Tailscale</string>

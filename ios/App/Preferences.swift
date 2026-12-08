@@ -32,6 +32,9 @@ enum PrefKey {
     /// The extra menus and tools of the computer's Advanced mode. Per phone,
     /// off by default.
     static let advancedMode = "companion.prefs.advancedMode"
+    /// Your own bubbles take the colour of the bot in a one-to-one chat.
+    /// Per phone, off by default; Advanced mode shows the switch.
+    static let botColorBubbles = "companion.prefs.botColorBubbles"
 }
 
 extension ActivityDetail {

@@ -45,10 +45,12 @@ import bot.seira.companion.core.AppLanguages
 import bot.seira.companion.core.AiUsageRules
 import bot.seira.companion.core.RosterDensity
 import bot.seira.companion.core.SeiraLook
+import bot.seira.companion.core.TextScale
 import bot.seira.companion.core.Session
 import bot.seira.companion.core.VoiceLanguages
 import bot.seira.companion.locale.AppLanguage
 import bot.seira.companion.ui.home.PageTopBar
+import bot.seira.companion.ui.settings.AppearanceRowKind
 import bot.seira.companion.ui.settings.ChatRowKind
 import bot.seira.companion.ui.settings.Chevron
 import bot.seira.companion.ui.settings.ChipChoiceRow
@@ -98,6 +100,8 @@ internal fun SettingsScreen(
     val voiceLanguage by environment.chatPreferences.voiceLanguage.collectAsState()
     val liveCaptions by environment.chatPreferences.liveCaptions.collectAsState()
     val advancedMode by environment.chatPreferences.advancedMode.collectAsState()
+    val botColorBubbles by environment.chatPreferences.botColorBubbles.collectAsState()
+    val textScalePercent by environment.chatPreferences.textScalePercent.collectAsState()
     val alwaysOnEnabled by environment.alwaysOnEnabled.collectAsState()
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -231,23 +235,52 @@ internal fun SettingsScreen(
                     SettingsGroup.APPEARANCE -> {
                         GroupTitle(stringResource(R.string.mobile_settings_appearance))
                         GroupCard {
-                            ThemeEclipsePicker(
-                                selected = themeMode,
-                                onSelect = { environment.chatPreferences.setThemeMode(it) },
-                            )
-                            RowDivider()
-                            DesignRow(
-                                title = stringResource(R.string.settings_language_title),
-                                onClick = { choosingDisplayLanguage = true },
-                                trailing = {
-                                    ValueWithChevron(
-                                        displayLanguage?.let(::appLanguageName)
-                                            ?: stringResource(R.string.settings_language_follow_phone),
+                            SettingsLayout.appearanceRows(advancedMode).forEachIndexed { index, row ->
+                                if (index > 0) RowDivider()
+                                when (row) {
+                                    AppearanceRowKind.THEME -> ThemeEclipsePicker(
+                                        selected = themeMode,
+                                        onSelect = { environment.chatPreferences.setThemeMode(it) },
                                     )
-                                },
-                            )
+
+                                    AppearanceRowKind.DISPLAY_LANGUAGE -> DesignRow(
+                                        title = stringResource(R.string.settings_language_title),
+                                        onClick = { choosingDisplayLanguage = true },
+                                        trailing = {
+                                            ValueWithChevron(
+                                                displayLanguage?.let(::appLanguageName)
+                                                    ?: stringResource(R.string.settings_language_follow_phone),
+                                            )
+                                        },
+                                    )
+
+                                    AppearanceRowKind.BOT_COLOR_BUBBLES -> SwitchRow(
+                                        title = stringResource(R.string.settings_bubble_bot_color_title),
+                                        subtitle = stringResource(R.string.settings_bubble_bot_color_body),
+                                        icon = null,
+                                        checked = botColorBubbles,
+                                        onToggle = { environment.chatPreferences.setBotColorBubbles(!botColorBubbles) },
+                                    )
+
+                                    AppearanceRowKind.TEXT_SIZE -> Column {
+                                        ChipChoiceRow(
+                                            title = stringResource(R.string.settings_text_size_title),
+                                            options = TextScale.STEPS.map { "$it%" },
+                                            selectedIndex = TextScale.STEPS.indexOf(TextScale.fromStored(textScalePercent)),
+                                            onSelect = { environment.chatPreferences.setTextScalePercent(TextScale.STEPS[it]) },
+                                        )
+                                        Text(
+                                            text = stringResource(R.string.settings_text_size_body),
+                                            style = SeiraType.callout,
+                                            color = colors.ink3,
+                                            modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
+                                        )
+                                    }
+                                }
+                            }
                         }
                         GroupNote(stringResource(R.string.settings_appearance_caption))
+                        if (advancedMode) GroupNote(stringResource(R.string.settings_appearance_computer_note))
                     }
 
                     SettingsGroup.NOTIFICATIONS -> {

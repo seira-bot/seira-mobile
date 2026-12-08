@@ -51,6 +51,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import bot.seira.companion.core.TextScale
 import bot.seira.companion.core.Connection
 import bot.seira.companion.core.NotificationAuthorizationState
 import bot.seira.companion.core.NotificationOnboardingPolicy
@@ -101,6 +102,8 @@ fun CompanionRoot(
     val notificationPromptSeen by onboarding.notificationPromptSeen.collectAsState()
     val notificationPending by onboarding.notificationPending.collectAsState()
     val themeMode by environment.chatPreferences.themeMode.collectAsState()
+    val advancedMode by environment.chatPreferences.advancedMode.collectAsState()
+    val textScalePercent by environment.chatPreferences.textScalePercent.collectAsState()
 
     // Settings, reachable from the unpaired home. iOS puts it in a toolbar
     // `NavigationLink`; there is no navigator in the unpaired world, so this is
@@ -217,7 +220,10 @@ fun CompanionRoot(
         tapCoordinator.onPending(session, target, onPendingTargetConsumed)
     }
 
-    CompanionTheme(mode = themeMode) {
+    CompanionTheme(
+        mode = themeMode,
+        textScale = TextScale.factor(TextScale.effectivePercent(advancedMode, textScalePercent)),
+    ) {
         // One place for system insets: the app draws edge to edge, and every
         // screen wants the same answer — keep content clear of the status bar,
         // the gesture bar, and the keyboard.

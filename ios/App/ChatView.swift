@@ -2730,6 +2730,19 @@ struct TextBubble: View {
         presentation.webhook == nil ? Color.seiraBubble : BubbleColor.mine
     }
 
+    @AppStorage(PrefKey.advancedMode) private var advancedMode = false
+    @AppStorage(PrefKey.botColorBubbles) private var botColorBubbles = false
+
+    private var botTint: UserBubbleFill? {
+        UserBubbleTint.colorName(
+            advancedMode: advancedMode,
+            botColorOn: botColorBubbles,
+            isBotChat: context.isBot,
+            chatColor: context.color,
+            isWebhook: presentation.webhook != nil
+        ).map { UserBubbleTint.fill(colorName: $0) }
+    }
+
     var body: some View {
         HStack(alignment: .bottom, spacing: 0) {
             if mine { Spacer(minLength: 56) }
@@ -2771,7 +2784,13 @@ struct TextBubble: View {
 
     @ViewBuilder private var mineBackground: some View {
         let shape = UnevenRoundedShape(topLeading: 24, topTrailing: 24, bottomTrailing: 8, bottomLeading: 24)
-        if presentation.webhook == nil {
+        if let tint = botTint {
+            shape
+                .fill(LinearGradient(
+                    colors: [Color(rgb: tint.top), Color(rgb: tint.bottom)],
+                    startPoint: .top, endPoint: .bottom
+                ))
+        } else if presentation.webhook == nil {
             shape
                 .fill(LinearGradient(colors: [BubbleColor.mineTop, BubbleColor.mineBottom], startPoint: .top, endPoint: .bottom))
         } else {

@@ -2,6 +2,11 @@
 <resources>
     <string name="settings_your_computer">你的電腦</string>
     <string name="settings_appearance_caption">「自動」會跟隨手機的設定。</string>
+    <string name="settings_appearance_computer_note">主題、聊天寬度、字體和版面在電腦上設定。</string>
+    <string name="settings_bubble_bot_color_title">將我的訊息套用機器人的顏色</string>
+    <string name="settings_bubble_bot_color_body">在一對一聊天中，你的訊息會填上該機器人顏色的漸層。房間中則保留中性泡泡。</string>
+    <string name="settings_text_size_title">文字大小</string>
+    <string name="settings_text_size_body">讓此裝置上的文字和控制項變大或變小。</string>
     <string name="settings_pair_another">配對另一台電腦</string>
     <string name="settings_state_same_wifi">已連線 · 同一 Wi-Fi</string>
     <string name="settings_state_tailscale">已連線 · Tailscale</string>

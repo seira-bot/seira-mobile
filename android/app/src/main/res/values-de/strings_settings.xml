@@ -2,6 +2,11 @@
 <resources>
     <string name="settings_your_computer">Dein Computer</string>
     <string name="settings_appearance_caption">„Automatisch“ folgt der Einstellung deines Telefons.</string>
+    <string name="settings_appearance_computer_note">Designs, Chat-Breite, Schrift und Layout stellst du am Computer ein.</string>
+    <string name="settings_bubble_bot_color_title">Die Farbe des Bots für meine Nachrichten nutzen</string>
+    <string name="settings_bubble_bot_color_body">Im Einzelchat werden deine Nachrichten mit einem Verlauf in der Farbe des Bots gefüllt. Räume behalten die neutrale Blase.</string>
+    <string name="settings_text_size_title">Textgröße</string>
+    <string name="settings_text_size_body">Macht Text und Bedienelemente auf diesem Gerät größer oder kleiner.</string>
     <string name="settings_pair_another">Weiteren Computer koppeln</string>
     <string name="settings_state_same_wifi">Verbunden · gleiches WLAN</string>
     <string name="settings_state_tailscale">Verbunden · Tailscale</string>

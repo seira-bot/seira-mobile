@@ -28542,6 +28542,146 @@
           }
         }
       }
+    },
+    "Use the bot's color for my messages": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usar a cor do bot nas minhas mensagens"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "用机器人的颜色显示我的消息"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "將我的訊息套用機器人的顏色"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gunakan warna bot untuk pesan saya"
+          }
+        }
+      }
+    },
+    "In a one-to-one chat, your messages are filled with a gradient of that bot's color. Rooms keep the neutral bubble.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Em uma conversa individual, suas mensagens ficam com um degradê da cor do bot. Nos grupos, os balões continuam neutros."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在一对一聊天中，你的消息会填充该机器人的颜色渐变。群组聊天仍使用中性气泡。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在一對一聊天中，你的訊息會填上該機器人顏色的漸層。房間中則保留中性泡泡。"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Di obrolan satu lawan satu, pesan Anda diisi gradasi warna bot itu. Ruang tetap memakai gelembung netral."
+          }
+        }
+      }
+    },
+    "Text size": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tamanho do texto"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "文字大小"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "文字大小"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ukuran teks"
+          }
+        }
+      }
+    },
+    "Follows the text size in iPhone Settings.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Segue o tamanho do texto nos Ajustes do iPhone."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "跟随 iPhone 设置中的文字大小。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "跟隨 iPhone 設定中的文字大小。"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mengikuti ukuran teks di Pengaturan iPhone."
+          }
+        }
+      }
+    },
+    "Themes, chat width, font and layout are set on the computer.": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Temas, largura do chat, fonte e layout são definidos no computador."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "主题、聊天宽度、字体和布局在电脑上设置。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "主題、聊天寬度、字體和版面在電腦上設定。"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tema, lebar obrolan, font, dan tata letak diatur di komputer."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

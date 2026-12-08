@@ -2,6 +2,11 @@
 <resources>
     <string name="settings_your_computer">Seu computador</string>
     <string name="settings_appearance_caption">Automático segue a configuração do seu celular.</string>
+    <string name="settings_appearance_computer_note">Temas, largura do chat, fonte e layout são definidos no computador.</string>
+    <string name="settings_bubble_bot_color_title">Usar a cor do bot nas minhas mensagens</string>
+    <string name="settings_bubble_bot_color_body">Em uma conversa individual, suas mensagens ficam com um degradê da cor do bot. Nos grupos, os balões continuam neutros.</string>
+    <string name="settings_text_size_title">Tamanho do texto</string>
+    <string name="settings_text_size_body">Deixa o texto e os controles maiores ou menores neste dispositivo.</string>
     <string name="settings_pair_another">Parear outro computador</string>
     <string name="settings_state_same_wifi">Conectado · mesmo Wi-Fi</string>
     <string name="settings_state_tailscale">Conectado · Tailscale</string>

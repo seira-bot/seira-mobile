@@ -7,6 +7,7 @@ import bot.seira.companion.core.forTask
 import bot.seira.companion.core.ActivityDetail
 import bot.seira.companion.core.QuickReply
 import bot.seira.companion.core.RosterDensity
+import bot.seira.companion.core.TextScale
 import bot.seira.companion.core.VoiceLanguages
 import bot.seira.companion.ui.theme.ThemeMode
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -71,6 +72,32 @@ class ChatPreferences(
      */
     private val _advancedMode = MutableStateFlow(prefs.getBoolean(ADVANCED_MODE, false))
     val advancedMode: StateFlow<Boolean> = _advancedMode.asStateFlow()
+
+    /**
+     * Whether the person's own bubbles take the colour of the bot in a
+     * one-to-one chat. Per phone and off by default; Advanced mode shows the switch.
+     */
+    private val _botColorBubbles = MutableStateFlow(prefs.getBoolean(BOT_COLOR_BUBBLES, false))
+    val botColorBubbles: StateFlow<Boolean> = _botColorBubbles.asStateFlow()
+
+    fun setBotColorBubbles(on: Boolean) {
+        if (_botColorBubbles.value == on && prefs.contains(BOT_COLOR_BUBBLES)) return
+        prefs.edit().putBoolean(BOT_COLOR_BUBBLES, on).commit()
+        _botColorBubbles.value = on
+    }
+
+    /** The in-app text size step in percent; a value that is not a [TextScale] step reads as 100. */
+    private val _textScalePercent = MutableStateFlow(
+        TextScale.fromStored(if (prefs.contains(TEXT_SCALE_PERCENT)) prefs.getInt(TEXT_SCALE_PERCENT, TextScale.DEFAULT) else null),
+    )
+    val textScalePercent: StateFlow<Int> = _textScalePercent.asStateFlow()
+
+    fun setTextScalePercent(percent: Int) {
+        val value = TextScale.fromStored(percent)
+        if (_textScalePercent.value == value && prefs.contains(TEXT_SCALE_PERCENT)) return
+        prefs.edit().putInt(TEXT_SCALE_PERCENT, value).commit()
+        _textScalePercent.value = value
+    }
 
     /**
      * The groups of the Chats tab that the person folded, by group key. Per
@@ -164,6 +191,8 @@ class ChatPreferences(
         private const val LIVE_CAPTIONS = "companion.prefs.liveCaptions"
         private const val ADVANCED_MODE = "companion.prefs.advancedMode"
         private const val FOLDED_GROUPS = "companion.prefs.foldedGroups"
+        private const val BOT_COLOR_BUBBLES = "companion.prefs.botColorBubbles"
+        private const val TEXT_SCALE_PERCENT = "companion.prefs.textScalePercent"
 
         private fun threadKey(connectionId: String, botId: String): String =
             "thread.last-opened.${connectionId.length}:$connectionId$botId"

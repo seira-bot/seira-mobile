@@ -29,6 +29,18 @@ extension Color {
     }
 }
 
+extension Color {
+    init(rgb: UInt32) {
+        self.init(
+            .sRGB,
+            red: Double((rgb >> 16) & 0xFF) / 255,
+            green: Double((rgb >> 8) & 0xFF) / 255,
+            blue: Double(rgb & 0xFF) / 255,
+            opacity: 1
+        )
+    }
+}
+
 enum SeiraPlate {
     private static let fallbackHex: UInt32 = 0x8E8E93
 
