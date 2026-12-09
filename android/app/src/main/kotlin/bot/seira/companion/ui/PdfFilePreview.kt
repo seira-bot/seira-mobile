@@ -3,6 +3,7 @@ package bot.seira.companion.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -25,6 +26,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import bot.seira.companion.core.AttachmentPolicy
@@ -69,7 +71,7 @@ internal fun PdfFilePreview(item: FilePreviewItem) {
     var session by remember(item.file) { mutableStateOf<PdfRenderSession?>(null) }
     val listState = rememberLazyListState()
     val renderWindow by remember(listState) {
-        derivedStateOf { listState.layoutInfo.visibleItemsInfo.take(3).map { it.index } }
+        derivedStateOf { listState.layoutInfo.visibleItemsInfo.map { it.index } }
     }
     LaunchedEffect(item.file) {
         if (item.data.size !in 1..PdfPreviewRules.MAXIMUM_FILE_BYTES) {
@@ -102,20 +104,27 @@ internal fun PdfFilePreview(item: FilePreviewItem) {
         count == null || currentSession == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             CircularProgressIndicator()
         }
-        else -> LazyColumn(
-            state = listState,
-            modifier = Modifier.fillMaxSize(),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            items(count) { index ->
-                PdfPagePreview(item, index, currentSession, index in renderWindow, onFailure = { failed = true })
+        else -> BoxWithConstraints(Modifier.fillMaxSize()) {
+            // Bound the number of simultaneously visible page bitmaps.
+            val minimumPageHeight = maxOf(180.dp, maxHeight / 3)
+            LazyColumn(
+                state = listState,
+                modifier = Modifier.fillMaxSize(),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                items(count) { index ->
+                    PdfPagePreview(item, index, currentSession, index in renderWindow, minimumPageHeight) {
+                        currentSession.close()
+                        failed = true
+                    }
+                }
             }
         }
     }
 }
 
 @Composable
-private fun PdfPagePreview(item: FilePreviewItem, index: Int, session: PdfRenderSession, visible: Boolean, onFailure: () -> Unit) {
+private fun PdfPagePreview(item: FilePreviewItem, index: Int, session: PdfRenderSession, visible: Boolean, minimumPageHeight: Dp, onFailure: () -> Unit) {
     var image by remember(item.file, index, session, visible) { mutableStateOf<ImageBitmap?>(null) }
     LaunchedEffect(item.file, index, session, visible) {
         if (!visible) return@LaunchedEffect
@@ -127,7 +136,7 @@ private fun PdfPagePreview(item: FilePreviewItem, index: Int, session: PdfRender
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 8.dp)
-            .heightIn(min = 180.dp, max = 1200.dp)
+            .heightIn(min = minimumPageHeight, max = maxOf(minimumPageHeight, 1200.dp))
             .aspectRatio(bitmap?.let { (it.width.toFloat() / it.height).coerceIn(0.25f, 3f) } ?: 0.75f)
             .background(Color.White)
             .clipToBounds(),

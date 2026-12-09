@@ -19,7 +19,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -54,37 +56,53 @@ internal class PdfRenderSession private constructor(private val context: Context
 
     private suspend fun request(index: Int): Result? {
         if (closed.get()) return null
-        inFlight.lock()
-        if (closed.get()) {
-            inFlight.unlock()
-            return null
-        }
-        // Once a request starts, UI cancellation cannot release its slot before
-        // the synchronous IPC returns or the remote process dies.
-        val task = worker.async {
-            try {
-                transact(index)
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (_: Exception) {
-                null
-            } catch (_: OutOfMemoryError) {
-                null
-            } finally {
-                inFlight.unlock()
+        val call = RenderCall()
+        val results = Channel<Result?>(1, onUndeliveredElement = { it?.bitmap?.recycle() })
+        var received: Result? = null
+        var accepted = false
+        try {
+            val completed = withTimeoutOrNull(TIMEOUT_MS) {
+                inFlight.lock()
+                if (closed.get()) {
+                    inFlight.unlock()
+                    return@withTimeoutOrNull false
+                }
+                // Cancellation may request unbind, but only completion of the
+                // native call or process death can release its slot.
+                worker.launch {
+                    val result = try {
+                        call.transact(index)
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (_: Exception) {
+                        null
+                    } catch (_: OutOfMemoryError) {
+                        null
+                    } finally {
+                        inFlight.unlock()
+                    }
+                    if (results.trySend(result).isFailure) result?.bitmap?.recycle()
+                }
+                received = results.receive()
+                true
+            } == true
+            accepted = completed && !closed.get()
+            return if (accepted) received else null
+        } finally {
+            if (!accepted) {
+                call.abort()
+                received?.bitmap?.recycle()
             }
+            results.cancel()
         }
-        val result = withTimeoutOrNull(TIMEOUT_MS) { task.await() }
-        if (closed.get()) {
-            result?.bitmap?.recycle()
-            return null
-        }
-        return result
     }
 
-    private suspend fun transact(index: Int): Result? {
-        val connected = CompletableDeferred<IBinder?>()
-        val connection = object : ServiceConnection {
+    private inner class RenderCall {
+        private val aborted = AtomicBoolean(false)
+        private val connected = CompletableDeferred<IBinder?>()
+        // Accessed only on the main thread.
+        private var bound = false
+        private val connection = object : ServiceConnection {
             override fun onServiceConnected(name: ComponentName, service: IBinder) {
                 connected.complete(service)
             }
@@ -92,16 +110,35 @@ internal class PdfRenderSession private constructor(private val context: Context
             override fun onBindingDied(name: ComponentName) { connected.complete(null) }
             override fun onNullBinding(name: ComponentName) { connected.complete(null) }
         }
-        val bound = withContext(Dispatchers.Main) {
-            context.bindService(Intent(context, PdfRenderService::class.java), connection, Context.BIND_AUTO_CREATE)
+
+        fun abort() {
+            aborted.set(true)
+            connected.complete(null)
+            worker.launch(Dispatchers.Main) { unbind() }
         }
-        if (!bound) return null
-        try {
-            val service = withTimeoutOrNull(TIMEOUT_MS) { connected.await() } ?: return null
-            if (closed.get()) return null
-            return receive(service, index)
-        } finally {
-            withContext(Dispatchers.Main) { context.unbindService(connection) }
+
+        private fun unbind() {
+            if (!bound) return
+            bound = false
+            context.unbindService(connection)
+        }
+
+        suspend fun transact(index: Int): Result? {
+            val started = withContext(Dispatchers.Main) {
+                if (aborted.get() || closed.get()) false
+                else {
+                    bound = context.bindService(Intent(context, PdfRenderService::class.java), connection, Context.BIND_AUTO_CREATE)
+                    bound
+                }
+            }
+            if (!started) return null
+            try {
+                val service = connected.await() ?: return null
+                if (aborted.get() || closed.get()) return null
+                return receive(service, index)
+            } finally {
+                withContext(Dispatchers.Main) { unbind() }
+            }
         }
     }
 
