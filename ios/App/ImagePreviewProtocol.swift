@@ -21,6 +21,14 @@ final class ImagePreviewProtocol: URLProtocol {
         }
         let payload = (try? JSONSerialization.jsonObject(with: body)) as? [String: String]
         if request.httpMethod == "POST",
+           request.url?.path == "/api/threads/preview-text-thread/messages/preview-text-message/file",
+           request.value(forHTTPHeaderField: "Authorization") == "Bearer image-fixture-token",
+           payload?["path"] == "/fixture/long-lines.txt" {
+            let text = "<sample> **literal** & text\nSTART " + String(repeating: "0123456789 ", count: 24) + "END\nLast line."
+            respond(with: Data(text.utf8), filename: "long-lines.txt", contentType: "text/plain")
+            return
+        }
+        if request.httpMethod == "POST",
            request.url?.path.hasPrefix("/api/threads/preview-images/messages/") == true,
            request.url?.lastPathComponent == "file",
            request.value(forHTTPHeaderField: "Authorization") == "Bearer image-fixture-token",
@@ -48,9 +56,9 @@ final class ImagePreviewProtocol: URLProtocol {
 
     override func stopLoading() {}
 
-    private func respond(with data: Data, filename: String) {
+    private func respond(with data: Data, filename: String, contentType: String = "image/png") {
         let response = HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: "HTTP/1.1", headerFields: [
-            "Content-Type": "image/png", "Content-Disposition": "attachment; filename=\(filename)"
+            "Content-Type": contentType, "Content-Disposition": "attachment; filename=\(filename)"
         ])!
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
         client?.urlProtocol(self, didLoad: data)
