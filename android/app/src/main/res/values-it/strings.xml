@@ -901,4 +901,7 @@
     <string name="settings_voice_language_title">Lingua vocale</string>
     <string name="settings_voice_language_body">La dettatura ascolta prima in questa lingua</string>
     <string name="file_preview_wrap_lines">A capo automatico</string>
+    <string name="threads_filter_waiting">In attesa di me</string>
+    <string name="thread_status_failed">Non riuscito</string>
+    <string name="threads_empty">Nessun thread qui</string>
 </resources>

@@ -83,7 +83,7 @@ class NotificationTapCoordinatorTest {
             coordinator.commit(held, navigator) { t ->
                 events.add("consume")
                 assertEquals(
-                    listOf(Destination.Roster, Destination.Chat(ChatTarget.Bot("b1", "task-1"))),
+                    listOf(Destination.Roster, Destination.Threads("b1"), Destination.Chat(ChatTarget.Bot("b1", "task-1"))),
                     navigator.stack,
                     "navigate must already have recorded the stack before consume runs",
                 )
@@ -118,7 +118,7 @@ class NotificationTapCoordinatorTest {
         val held = requireNotNull(coordinator.resolution.value)
         assertTrue(coordinator.commit(held, navigator, navigation::consume))
         assertEquals(
-            listOf(Destination.Roster, Destination.Chat(ChatTarget.Bot("old-bot", "old-task"))),
+            listOf(Destination.Roster, Destination.Threads("old-bot"), Destination.Chat(ChatTarget.Bot("old-bot", "old-task"))),
             navigator.stack,
         )
 
@@ -188,7 +188,7 @@ class NotificationTapCoordinatorTest {
             coordinator.commit(held, navigator) { t ->
                 // Order pin: stack must already hold the chat when consume runs.
                 assertEquals(
-                    listOf(Destination.Roster, Destination.Chat(ChatTarget.Bot("b1", "task-1"))),
+                    listOf(Destination.Roster, Destination.Threads("b1"), Destination.Chat(ChatTarget.Bot("b1", "task-1"))),
                     navigator.stack,
                     "navigate must precede consume inside the same commit",
                 )
@@ -249,7 +249,7 @@ class NotificationTapCoordinatorTest {
 
         assertTrue(coordinator.commit(heldB, navigator, navigation::consume))
         assertEquals(
-            listOf(Destination.Roster, Destination.Chat(ChatTarget.Bot("b1", "task-1"))),
+            listOf(Destination.Roster, Destination.Threads("b1"), Destination.Chat(ChatTarget.Bot("b1", "task-1"))),
             navigator.stack,
         )
         assertNull(navigation.pending.value)

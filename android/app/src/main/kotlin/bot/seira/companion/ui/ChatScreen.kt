@@ -173,6 +173,8 @@ fun ChatScreen(
     retainsDraft: (chatId: String) -> Boolean = { false },
     /** An "Opened thread" chip pointing at another bot pushes that chat. */
     onOpenChat: (Chat) -> Unit = {},
+    /** "Threads" in the + sheet, the menu or the header pill opens the owner's thread list. */
+    onOpenThreads: (Chat) -> Unit = {},
     callsEnabled: Boolean = BuildConfig.LIVE_CALLS,
     /** A sign-in card for the built-in browser opens that bot's browser screen. */
     onOpenBrowser: (String) -> Unit = {},
@@ -206,7 +208,7 @@ fun ChatScreen(
                 }
             }
             CompositionLocalProvider(LocalSignInOpen provides signInOpen) {
-                LoadedChat(resolution.chat, state, onBack, onOpenComputer, onOpenOverview, retainsDraft, onResolved, onOpenChat, callsEnabled, onOpenActivity)
+                LoadedChat(resolution.chat, state, onBack, onOpenComputer, onOpenOverview, retainsDraft, onResolved, onOpenChat, onOpenThreads, callsEnabled, onOpenActivity)
             }
         }
     }
@@ -252,6 +254,7 @@ private fun LoadedChat(
     retainsDraft: (chatId: String) -> Boolean,
     onSelectTask: (ChatTarget) -> Unit,
     onOpenChat: (Chat) -> Unit,
+    onOpenThreads: (Chat) -> Unit,
     callsEnabled: Boolean,
     onOpenActivity: (String) -> Unit,
 ) {
@@ -1652,8 +1655,13 @@ private fun LoadedChat(
         )
     }
 
+    // The thread list is a screen now: every entry point sets the flag, and the
+    // flag hands over to the navigator once. A chat without threads shows nothing.
     if (showingTasks) {
-        if (chat.supportsTasks) TaskSheet(chat = chat, onDismiss = { showingTasks = false }, onSelectTask = onSelectTask, onDeletedCurrent = onBack)
+        LaunchedEffect(Unit) {
+            showingTasks = false
+            if (chat.supportsTasks) onOpenThreads(chat)
+        }
     }
 
     if (showingLiveSettings) {

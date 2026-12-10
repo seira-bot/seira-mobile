@@ -933,4 +933,7 @@
     <string name="settings_voice_language_title">Мова голосу</string>
     <string name="settings_voice_language_body">Диктування спочатку слухає цією мовою</string>
     <string name="file_preview_wrap_lines">Переносити рядки</string>
+    <string name="threads_filter_waiting">Чекають на мене</string>
+    <string name="thread_status_failed">Помилка</string>
+    <string name="threads_empty">Тут немає тредів</string>
 </resources>

@@ -933,4 +933,7 @@
     <string name="settings_voice_language_title">Язык голоса</string>
     <string name="settings_voice_language_body">Диктовка сначала слушает на этом языке</string>
     <string name="file_preview_wrap_lines">Переносить строки</string>
+    <string name="threads_filter_waiting">Ждут меня</string>
+    <string name="thread_status_failed">Ошибка</string>
+    <string name="threads_empty">Здесь нет тредов</string>
 </resources>

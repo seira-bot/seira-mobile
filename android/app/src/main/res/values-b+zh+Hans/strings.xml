@@ -885,4 +885,7 @@
     <string name="settings_voice_language_title">语音语言</string>
     <string name="settings_voice_language_body">听写会优先使用这种语言</string>
     <string name="file_preview_wrap_lines">自动换行</string>
+    <string name="threads_filter_waiting">等我处理</string>
+    <string name="thread_status_failed">失败</string>
+    <string name="threads_empty">这里没有线程</string>
 </resources>

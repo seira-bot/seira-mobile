@@ -901,4 +901,7 @@
     <string name="settings_voice_language_title">Ses dili</string>
     <string name="settings_voice_language_body">Dikte önce bu dilde dinler</string>
     <string name="file_preview_wrap_lines">Satırları kaydır</string>
+    <string name="threads_filter_waiting">Beni bekleyenler</string>
+    <string name="thread_status_failed">Başarısız</string>
+    <string name="threads_empty">Burada konu yok</string>
 </resources>

@@ -933,4 +933,7 @@
     <string name="settings_voice_language_title">Język głosu</string>
     <string name="settings_voice_language_body">Dyktowanie najpierw słucha w tym języku</string>
     <string name="file_preview_wrap_lines">Zawijaj wiersze</string>
+    <string name="threads_filter_waiting">Czeka na mnie</string>
+    <string name="thread_status_failed">Nie powiodło się</string>
+    <string name="threads_empty">Brak wątków</string>
 </resources>

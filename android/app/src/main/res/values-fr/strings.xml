@@ -901,4 +901,7 @@
     <string name="settings_voice_language_title">Langue vocale</string>
     <string name="settings_voice_language_body">La dictée écoute d\'abord dans cette langue</string>
     <string name="file_preview_wrap_lines">Retour à la ligne</string>
+    <string name="threads_filter_waiting">Attend ma réponse</string>
+    <string name="thread_status_failed">Échec</string>
+    <string name="threads_empty">Aucun fil ici</string>
 </resources>

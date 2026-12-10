@@ -885,4 +885,7 @@
     <string name="settings_voice_language_title">Ngôn ngữ giọng nói</string>
     <string name="settings_voice_language_body">Tính năng đọc chính tả nghe bằng ngôn ngữ này trước</string>
     <string name="file_preview_wrap_lines">Ngắt dòng</string>
+    <string name="threads_filter_waiting">Đang chờ tôi</string>
+    <string name="thread_status_failed">Thất bại</string>
+    <string name="threads_empty">Chưa có chủ đề nào</string>
 </resources>

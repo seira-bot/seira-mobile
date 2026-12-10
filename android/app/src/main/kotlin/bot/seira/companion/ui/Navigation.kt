@@ -47,6 +47,13 @@ sealed interface Destination {
     /** Search across chats, bots and routines. */
     data object Search : Destination
 
+    /**
+     * The full-screen thread list of one bot or room, between Home and its chat.
+     * Addressed by the owner for the same reason as [Chat]: the list is re-read
+     * from `Session.state` on every frame.
+     */
+    data class Threads(val ownerId: String, val isRoom: Boolean = false) : Destination
+
     /** The paired computers, with the current one first. */
     data object Computers : Destination
 
@@ -144,6 +151,48 @@ class CompanionNavigator(
         push(Destination.Chat(chat.target))
     }
 
+    /**
+     * A tap on a bot or room: the chat opens, and the owner's thread list sits
+     * behind it, so back goes chat → thread list → what was below.
+     * An owner without threads opens the chat alone.
+     */
+    fun openWithThreads(chat: Chat) {
+        val list = threadsOf(chat) ?: return open(chat)
+        val target = Destination.Chat(chat.target)
+        if (stack.last() == target) return
+        stack = if (stack.last() == list) stack + target else stack + list + target
+    }
+
+    /**
+     * Show the thread list of [chat]'s owner. A list already on the stack comes
+     * back to the top, and a chat of that owner on top of it goes away.
+     * Without a list on the stack, the list takes the place of that chat.
+     */
+    fun showThreads(chat: Chat) {
+        val list = threadsOf(chat) ?: return
+        val at = stack.lastIndexOf(list)
+        stack = if (at >= 0) {
+            stack.take(at + 1)
+        } else {
+            stack.dropLastWhile { it is Destination.Chat && ownerOf(it.target) == list } + list
+        }
+    }
+
+    /** A row of the thread list: the chat opens above the list, so back returns to it. */
+    fun openThreadFromList(target: ChatTarget) {
+        val chat = Destination.Chat(target)
+        if (stack.last() == chat) return
+        push(chat)
+    }
+
+    private fun threadsOf(chat: Chat): Destination.Threads? =
+        if (chat.supportsTasks) Destination.Threads(chat.id, chat is Chat.RoomChat) else null
+
+    private fun ownerOf(target: ChatTarget): Destination.Threads = when (target) {
+        is ChatTarget.Bot -> Destination.Threads(target.botId, false)
+        is ChatTarget.Room -> Destination.Threads(target.roomId, true)
+    }
+
     fun pop() {
         if (canGoBack) stack = stack.dropLast(1)
     }
@@ -152,17 +201,23 @@ class CompanionNavigator(
      * Whether a composer draft for [chatId] should survive the current
      * destination leaving composition.
      *
-     * True while a [Destination.Chat] for that id is still on the stack —
-     * including under [Destination.Computer]. False after a pop back to the
-     * roster (or any stack rewrite that dropped the chat). That is the
-     * push-vs-pop distinction: Computer removes `ChatScreen` but keeps the
-     * chat entry underneath; roster pop does not.
+     * True while a [Destination.Chat] or the [Destination.Threads] list for
+     * that id is still on the stack — including under [Destination.Computer].
+     * False after a pop back to the roster (or any stack rewrite that dropped
+     * them). That is the push-vs-pop distinction: Computer removes `ChatScreen`
+     * but keeps the chat entry underneath; roster pop does not.
      */
     fun retainsChatDraft(chatId: String): Boolean =
         stack.any { destination ->
-            destination is Destination.Chat && when (val target = destination.target) {
-                is ChatTarget.Bot -> target.botId == chatId
-                is ChatTarget.Room -> target.roomId == chatId
+            when (destination) {
+                is Destination.Chat -> when (val target = destination.target) {
+                    is ChatTarget.Bot -> target.botId == chatId
+                    is ChatTarget.Room -> target.roomId == chatId
+                }
+                // The owner's thread list sits behind its chats: a person who
+                // goes there to pick another thread comes back to the draft.
+                is Destination.Threads -> destination.ownerId == chatId
+                else -> false
             }
         }
 
@@ -183,11 +238,12 @@ class CompanionNavigator(
     }
 
     /**
-     * A notification tap that Session has already resolved to a chat — roster
-     * behind it, same shape as [openThread], addressed by the stable owner.
+     * A notification tap that Session has already resolved to a chat — the
+     * owner's thread list and the roster behind it, addressed by the stable
+     * owner. An owner without threads has the roster behind the chat only.
      */
     fun openFromNotification(chat: Chat) {
-        stack = listOf(Destination.Roster, Destination.Chat(chat.target))
+        stack = listOfNotNull(Destination.Roster, threadsOf(chat), Destination.Chat(chat.target))
     }
 
     /**
@@ -215,6 +271,8 @@ class CompanionNavigator(
         private const val CONNECTED_APPS = "connected-apps"
         private const val AI_USAGE = "ai-usage"
         private const val SEARCH = "search"
+        private const val BOT_THREADS = "botthreads:"
+        private const val ROOM_THREADS = "roomthreads:"
         private const val COMPUTERS = "computers"
         private const val BRIEFING = "briefing"
         private const val TEAM_MAP = "team-map"
@@ -238,6 +296,7 @@ class CompanionNavigator(
                 Destination.ConnectedApps -> CONNECTED_APPS
                 Destination.AiUsage -> AI_USAGE
                 Destination.Search -> SEARCH
+                is Destination.Threads -> (if (it.isRoom) ROOM_THREADS else BOT_THREADS) + it.ownerId
                 Destination.Computers -> COMPUTERS
                 Destination.Briefing -> BRIEFING
                 Destination.TeamMap -> TEAM_MAP
@@ -263,6 +322,8 @@ class CompanionNavigator(
                 it == CONNECTED_APPS -> Destination.ConnectedApps
                 it == AI_USAGE -> Destination.AiUsage
                 it == SEARCH -> Destination.Search
+                it.startsWith(BOT_THREADS) -> Destination.Threads(it.removePrefix(BOT_THREADS), false)
+                it.startsWith(ROOM_THREADS) -> Destination.Threads(it.removePrefix(ROOM_THREADS), true)
                 it == COMPUTERS -> Destination.Computers
                 it == BRIEFING -> Destination.Briefing
                 it == TEAM_MAP -> Destination.TeamMap

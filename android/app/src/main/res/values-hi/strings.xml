@@ -901,4 +901,7 @@
     <string name="settings_voice_language_title">आवाज़ की भाषा</string>
     <string name="settings_voice_language_body">डिक्टेशन पहले इसी भाषा में सुनता है</string>
     <string name="file_preview_wrap_lines">पंक्तियाँ लपेटें</string>
+    <string name="threads_filter_waiting">मेरे जवाब का इंतज़ार</string>
+    <string name="thread_status_failed">विफल</string>
+    <string name="threads_empty">यहाँ कोई थ्रेड नहीं है</string>
 </resources>

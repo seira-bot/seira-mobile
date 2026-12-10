@@ -901,4 +901,7 @@
     <string name="settings_voice_language_title">Idioma de voz</string>
     <string name="settings_voice_language_body">El dictado escucha primero en este idioma</string>
     <string name="file_preview_wrap_lines">Ajustar líneas</string>
+    <string name="threads_filter_waiting">Esperan por mí</string>
+    <string name="thread_status_failed">Fallido</string>
+    <string name="threads_empty">No hay hilos aquí</string>
 </resources>

@@ -1020,4 +1020,7 @@
     <string name="settings_voice_language_title">Voice language</string>
     <string name="settings_voice_language_body">Dictation listens in this language first</string>
     <string name="file_preview_wrap_lines">Wrap lines</string>
+    <string name="threads_filter_waiting">Waiting on me</string>
+    <string name="thread_status_failed">Failed</string>
+    <string name="threads_empty">No threads here</string>
 </resources>

@@ -901,4 +901,7 @@
     <string name="settings_voice_language_title">Sprachsprache</string>
     <string name="settings_voice_language_body">Das Diktat hört zuerst in dieser Sprache zu</string>
     <string name="file_preview_wrap_lines">Zeilen umbrechen</string>
+    <string name="threads_filter_waiting">Wartet auf mich</string>
+    <string name="thread_status_failed">Fehlgeschlagen</string>
+    <string name="threads_empty">Hier gibt es keine Threads</string>
 </resources>
