@@ -86,4 +86,21 @@
     <string name="team_memory_delete_body">Botlar “%1$s” notunu okumayı bırakır.</string>
     <string name="team_memory_changed">Bu not değişti. En güncel hâli gösteriliyor.</string>
     <string name="voice_engine_change_on_computer">Ses motorunu bilgisayarınızda değiştirin.</string>
+    <string name="overview_setup_ideas">Kurulum fikirleri</string>
+    <string name="overview_setup_optional">Bu botu özelleştirmenin isteğe bağlı yolları. Şimdi sohbet etmeye başlayabilirsiniz.</string>
+    <string name="overview_setup_with_bot">Bot ile kur</string>
+    <string name="overview_setup_help">Birkaç soru sorar ve kurulum yapmanıza yardımcı olur.</string>
+    <string name="overview_read_all">Tümünü oku</string>
+    <string name="overview_prompt_preview">İstem önizlemesi</string>
+    <string name="overview_prompt_preview_count">İstem önizlemesi · %1$s bayt ≈ %2$s token</string>
+    <string name="overview_prompt_bytes">%1$s bayt</string>
+    <string name="overview_prompt_loading">Yükleniyor…</string>
+    <string name="overview_prompt_failed">İstem önizlemesi yüklenemedi.</string>
+    <string name="overview_setup_identity">Ona bir ad ve rol ver</string>
+    <string name="overview_setup_soul">Kalıcı talimatlarını yaz</string>
+    <string name="overview_setup_folder">Bir çalışma klasörü seç</string>
+    <string name="overview_setup_apps">Gereken uygulamaları bağla</string>
+    <string name="overview_setup_schedule">Bir zamanlama veya tetikleyici ekle</string>
+    <string name="overview_prompt_open">Açık</string>
+    <string name="overview_prompt_closed">Kapalı</string>
 </resources>

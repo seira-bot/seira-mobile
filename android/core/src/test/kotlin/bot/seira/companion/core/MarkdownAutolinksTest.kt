@@ -213,4 +213,45 @@ class MarkdownAutolinksTest {
         assertEquals(emptyList(), targets("`/a/b\tc.md`"))
         assertEquals(emptyList(), targets("`/a/b\u0000c.md`"))
     }
+
+    // ---- Slack link markup (seira markdown-slack-links) -------------------------
+
+    @Test
+    fun linksASlackLabelToItsAddress() {
+        assertEquals("See [docs](<https://example.com/docs>) now.", MarkdownAutolinks.rewrite("See <https://example.com/docs|docs> now."))
+        assertEquals(
+            "See [the full docs](<https://example.com/docs?a=1&b=2>) now.",
+            MarkdownAutolinks.rewrite("See <https://example.com/docs?a=1&b=2|the full docs> now."),
+        )
+    }
+
+    @Test
+    fun linksTwoSlackMarkupsInOneLine() {
+        assertEquals(
+            "[one](<https://a.example>) and [two words](<https://b.example>)",
+            MarkdownAutolinks.rewrite("<https://a.example|one> and <https://b.example|two words>"),
+        )
+    }
+
+    @Test
+    fun showsASlackLabelAsPlainText() {
+        assertEquals("[\\*not bold\\*](<https://a.example>)", MarkdownAutolinks.rewrite("<https://a.example|*not bold*>"))
+        assertEquals("[a \\[b\\]](<https://a.example>)", MarkdownAutolinks.rewrite("<https://a.example| a [b] >"))
+    }
+
+    @Test
+    fun leavesOtherAngleMarkupAsItWas() {
+        for (text in listOf(
+            "See <https://example.com> now.",
+            "Bad <javascript:alert(1)|click me>",
+            "Bad <ftp://example.com|files>",
+            "Open <https://example.com|> now",
+            "Open <https://example.com|   > now",
+            "Open <https://example.com|two\nlines>",
+            "Inline `<https://example.com|x y>` code",
+            "<https://example.com|<b>x</b>>",
+        )) {
+            assertTrue(MarkdownAutolinks.scan(text).none { it.label != null }, text)
+        }
+    }
 }

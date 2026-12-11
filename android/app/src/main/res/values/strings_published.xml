@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="published_apps_title">Published apps</string>
+    <string name="published_apps_empty_title">Nothing published yet</string>
+    <string name="published_apps_empty_body">Sites and apps your bots put online show up here. Ask a bot to build a site or app and publish it.</string>
+    <string name="published_apps_load_failed">Your published apps couldn\'t be loaded.</string>
+    <string name="published_apps_access_public">Public</string>
+    <string name="published_apps_access_netlify_team">Only your Netlify team</string>
+    <string name="published_apps_access_link">Anyone with the link</string>
+    <string name="published_apps_ask">Ask %1$s to change it</string>
+    <string name="published_apps_manage">Manage on Netlify</string>
+    <string name="published_apps_delete_title">Delete “%1$s”?</string>
+    <string name="published_apps_delete_body">Its link will stop working for everyone. This can\'t be undone.</string>
+    <string name="published_apps_delete_failed">This app couldn\'t be deleted. Try again.</string>
+    <string name="published_apps_delete_forbidden">This app isn\'t yours to delete.</string>
+    <string name="published_apps_delete_no_token">This app can\'t be deleted from here: there is no saved Netlify token to use. Delete it on Netlify instead.</string>
+    <string name="published_apps_delete_token_refused">This app can\'t be deleted from here: Netlify refused the saved token. Delete it on Netlify instead.</string>
+    <string name="published_apps_source_included">Included hosting</string>
+    <string name="published_apps_source_netlify">Your Netlify</string>
+    <string name="published_apps_source_page">Seira page</string>
+    <string name="published_apps_status_taken_down">Taken down</string>
+    <string name="published_apps_status_not_live">Not online yet</string>
+    <string name="published_apps_included">%1$d of %2$d apps included in your plan</string>
+    <string name="published_apps_open">Open</string>
+    <string name="published_apps_copy_link">Copy link</string>
+    <string name="published_apps_copied">Copied</string>
+    <string name="published_apps_delete">Delete</string>
+    <string name="published_apps_cancel">Cancel</string>
+</resources>

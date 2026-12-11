@@ -86,4 +86,21 @@
     <string name="team_memory_delete_body">बॉट अब “%1$s” नहीं पढ़ेंगे।</string>
     <string name="team_memory_changed">यह नोट बदल गया है। सबसे नया दिखाया जा रहा है।</string>
     <string name="voice_engine_change_on_computer">आवाज़ इंजन अपने कंप्यूटर पर बदलें।</string>
+    <string name="overview_setup_ideas">सेटअप के सुझाव</string>
+    <string name="overview_setup_optional">इस बॉट को अपने हिसाब से बनाने के वैकल्पिक तरीके। आप अभी चैट शुरू कर सकते हैं।</string>
+    <string name="overview_setup_with_bot">बॉट के साथ सेट अप करें</string>
+    <string name="overview_setup_help">यह कुछ सवाल पूछता है और सेट अप में मदद करता है।</string>
+    <string name="overview_read_all">सब पढ़ें</string>
+    <string name="overview_prompt_preview">प्रॉम्प्ट प्रीव्यू</string>
+    <string name="overview_prompt_preview_count">प्रॉम्प्ट प्रीव्यू · %1$s बाइट ≈ %2$s टोकन</string>
+    <string name="overview_prompt_bytes">%1$s बाइट</string>
+    <string name="overview_prompt_loading">लोड हो रहा है…</string>
+    <string name="overview_prompt_failed">प्रॉम्प्ट प्रीव्यू लोड नहीं हो सका।</string>
+    <string name="overview_setup_identity">इसे नाम और भूमिका दें</string>
+    <string name="overview_setup_soul">इसके स्थायी निर्देश लिखें</string>
+    <string name="overview_setup_folder">काम का फ़ोल्डर चुनें</string>
+    <string name="overview_setup_apps">ज़रूरी ऐप जोड़ें</string>
+    <string name="overview_setup_schedule">शेड्यूल या ट्रिगर जोड़ें</string>
+    <string name="overview_prompt_open">खुला</string>
+    <string name="overview_prompt_closed">बंद</string>
 </resources>

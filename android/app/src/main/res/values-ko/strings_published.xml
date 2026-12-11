@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="published_apps_title">게시한 앱</string>
+    <string name="published_apps_empty_title">아직 게시한 항목이 없습니다</string>
+    <string name="published_apps_empty_body">봇이 온라인에 올린 사이트와 앱이 여기에 표시됩니다. 봇에게 사이트나 앱을 만들어 게시해 달라고 요청하세요.</string>
+    <string name="published_apps_load_failed">게시한 앱을 불러오지 못했습니다.</string>
+    <string name="published_apps_access_public">공개</string>
+    <string name="published_apps_access_netlify_team">Netlify 팀만</string>
+    <string name="published_apps_access_link">링크가 있는 모든 사용자</string>
+    <string name="published_apps_ask">%1$s에게 수정 요청</string>
+    <string name="published_apps_manage">Netlify에서 관리</string>
+    <string name="published_apps_delete_title">“%1$s”을(를) 삭제할까요?</string>
+    <string name="published_apps_delete_body">링크가 모든 사람에게서 작동하지 않게 됩니다. 이 작업은 되돌릴 수 없습니다.</string>
+    <string name="published_apps_delete_failed">이 앱을 삭제하지 못했습니다. 다시 시도하세요.</string>
+    <string name="published_apps_delete_forbidden">이 앱을 삭제할 권한이 없습니다.</string>
+    <string name="published_apps_delete_no_token">여기서는 이 앱을 삭제할 수 없습니다. 저장된 Netlify 토큰이 없습니다. Netlify에서 삭제하세요.</string>
+    <string name="published_apps_delete_token_refused">여기서는 이 앱을 삭제할 수 없습니다. Netlify가 저장된 토큰을 거부했습니다. Netlify에서 삭제하세요.</string>
+    <string name="published_apps_source_included">포함된 호스팅</string>
+    <string name="published_apps_source_netlify">내 Netlify</string>
+    <string name="published_apps_source_page">Seira 페이지</string>
+    <string name="published_apps_status_taken_down">내려짐</string>
+    <string name="published_apps_status_not_live">아직 온라인 아님</string>
+    <string name="published_apps_included">요금제에 포함된 앱 %2$d개 중 %1$d개 사용</string>
+    <string name="published_apps_open">열기</string>
+    <string name="published_apps_copy_link">링크 복사</string>
+    <string name="published_apps_copied">복사됨</string>
+    <string name="published_apps_delete">삭제</string>
+    <string name="published_apps_cancel">취소</string>
+</resources>

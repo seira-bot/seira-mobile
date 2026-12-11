@@ -74,6 +74,33 @@ final class OverviewClientTests: XCTestCase {
         XCTAssertEqual(overview.who.name, "Kiwi")
     }
 
+    func testReadsSetupStepsAndDropsAMalformedOne() async throws {
+        OverviewRequestStub.responseBody = Data(#"""
+        {"who":{"name":"Kiwi","title":"Tracker","blurb":"Files bugs.","soulLead":"File bugs."},"does":[],"reaches":[],"wont":[],"recent":[],"setup":[{"id":"identity","label":"Give it a name and a role","done":true,"section":"identity"},{"id":"folder","label":"Choose a working folder","done":false},{"id":"schedule","label":"Add a schedule","done":false,"section":"routines"},{"label":"no id"}]}
+        """#.utf8)
+
+        let overview = try await client.overview(botId: "bot-1")
+
+        XCTAssertEqual(overview.setup.map(\.id), ["identity", "folder", "schedule"])
+        XCTAssertEqual(overview.setup.map(\.done), [true, false, false])
+        XCTAssertEqual(overview.setup.map(\.section), ["identity", nil, "routines"])
+    }
+
+    func testFetchesTheSystemPromptPreview() async throws {
+        OverviewRequestStub.responseBody = Data(#"""
+        {"sections":[{"id":"soul","label":"Standing instructions","text":"File bugs.","bytes":10},{"label":"no id"}],"totalBytes":1234,"approxTokens":309,"note":"Tools are not shown."}
+        """#.utf8)
+
+        let preview = try await client.systemPrompt(botId: "bot-1")
+
+        XCTAssertEqual(OverviewRequestStub.capturedRequest?.url?.path, "/api/bots/bot-1/system-prompt")
+        XCTAssertEqual(OverviewRequestStub.capturedRequest?.httpMethod, "GET")
+        XCTAssertEqual(preview.sections.map(\.id), ["soul"])
+        XCTAssertEqual(preview.totalBytes, 1234)
+        XCTAssertEqual(preview.approxTokens, 309)
+        XCTAssertEqual(preview.note, "Tools are not shown.")
+    }
+
     func testRejectsAnUnsafeBotID() async {
         do {
             _ = try await client.overview(botId: "bad/slash")

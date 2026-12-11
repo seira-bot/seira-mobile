@@ -66,6 +66,9 @@ sealed interface Destination {
     /** What the team remembers, by department. */
     data object TeamMemory : Destination
 
+    /** Everything the person's bots put online. */
+    data object PublishedApps : Destination
+
     /** A bot's profile page, opened on [tab]. Addressed by bot id for the same reason as [Computer]. */
     data class BotProfile(val botId: String, val tab: String = BotProfileTabs.ACTIVITY) : Destination
 
@@ -277,6 +280,7 @@ class CompanionNavigator(
         private const val BRIEFING = "briefing"
         private const val TEAM_MAP = "team-map"
         private const val TEAM_MEMORY = "team-memory"
+        private const val PUBLISHED_APPS = "published-apps"
         private const val BOT_PROFILE = "botprofile:"
         private const val TAB = "tab:"
         private const val SECTION = "section:"
@@ -301,6 +305,7 @@ class CompanionNavigator(
                 Destination.Briefing -> BRIEFING
                 Destination.TeamMap -> TEAM_MAP
                 Destination.TeamMemory -> TEAM_MEMORY
+                Destination.PublishedApps -> PUBLISHED_APPS
                 is Destination.BotProfile -> BOT_PROFILE + join(it.botId, it.tab)
                 is Destination.Thread -> THREAD + it.threadId
                 is Destination.Computer -> COMPUTER + it.botId
@@ -328,6 +333,7 @@ class CompanionNavigator(
                 it == BRIEFING -> Destination.Briefing
                 it == TEAM_MAP -> Destination.TeamMap
                 it == TEAM_MEMORY -> Destination.TeamMemory
+                it == PUBLISHED_APPS -> Destination.PublishedApps
                 it.startsWith(BOT_PROFILE) -> split(it.removePrefix(BOT_PROFILE))
                     ?.let { (owner, tab) -> Destination.BotProfile(owner, tab) }
                 it.startsWith(THREAD) -> Destination.Thread(it.removePrefix(THREAD))

@@ -3338,6 +3338,19 @@ final class Session: ObservableObject {
         }
     }
 
+    /// The prompt preview. A failed read gives nil and raises no action error: the preview says so itself.
+    func systemPrompt(for bot: Bot) async -> SystemPromptPreview? {
+        guard let client else { return nil }
+        let binding = bindRuntime()
+        do {
+            let preview = try await client.systemPrompt(botId: bot.id)
+            guard !Task.isCancelled, isCurrent(binding) else { return nil }
+            return preview
+        } catch {
+            return nil
+        }
+    }
+
     /// What the bot did, with the outcome. Read-only, like the overview.
     func botActivity(for bot: Bot) async -> [ActivityRow]? {
         guard let client else { return nil }

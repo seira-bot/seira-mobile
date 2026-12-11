@@ -93,6 +93,7 @@ struct ChatListView: View {
                 .navigationDestination(for: Chat.self) { ChatView(chat: $0) }
                 .navigationDestination(for: HomeRoute.self) { route in
                     routePage(route).environment(\.returnToChats, { resetNavigation() })
+                        .environment(\.openChat, { show($0) })
                 }
                 .task {
                     if detailPath.isEmpty,
@@ -152,6 +153,7 @@ struct ChatListView: View {
             .navigationDestination(for: Chat.self) { ChatView(chat: $0) }
             .navigationDestination(for: HomeRoute.self) { route in
                 routePage(route).environment(\.returnToChats, { resetNavigation() })
+                    .environment(\.openChat, { show($0) })
             }
             .onValueChange(of: router.briefingRequest) { _ in
                 resetNavigation()

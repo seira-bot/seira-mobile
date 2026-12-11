@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="published_apps_title">Opublikowane aplikacje</string>
+    <string name="published_apps_empty_title">Nic jeszcze nie opublikowano</string>
+    <string name="published_apps_empty_body">Tu pojawiają się strony i aplikacje, które Twoje boty umieszczają w sieci. Poproś bota, aby zbudował stronę lub aplikację i ją opublikował.</string>
+    <string name="published_apps_load_failed">Nie udało się wczytać opublikowanych aplikacji.</string>
+    <string name="published_apps_access_public">Publiczna</string>
+    <string name="published_apps_access_netlify_team">Tylko Twój zespół Netlify</string>
+    <string name="published_apps_access_link">Każdy, kto ma link</string>
+    <string name="published_apps_ask">Poproś %1$s o zmianę</string>
+    <string name="published_apps_manage">Zarządzaj w Netlify</string>
+    <string name="published_apps_delete_title">Usunąć „%1$s”?</string>
+    <string name="published_apps_delete_body">Jej link przestanie działać dla wszystkich. Tego nie można cofnąć.</string>
+    <string name="published_apps_delete_failed">Nie udało się usunąć tej aplikacji. Spróbuj ponownie.</string>
+    <string name="published_apps_delete_forbidden">Nie możesz usunąć tej aplikacji.</string>
+    <string name="published_apps_delete_no_token">Tej aplikacji nie można usunąć stąd: brak zapisanego tokenu Netlify. Usuń ją w Netlify.</string>
+    <string name="published_apps_delete_token_refused">Tej aplikacji nie można usunąć stąd: Netlify odrzucił zapisany token. Usuń ją w Netlify.</string>
+    <string name="published_apps_source_included">Hosting w pakiecie</string>
+    <string name="published_apps_source_netlify">Twój Netlify</string>
+    <string name="published_apps_source_page">Strona Seira</string>
+    <string name="published_apps_status_taken_down">Zdjęta</string>
+    <string name="published_apps_status_not_live">Jeszcze nie w sieci</string>
+    <string name="published_apps_included">%1$d z %2$d aplikacji w Twoim planie</string>
+    <string name="published_apps_open">Otwórz</string>
+    <string name="published_apps_copy_link">Kopiuj link</string>
+    <string name="published_apps_copied">Skopiowano</string>
+    <string name="published_apps_delete">Usuń</string>
+    <string name="published_apps_cancel">Anuluj</string>
+</resources>

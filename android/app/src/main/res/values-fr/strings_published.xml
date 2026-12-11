@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="published_apps_title">Apps publiées</string>
+    <string name="published_apps_empty_title">Rien de publié pour l’instant</string>
+    <string name="published_apps_empty_body">Les sites et apps que vos bots mettent en ligne apparaissent ici. Demandez à un bot de créer un site ou une app et de le publier.</string>
+    <string name="published_apps_load_failed">Impossible de charger vos apps publiées.</string>
+    <string name="published_apps_access_public">Public</string>
+    <string name="published_apps_access_netlify_team">Votre équipe Netlify uniquement</string>
+    <string name="published_apps_access_link">Toute personne disposant du lien</string>
+    <string name="published_apps_ask">Demander à %1$s de la modifier</string>
+    <string name="published_apps_manage">Gérer sur Netlify</string>
+    <string name="published_apps_delete_title">Supprimer « %1$s » ?</string>
+    <string name="published_apps_delete_body">Son lien ne fonctionnera plus pour personne. Cette action est irréversible.</string>
+    <string name="published_apps_delete_failed">Impossible de supprimer cette app. Réessayez.</string>
+    <string name="published_apps_delete_forbidden">Vous ne pouvez pas supprimer cette app.</string>
+    <string name="published_apps_delete_no_token">Impossible de supprimer cette app ici : aucun jeton Netlify n’est enregistré. Supprimez-la plutôt sur Netlify.</string>
+    <string name="published_apps_delete_token_refused">Impossible de supprimer cette app ici : Netlify a refusé le jeton enregistré. Supprimez-la plutôt sur Netlify.</string>
+    <string name="published_apps_source_included">Hébergement inclus</string>
+    <string name="published_apps_source_netlify">Votre Netlify</string>
+    <string name="published_apps_source_page">Page Seira</string>
+    <string name="published_apps_status_taken_down">Retirée</string>
+    <string name="published_apps_status_not_live">Pas encore en ligne</string>
+    <string name="published_apps_included">%1$d sur %2$d apps incluses dans votre forfait</string>
+    <string name="published_apps_open">Ouvrir</string>
+    <string name="published_apps_copy_link">Copier le lien</string>
+    <string name="published_apps_copied">Copié</string>
+    <string name="published_apps_delete">Supprimer</string>
+    <string name="published_apps_cancel">Annuler</string>
+</resources>

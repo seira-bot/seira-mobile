@@ -67,6 +67,7 @@ internal fun HomeShell(navigator: CompanionNavigator, callsEnabled: Boolean = Bu
     val status by session.status.collectAsState()
     val connection by session.connection.collectAsState()
     val activityDetail by environment.chatPreferences.activityDetail.collectAsState()
+    val advanced by environment.chatPreferences.advancedMode.collectAsState()
     val reduced = rememberReducedMotion()
     val density = LocalDensity.current
 
@@ -132,6 +133,7 @@ internal fun HomeShell(navigator: CompanionNavigator, callsEnabled: Boolean = Bu
         },
         onTeamMap = { go(Destination.TeamMap) },
         onTeamMemory = { go(Destination.TeamMemory) },
+        onPublishedApps = { go(Destination.PublishedApps) },
         onCalendar = { go(Destination.Calendar) },
         onConnectedApps = { go(Destination.ConnectedApps) },
         onAiUsage = { go(Destination.AiUsage) },
@@ -157,6 +159,7 @@ internal fun HomeShell(navigator: CompanionNavigator, callsEnabled: Boolean = Bu
         inboxCount = waiting,
         canAdminister = canAdminister,
         planRings = planRings,
+        showPublishedApps = advanced,
     )
 
     BackHandler(enabled = drawerOpen) { drawerOpen = false }

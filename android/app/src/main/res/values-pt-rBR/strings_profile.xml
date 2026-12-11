@@ -86,4 +86,21 @@
     <string name="team_memory_delete_body">Os bots deixam de ler “%1$s”.</string>
     <string name="team_memory_changed">Esta nota mudou. Mostrando a mais recente.</string>
     <string name="voice_engine_change_on_computer">Mude o mecanismo de voz no seu computador.</string>
+    <string name="overview_setup_ideas">Ideias de configuração</string>
+    <string name="overview_setup_optional">Formas opcionais de personalizar este bot. Você já pode começar a conversar.</string>
+    <string name="overview_setup_with_bot">Configurar com o bot</string>
+    <string name="overview_setup_help">Ele faz algumas perguntas e ajuda você a configurar.</string>
+    <string name="overview_read_all">Ler tudo</string>
+    <string name="overview_prompt_preview">Prévia do prompt</string>
+    <string name="overview_prompt_preview_count">Prévia do prompt · %1$s bytes ≈ %2$s tokens</string>
+    <string name="overview_prompt_bytes">%1$s bytes</string>
+    <string name="overview_prompt_loading">Carregando…</string>
+    <string name="overview_prompt_failed">Não foi possível carregar a prévia do prompt.</string>
+    <string name="overview_setup_identity">Dar um nome e uma função</string>
+    <string name="overview_setup_soul">Escrever as instruções permanentes</string>
+    <string name="overview_setup_folder">Escolher uma pasta de trabalho</string>
+    <string name="overview_setup_apps">Conectar os apps necessários</string>
+    <string name="overview_setup_schedule">Adicionar uma rotina ou um gatilho</string>
+    <string name="overview_prompt_open">Aberto</string>
+    <string name="overview_prompt_closed">Fechado</string>
 </resources>

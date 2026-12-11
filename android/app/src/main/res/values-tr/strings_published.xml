@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="published_apps_title">Yayımlanan uygulamalar</string>
+    <string name="published_apps_empty_title">Henüz yayımlanan bir şey yok</string>
+    <string name="published_apps_empty_body">Botlarınızın çevrimiçi yaptığı siteler ve uygulamalar burada görünür. Bir bottan site veya uygulama yapıp yayımlamasını isteyin.</string>
+    <string name="published_apps_load_failed">Yayımlanan uygulamalarınız yüklenemedi.</string>
+    <string name="published_apps_access_public">Herkese açık</string>
+    <string name="published_apps_access_netlify_team">Yalnızca Netlify ekibiniz</string>
+    <string name="published_apps_access_link">Bağlantıya sahip herkes</string>
+    <string name="published_apps_ask">%1$s botundan değiştirmesini iste</string>
+    <string name="published_apps_manage">Netlify’da yönet</string>
+    <string name="published_apps_delete_title">“%1$s” silinsin mi?</string>
+    <string name="published_apps_delete_body">Bağlantısı herkes için çalışmayı bırakır. Bu işlem geri alınamaz.</string>
+    <string name="published_apps_delete_failed">Bu uygulama silinemedi. Tekrar deneyin.</string>
+    <string name="published_apps_delete_forbidden">Bu uygulamayı silme yetkiniz yok.</string>
+    <string name="published_apps_delete_no_token">Bu uygulama buradan silinemiyor: kayıtlı bir Netlify belirteci yok. Netlify’da silin.</string>
+    <string name="published_apps_delete_token_refused">Bu uygulama buradan silinemiyor: Netlify kayıtlı belirteci reddetti. Netlify’da silin.</string>
+    <string name="published_apps_source_included">Dahil barındırma</string>
+    <string name="published_apps_source_netlify">Netlify’ınız</string>
+    <string name="published_apps_source_page">Seira sayfası</string>
+    <string name="published_apps_status_taken_down">Kaldırıldı</string>
+    <string name="published_apps_status_not_live">Henüz çevrimiçi değil</string>
+    <string name="published_apps_included">Planınıza dahil %2$d uygulamadan %1$d tanesi kullanılıyor</string>
+    <string name="published_apps_open">Aç</string>
+    <string name="published_apps_copy_link">Bağlantıyı kopyala</string>
+    <string name="published_apps_copied">Kopyalandı</string>
+    <string name="published_apps_delete">Sil</string>
+    <string name="published_apps_cancel">İptal</string>
+</resources>

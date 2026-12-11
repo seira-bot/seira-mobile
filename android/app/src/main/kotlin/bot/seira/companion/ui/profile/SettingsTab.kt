@@ -19,6 +19,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -37,21 +38,24 @@ import bot.seira.companion.core.BotOverview
 import bot.seira.companion.core.BotOverviewGrant
 import bot.seira.companion.core.BotOverviewGrantLevel
 import bot.seira.companion.core.BotSkill
+import bot.seira.companion.core.Chat
 import bot.seira.companion.core.ChatTarget
 import bot.seira.companion.core.Instance
 import bot.seira.companion.core.ModelSelection
 import bot.seira.companion.core.ReplyStyle
+import bot.seira.companion.core.SystemPromptPreview
 import bot.seira.companion.core.forTask
 import bot.seira.companion.ui.ChangeLookSheet
 import bot.seira.companion.ui.LocalCompanion
 import bot.seira.companion.ui.ModelPickerFields
 import bot.seira.companion.ui.OverviewBody
+import bot.seira.companion.ui.OverviewExtras
 import bot.seira.companion.ui.ProfileRules
 import bot.seira.companion.ui.theme.InkPillButton
+import bot.seira.companion.ui.theme.SegmentedControl
 import bot.seira.companion.ui.theme.Seira
 import bot.seira.companion.ui.theme.SeiraIcons
 import bot.seira.companion.ui.theme.SeiraType
-import bot.seira.companion.ui.theme.SegmentedControl
 import kotlinx.coroutines.launch
 
 @Composable
@@ -63,12 +67,16 @@ internal fun SettingsTab(
     onSaved: (ProfileDraft) -> Unit,
     onDeleting: (Boolean) -> Unit,
     onDeleted: () -> Unit,
+    onOpenTab: (ProfileTab) -> Unit = {},
     onOpenChat: (ChatTarget) -> Unit = {},
 ) {
-    val session = LocalCompanion.current.session
+    val environment = LocalCompanion.current
+    val session = environment.session
+    val advancedMode by environment.chatPreferences.advancedMode.collectAsState()
     val colors = Seira.colors
     val scope = rememberCoroutineScope()
     var busy by remember { mutableStateOf(false) }
+    var sendingSetup by remember { mutableStateOf(false) }
     var changingLook by remember { mutableStateOf(false) }
     var showingOverview by remember { mutableStateOf(false) }
     var confirmingDelete by remember { mutableStateOf(false) }
@@ -303,7 +311,43 @@ internal fun SettingsTab(
     if (changingLook) ChangeLookSheet(bot = bot, onDismiss = { changingLook = false })
 
     if (showingOverview) {
-        OverviewSheet(overview = overview, onDismiss = { showingOverview = false })
+        var prompt by remember(bot.id) { mutableStateOf<SystemPromptPreview?>(null) }
+        var promptFailed by remember(bot.id) { mutableStateOf(false) }
+        if (advancedMode) {
+            LaunchedEffect(bot.id) {
+                val loaded = session.loadSystemPrompt(bot.id)
+                prompt = loaded
+                promptFailed = loaded == null
+            }
+        }
+        val extras = if (advancedMode) {
+            OverviewExtras(
+                prompt = prompt,
+                promptFailed = promptFailed,
+                onOpenSection = { section ->
+                    showingOverview = false
+                    OverviewSetup.tabFor(section)?.let(onOpenTab)
+                },
+                onSetup = if (OverviewSetup.canStart(session.canAdminister, bot.busy, sendingSetup)) {
+                    {
+                        showingOverview = false
+                        sendingSetup = true
+                        scope.launch {
+                            try {
+                                OverviewSetup.start(bot, { text, chat -> session.send(text, chat) }, onOpenChat)
+                            } finally {
+                                sendingSetup = false
+                            }
+                        }
+                    }
+                } else {
+                    null
+                },
+            )
+        } else {
+            null
+        }
+        OverviewSheet(overview = overview, extras = extras, onDismiss = { showingOverview = false })
     }
 
     if (confirmingDelete) {
@@ -355,7 +399,7 @@ private fun grantSummary(grant: BotOverviewGrant): String = when (grant.level) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun OverviewSheet(overview: BotOverview?, onDismiss: () -> Unit) {
+private fun OverviewSheet(overview: BotOverview?, extras: OverviewExtras?, onDismiss: () -> Unit) {
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
@@ -366,7 +410,25 @@ private fun OverviewSheet(overview: BotOverview?, onDismiss: () -> Unit) {
                 .padding(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            if (overview != null) OverviewBody(overview)
+            if (overview != null) OverviewBody(overview, extras)
         }
+    }
+}
+
+/** The "Set up with the bot" action of the overview sheet. */
+internal object OverviewSetup {
+    fun canStart(canAdminister: Boolean, botBusy: Boolean?, sending: Boolean): Boolean =
+        canAdminister && botBusy != true && !sending
+
+    /** Name, instructions and apps are on the Settings tab; routines are on Activity. */
+    fun tabFor(section: String): ProfileTab? = if (section == "routines") ProfileTab.ACTIVITY else null
+
+    /**
+     * Opening the chat ends the profile screen and cancels its scope, so the
+     * chat opens only after the send returns.
+     */
+    suspend fun start(bot: Bot, send: suspend (String, Chat) -> Unit, openChat: (ChatTarget) -> Unit) {
+        send("/setup", Chat.BotChat(bot))
+        openChat(ChatTarget.Bot(bot.id, bot.threadId))
     }
 }

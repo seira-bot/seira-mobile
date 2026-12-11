@@ -22,6 +22,8 @@ public enum MarkdownAutolinks {
         public let kind: Kind
         public let target: String
         public let code: Bool
+        /// The label of a Slack link, trimmed, with each ASCII punctuation mark escaped so it shows as plain text.
+        public var label: String? = nil
     }
 
     public static func scan(_ source: String) -> [Match] {
@@ -62,6 +64,13 @@ public enum MarkdownAutolinks {
                     index += 1
                 }
             } else if unit == lessThan {
+                if let slack = slackLink(text, index) {
+                    scanStretch(text, stretchStart, index, &out)
+                    out.append(slack)
+                    index = slack.end
+                    stretchStart = index
+                    continue
+                }
                 let end = angleAutolinkEnd(text, index)
                 if end > 0 {
                     scanStretch(text, stretchStart, index, &out)
@@ -96,7 +105,7 @@ public enum MarkdownAutolinks {
             out += string(text, cursor, match.start)
             let raw = string(text, match.start, match.end)
             if let destination = destination(for: match) {
-                out += "[" + label(for: match, raw: raw) + "](" + destination + ")"
+                out += "[" + label(for: match, raw: match.label ?? raw) + "](" + destination + ")"
             } else {
                 out += raw
             }
@@ -385,6 +394,49 @@ public enum MarkdownAutolinks {
             index += 1
         }
         return -1
+    }
+
+    /// `<https://address|label>`: an http or https address with no space, `|`, `<` or `>`, then a label on one line.
+    /// Slack writes links this way; the label links to the address, as on the desktop (seira `markdown-slack-links.ts`).
+    private static func slackLink(_ text: [UInt16], _ from: Int) -> Match? {
+        func starts(_ prefix: String) -> Bool {
+            let units = Array(prefix.utf16)
+            return from + 1 + units.count <= text.count && Array(text[(from + 1)..<(from + 1 + units.count)]) == units
+        }
+        let schemeEnd: Int
+        if starts("https://") {
+            schemeEnd = from + 9
+        } else if starts("http://") {
+            schemeEnd = from + 8
+        } else {
+            return nil
+        }
+        let bar = UInt16(UInt8(ascii: "|"))
+        let greaterThan = UInt16(UInt8(ascii: ">"))
+        var index = schemeEnd
+        while index < text.count, text[index] != bar {
+            let unit = text[index]
+            if unit == lessThan || unit == greaterThan || isSpace(unit) { return nil }
+            index += 1
+        }
+        if index == schemeEnd || index >= text.count { return nil }
+        let barIndex = index
+        index += 1
+        while index < text.count, text[index] != greaterThan {
+            let unit = text[index]
+            if unit == lessThan || unit == 10 || unit == 13 { return nil }
+            index += 1
+        }
+        if index >= text.count { return nil }
+        let trimmed = string(text, barIndex + 1, index).trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmed.isEmpty { return nil }
+        var escaped: [UInt16] = []
+        for unit in trimmed.utf16 {
+            if isAsciiPunctuation(unit) { escaped.append(backslash) }
+            escaped.append(unit)
+        }
+        let label = String(decoding: escaped, as: UTF16.self)
+        return Match(start: from, end: index + 1, kind: .web, target: string(text, from + 1, barIndex), code: false, label: label)
     }
 
     /// `<scheme:...>` is an autolink that Markdown already links.
