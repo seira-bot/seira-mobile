@@ -21,6 +21,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -166,12 +167,14 @@ internal fun PublishedAppsBody(
                         EmptyApps()
                     } else {
                         list.apps.forEach { app ->
-                            PublishedAppCard(
-                                app = app,
-                                chat = chatFor(app),
-                                onOpenChat = onOpenChat,
-                                onDelete = onDelete,
-                            )
+                            key(app.id) {
+                                PublishedAppCard(
+                                    app = app,
+                                    chat = chatFor(app),
+                                    onOpenChat = onOpenChat,
+                                    onDelete = onDelete,
+                                )
+                            }
                         }
                     }
                 }

@@ -3447,11 +3447,6 @@ class Session(
         }
     }
 
-    /**
-     * The overview read. [quiet] suppresses the global action error for
-     * supplementary callers — the profile sheet's grants fetch — where a
-     * failed read should leave one section absent, not error the profile.
-     */
     /** What the viewer's bots put online; null when the read fails, with no action error. */
     suspend fun loadPublishedApps(): PublishedAppsList? {
         val (activeClient, binding) = bound() ?: return null
@@ -3477,6 +3472,11 @@ class Session(
         }
     }
 
+    /**
+     * The overview read. [quiet] suppresses the global action error for
+     * supplementary callers — the profile sheet's grants fetch — where a
+     * failed read should leave one section absent, not error the profile.
+     */
     suspend fun loadOverview(botId: String, quiet: Boolean = false): BotOverview? {
         val (activeClient, binding) = bound() ?: return null
         return try {

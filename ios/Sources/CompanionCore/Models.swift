@@ -802,9 +802,6 @@ public struct BotOverviewGrant: Codable, Hashable, Sendable {
     }
 }
 
-/// A read-only summary of one bot: who it is, what it does, what it can
-/// reach, what it won't do, and its recent activity. No settings and no
-/// transcript — this is the shape a phone is allowed to poll for.
 /// What a person paused (`/api/paused`): bots and departments by id, or every bot.
 /// `heldBots` are the bots that take no new work because of it.
 public struct PauseState: Codable, Hashable, Sendable {
@@ -912,6 +909,9 @@ public enum PublishedAppDeleteResult: Equatable, Sendable {
     case refused(reason: String, manageUrl: String?)
 }
 
+/// A read-only summary of one bot: who it is, what it does, what it can
+/// reach, what it won't do, and its recent activity. No settings and no
+/// transcript — this is the shape a phone is allowed to poll for.
 public struct BotOverview: Codable, Hashable, Sendable {
     public var who: BotOverviewWho
     public var does: [String]
