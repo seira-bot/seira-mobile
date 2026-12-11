@@ -3,8 +3,7 @@ import UIKit
 import XCTest
 @testable import SeiraCompanion
 
-/// The Copy button of a code block in a bot reply. The Android model of this
-/// file is `MarkdownCodeCopyTest`.
+/// The Copy button of a code block in a bot reply.
 @MainActor
 final class CodeCopyTests: XCTestCase {
     private let reply = "Run this first.\n\n```sh\nnpm install\nnpm test\n```\n\nThen this.\n\n```\n  indented\n    deeper\n\nafter a gap\n```\n"
@@ -16,29 +15,19 @@ final class CodeCopyTests: XCTestCase {
         }
     }
 
-    func testEachBlockCopiesOnlyItsOwnTextWithoutFences() {
-        let blocks = codeBlocks(reply)
-        XCTAssertEqual(blocks, ["npm install\nnpm test", "  indented\n    deeper\n\nafter a gap"])
-        for text in blocks {
-            var pasted: String?
-            let button = CodeCopyButton(text: text, copy: { pasted = $0 })
-            button.copy(button.text)
-            XCTAssertEqual(pasted, text)
-        }
+    func testEachBlockHoldsOnlyItsOwnTextWithoutFences() {
+        XCTAssertEqual(codeBlocks(reply), ["npm install\nnpm test", "  indented\n    deeper\n\nafter a gap"])
     }
 
     func testTheRealPasteboardHoldsTheExactBlockAndTheWholeMessageCopyIsUnchanged() {
         let blocks = codeBlocks(reply)
         PlatformBridge.copyToPasteboard(blocks[1])
         XCTAssertEqual(UIPasteboard.general.string, blocks[1])
-        // The whole-message copy writes the raw reply, fences included.
         PlatformBridge.copyToPasteboard(reply)
         XCTAssertEqual(UIPasteboard.general.string, reply)
     }
 
     func testTheButtonIsOfferedOnSettledBlocksOnly() {
-        // The view hides Copy on the live tail. The parser gives that tail as
-        // a code block before the closing fence arrives.
         XCTAssertEqual(codeBlocks("Intro.\n\n```sh\nnpm inst", streaming: true), ["npm inst"])
         XCTAssertEqual(codeBlocks("Intro.\n\n```sh\nnpm inst\n```\n", streaming: false), ["npm inst"])
     }
@@ -59,7 +48,6 @@ final class CodeCopyTests: XCTestCase {
         state.didCopy("a")
         let second = state.generation
         XCTAssertNotEqual(first, second)
-        // The first timer ends later and must not clear the second copy.
         state.expire(generation: first)
         XCTAssertTrue(state.isCopied(for: "a"))
         state.expire(generation: second)

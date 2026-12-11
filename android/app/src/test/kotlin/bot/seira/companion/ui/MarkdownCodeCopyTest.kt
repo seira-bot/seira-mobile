@@ -4,10 +4,13 @@ import android.content.ClipboardManager
 import android.content.Context
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertHeightIsAtLeast
+import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import bot.seira.companion.core.Message
 import kotlin.test.assertEquals
@@ -36,6 +39,15 @@ class MarkdownCodeCopyTest {
     fun eachCodeBlockHasItsOwnCopyButton() {
         compose.setContent { MarkdownText(reply) }
         compose.onAllNodesWithTag(CODE_COPY_TAG).assertCountEquals(2)
+    }
+
+    @Test
+    fun eachCopyButtonIsAtLeast48dpInBothDirections() {
+        compose.setContent { MarkdownText(reply) }
+        val buttons = compose.onAllNodesWithTag(CODE_COPY_TAG)
+        for (index in 0 until 2) {
+            buttons[index].assertWidthIsAtLeast(48.dp).assertHeightIsAtLeast(48.dp)
+        }
     }
 
     @Test
@@ -72,7 +84,6 @@ class MarkdownCodeCopyTest {
         settle()
         compose.onAllNodesWithText("Copied").assertCountEquals(1)
 
-        // A second tap before the first interval ends starts a new interval.
         compose.mainClock.advanceTimeBy(COPIED_VISIBLE_MS - 500)
         compose.onAllNodesWithText("Copied").assertCountEquals(1)
         compose.onAllNodesWithTag(CODE_COPY_TAG)[0].performClick()
@@ -80,7 +91,6 @@ class MarkdownCodeCopyTest {
         compose.mainClock.advanceTimeBy(COPIED_VISIBLE_MS - 500)
         compose.onAllNodesWithText("Copied").assertCountEquals(1)
 
-        // It expires two seconds after that second tap, not after the first.
         compose.mainClock.advanceTimeBy(1_000)
         compose.onAllNodesWithText("Copied").assertCountEquals(0)
         compose.onAllNodesWithText("Copy").assertCountEquals(2)
@@ -102,7 +112,6 @@ class MarkdownCodeCopyTest {
         settle()
         compose.onAllNodesWithText("Copied").assertCountEquals(2)
 
-        // The first block expires first; the second still says Copied.
         compose.mainClock.advanceTimeBy(1_100)
         compose.onAllNodesWithText("Copied").assertCountEquals(1)
         compose.onAllNodesWithText("Copy").assertCountEquals(1)
@@ -165,8 +174,6 @@ class MarkdownCodeCopyTest {
     @Test
     fun theWholeMessageCopyStillReturnsTheRawReplyWithFences() {
         val message = Message("b", Message.Role.BOT, Message.Kind.TEXT, 1.0, text = reply)
-        // The whole-message copy drops the trailing line break of the reply;
-        // everything else, fences included, stays as the bot wrote it.
         assertEquals(reply.trimEnd('\n'), MessageActions.copyableText(message))
     }
 }

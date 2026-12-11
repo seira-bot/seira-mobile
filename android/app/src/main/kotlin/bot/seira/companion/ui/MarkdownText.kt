@@ -16,6 +16,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.foundation.clickable
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.platform.LocalClipboard
@@ -191,8 +192,6 @@ private fun MarkdownBlockView(block: MarkdownBlock, tail: Boolean) {
                         color = muted,
                         modifier = Modifier.weight(1f),
                     )
-                    // The live tail is still arriving (and may have no closing
-                    // fence yet): offer Copy only on a settled block, as desktop does.
                     if (!tail) CodeCopyButton(block.text, muted)
                 }
                 // Horizontal scroll rather than wrapping: wrapped code is harder
@@ -222,9 +221,6 @@ private fun CodeCopyButton(text: String, tint: Color) {
     val clipboard = LocalClipboard.current
     val haptics = rememberHaptics()
     val scope = rememberCoroutineScope()
-    // `copiedTick` counts finished copies of this block. It keys the timer, so
-    // a second tap restarts the two seconds. `copied` is cleared with the text:
-    // a block whose text changes never keeps the old "Copied".
     var copied by remember(text) { mutableStateOf(false) }
     var copiedTick by remember(text) { mutableIntStateOf(0) }
     LaunchedEffect(text, copiedTick) {
@@ -240,8 +236,8 @@ private fun CodeCopyButton(text: String, tint: Color) {
         color = tint,
         modifier = Modifier
             .testTag(CODE_COPY_TAG)
+            .minimumInteractiveComponentSize()
             .clickable(role = Role.Button) {
-                // Feedback comes after the clipboard write has finished.
                 scope.launch {
                     clipboard.setClipEntry(ClipEntry(ClipData.newPlainText(CODE_CLIP_LABEL, text)))
                     haptics.play(HapticCue.SELECT)

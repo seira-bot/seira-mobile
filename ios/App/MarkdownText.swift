@@ -211,8 +211,6 @@ struct MarkdownText: View {
                         .font(.system(size: 11, weight: .medium, design: .monospaced))
                         .foregroundStyle(Color.seiraInk3)
                     Spacer(minLength: 8)
-                    // The live tail is still arriving, and may have no closing
-                    // fence yet. Copy appears on a settled block only.
                     if !tail { CodeCopyButton(text: text) }
                 }
                 // Horizontal scroll rather than wrapping: wrapped code is
@@ -468,8 +466,7 @@ struct MarkdownText: View {
     }
 }
 
-/// What one code block's Copy button says. A pure value, so the rules are
-/// tested without a view.
+/// What one code block's Copy button says.
 ///
 /// - "Copied" belongs to the text that was copied. A block whose text changes
 ///   is back to "Copy".
@@ -486,7 +483,6 @@ struct CodeCopyState: Equatable {
         generation += 1
     }
 
-    /// Ends the "Copied" label, but only if no newer copy has happened since.
     mutating func expire(generation expired: Int) {
         guard expired == generation else { return }
         copiedText = nil
@@ -499,18 +495,16 @@ struct CodeCopyState: Equatable {
 
 struct CodeCopyButton: View {
     static let identifier = "code-copy"
-    /// Apple's smallest touch target. The label is small, so the frame is
-    /// larger than it and the row gives back the extra height.
+    /// Apple's smallest touch target, in points.
     static let minTouchSize: CGFloat = 44
 
     let text: String
-    var copy: (String) -> Void = { PlatformBridge.copyToPasteboard($0) }
     @State private var state = CodeCopyState()
 
     var body: some View {
         let copied = state.isCopied(for: text)
         Button {
-            copy(text)
+            PlatformBridge.copyToPasteboard(text)
             state.didCopy(text)
         } label: {
             (copied ? Text("Copied") : Text("Copy"))
