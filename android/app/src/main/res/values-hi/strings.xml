@@ -900,4 +900,5 @@
     <string name="settings_language_follow_phone">फ़ोन के अनुसार</string>
     <string name="settings_voice_language_title">आवाज़ की भाषा</string>
     <string name="settings_voice_language_body">डिक्टेशन पहले इसी भाषा में सुनता है</string>
+    <string name="file_preview_wrap_lines">पंक्तियाँ लपेटें</string>
 </resources>

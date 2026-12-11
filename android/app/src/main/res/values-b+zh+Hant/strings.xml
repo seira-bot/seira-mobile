@@ -884,4 +884,5 @@
     <string name="settings_language_follow_phone">跟隨手機</string>
     <string name="settings_voice_language_title">語音語言</string>
     <string name="settings_voice_language_body">聽寫會優先使用這種語言</string>
+    <string name="file_preview_wrap_lines">自動換行</string>
 </resources>

@@ -246,8 +246,15 @@ final class Session: ObservableObject {
     // MARK: - Pairing
 
     private let pathWatcher = NetworkPathWatcher()
+#if DEBUG
+    private let offlineAttachmentPreview: Bool
+    var hasStreamTaskForTesting: Bool { streamTask != nil }
+#endif
 
-    init() {
+    init(arguments: [String] = ProcessInfo.processInfo.arguments) {
+#if DEBUG
+        offlineAttachmentPreview = arguments.contains("-images-preview") || arguments.contains("-text-preview")
+#endif
         Self.removeStaleFilePreviews()
         pathWatcher.start { [weak self] in self?.networkPathChanged() }
         _ = NotificationCoordinator.shared
@@ -264,20 +271,20 @@ final class Session: ObservableObject {
             return nil
         }
 #if DEBUG
-        let arguments = ProcessInfo.processInfo.arguments
-        if (arguments.contains("-store-preview") || arguments.contains("-computer-switcher-preview")),
+        if (offlineAttachmentPreview || arguments.contains("-store-preview") || arguments.contains("-computer-switcher-preview")),
            let url = Bundle.main.url(
-               forResource: Self.listingFixtureName(arguments) ?? (arguments.contains("-images-preview") ? "ImagePreview" : arguments.contains("-approval-preview") ? "ApprovalPreview" : arguments.contains("-question-preview") ? "QuestionPreview" : arguments.contains("-chat-update-preview") ? "ChatUpdatePreview" : arguments.contains("-chat-presentation-preview") ? "ChatPresentationPreview" : arguments.contains("-roster-preview") ? "RosterPreview" : arguments.contains("-threads-preview") ? "ThreadPreview" : "StorePreview"),
+               forResource: Self.listingFixtureName(arguments) ?? (arguments.contains("-text-preview") ? "TextPreview" : arguments.contains("-images-preview") ? "ImagePreview" : arguments.contains("-approval-preview") ? "ApprovalPreview" : arguments.contains("-question-preview") ? "QuestionPreview" : arguments.contains("-chat-update-preview") ? "ChatUpdatePreview" : arguments.contains("-chat-presentation-preview") ? "ChatPresentationPreview" : arguments.contains("-roster-preview") ? "RosterPreview" : arguments.contains("-threads-preview") ? "ThreadPreview" : "StorePreview"),
                withExtension: "json"
            ),
            let data = try? Data(contentsOf: url),
            let fleet = try? JSONDecoder().decode(Fleet.self, from: data) {
-            let preview = Connection(
+            var preview = Connection(
                 id: "preview-current",
                 name: "Milind’s MacBook Pro",
                 host: "preview.tailnet.ts.net",
                 port: 8810
             )
+            if offlineAttachmentPreview { preview.host = "preview.invalid" }
             connection = preview
             if arguments.contains("-computer-switcher-preview") {
                 let other = Connection(
@@ -294,7 +301,7 @@ final class Session: ObservableObject {
             } else {
                 connections = [preview]
             }
-            if arguments.contains("-images-preview") {
+            if offlineAttachmentPreview {
                 let config = URLSessionConfiguration.ephemeral
                 config.protocolClasses = [ImagePreviewProtocol.self]
                 client = CompanionClient(connection: preview, token: "image-fixture-token", session: URLSession(configuration: config))
@@ -454,6 +461,9 @@ final class Session: ObservableObject {
             if arguments.contains("-busy-fleet-preview") { startBusyFleetPreview() }
             status = .live
             return
+        }
+        if offlineAttachmentPreview {
+            fatalError("Could not load the offline attachment preview fixture.")
         }
 #endif
         restore()
@@ -1169,6 +1179,11 @@ final class Session: ObservableObject {
 
     /// Called when the app comes to the front, and once at launch.
     func connect() {
+#if DEBUG
+        // The attachment fixtures have no live event stream. The request
+        // session's URL protocol does not cover the separate stream session.
+        if offlineAttachmentPreview { return }
+#endif
         // A restore that found the keychain locked left `client` nil on
         // purpose. Coming to the front is the moment worth retrying on: the
         // app is on screen, so the phone is in someone's hand and unlocked.

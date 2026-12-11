@@ -1,0 +1,31 @@
+{
+  "bots": [
+    {
+      "id": "preview-text",
+      "threadId": "preview-text-thread",
+      "name": "Reader",
+      "title": "Text reader",
+      "description": "Reads sample text.",
+      "notifications": false,
+      "color": "teal",
+      "unread": false,
+      "busy": false,
+      "modelSelection": {
+        "instanceId": "preview",
+        "model": "preview"
+      },
+      "createdAt": 1789092000000,
+      "activeLeafId": "preview-text-message",
+      "messages": [
+        {
+          "id": "preview-text-message",
+          "role": "user",
+          "kind": "text",
+          "at": 1789092000000,
+          "text": "<attached-file path=\"/fixture/long-lines.txt\" name=\"long-lines.txt\" />\nRead this sample."
+        }
+      ]
+    }
+  ],
+  "groups": []
+}
