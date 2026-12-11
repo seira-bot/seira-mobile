@@ -3510,6 +3510,28 @@ class Session(
         }
     }
 
+    /** Asks the computer to change one task suggestion. False when the ask failed; the card keeps its last state. */
+    suspend fun taskSuggestion(
+        botId: String,
+        inThreadId: String,
+        message: Message,
+        suggestionId: String,
+        action: TaskSuggestionAction,
+    ): Boolean {
+        val (activeClient, binding) = bound() ?: return false
+        return try {
+            val patched = activeClient.taskSuggestion(botId, inThreadId, message.id, suggestionId, action)
+            binding.commit { it.apply(Frame.MessagePatch(inThreadId, patched)) }
+            true
+        } catch (conflict: TaskSuggestionConflict) {
+            binding.commit { it.apply(Frame.MessagePatch(inThreadId, conflict.current)) }
+            false
+        } catch (error: Throwable) {
+            if (error is kotlinx.coroutines.CancellationException) throw error
+            false
+        }
+    }
+
     /**
      * Edit and retry. The edited text replaces the old message on screen the
      * moment it is sent, hiding the old answer, and the computer's fork takes

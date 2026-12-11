@@ -91,6 +91,14 @@ object SeiraIcons {
     val Flashlight = strokeIcon("Flashlight", FLASHLIGHT)
     val FlashlightOff = strokeIcon("FlashlightOff", FLASHLIGHT, SLASH)
     val Check = strokeIcon("Check", "M5 12.5l4.5 4.5L19 7.5")
+    val EyeOff = strokeIcon(
+        "EyeOff",
+        "M10.73 5.08A10.74 10.74 0 0 1 21.94 11.65a1 1 0 0 1 0 .7 10.75 10.75 0 0 1-1.44 2.49",
+        "M14.08 14.16a3 3 0 0 1-4.24-4.24",
+        "M17.48 17.5A10.75 10.75 0 0 1 2.06 12.35a1 1 0 0 1 0-.7 10.75 10.75 0 0 1 4.45-5.14",
+        "M2 2l20 20",
+    )
+    val Play = strokeIcon("Play", "M7 4.5l12 7.5-12 7.5V4.5Z")
     val Lightbulb = strokeIcon(
         "Lightbulb",
         "M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5",

@@ -387,6 +387,8 @@ data class Message(
     val suggestedReplies: JsonElement? = null,
     /** `kind == DIGEST`: the turn's evidence. Every field is optional. */
     val digest: WireDigest? = null,
+    /** The "Tasks I could help with" card. Kept as JSON; [TaskSuggestions.card] reads it. */
+    val taskSuggestions: JsonElement? = null,
 ) {
     @Serializable(with = MessageKindSerializer::class)
     enum class Kind {

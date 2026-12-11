@@ -37,6 +37,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -167,6 +168,8 @@ internal fun SwipeableCardFrame(
     leaves: Boolean = false,
     rightLabel: String? = null,
     leftLabel: String? = null,
+    rightIcon: ImageVector = Icons.Filled.Check,
+    leftIcon: ImageVector = Icons.Filled.Close,
     content: @Composable () -> Unit,
 ) {
     val density = LocalDensity.current
@@ -267,7 +270,7 @@ internal fun SwipeableCardFrame(
             },
         ) {
             content()
-            SwipeOverlay(travel, widthPx, shape, allowLabel, denyLabel)
+            SwipeOverlay(travel, widthPx, shape, allowLabel, denyLabel, rightIcon, leftIcon)
         }
     }
 }
@@ -282,7 +285,15 @@ private suspend fun springBack(from: Float, set: (Float) -> Unit) {
 }
 
 @Composable
-private fun BoxScope.SwipeOverlay(travelPx: Float, widthPx: Float, shape: Shape, allowLabel: String, denyLabel: String) {
+private fun BoxScope.SwipeOverlay(
+    travelPx: Float,
+    widthPx: Float,
+    shape: Shape,
+    allowLabel: String,
+    denyLabel: String,
+    rightIcon: ImageVector,
+    leftIcon: ImageVector,
+) {
     val progress = CardSwipe.progress(travelPx, widthPx)
     if (progress <= 0f) return
     val allowing = travelPx > 0f
@@ -303,7 +314,7 @@ private fun BoxScope.SwipeOverlay(travelPx: Float, widthPx: Float, shape: Shape,
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(
-                imageVector = if (allowing) Icons.Filled.Check else Icons.Filled.Close,
+                imageVector = if (allowing) rightIcon else leftIcon,
                 contentDescription = null,
                 tint = tint,
                 modifier = Modifier.size(20.dp),

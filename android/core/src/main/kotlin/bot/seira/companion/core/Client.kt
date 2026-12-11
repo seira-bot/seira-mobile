@@ -1230,6 +1230,38 @@ class CompanionClient(
             body = jsonBody("emoji" to emoji),
         )).message
 
+    /** Starts, hides or shows one entry of a task suggestions card. Returns the changed card line. */
+    suspend fun taskSuggestion(
+        botId: String,
+        threadId: String,
+        messageId: String,
+        suggestionId: String,
+        action: TaskSuggestionAction,
+    ): Message {
+        val raw = perform(makeRequest(
+            "POST",
+            "/api/bots/${segment(botId)}/task-suggestions",
+            body = jsonBody(
+                "threadId" to threadId,
+                "messageId" to messageId,
+                "suggestionId" to suggestionId,
+                "action" to action.wire,
+            ),
+        ))
+        if (raw.code == 409) {
+            val current = runCatching {
+                CompanionJson.decodeFromString<MessageResponse>(raw.data.toString(Charsets.UTF_8)).message
+            }.getOrNull()
+            if (current != null) throw TaskSuggestionConflict(current)
+        }
+        check(raw)
+        return try {
+            CompanionJson.decodeFromString<MessageResponse>(raw.data.toString(Charsets.UTF_8)).message
+        } catch (error: SerializationException) {
+            throw APIError.Transport("The computer sent something this app couldn't read.", error)
+        }
+    }
+
     /**
      * Fork the conversation at a user message. Returns the computer's new
      * message when the response carries one. [sendId] makes a retry of the same

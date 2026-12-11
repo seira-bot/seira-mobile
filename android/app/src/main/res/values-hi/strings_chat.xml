@@ -107,6 +107,13 @@
     <string name="chat_suggest_summarize_prompt">अपने पिछले जवाब का सार 3 छोटे बिंदुओं में बताओ।</string>
     <string name="chat_suggest_next">आगे क्या?</string>
     <string name="chat_suggest_next_prompt">अब हमें आगे क्या करना चाहिए?</string>
+    <string name="task_suggestions_title">जिन कामों में मैं मदद कर सकता हूँ:</string>
+    <string name="task_suggestions_hide">छिपाएँ</string>
+    <string name="task_suggestions_start">शुरू करें</string>
+    <string name="task_suggestions_hidden_row">छिपाया · %1$s</string>
+    <string name="task_suggestions_undo">पहले जैसा करें</string>
+    <string name="task_suggestions_started_row">शुरू किया · %1$s</string>
+    <string name="task_suggestions_failed">यह नहीं हुआ। फिर से कोशिश करें।</string>
     <string name="chat_suggest_explain">आसान शब्दों में</string>
     <string name="chat_suggest_explain_prompt">इसे आसान शब्दों में समझाओ।</string>
     <string name="chat_suggest_option_prompt">विकल्प %1$d चुनते हैं: %2$s</string>

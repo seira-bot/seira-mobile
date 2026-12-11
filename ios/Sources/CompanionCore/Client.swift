@@ -1992,6 +1992,29 @@ public struct CompanionClient: Sendable {
         ).message
     }
 
+    /// Starts, hides or shows one entry of a task suggestions card. Returns the changed card line.
+    public func taskSuggestion(
+        botId: String,
+        threadId: String,
+        messageId: String,
+        suggestionId: String,
+        action: TaskSuggestionAction
+    ) async throws -> Message {
+        try await send(
+            try makeRequest(
+                "POST",
+                "/api/bots/\(botId)/task-suggestions",
+                body: [
+                    "threadId": threadId,
+                    "messageId": messageId,
+                    "suggestionId": suggestionId,
+                    "action": action.rawValue,
+                ]
+            ),
+            as: MessageResponse.self
+        ).message
+    }
+
     /// Fork the conversation at a user message. Returns the computer's new
     /// message when the response carries one. `sendId` makes a retry of the
     /// same edit answer with the existing fork instead of forking twice.

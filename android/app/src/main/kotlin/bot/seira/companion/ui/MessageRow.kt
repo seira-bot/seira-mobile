@@ -8,6 +8,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.platform.LocalLayoutDirection
+import bot.seira.companion.core.TaskSuggestions
+import bot.seira.companion.ui.chat.TaskSuggestionsDeck
 import bot.seira.companion.core.Bot
 import bot.seira.companion.ui.chat.AccentLinks
 import bot.seira.companion.ui.chat.ApprovalButton
@@ -603,6 +605,8 @@ private fun TextBubble(
     // prose, and a server-controlled path must never be presented as a link.
     val attached = remember(message.id, message.text) { AttachedMessageContent.parse(message.text.orEmpty()) }
     val webhook = remember(message) { message.webhookContent }
+    val suggestions = remember(message) { TaskSuggestions.card(message) }
+    val session = LocalCompanion.current.session
     // Only what you sent sits in a bubble. A reply is plain text under its
     // speaker's header, and a card brings its own surface.
     val bubble = mine && card == null
@@ -681,6 +685,12 @@ private fun TextBubble(
                             )
                         }
                     }
+                } else if (suggestions != null && chat is Chat.BotChat) {
+                    TaskSuggestionsDeck(
+                        card = suggestions,
+                        enabled = true,
+                        act = { entry, action -> session.taskSuggestion(chat.bot.id, threadId, message, entry.id, action) },
+                    )
                 } else {
                     AccentLinks {
                         MarkdownText(

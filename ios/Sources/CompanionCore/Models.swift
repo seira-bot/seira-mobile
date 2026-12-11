@@ -412,6 +412,8 @@ public struct Message: Codable, Hashable, Identifiable, Sendable {
     public var suggestedReplies: SuggestedReplyList?
     /// `kind == .digest`: the numbers of the settled turn. Older computers send only the text.
     public var digest: TurnDigest?
+    /// The "Tasks I could help with" card (`TaskSuggestions`). Decoding never fails the line.
+    public var taskSuggestions: TaskSuggestionsCard?
 
     public var date: Date { Date(timeIntervalSince1970: at / 1000) }
 

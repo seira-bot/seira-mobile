@@ -107,6 +107,13 @@
     <string name="chat_suggest_summarize_prompt">Podsumuj ostatnią odpowiedź w 3 krótkich punktach.</string>
     <string name="chat_suggest_next">Co dalej?</string>
     <string name="chat_suggest_next_prompt">Co powinniśmy zrobić dalej?</string>
+    <string name="task_suggestions_title">Zadania, w których mogę pomóc:</string>
+    <string name="task_suggestions_hide">Ukryj</string>
+    <string name="task_suggestions_start">Zacznij</string>
+    <string name="task_suggestions_hidden_row">Ukryte · %1$s</string>
+    <string name="task_suggestions_undo">Cofnij</string>
+    <string name="task_suggestions_started_row">Rozpoczęte · %1$s</string>
+    <string name="task_suggestions_failed">Nie udało się. Spróbuj ponownie.</string>
     <string name="chat_suggest_explain">Wyjaśnij prosto</string>
     <string name="chat_suggest_explain_prompt">Wyjaśnij to prostszymi słowami.</string>
     <string name="chat_suggest_option_prompt">Wybieram opcję %1$d: %2$s</string>
