@@ -1,11 +1,7 @@
-A new look: Liquid Glass on iPhone, with layouts for iPhone Duo.
+See your AI plan usage, with a chip in chat when you near a limit.
 
-Sign in to your server with the code from your invite email.
+Copy a code block from a bot reply with one tap. Links that Slack writes as <address|label> now show as links.
 
-"Your morning" shows your day as a stack of cards, with a morning notification.
+Swipe a task suggestion right to start it, or left to hide it.
 
-Type / in a bot chat to see the bot's skills. Web addresses and file paths in bot replies open with a tap.
-
-Answer a bot's sign-in request in the chat, and continue a stopped turn when your AI limit resets.
-
-Choose the voice language for dictation in Settings.
+Advanced mode: start a new thread, pause a bot or every bot, and delete all threads of a bot from Bot actions. Undo an instructions change from the bot history. Color your messages with the bot's color. Add a team from Templates. See setup ideas and the prompt preview in the bot overview. The + sheet has the desktop composer tools.

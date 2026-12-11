@@ -1,0 +1,6 @@
+See your AI plan usage in the side menu, with a chip in chat near a limit.
+Copy a code block from a bot reply with one tap.
+Swipe a task suggestion to start or hide it.
+Open all threads of a bot in a full-screen list.
+PDF files show their pages in the preview.
+Advanced mode: bot actions, bot history with Undo, Appearance options, Published apps, Templates, the bot overview and the desktop composer tools.

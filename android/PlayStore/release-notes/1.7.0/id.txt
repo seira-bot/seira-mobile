@@ -1,0 +1,6 @@
+Lihat pemakaian paket AI di menu samping, dengan penanda di chat saat dekat limit.
+Salin blok kode dari balasan bot dengan sekali ketuk.
+Geser saran tugas untuk memulai atau menyembunyikannya.
+Buka semua thread bot dalam daftar layar penuh.
+Berkas PDF menampilkan halamannya di pratinjau.
+Mode Advanced: aksi bot, riwayat bot dengan Undo, opsi Tampilan, Published apps, Templates, ringkasan bot, dan alat composer desktop.

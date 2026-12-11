@@ -1,11 +1,7 @@
-Tampilan baru: Liquid Glass di iPhone, dengan tata letak untuk iPhone Duo.
+Lihat pemakaian paket AI, dengan penanda di chat saat dekat limit.
 
-Masuk ke server dengan kode dari email undangan.
+Salin blok kode dari balasan bot dengan sekali ketuk. Tautan yang Slack tulis sebagai <alamat|label> kini tampil sebagai tautan.
 
-"Your morning" menampilkan harimu sebagai tumpukan kartu, dengan notifikasi pagi.
+Geser saran tugas ke kanan untuk memulai, atau ke kiri untuk menyembunyikannya.
 
-Ketik / di chat bot untuk melihat skill bot. Alamat web dan path berkas di balasan bot bisa dibuka dengan sekali ketuk.
-
-Jawab permintaan sign-in dari bot langsung di chat, dan lanjutkan giliran yang berhenti saat limit AI-mu reset.
-
-Pilih bahasa suara untuk dikte di Settings.
+Mode Advanced: mulai thread baru, jeda satu bot atau semua bot, dan hapus semua thread bot dari Bot actions. Batalkan perubahan instruksi dari riwayat bot. Warnai pesanmu dengan warna bot. Tambah tim dari Templates. Lihat ide setup dan pratinjau prompt di ringkasan bot. Lembar + memuat alat composer desktop.
