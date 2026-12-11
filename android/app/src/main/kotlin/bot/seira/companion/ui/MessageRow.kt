@@ -987,9 +987,12 @@ internal class AttachmentInk private constructor(
     val surface: Color,
     val onTint: Boolean,
 ) {
-    /** Secondary text. On the tint it is lifted so it keeps its contrast. */
+    /**
+     * Secondary text. On the tint it stays full white: the bubble's top stop only just
+     * reaches 4.5:1 for white, so any fade drops below it.
+     */
     fun muted(neutralAlpha: Float): Color =
-        foreground.copy(alpha = if (onTint) maxOf(neutralAlpha, TINT_MUTED_ALPHA) else neutralAlpha)
+        if (onTint) foreground else foreground.copy(alpha = neutralAlpha)
 
     val spinner: Color
         @Composable get() = if (onTint) foreground else ProgressIndicatorDefaults.circularColor
@@ -1017,7 +1020,6 @@ internal class AttachmentInk private constructor(
 
         fun neutral(foreground: Color) = AttachmentInk(foreground, foreground.copy(alpha = 0.10f), onTint = false)
 
-        private const val TINT_MUTED_ALPHA = 0.90f
         private val TINT_PLAY_GLYPH = Color(0xFF1A1A1A)
     }
 }

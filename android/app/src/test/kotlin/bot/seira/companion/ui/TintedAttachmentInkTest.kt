@@ -104,6 +104,17 @@ class TintedAttachmentInkTest {
         }
     }
 
+    @Test
+    fun `muted text on the bare tint stays at 4_5 to 1 on every bot colour`() {
+        for (alpha in listOf(0.55f, 0.68f, 0.80f, 0.90f)) {
+            assertEquals(Color.White, AttachmentInk.OnTint.muted(alpha))
+        }
+        for (name in SeiraLookCatalog.colorHex.keys) {
+            val top = UserBubbleTint.fill(name).top
+            assertTrue(UserBubbleTint.contrastWithWhite(top) >= UserBubbleTint.MIN_CONTRAST, name)
+        }
+    }
+
     private fun showAttachment(dark: Boolean, tinted: Boolean) {
         val message = Message(
             "u", Message.Role.USER, Message.Kind.TEXT, 1.0,
