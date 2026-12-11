@@ -1693,6 +1693,16 @@ public struct CompanionClient: Sendable {
         return SectionAssignment(bots: response.bots, sections: response.sections)
     }
 
+    /// Delete one empty department. The name travels in the query, never a body.
+    /// The paired-device header keeps the computer's folder-access check on, so a
+    /// department whose bots would lose a folder is refused with its own message.
+    /// Returns the department names that remain.
+    public func deleteSection(name: String) async throws -> [String] {
+        var request = try makeRequest("DELETE", "/api/sidebar-sections", query: [URLQueryItem(name: "section", value: name)])
+        request.setValue("1", forHTTPHeaderField: "x-seira-companion")
+        return try await send(request, as: SectionListResponse.self).sections
+    }
+
     @discardableResult
     public func send(text: String, toBot botId: String, threadId: String? = nil) async throws -> SendReceipt {
         var body = ["text": text]
