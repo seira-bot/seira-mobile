@@ -11,6 +11,8 @@ struct BotActionsSection: View {
     let bot: Bot
     @Binding var moving: Bool
     @Binding var pickedDepartment: String?
+    /// Opens the bot's chat on the thread that New thread made.
+    var onOpenChat: ((Bot) -> Void)? = nil
 
     @AppStorage(PrefKey.advancedMode) private var advancedMode = false
     @EnvironmentObject private var session: Session
@@ -18,19 +20,17 @@ struct BotActionsSection: View {
     @State private var answer: String?
     @State private var answerFailed = false
     @State private var clearing: Task<Void, Never>?
+    @State private var pause: PauseState?
+
+    private var pausedHere: Bool { pause?.pausedHere(bot.id) == true }
+    private var everyBotPaused: Bool { pause?.everyBotPaused == true }
+    private var heldElsewhere: Bool { pause.map { BotActionRules.pauseHeldElsewhere(bot, $0) } == true }
 
     var body: some View {
         if advancedMode {
             Section {
-                ForEach(BotActionRules.visible(for: bot), id: \.self) { action in
-                    Button { run(action) } label: {
-                        Text(title(for: action))
-                            .foregroundStyle(Color.seiraInk)
-                            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                            .contentShape(Rectangle())
-                    }
-                    .disabled(busy)
-                    .accessibilityIdentifier("bot-action-\(String(describing: action))")
+                ForEach(BotActionRules.visible(for: bot, canAdminister: session.canAdminister, pause: pause), id: \.self) { action in
+                    row(action)
                 }
             } header: {
                 Text("Bot actions")
@@ -40,6 +40,9 @@ struct BotActionsSection: View {
                     .frame(minHeight: 20, alignment: .leading)
                     .accessibilityIdentifier("bot-action-answer")
             }
+            .task(id: session.canAdminister) {
+                if session.canAdminister { pause = await session.loadPauseState() }
+            }
             .onValueChange(of: pickedDepartment) { name in
                 guard let name else { return }
                 pickedDepartment = nil
@@ -48,8 +51,34 @@ struct BotActionsSection: View {
         }
     }
 
+    private func row(_ action: BotAction) -> some View {
+        let held = action == .pause && heldElsewhere
+        return Button { run(action) } label: {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title(for: action))
+                    .foregroundStyle(Color.seiraInk)
+                if held {
+                    Text(heldNote)
+                        .font(.footnote)
+                        .foregroundStyle(Color.seiraInk2)
+                }
+            }
+            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .disabled(busy || held)
+        .accessibilityIdentifier("bot-action-\(String(describing: action))")
+    }
+
+    private var heldNote: LocalizedStringKey {
+        everyBotPaused ? "Paused with every bot: resume every bot" : "Paused with its department: resume the department"
+    }
+
     private func title(for action: BotAction) -> LocalizedStringKey {
         switch action {
+        case .newThread: return "New thread"
+        case .pause: return pausedHere ? "Resume bot" : "Pause bot"
+        case .pauseAll: return everyBotPaused ? "Resume every bot" : "Pause every bot"
         case .pin: return BotActionRules.isPinned(bot) ? "Unpin" : "Pin"
         case .markUnread: return "Mark as unread"
         case .markAllRead: return "Mark all conversations as read"
@@ -60,6 +89,12 @@ struct BotActionsSection: View {
 
     private func run(_ action: BotAction) {
         switch action {
+        case .newThread:
+            openNewThread()
+        case .pause:
+            setPaused(botId: bot.id, paused: !pausedHere, done: pausedHere ? "Resumed" : "Paused")
+        case .pauseAll:
+            setPaused(botId: nil, paused: !everyBotPaused, done: everyBotPaused ? "Every bot resumed" : "Every bot paused")
         case .pin:
             let pin = !BotActionRules.isPinned(bot)
             change(pin ? "Pinned" : "Unpinned") { await session.setBotFlags(botId: bot.id, pinned: pin) }
@@ -73,6 +108,37 @@ struct BotActionsSection: View {
             UIPasteboard.general.string = bot.threadId
             Haptics.selection()
             say("Copied", failed: false)
+        }
+    }
+
+    private func openNewThread() {
+        guard !busy else { return }
+        busy = true
+        Task {
+            let created = await session.createTask(for: bot, title: nil)
+            busy = false
+            if let created {
+                Haptics.success()
+                onOpenChat?(created)
+            } else {
+                say("Could not save. Try again.", failed: true)
+            }
+        }
+    }
+
+    private func setPaused(botId: String?, paused: Bool, done: String.LocalizationValue) {
+        guard !busy else { return }
+        busy = true
+        Task {
+            let next = await session.setPaused(botId: botId, paused: paused)
+            busy = false
+            if let next {
+                pause = next
+                Haptics.success()
+                say(done, failed: false)
+            } else {
+                say("Could not save. Try again.", failed: true)
+            }
         }
     }
 

@@ -444,7 +444,7 @@ struct ChatListView: View {
         case let .botProfile(botId):
             BotProfilePage(botId: botId, onDeleted: { resetNavigation() }, onMessage: {
                 if let bot = session.state.bot(botId) { show(Chat.bot(bot)) }
-            })
+            }, onOpenChat: { show(Chat.bot($0)) })
         }
     }
 

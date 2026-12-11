@@ -8,6 +8,8 @@ struct BotProfilePage: View {
     var onDeleted: () -> Void = {}
     /// Opens the bot's chat; absent where the page sits over that chat already.
     var onMessage: (() -> Void)? = nil
+    /// Opens the bot's chat on a thread that the page made.
+    var onOpenChat: ((Bot) -> Void)? = nil
 
     @EnvironmentObject private var session: Session
     @State private var tab: ProfileTab = .activity
@@ -121,7 +123,7 @@ struct BotProfilePage: View {
     private func content(_ bot: Bot) -> some View {
         switch tab {
         case .activity: BotActivityView(bot: bot, embedded: true)
-        case .settings: BotSettingsTab(bot: bot, onDeleted: onDeleted)
+        case .settings: BotSettingsTab(bot: bot, onDeleted: onDeleted, onOpenChat: onOpenChat)
         case .library: BotLibraryTab(bot: bot)
         case .computer: ComputerView(bot: bot)
         }
@@ -131,6 +133,7 @@ struct BotProfilePage: View {
 private struct BotSettingsTab: View {
     let bot: Bot
     let onDeleted: () -> Void
+    let onOpenChat: ((Bot) -> Void)?
 
     @EnvironmentObject private var session: Session
     @State private var draft: ProfileDraft
@@ -141,9 +144,10 @@ private struct BotSettingsTab: View {
     @State private var movingToDepartment = false
     @State private var pickedDepartment: String?
 
-    init(bot: Bot, onDeleted: @escaping () -> Void) {
+    init(bot: Bot, onDeleted: @escaping () -> Void, onOpenChat: ((Bot) -> Void)?) {
         self.bot = bot
         self.onDeleted = onDeleted
+        self.onOpenChat = onOpenChat
         let seed = ProfileDraft.of(bot)
         _draft = State(initialValue: seed)
         _baseline = State(initialValue: seed)
@@ -182,7 +186,9 @@ private struct BotSettingsTab: View {
                 Button("Delete \(bot.name)", role: .destructive) { confirmingDelete = true }
                     .disabled(busy)
             }
-            BotActionsSection(bot: bot, moving: $movingToDepartment, pickedDepartment: $pickedDepartment)
+            BotActionsSection(
+                bot: bot, moving: $movingToDepartment, pickedDepartment: $pickedDepartment, onOpenChat: onOpenChat
+            )
         }
         .scrollContentBackground(.hidden)
         .sheet(isPresented: $movingToDepartment) {

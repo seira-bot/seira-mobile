@@ -13,8 +13,24 @@ final class BotActionRulesTests: XCTestCase {
     }
 
     func testCopyIsHiddenWhenTheBotHasNoConversation() {
-        XCTAssertEqual(BotActionRules.visible(for: bot(threadId: "")), [.pin, .markUnread, .markAllRead, .move])
+        XCTAssertEqual(BotActionRules.visible(for: bot(threadId: "")), [.newThread, .pin, .markUnread, .markAllRead, .move])
         XCTAssertTrue(BotActionRules.visible(for: bot(threadId: "t1")).contains(.copyID))
+    }
+
+    func testPausingShowsForAnAdminOnceThePauseStateIsKnown() {
+        let known = PauseState()
+        XCTAssertFalse(BotActionRules.visible(for: bot(threadId: "t1"), canAdminister: false, pause: known).contains(.pause))
+        XCTAssertFalse(BotActionRules.visible(for: bot(threadId: "t1"), canAdminister: true, pause: nil).contains(.pause))
+        XCTAssertEqual(
+            BotActionRules.visible(for: bot(threadId: "t1"), canAdminister: true, pause: known),
+            [.newThread, .pin, .markUnread, .markAllRead, .move, .pause, .pauseAll, .copyID]
+        )
+    }
+
+    func testABotPausedWithItsDepartmentOrEveryBotIsResumedFromThere() {
+        XCTAssertTrue(BotActionRules.pauseHeldElsewhere(bot(threadId: "t1"), PauseState(departments: ["Sales"], heldBots: ["b"])))
+        XCTAssertFalse(BotActionRules.pauseHeldElsewhere(bot(threadId: "t1"), PauseState(bots: ["b"], heldBots: ["b"])))
+        XCTAssertFalse(BotActionRules.pauseHeldElsewhere(bot(threadId: "t1"), PauseState()))
     }
 
     func testPinReadsFromTheBot() {

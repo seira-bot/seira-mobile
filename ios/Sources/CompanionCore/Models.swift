@@ -839,6 +839,13 @@ public struct PauseState: Codable, Hashable, Sendable {
         case bots, departments, all, heldBots
     }
 
+    public init(bots: [String] = [], departments: [String] = [], all: Bool? = nil, heldBots: [String] = []) {
+        self.bots = bots
+        self.departments = departments
+        self.all = all
+        self.heldBots = heldBots
+    }
+
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         bots = (try? container.decodeIfPresent([String].self, forKey: .bots)) ?? []
