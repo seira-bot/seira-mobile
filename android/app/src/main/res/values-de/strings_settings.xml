@@ -39,6 +39,14 @@
     <string name="ai_usage_conversation_tokens_one_turn">%1$s Tokens in 1 Durchgang</string>
     <string name="ai_usage_conversation_cost">%1$s · etwa %2$s</string>
     <string name="ai_usage_conversation_context">Kontext %1$s von %2$s</string>
+    <string name="plan_usage_legend">Außen: Woche · innen: 5 Std.</string>
+    <string name="plan_usage_percent">%1$d%%</string>
+    <string name="plan_usage_week_left">%1$d%% der Woche übrig</string>
+    <string name="plan_usage_five_hour_left">%1$d%% von 5 Stunden übrig</string>
+    <string name="plan_usage_note">Hier stehen nur Abos, bei denen du angemeldet bist. API-Schlüssel haben kein Abo-Limit.</string>
+    <string name="plan_usage_details">Nutzungsdetails</string>
+    <string name="plan_usage_chip">%1$s · %2$d%% übrig</string>
+    <string name="plan_usage_chip_a11y">%1$s-Abo fast am Limit, %2$d%% übrig. KI-Nutzung öffnen</string>
     <string name="update_banner_downloading">Update wird heruntergeladen…</string>
     <string name="update_banner_ready">Update bereit. Starte Seira neu</string>
     <string name="update_banner_restart">Neu starten</string>

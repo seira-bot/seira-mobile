@@ -39,6 +39,14 @@
     <string name="ai_usage_conversation_tokens_one_turn">Токенів: %1$s · крок: 1</string>
     <string name="ai_usage_conversation_cost">%1$s · приблизно %2$s</string>
     <string name="ai_usage_conversation_context">Контекст: %1$s із %2$s</string>
+    <string name="plan_usage_legend">Зовні: тиждень · всередині: 5 год</string>
+    <string name="plan_usage_percent">%1$d%%</string>
+    <string name="plan_usage_week_left">Залишилось %1$d%% тижня</string>
+    <string name="plan_usage_five_hour_left">Залишилось %1$d%% з 5 годин</string>
+    <string name="plan_usage_note">Тут видно лише тарифи, у які ви ввійшли. Ключі API не мають ліміту тарифу.</string>
+    <string name="plan_usage_details">Докладніше про використання</string>
+    <string name="plan_usage_chip">%1$s · залишилось %2$d%%</string>
+    <string name="plan_usage_chip_a11y">Тариф %1$s майже вичерпано, залишилось %2$d%%. Відкрити використання ШІ</string>
     <string name="update_banner_downloading">Завантаження оновлення…</string>
     <string name="update_banner_ready">Оновлення готове. Перезапустіть Seira</string>
     <string name="update_banner_restart">Перезапустити</string>

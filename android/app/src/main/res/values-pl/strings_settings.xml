@@ -39,6 +39,14 @@
     <string name="ai_usage_conversation_tokens_one_turn">Tokeny: %1$s, tura: 1</string>
     <string name="ai_usage_conversation_cost">%1$s · około %2$s</string>
     <string name="ai_usage_conversation_context">Kontekst %1$s z %2$s</string>
+    <string name="plan_usage_legend">Zewnątrz: tydzień · wewnątrz: 5 godz.</string>
+    <string name="plan_usage_percent">%1$d%%</string>
+    <string name="plan_usage_week_left">Zostało %1$d%% tygodnia</string>
+    <string name="plan_usage_five_hour_left">Zostało %1$d%% z 5 godzin</string>
+    <string name="plan_usage_note">Widać tu tylko plany, w których się zalogowano. Klucze API nie mają limitu planu.</string>
+    <string name="plan_usage_details">Szczegóły użycia</string>
+    <string name="plan_usage_chip">%1$s · zostało %2$d%%</string>
+    <string name="plan_usage_chip_a11y">Plan %1$s jest blisko limitu, zostało %2$d%%. Otwórz użycie AI</string>
     <string name="update_banner_downloading">Pobieranie aktualizacji…</string>
     <string name="update_banner_ready">Aktualizacja gotowa. Uruchom Seirę ponownie</string>
     <string name="update_banner_restart">Uruchom ponownie</string>

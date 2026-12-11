@@ -39,6 +39,14 @@
     <string name="ai_usage_conversation_tokens_one_turn">1 turda %1$s token</string>
     <string name="ai_usage_conversation_cost">%1$s · yaklaşık %2$s</string>
     <string name="ai_usage_conversation_context">Bağlam %1$s / %2$s</string>
+    <string name="plan_usage_legend">Dış: hafta · iç: 5 sa</string>
+    <string name="plan_usage_percent">%%%1$d</string>
+    <string name="plan_usage_week_left">Haftanın %%%1$d kadarı kaldı</string>
+    <string name="plan_usage_five_hour_left">5 saatin %%%1$d kadarı kaldı</string>
+    <string name="plan_usage_note">Burada yalnızca giriş yaptığın planlar görünür. API anahtarlarının plan sınırı yoktur.</string>
+    <string name="plan_usage_details">Kullanım ayrıntıları</string>
+    <string name="plan_usage_chip">%1$s · %%%2$d kaldı</string>
+    <string name="plan_usage_chip_a11y">%1$s planı sınıra yakın, %%%2$d kaldı. Yapay zekâ kullanımını aç</string>
     <string name="update_banner_downloading">Güncelleme indiriliyor…</string>
     <string name="update_banner_ready">Güncelleme hazır. Seira\'yı yeniden başlat</string>
     <string name="update_banner_restart">Yeniden başlat</string>

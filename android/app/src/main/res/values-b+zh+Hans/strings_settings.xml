@@ -39,6 +39,14 @@
     <string name="ai_usage_conversation_tokens_one_turn">1 轮共 %1$s 个词元</string>
     <string name="ai_usage_conversation_cost">%1$s · 约 %2$s</string>
     <string name="ai_usage_conversation_context">上下文 %1$s / %2$s</string>
+    <string name="plan_usage_legend">外圈：每周 · 内圈：5 小时</string>
+    <string name="plan_usage_percent">%1$d%%</string>
+    <string name="plan_usage_week_left">本周剩余 %1$d%%</string>
+    <string name="plan_usage_five_hour_left">5 小时剩余 %1$d%%</string>
+    <string name="plan_usage_note">这里只显示你已登录的套餐。API 密钥没有套餐限额。</string>
+    <string name="plan_usage_details">用量详情</string>
+    <string name="plan_usage_chip">%1$s · 剩余 %2$d%%</string>
+    <string name="plan_usage_chip_a11y">%1$s 套餐即将达到限额，剩余 %2$d%%。打开 AI 用量</string>
     <string name="update_banner_downloading">正在下载更新…</string>
     <string name="update_banner_ready">更新已就绪。重启 Seira</string>
     <string name="update_banner_restart">重启</string>

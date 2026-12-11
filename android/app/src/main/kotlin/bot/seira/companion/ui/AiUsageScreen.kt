@@ -70,7 +70,8 @@ import kotlinx.coroutines.launch
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun AiUsageScreen(onBack: () -> Unit) {
-    val session = LocalCompanion.current.session
+    val environment = LocalCompanion.current
+    val session = environment.session
     val scope = rememberCoroutineScope()
     var report by remember { mutableStateOf<EngineLimitsReport?>(null) }
     var failed by remember { mutableStateOf(false) }
@@ -82,6 +83,7 @@ internal fun AiUsageScreen(onBack: () -> Unit) {
             is AiUsageResult.Report -> {
                 report = result.report
                 failed = false
+                session.connection.value?.id?.let { environment.planUsage.accept(it, result.report) }
             }
             AiUsageResult.NotAvailable -> onBack()
             AiUsageResult.Failed -> failed = true
@@ -187,7 +189,12 @@ internal fun AiUsageCardView(
 }
 
 @Composable
-private fun UsageRowView(row: UsageRow, now: Instant, zone: ZoneId, locale: Locale) {
+internal fun UsageRowView(
+    row: UsageRow,
+    now: Instant = Instant.now(),
+    zone: ZoneId = ZoneId.systemDefault(),
+    locale: Locale = Locale.getDefault(),
+) {
     val colors = Seira.colors
     val label = stringResource(
         when (EngineUsage.windowKind(row.window)) {

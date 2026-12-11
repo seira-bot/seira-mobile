@@ -39,6 +39,14 @@
     <string name="ai_usage_conversation_tokens_one_turn">1ターンで%1$sトークン</string>
     <string name="ai_usage_conversation_cost">%1$s · 約%2$s</string>
     <string name="ai_usage_conversation_context">コンテキスト %1$s / %2$s</string>
+    <string name="plan_usage_legend">外側: 週 · 内側: 5 時間</string>
+    <string name="plan_usage_percent">%1$d%%</string>
+    <string name="plan_usage_week_left">今週の残り %1$d%%</string>
+    <string name="plan_usage_five_hour_left">5 時間の残り %1$d%%</string>
+    <string name="plan_usage_note">ここにはサインインしたプランだけが表示されます。API キーにはプランの上限はありません。</string>
+    <string name="plan_usage_details">使用量の詳細</string>
+    <string name="plan_usage_chip">%1$s · 残り%2$d%%</string>
+    <string name="plan_usage_chip_a11y">%1$s プランが上限に近づいています (残り %2$d%%)。AI の使用量を開く</string>
     <string name="update_banner_downloading">アップデートをダウンロード中…</string>
     <string name="update_banner_ready">アップデートの準備ができました。Seira を再起動してください</string>
     <string name="update_banner_restart">再起動</string>

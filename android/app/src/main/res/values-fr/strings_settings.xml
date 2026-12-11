@@ -39,6 +39,14 @@
     <string name="ai_usage_conversation_tokens_one_turn">%1$s jetons en 1 tour</string>
     <string name="ai_usage_conversation_cost">%1$s · environ %2$s</string>
     <string name="ai_usage_conversation_context">Contexte %1$s sur %2$s</string>
+    <string name="plan_usage_legend">Extérieur : semaine · intérieur : 5 h</string>
+    <string name="plan_usage_percent">%1$d %%</string>
+    <string name="plan_usage_week_left">%1$d %% de la semaine restant</string>
+    <string name="plan_usage_five_hour_left">%1$d %% des 5 heures restant</string>
+    <string name="plan_usage_note">Seuls les forfaits auxquels vous êtes connecté apparaissent ici. Les clés API n’ont pas de limite de forfait.</string>
+    <string name="plan_usage_details">Détails d’utilisation</string>
+    <string name="plan_usage_chip">%1$s · %2$d %% restant</string>
+    <string name="plan_usage_chip_a11y">Forfait %1$s presque à sa limite, %2$d %% restant. Ouvrir l’utilisation de l’IA</string>
     <string name="update_banner_downloading">Téléchargement de la mise à jour…</string>
     <string name="update_banner_ready">Mise à jour prête. Redémarrez Seira</string>
     <string name="update_banner_restart">Redémarrer</string>

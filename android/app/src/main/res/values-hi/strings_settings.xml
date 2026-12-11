@@ -39,6 +39,14 @@
     <string name="ai_usage_conversation_tokens_one_turn">%1$s टोकन · 1 टर्न</string>
     <string name="ai_usage_conversation_cost">%1$s · लगभग %2$s</string>
     <string name="ai_usage_conversation_context">संदर्भ: %2$s में से %1$s</string>
+    <string name="plan_usage_legend">बाहर: सप्ताह · अंदर: 5 घंटे</string>
+    <string name="plan_usage_percent">%1$d%%</string>
+    <string name="plan_usage_week_left">सप्ताह का %1$d%% बचा</string>
+    <string name="plan_usage_five_hour_left">5 घंटे का %1$d%% बचा</string>
+    <string name="plan_usage_note">यहाँ सिर्फ़ वे प्लान दिखते हैं जिनमें आपने साइन इन किया है। API कुंजियों की कोई प्लान सीमा नहीं होती।</string>
+    <string name="plan_usage_details">उपयोग का विवरण</string>
+    <string name="plan_usage_chip">%1$s · %2$d%% बचा</string>
+    <string name="plan_usage_chip_a11y">%1$s प्लान सीमा के क़रीब है, %2$d%% बचा। AI उपयोग खोलें</string>
     <string name="update_banner_downloading">अपडेट डाउनलोड हो रहा है…</string>
     <string name="update_banner_ready">अपडेट तैयार है। Seira फिर से शुरू करें</string>
     <string name="update_banner_restart">रीस्टार्ट करें</string>

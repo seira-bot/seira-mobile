@@ -39,6 +39,14 @@
     <string name="ai_usage_conversation_tokens_one_turn">1턴 동안 토큰 %1$s개</string>
     <string name="ai_usage_conversation_cost">%1$s · 약 %2$s</string>
     <string name="ai_usage_conversation_context">컨텍스트 %1$s / %2$s</string>
+    <string name="plan_usage_legend">바깥: 주간 · 안쪽: 5시간</string>
+    <string name="plan_usage_percent">%1$d%%</string>
+    <string name="plan_usage_week_left">이번 주 %1$d%% 남음</string>
+    <string name="plan_usage_five_hour_left">5시간 중 %1$d%% 남음</string>
+    <string name="plan_usage_note">로그인한 요금제만 여기에 표시됩니다. API 키에는 요금제 한도가 없습니다.</string>
+    <string name="plan_usage_details">사용량 세부정보</string>
+    <string name="plan_usage_chip">%1$s · %2$d%% 남음</string>
+    <string name="plan_usage_chip_a11y">%1$s 요금제가 한도에 가까움, %2$d%% 남음. AI 사용량 열기</string>
     <string name="update_banner_downloading">업데이트 다운로드 중…</string>
     <string name="update_banner_ready">업데이트 준비 완료. Seira를 다시 시작하세요</string>
     <string name="update_banner_restart">다시 시작</string>

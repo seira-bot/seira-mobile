@@ -1,5 +1,6 @@
 package bot.seira.companion.ui.chat.composer
 
+import bot.seira.companion.ui.usage.PlanLimitWarning
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -41,6 +42,7 @@ import bot.seira.companion.ui.theme.seiraTween
 
 internal const val MODE_CHIP_TAG = "composer-mode-chip"
 internal const val GOAL_CHIP_TAG = "composer-goal-chip"
+internal const val LIMIT_CHIP_TAG = "composer-limit-chip"
 
 internal fun composerToolTag(tool: ComposerTool): String = "composer-tool.${tool.name.lowercase()}"
 
@@ -60,8 +62,10 @@ internal fun ComposerChipRow(
     tools: List<ComposerTool> = emptyList(),
     contextPercent: Int? = null,
     onTool: (ComposerTool) -> Unit = {},
+    limitWarning: PlanLimitWarning? = null,
+    onLimitWarning: () -> Unit = {},
 ) {
-    if (!showMode && goal == null && chips.isEmpty() && tools.isEmpty()) return
+    if (!showMode && goal == null && chips.isEmpty() && tools.isEmpty() && limitWarning == null) return
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -80,6 +84,15 @@ internal fun ComposerChipRow(
                 description = label,
                 tag = MODE_CHIP_TAG,
                 trailingChevron = true,
+            )
+        }
+        if (limitWarning != null) {
+            Pill(
+                text = stringResource(R.string.plan_usage_chip, limitWarning.name, limitWarning.left),
+                onClick = onLimitWarning,
+                description = stringResource(R.string.plan_usage_chip_a11y, limitWarning.name, limitWarning.left),
+                tag = LIMIT_CHIP_TAG,
+                warning = true,
             )
         }
         if (goal != null) {
@@ -130,6 +143,7 @@ private fun Pill(
     glyph: String? = null,
     trailingChevron: Boolean = false,
     soft: Boolean = false,
+    warning: Boolean = false,
 ) {
     val colors = Seira.colors
     val shape = RoundedCornerShape(50)
@@ -145,8 +159,15 @@ private fun Pill(
         Row(
             modifier = Modifier
                 .heightIn(min = PILL_HEIGHT)
-                .background(if (soft) colors.accentSoft else colors.s1, shape)
-                .border(BorderStroke(1.dp, colors.hairline), shape)
+                .background(
+                    when {
+                        warning -> colors.warningSoft
+                        soft -> colors.accentSoft
+                        else -> colors.s1
+                    },
+                    shape,
+                )
+                .border(BorderStroke(1.dp, if (warning) colors.warning else colors.hairline), shape)
                 .padding(horizontal = 12.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -156,7 +177,11 @@ private fun Pill(
                 text = text,
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Medium,
-                color = if (soft) colors.accentText else colors.ink,
+                color = when {
+                    warning -> colors.warningText
+                    soft -> colors.accentText
+                    else -> colors.ink
+                },
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )

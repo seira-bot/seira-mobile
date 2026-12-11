@@ -16,6 +16,8 @@ import bot.seira.companion.core.RoutineSchedule
 import bot.seira.companion.core.Session
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
+import bot.seira.companion.ui.usage.PlanUsageRules
+import bot.seira.companion.ui.usage.PlanUsageSheet
 import bot.seira.companion.ui.theme.GlassCircleButton
 import bot.seira.companion.ui.theme.SeiraIcons
 import bot.seira.companion.ui.theme.BottomFade
@@ -180,6 +182,7 @@ fun ChatScreen(
     onOpenBrowser: (String) -> Unit = {},
     /** The menu's Activity row opens the bot's profile on its Activity tab. */
     onOpenActivity: (String) -> Unit = {},
+    onOpenAiUsage: () -> Unit = {},
 ) {
     val session = LocalCompanion.current.session
     val state by session.state.collectAsState()
@@ -208,7 +211,7 @@ fun ChatScreen(
                 }
             }
             CompositionLocalProvider(LocalSignInOpen provides signInOpen) {
-                LoadedChat(resolution.chat, state, onBack, onOpenComputer, onOpenOverview, retainsDraft, onResolved, onOpenChat, onOpenThreads, callsEnabled, onOpenActivity)
+                LoadedChat(resolution.chat, state, onBack, onOpenComputer, onOpenOverview, retainsDraft, onResolved, onOpenChat, onOpenThreads, callsEnabled, onOpenActivity, onOpenAiUsage)
             }
         }
     }
@@ -257,6 +260,7 @@ private fun LoadedChat(
     onOpenThreads: (Chat) -> Unit,
     callsEnabled: Boolean,
     onOpenActivity: (String) -> Unit,
+    onOpenAiUsage: () -> Unit,
 ) {
     // This screen's selected task, independent of the desktop's selection.
     val threadId = chat.threadId
@@ -295,6 +299,18 @@ private fun LoadedChat(
     val engineCanSteer = steerTarget?.modelSelection?.instanceId
         ?.let { it in steeringInstanceIds }
         ?: false
+    val planSnapshot by environment.planUsage.snapshot.collectAsState()
+    val planConnection by session.connection.collectAsState()
+    val planEngines = planSnapshot?.takeIf { it.connectionId == planConnection?.id }?.report?.engines.orEmpty()
+    val limitWarning = remember(planEngines, steerTarget?.modelSelection?.instanceId) {
+        PlanUsageRules.warning(planEngines, steerTarget?.modelSelection?.instanceId)
+    }
+    var showingPlanUsage by remember(threadId) { mutableStateOf(false) }
+    LaunchedEffect(threadId, planConnection?.id) {
+        if (session.canAdminister && !session.aiUsageHidden) {
+            environment.planUsage.refresh(planConnection?.id) { session.aiUsage() }
+        }
+    }
     var steering by remember(threadId) { mutableStateOf(false) }
     LaunchedEffect(queuedSends.size, chat.busy) {
         if (queuedSends.isEmpty() || !chat.busy) steering = false
@@ -1367,6 +1383,12 @@ private fun LoadedChat(
                 goal = remember(rawTranscript) { GoalChip.text(rawTranscript) },
                 tools = composerTools,
                 contextPercent = contextMeter?.percent,
+                limitWarning = limitWarning,
+                onLimitWarning = {
+                    dictation.stop()
+                    focusManager.clearFocus()
+                    showingPlanUsage = true
+                },
                 onTool = { tool ->
                     haptics.play(HapticCue.SELECT)
                     when (tool) {
@@ -1617,6 +1639,17 @@ private fun LoadedChat(
                 }
             },
             onCancel = { renaming = null },
+        )
+    }
+
+    if (showingPlanUsage) {
+        PlanUsageSheet(
+            engines = planEngines,
+            onDetails = {
+                showingPlanUsage = false
+                onOpenAiUsage()
+            },
+            onDismiss = { showingPlanUsage = false },
         )
     }
 

@@ -39,6 +39,14 @@
     <string name="ai_usage_conversation_tokens_one_turn">%1$s tokens in 1 turn</string>
     <string name="ai_usage_conversation_cost">%1$s · about %2$s</string>
     <string name="ai_usage_conversation_context">Context %1$s of %2$s</string>
+    <string name="plan_usage_legend">Outer: week · inner: 5 h</string>
+    <string name="plan_usage_percent">%1$d%%</string>
+    <string name="plan_usage_week_left">%1$d%% of the week left</string>
+    <string name="plan_usage_five_hour_left">%1$d%% of 5 hours left</string>
+    <string name="plan_usage_note">Only plans you signed in to show here. API keys have no plan limit.</string>
+    <string name="plan_usage_details">Usage details</string>
+    <string name="plan_usage_chip">%1$s · %2$d%% left</string>
+    <string name="plan_usage_chip_a11y">%1$s plan almost at its limit, %2$d%% left. Open AI usage</string>
     <string name="update_banner_downloading">Downloading update…</string>
     <string name="update_banner_ready">Update ready. Restart Seira</string>
     <string name="update_banner_restart">Restart</string>

@@ -48,6 +48,7 @@ import bot.seira.companion.core.SeiraLook
 import bot.seira.companion.core.Session
 import bot.seira.companion.core.VoiceLanguages
 import bot.seira.companion.locale.AppLanguage
+import bot.seira.companion.ui.usage.PlanUsageRules
 import bot.seira.companion.ui.home.PageTopBar
 import bot.seira.companion.ui.settings.ChatRowKind
 import bot.seira.companion.ui.settings.Chevron
@@ -146,10 +147,16 @@ internal fun SettingsScreen(
     }
 
     val aiUsageHiddenFor by session.aiUsageHiddenFor.collectAsState()
+    val planSnapshot by environment.planUsage.snapshot.collectAsState()
+    val drawerShowsUsage = PlanUsageRules.rings(
+        planSnapshot?.takeIf { it.connectionId == connection?.id }?.report?.engines.orEmpty(),
+    ).isNotEmpty()
     val showsAiUsage = onOpenAiUsage != null && connection != null &&
-        !AiUsageRules.hidden(aiUsageHiddenFor, connection?.id)
+        !AiUsageRules.hidden(aiUsageHiddenFor, connection?.id) && !drawerShowsUsage
     LaunchedEffect(connection?.id, status, onOpenAiUsage != null) {
-        if (onOpenAiUsage != null && connection != null && status == Session.Status.Live) session.aiUsage()
+        if (onOpenAiUsage != null && connection != null && status == Session.Status.Live) {
+            environment.planUsage.refresh(connection?.id) { session.aiUsage() }
+        }
     }
 
     val version = remember {

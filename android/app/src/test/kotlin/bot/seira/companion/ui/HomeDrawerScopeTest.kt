@@ -128,14 +128,13 @@ class HomeDrawerScopeTest {
     }
 
     @Test
-    fun anAdminPairingKeepsConnectedAppsAndAiUsageInSettingsAndComputers() {
+    fun anAdminPairingKeepsConnectedAppsInSettingsAndAiUsageInTheDrawerAndComputers() {
         openDrawer(listOf("admin", "client"), wholeApp = true)
 
         openSettings()
         compose.waitFor { "/api/limit-resets" in paths }
-        compose.waitForIdle()
+        compose.waitFor { count("AI usage") == 0 }
         assertEquals(1, count("Connected apps"))
-        assertEquals(1, count("AI usage"))
 
         openComputers()
         assertEquals(1, count("Connected apps"))
