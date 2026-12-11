@@ -1061,6 +1061,26 @@ public struct BotHistoryRow: Codable, Hashable, Sendable {
         case id, at, actor, via, field, summary, canRestore, restoreUnavailableReason
     }
 
+    public init(
+        id: String,
+        at: Double,
+        actor: String = "",
+        via: String = "",
+        field: String = "",
+        summary: String = "",
+        canRestore: Bool? = nil,
+        restoreUnavailableReason: String? = nil
+    ) {
+        self.id = id
+        self.at = at
+        self.actor = actor
+        self.via = via
+        self.field = field
+        self.summary = summary
+        self.canRestore = canRestore
+        self.restoreUnavailableReason = restoreUnavailableReason
+    }
+
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         id = try container.decode(String.self, forKey: .id)

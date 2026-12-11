@@ -20,3 +20,21 @@ public enum OverviewExtrasRules {
         section == "routines" ? .activity : .settings
     }
 }
+
+/// Which history rows show what, as the desktop History section (seira `HistorySection.tsx`).
+public enum BotHistoryRules {
+    /// Newest first.
+    public static func sorted(_ rows: [BotHistoryRow]) -> [BotHistoryRow] {
+        rows.sorted { $0.at > $1.at }
+    }
+
+    /// Only an admin can undo, and only an instructions change the computer can restore.
+    public static func canUndo(_ row: BotHistoryRow, canAdminister: Bool) -> Bool {
+        canAdminister && row.field == "soul" && row.canRestore == true
+    }
+
+    /// An instructions change that cannot be restored says why.
+    public static func showsReason(_ row: BotHistoryRow) -> Bool {
+        row.field == "soul" && row.canRestore != true
+    }
+}

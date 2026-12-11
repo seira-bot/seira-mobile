@@ -3351,6 +3351,32 @@ final class Session: ObservableObject {
         }
     }
 
+    /// The bot's change history. A failed read gives nil and raises no action error: the screen says so itself.
+    func botHistory(for bot: Bot) async -> BotHistory? {
+        guard let client else { return nil }
+        let binding = bindRuntime()
+        do {
+            let history = try await client.history(botId: bot.id)
+            guard !Task.isCancelled, isCurrent(binding) else { return nil }
+            return history
+        } catch {
+            return nil
+        }
+    }
+
+    /// Undoes one instructions change. False when the computer refuses; its reason becomes the action error.
+    func rollbackHistory(for bot: Bot, rowId: String, expectedRevision: String) async -> Bool {
+        guard let client else { return false }
+        let binding = bindRuntime()
+        do {
+            let updated = try await client.rollbackHistory(botId: bot.id, rowId: rowId, expectedRevision: expectedRevision)
+            return commit(.bot(updated), for: binding)
+        } catch {
+            if !Task.isCancelled { report(error, for: binding) }
+            return false
+        }
+    }
+
     /// What the bot did, with the outcome. Read-only, like the overview.
     func botActivity(for bot: Bot) async -> [ActivityRow]? {
         guard let client else { return nil }

@@ -106,6 +106,12 @@ struct BotOverviewView: View {
                             }
                         }
                     }
+                    if extras != nil {
+                        NavigationLink("View all") {
+                            BotHistoryView(bot: bot)
+                        }
+                        .accessibilityIdentifier("overview-view-all")
+                    }
                 }
             } else if failed {
                 Section {
