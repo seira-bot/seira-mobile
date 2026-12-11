@@ -36,4 +36,15 @@
     <string name="auto2_department_new">Novo departamento…</string>
     <string name="auto2_department_name">Nome do departamento</string>
     <string name="auto2_department_move">Mover</string>
+    <string name="bot_action_new_thread">Nova conversa</string>
+    <string name="bot_action_pause">Pausar bot</string>
+    <string name="bot_action_resume">Retomar bot</string>
+    <string name="bot_action_pause_all">Pausar todos os bots</string>
+    <string name="bot_action_resume_all">Retomar todos os bots</string>
+    <string name="bot_action_held_all">Pausado junto com todos os bots: retome todos os bots</string>
+    <string name="bot_action_held_department">Pausado junto com o departamento: retome o departamento</string>
+    <string name="bot_action_done_paused">Pausado</string>
+    <string name="bot_action_done_resumed">Retomado</string>
+    <string name="bot_action_done_paused_all">Todos os bots pausados</string>
+    <string name="bot_action_done_resumed_all">Todos os bots retomados</string>
 </resources>

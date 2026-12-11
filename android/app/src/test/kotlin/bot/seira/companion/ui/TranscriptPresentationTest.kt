@@ -11,6 +11,7 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -267,8 +268,23 @@ class TranscriptPresentationTest {
         compose.onNodeWithText(targetText).assertIsDisplayed()
     }
 
-    private fun mount(detail: ActivityDetail, reasoning: Boolean = false, transcript: List<Message> = messages) {
-        val fixture = bot(name = "Scout", busy = reasoning).copy(messages = if (reasoning) emptyList() else transcript)
+    @Test
+    fun hiddenActivityShowsStreamedAnswerAndHidesReasoningWhileBusy() {
+        val answer = "Checking the invoice totals"
+        mount(ActivityDetail.HIDDEN, reasoning = true, streaming = answer)
+        compose.onNodeWithText(answer, substring = true).assertIsDisplayed()
+        compose.onNodeWithText("Reviewing the build", substring = true).assertDoesNotExist()
+        assertEquals(0, compose.onAllNodesWithTag("live-status-line").fetchSemanticsNodes().size)
+    }
+
+    private fun mount(
+        detail: ActivityDetail,
+        reasoning: Boolean = false,
+        streaming: String? = null,
+        transcript: List<Message> = messages,
+    ) {
+        val busy = reasoning || streaming != null
+        val fixture = bot(name = "Scout", busy = busy).copy(messages = if (busy) emptyList() else transcript)
         scene = WiringScene(
             connection = Connection(id = "transcript-fixture", name = "Offline fixture", host = "127.0.0.1", port = server.port),
             fleet = Fleet(listOf(fixture), emptyList()),
@@ -276,6 +292,7 @@ class TranscriptPresentationTest {
             flow {
                 emit(StreamFrame(Frame.Hello(cursor = "fixture:1", resumed = false), seq = 1))
                 if (reasoning) emit(StreamFrame(Frame.Runtime(RuntimeEvent("content.delta", fixture.threadId, "Reviewing the build", "reasoning_text")), seq = 2))
+                if (streaming != null) emit(StreamFrame(Frame.Runtime(RuntimeEvent("content.delta", fixture.threadId, streaming, "assistant_text")), seq = 3))
                 awaitCancellation()
             }
         }
@@ -293,11 +310,10 @@ class TranscriptPresentationTest {
         }
         compose.runOnIdle { scene.session.connect() }
         compose.waitFor { scene.session.state.value.bot(fixture.id) != null }
-        // The live reasoning rides one stream batch window after the hello, on
-        // the main looper's clock, which only moves when told to.
-        if (reasoning) {
+        if (reasoning || streaming != null) {
             shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(FRAME_BATCH_WINDOW_MILLIS + 1))
-            compose.waitFor { scene.session.state.value.reasoning[fixture.threadId] != null }
+            if (reasoning) compose.waitFor { scene.session.state.value.reasoning[fixture.threadId] != null }
+            if (streaming != null) compose.waitFor { scene.session.state.value.streaming[fixture.threadId] != null }
         }
         compose.waitForIdle()
     }

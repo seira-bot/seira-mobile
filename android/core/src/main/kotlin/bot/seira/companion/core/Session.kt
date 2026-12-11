@@ -3273,6 +3273,31 @@ class Session(
         }
     }
 
+    /** Who is paused; null when the read fails, with no action error. */
+    suspend fun loadPauseState(): PauseState? {
+        val (activeClient, binding) = bound() ?: return null
+        return try {
+            val loaded = activeClient.pauseState()
+            currentCoroutineContext().ensureActive()
+            loaded.takeIf { binding.stillCurrent() }
+        } catch (error: Throwable) {
+            if (error is CancellationException) throw error
+            null
+        }
+    }
+
+    /** Pauses or resumes one bot, or every bot when [botId] is null. Null when the computer refuses; its reason becomes the action error. */
+    suspend fun setPaused(botId: String?, paused: Boolean): PauseState? {
+        val (activeClient, binding) = bound() ?: return null
+        return try {
+            activeClient.setPaused(botId, paused).takeIf { binding.stillCurrent() }
+        } catch (error: Throwable) {
+            if (error is CancellationException) throw error
+            binding.reportError(error.message)
+            null
+        }
+    }
+
     suspend fun configStatus(): ConfigStatus? = try {
         client?.config()
     } catch (error: Throwable) {
@@ -3507,6 +3532,28 @@ class Session(
             binding.commit { it.apply(Frame.MessagePatch(inThreadId, patched)) }
         } catch (error: Throwable) {
             binding.reportError(error.message)
+        }
+    }
+
+    /** Asks the computer to change one task suggestion. False when the ask failed; the card keeps its last state. */
+    suspend fun taskSuggestion(
+        botId: String,
+        inThreadId: String,
+        message: Message,
+        suggestionId: String,
+        action: TaskSuggestionAction,
+    ): Boolean {
+        val (activeClient, binding) = bound() ?: return false
+        return try {
+            val patched = activeClient.taskSuggestion(botId, inThreadId, message.id, suggestionId, action)
+            binding.commit { it.apply(Frame.MessagePatch(inThreadId, patched)) }
+            true
+        } catch (conflict: TaskSuggestionConflict) {
+            binding.commit { it.apply(Frame.MessagePatch(inThreadId, conflict.current)) }
+            false
+        } catch (error: Throwable) {
+            if (error is kotlinx.coroutines.CancellationException) throw error
+            false
         }
     }
 

@@ -412,6 +412,8 @@ public struct Message: Codable, Hashable, Identifiable, Sendable {
     public var suggestedReplies: SuggestedReplyList?
     /// `kind == .digest`: the numbers of the settled turn. Older computers send only the text.
     public var digest: TurnDigest?
+    /// The "Tasks I could help with" card (`TaskSuggestions`). Decoding never fails the line.
+    public var taskSuggestions: TaskSuggestionsCard?
 
     public var date: Date { Date(timeIntervalSince1970: at / 1000) }
 
@@ -803,6 +805,34 @@ public struct BotOverviewGrant: Codable, Hashable, Sendable {
 /// A read-only summary of one bot: who it is, what it does, what it can
 /// reach, what it won't do, and its recent activity. No settings and no
 /// transcript — this is the shape a phone is allowed to poll for.
+/// What a person paused (`/api/paused`): bots and departments by id, or every bot.
+/// `heldBots` are the bots that take no new work because of it.
+public struct PauseState: Codable, Hashable, Sendable {
+    public var bots: [String]
+    public var departments: [String]
+    public var all: Bool?
+    public var heldBots: [String]
+
+    private enum CodingKeys: String, CodingKey {
+        case bots, departments, all, heldBots
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        bots = (try? container.decodeIfPresent([String].self, forKey: .bots)) ?? []
+        departments = (try? container.decodeIfPresent([String].self, forKey: .departments)) ?? []
+        all = try? container.decodeIfPresent(Bool.self, forKey: .all)
+        heldBots = (try? container.decodeIfPresent([String].self, forKey: .heldBots)) ?? []
+    }
+
+    /// Paused by itself, not only with its department or with every bot.
+    public func pausedHere(_ botId: String) -> Bool { bots.contains(botId) }
+
+    public var everyBotPaused: Bool { all == true }
+
+    public func held(_ botId: String) -> Bool { heldBots.contains(botId) }
+}
+
 public struct BotOverview: Codable, Hashable, Sendable {
     public var who: BotOverviewWho
     public var does: [String]

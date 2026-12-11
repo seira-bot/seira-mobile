@@ -57,9 +57,7 @@ object LiveTail {
         detail: ActivityDetail = ActivityDetail.FULL,
         typing: Boolean = busy,
     ): TranscriptTail = when {
-        // At Hidden a working bot's words go to the status line above the
-        // composer; the transcript keeps the dots.
-        !streaming.isNullOrEmpty() && !(busy && detail == ActivityDetail.HIDDEN) -> TranscriptTail.STREAM
+        !streaming.isNullOrEmpty() -> TranscriptTail.STREAM
         detail != ActivityDetail.HIDDEN && !reasoning.isNullOrEmpty() -> TranscriptTail.REASONING
         typing -> TranscriptTail.WORKING
         else -> TranscriptTail.NONE

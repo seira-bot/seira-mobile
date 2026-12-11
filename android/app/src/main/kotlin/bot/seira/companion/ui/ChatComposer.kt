@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.windowInsetsPadding
 import bot.seira.companion.ui.chat.ReplyStrip
 import bot.seira.companion.ui.chat.ComposerTool
+import bot.seira.companion.ui.usage.PlanLimitWarning
 import bot.seira.companion.ui.chat.composer.ComposerChipRow
 import bot.seira.companion.ui.chat.composer.ComposerRound
 import bot.seira.companion.ui.chat.composer.RoundButton
@@ -244,6 +245,8 @@ internal fun ChatComposer(
     goal: String? = null,
     tools: List<ComposerTool> = emptyList(),
     contextPercent: Int? = null,
+    limitWarning: PlanLimitWarning? = null,
+    onLimitWarning: () -> Unit = {},
     onTool: (ComposerTool) -> Unit = {},
 ) {
     val colors = Seira.colors
@@ -372,6 +375,8 @@ internal fun ChatComposer(
                 tools = tools,
                 contextPercent = contextPercent,
                 onTool = onTool,
+                limitWarning = limitWarning,
+                onLimitWarning = onLimitWarning,
             )
         }
 

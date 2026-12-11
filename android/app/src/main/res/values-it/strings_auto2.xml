@@ -36,4 +36,15 @@
     <string name="auto2_department_new">Nuovo reparto…</string>
     <string name="auto2_department_name">Nome del reparto</string>
     <string name="auto2_department_move">Sposta</string>
+    <string name="bot_action_new_thread">Nuova conversazione</string>
+    <string name="bot_action_pause">Metti in pausa il bot</string>
+    <string name="bot_action_resume">Riprendi il bot</string>
+    <string name="bot_action_pause_all">Metti in pausa tutti i bot</string>
+    <string name="bot_action_resume_all">Riprendi tutti i bot</string>
+    <string name="bot_action_held_all">In pausa con tutti i bot: riprendi tutti i bot</string>
+    <string name="bot_action_held_department">In pausa con il suo reparto: riprendi il reparto</string>
+    <string name="bot_action_done_paused">In pausa</string>
+    <string name="bot_action_done_resumed">Ripreso</string>
+    <string name="bot_action_done_paused_all">Tutti i bot in pausa</string>
+    <string name="bot_action_done_resumed_all">Tutti i bot ripresi</string>
 </resources>

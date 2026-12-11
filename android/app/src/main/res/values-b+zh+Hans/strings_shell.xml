@@ -15,6 +15,8 @@
     <string name="shell_drawer_departments">部门</string>
     <string name="shell_drawer_add_department">添加部门</string>
     <string name="shell_drawer_team_map">团队地图</string>
+    <string name="shell_drawer_request_feature">建议新功能</string>
+    <string name="shell_drawer_request_feature_a11y">建议新功能。在浏览器中打开 GitHub 上的想法页面。</string>
     <string name="shell_drawer_department_memory">部门记忆</string>
     <plurals name="shell_department_row">
         <item quantity="other">%1$s，%2$d 个机器人</item>

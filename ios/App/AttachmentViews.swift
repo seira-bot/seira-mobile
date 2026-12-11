@@ -548,6 +548,7 @@ struct FilePreviewView: View {
     let item: FilePreviewItem
     let close: () -> Void
     @State private var linkError: LocalizedStringKey?
+    @State private var wrapLines = true
 
     var body: some View {
         NavigationStack {
@@ -562,12 +563,18 @@ struct FilePreviewView: View {
                             .padding(20)
                     }
                 case .text:
-                    ScrollView([.horizontal, .vertical]) {
+                    ScrollView(wrapLines ? .vertical : [.horizontal, .vertical]) {
                         Text(item.text)
                             .font(.system(size: 14, design: .monospaced))
                             .textSelection(.enabled)
                             .frame(maxWidth: .infinity, alignment: .topLeading)
                             .padding(20)
+                    }
+                    .safeAreaInset(edge: .top, spacing: 0) {
+                        Toggle("Wrap lines", isOn: $wrapLines)
+                            .padding(.horizontal, 20)
+                            .padding(.vertical, 8)
+                            .background(Color(uiColor: .systemBackground))
                     }
                 case .quickLook:
                     QuickLookPreview(url: item.url)

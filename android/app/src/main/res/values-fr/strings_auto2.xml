@@ -36,4 +36,15 @@
     <string name="auto2_department_new">Nouveau département…</string>
     <string name="auto2_department_name">Nom du département</string>
     <string name="auto2_department_move">Déplacer</string>
+    <string name="bot_action_new_thread">Nouveau fil</string>
+    <string name="bot_action_pause">Mettre le bot en pause</string>
+    <string name="bot_action_resume">Reprendre le bot</string>
+    <string name="bot_action_pause_all">Mettre tous les bots en pause</string>
+    <string name="bot_action_resume_all">Reprendre tous les bots</string>
+    <string name="bot_action_held_all">En pause avec tous les bots : reprenez tous les bots</string>
+    <string name="bot_action_held_department">En pause avec son département : reprenez le département</string>
+    <string name="bot_action_done_paused">En pause</string>
+    <string name="bot_action_done_resumed">Repris</string>
+    <string name="bot_action_done_paused_all">Tous les bots en pause</string>
+    <string name="bot_action_done_resumed_all">Tous les bots repris</string>
 </resources>

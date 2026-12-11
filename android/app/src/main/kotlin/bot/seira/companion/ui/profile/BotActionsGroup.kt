@@ -44,6 +44,8 @@ import androidx.compose.ui.unit.dp
 import bot.seira.companion.R
 import bot.seira.companion.core.Bot
 import bot.seira.companion.core.BotDepartments
+import bot.seira.companion.core.ChatTarget
+import bot.seira.companion.core.PauseState
 import bot.seira.companion.ui.HapticCue
 import bot.seira.companion.ui.LocalCompanion
 import bot.seira.companion.ui.rememberHaptics
@@ -62,7 +64,7 @@ private const val ANSWER_MILLIS = 2500L
  * Each row changes the screen after the computer answers, never before.
  */
 @Composable
-internal fun BotActionsGroup(bot: Bot) {
+internal fun BotActionsGroup(bot: Bot, onOpenChat: (ChatTarget) -> Unit = {}) {
     val environment = LocalCompanion.current
     val advanced by environment.chatPreferences.advancedMode.collectAsState()
     if (!advanced) return
@@ -77,6 +79,12 @@ internal fun BotActionsGroup(bot: Bot) {
     var answer by remember { mutableStateOf<String?>(null) }
     var answerTick by remember { mutableStateOf(0) }
     var moving by rememberSaveable { mutableStateOf(false) }
+    var pause by remember { mutableStateOf<PauseState?>(null) }
+    val canAdminister = session.canAdminister
+
+    LaunchedEffect(canAdminister) {
+        if (canAdminister) pause = session.loadPauseState()
+    }
 
     val failed = stringResource(R.string.auto2_failed)
     val pinnedDone = stringResource(R.string.auto2_done_pinned)
@@ -85,6 +93,10 @@ internal fun BotActionsGroup(bot: Bot) {
     val allReadDone = stringResource(R.string.auto2_done_all_read)
     val movedDone = stringResource(R.string.auto2_done_moved)
     val copiedDone = stringResource(R.string.auto2_done_copied)
+    val pausedDone = stringResource(R.string.bot_action_done_paused)
+    val resumedDone = stringResource(R.string.bot_action_done_resumed)
+    val pausedAllDone = stringResource(R.string.bot_action_done_paused_all)
+    val resumedAllDone = stringResource(R.string.bot_action_done_resumed_all)
 
     LaunchedEffect(answerTick) {
         if (answer == null) return@LaunchedEffect
@@ -115,25 +127,80 @@ internal fun BotActionsGroup(bot: Bot) {
         }
     }
 
+    fun setPaused(botId: String?, paused: Boolean, done: String) {
+        if (busy) return
+        busy = true
+        scope.launch {
+            val next = try {
+                session.setPaused(botId, paused)
+            } finally {
+                busy = false
+            }
+            if (next != null) {
+                pause = next
+                haptics.play(HapticCue.SUCCESS)
+                say(done)
+            } else {
+                say(failed)
+            }
+        }
+    }
+
     val pinned = BotActionRules.isPinned(bot)
+    val pausedHere = pause?.pausedHere(bot.id) == true
+    val everyBotPaused = pause?.everyBotPaused == true
+    val heldElsewhere = pause?.let { BotActionRules.pauseHeldElsewhere(bot, it) } == true
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         ProfileGroup(title = stringResource(R.string.auto2_actions_group)) {
-            val actions = BotActionRules.visible(bot)
+            val actions = BotActionRules.visible(bot, canAdminister, pause)
             actions.forEachIndexed { index, action ->
                 if (index > 0) CardDivider()
                 val title = when (action) {
+                    BotAction.NEW_THREAD -> stringResource(R.string.bot_action_new_thread)
                     BotAction.PIN -> stringResource(if (pinned) R.string.auto2_unpin else R.string.auto2_pin)
                     BotAction.MARK_UNREAD -> stringResource(R.string.auto2_mark_unread)
                     BotAction.MARK_ALL_READ -> stringResource(R.string.auto2_mark_all_read)
                     BotAction.MOVE -> stringResource(R.string.auto2_move_department)
+                    BotAction.PAUSE -> stringResource(if (pausedHere) R.string.bot_action_resume else R.string.bot_action_pause)
+                    BotAction.PAUSE_ALL -> stringResource(
+                        if (everyBotPaused) R.string.bot_action_resume_all else R.string.bot_action_pause_all,
+                    )
                     BotAction.COPY_ID -> stringResource(R.string.auto2_copy_id)
                 }
+                val held = action == BotAction.PAUSE && heldElsewhere
                 ProfileRow(
                     title = title,
-                    enabled = !busy,
+                    subtitle = if (held) {
+                        stringResource(if (everyBotPaused) R.string.bot_action_held_all else R.string.bot_action_held_department)
+                    } else {
+                        null
+                    },
+                    enabled = !busy && !held,
                     modifier = Modifier.testTag("bot-action-${action.name}"),
                     onClick = {
                         when (action) {
+                            BotAction.NEW_THREAD -> if (!busy) {
+                                busy = true
+                                scope.launch {
+                                    val created = try {
+                                        session.createTask(bot, title = null)
+                                    } finally {
+                                        busy = false
+                                    }
+                                    if (created != null) {
+                                        haptics.play(HapticCue.SUCCESS)
+                                        onOpenChat(ChatTarget.Bot(created.id, created.threadId))
+                                    } else {
+                                        say(failed)
+                                    }
+                                }
+                            }
+                            BotAction.PAUSE -> setPaused(bot.id, !pausedHere, if (pausedHere) resumedDone else pausedDone)
+                            BotAction.PAUSE_ALL -> setPaused(
+                                null,
+                                !everyBotPaused,
+                                if (everyBotPaused) resumedAllDone else pausedAllDone,
+                            )
                             BotAction.PIN -> change(if (pinned) unpinnedDone else pinnedDone) {
                                 session.setBotFlags(bot.id, pinned = !pinned)
                             }

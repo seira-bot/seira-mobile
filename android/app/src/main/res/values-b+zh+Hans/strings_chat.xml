@@ -107,6 +107,13 @@
     <string name="chat_suggest_summarize_prompt">用 3 个简短要点总结你上一条回答。</string>
     <string name="chat_suggest_next">下一步？</string>
     <string name="chat_suggest_next_prompt">我们接下来该做什么？</string>
+    <string name="task_suggestions_title">我可以帮忙的任务：</string>
+    <string name="task_suggestions_hide">隐藏</string>
+    <string name="task_suggestions_start">开始</string>
+    <string name="task_suggestions_hidden_row">已隐藏 · %1$s</string>
+    <string name="task_suggestions_undo">撤销</string>
+    <string name="task_suggestions_started_row">已开始 · %1$s</string>
+    <string name="task_suggestions_failed">没有成功。请重试。</string>
     <string name="chat_suggest_explain">说简单点</string>
     <string name="chat_suggest_explain_prompt">请用更简单的话解释一下。</string>
     <string name="chat_suggest_option_prompt">选择方案 %1$d：%2$s</string>

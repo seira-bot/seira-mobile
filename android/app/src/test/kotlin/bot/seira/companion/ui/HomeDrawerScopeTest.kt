@@ -1,6 +1,7 @@
 package bot.seira.companion.ui
 
 import android.content.Context
+import android.content.Intent
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -37,6 +38,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
@@ -82,6 +84,17 @@ class HomeDrawerScopeTest {
     }
 
     @Test
+    fun requestAFeatureShowsForEveryPairingAndOpensTheIdeasPage() {
+        openDrawer(listOf("client"))
+        assertEquals(1, rows("Request a feature"))
+        compose.onNodeWithTag("home-drawer-request-feature").performClick()
+        compose.waitForIdle()
+        val opened = Shadows.shadowOf(RuntimeEnvironment.getApplication()).nextStartedActivity
+        assertEquals(Intent.ACTION_VIEW, opened.action)
+        assertEquals(SettingsPolicy.FEATURE_REQUEST_URL, opened.dataString)
+    }
+
+    @Test
     fun aClientOnlyPairingHidesTheAdminOnlyPages() {
         openDrawer(listOf("client"))
         assertEquals(0, rows("Department memory"))
@@ -115,14 +128,13 @@ class HomeDrawerScopeTest {
     }
 
     @Test
-    fun anAdminPairingKeepsConnectedAppsAndAiUsageInSettingsAndComputers() {
+    fun anAdminPairingKeepsConnectedAppsInSettingsAndAiUsageInTheDrawerAndComputers() {
         openDrawer(listOf("admin", "client"), wholeApp = true)
 
         openSettings()
         compose.waitFor { "/api/limit-resets" in paths }
-        compose.waitForIdle()
+        compose.waitFor { count("AI usage") == 0 }
         assertEquals(1, count("Connected apps"))
-        assertEquals(1, count("AI usage"))
 
         openComputers()
         assertEquals(1, count("Connected apps"))

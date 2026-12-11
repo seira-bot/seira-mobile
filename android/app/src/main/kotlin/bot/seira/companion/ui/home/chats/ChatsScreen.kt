@@ -183,7 +183,7 @@ internal fun ChatsScreen(
                 try {
                     val created = session.createTask(bot, title = null)
                     if (created != null) {
-                        navigator.open(Chat.BotChat(created))
+                        navigator.openWithThreads(Chat.BotChat(created))
                     } else if (session.actionError == null) {
                         session.actionError = "Couldn't create a thread. Check the connection and try again."
                     }
@@ -194,10 +194,10 @@ internal fun ChatsScreen(
         }
     }
     val openSummary: (ChatSummary) -> Unit = { summary ->
-        navigator.open(environment.chatPreferences.restoringThread(summary.chat, connection?.id))
+        navigator.openWithThreads(environment.chatPreferences.restoringThread(summary.chat, connection?.id))
     }
     val openBot: (Bot) -> Unit = { bot ->
-        summariesById[bot.id]?.let(openSummary) ?: navigator.open(Chat.BotChat(bot))
+        summariesById[bot.id]?.let(openSummary) ?: navigator.openWithThreads(Chat.BotChat(bot))
     }
     val refresh: () -> Unit = {
         if (!refreshing) {
@@ -230,7 +230,7 @@ internal fun ChatsScreen(
     }
     val groupStart = if (advanced) 16.dp else 20.dp
     val openChatOf: (Bot) -> Unit = { bot ->
-        navigator.open(Chat.BotChat(session.state.value.bot(bot.id) ?: bot))
+        navigator.openWithThreads(Chat.BotChat(session.state.value.bot(bot.id) ?: bot))
     }
 
     PullToRefreshBox(
@@ -290,7 +290,7 @@ internal fun ChatsScreen(
                         onToggleFolder = toggleFolder,
                         onCreate = { createThread(chief) },
                         onManage = { managingThreads = Chat.BotChat(chief) },
-                        onOpen = navigator::open,
+                        onOpen = navigator::openWithThreads,
                         showPreview = showPreview,
                     )
                 }
@@ -409,7 +409,7 @@ internal fun ChatsScreen(
                             onToggleFolder = toggleFolder,
                             onCreate = { createThread(bot) },
                             onManage = { managingThreads = Chat.BotChat(bot) },
-                            onOpen = navigator::open,
+                            onOpen = navigator::openWithThreads,
                             showPreview = showPreview,
                         )
                     }
@@ -440,7 +440,7 @@ internal fun ChatsScreen(
                             lastActivity = summary?.lastActivity ?: 0.0,
                             waiting = room.id in waiting,
                             advanced = advanced,
-                            onOpen = { navigator.open(Chat.RoomChat(room)) },
+                            onOpen = { navigator.openWithThreads(Chat.RoomChat(room)) },
                             showPreview = !advanced || showPreview,
                         )
                     }
@@ -466,7 +466,7 @@ internal fun ChatsScreen(
         NewGroupSheet(
             onCreated = { room ->
                 showingNewGroup = false
-                navigator.open(Chat.RoomChat(room))
+                navigator.openWithThreads(Chat.RoomChat(room))
             },
             onDismiss = { showingNewGroup = false },
         )
@@ -486,7 +486,7 @@ internal fun ChatsScreen(
             onDismiss = { managingThreads = null },
             onSelectTask = { target ->
                 managingThreads = null
-                session.state.value.chat(target)?.let(navigator::open)
+                session.state.value.chat(target)?.let(navigator::openWithThreads)
             },
         )
     }

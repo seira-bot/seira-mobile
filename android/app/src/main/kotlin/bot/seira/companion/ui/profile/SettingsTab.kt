@@ -37,6 +37,7 @@ import bot.seira.companion.core.BotOverview
 import bot.seira.companion.core.BotOverviewGrant
 import bot.seira.companion.core.BotOverviewGrantLevel
 import bot.seira.companion.core.BotSkill
+import bot.seira.companion.core.ChatTarget
 import bot.seira.companion.core.Instance
 import bot.seira.companion.core.ModelSelection
 import bot.seira.companion.core.ReplyStyle
@@ -62,6 +63,7 @@ internal fun SettingsTab(
     onSaved: (ProfileDraft) -> Unit,
     onDeleting: (Boolean) -> Unit,
     onDeleted: () -> Unit,
+    onOpenChat: (ChatTarget) -> Unit = {},
 ) {
     val session = LocalCompanion.current.session
     val colors = Seira.colors
@@ -296,7 +298,7 @@ internal fun SettingsTab(
         )
     }
 
-    BotActionsGroup(bot)
+    BotActionsGroup(bot, onOpenChat = onOpenChat)
 
     if (changingLook) ChangeLookSheet(bot = bot, onDismiss = { changingLook = false })
 

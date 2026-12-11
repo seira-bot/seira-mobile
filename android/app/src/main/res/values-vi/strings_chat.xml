@@ -107,6 +107,13 @@
     <string name="chat_suggest_summarize_prompt">Tóm tắt câu trả lời gần nhất của bạn trong 3 ý ngắn.</string>
     <string name="chat_suggest_next">Tiếp theo?</string>
     <string name="chat_suggest_next_prompt">Chúng ta nên làm gì tiếp theo?</string>
+    <string name="task_suggestions_title">Những việc tôi có thể giúp:</string>
+    <string name="task_suggestions_hide">Ẩn</string>
+    <string name="task_suggestions_start">Bắt đầu</string>
+    <string name="task_suggestions_hidden_row">Đã ẩn · %1$s</string>
+    <string name="task_suggestions_undo">Hoàn tác</string>
+    <string name="task_suggestions_started_row">Đã bắt đầu · %1$s</string>
+    <string name="task_suggestions_failed">Không thành công. Hãy thử lại.</string>
     <string name="chat_suggest_explain">Giải thích dễ hiểu</string>
     <string name="chat_suggest_explain_prompt">Giải thích điều đó bằng từ ngữ đơn giản hơn.</string>
     <string name="chat_suggest_option_prompt">Chọn phương án %1$d: %2$s</string>

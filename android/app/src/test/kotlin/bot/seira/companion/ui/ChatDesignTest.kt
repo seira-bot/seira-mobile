@@ -10,12 +10,17 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.hasStateDescription
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
@@ -181,6 +186,57 @@ class ChatDesignTest {
         compose.onNodeWithText("Allow").assertIsEnabled()
     }
 
+    @Test
+    fun `pending skill review starts expanded and toggles collapsed on tap`() {
+        val preview = "Reads the invoice folder."
+        showApproval(skill = skillRequest(sha256 = hash, preview = preview))
+        compose.onNodeWithText(preview).assertExists()
+        compose.onNodeWithText("Review the complete SKILL.md").assert(hasStateDescription("Expanded"))
+
+        compose.onNodeWithText("Review the complete SKILL.md").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText(preview).assertDoesNotExist()
+        compose.onNodeWithText("Review the complete SKILL.md").assert(hasStateDescription("Collapsed"))
+
+        compose.onNodeWithText("Review the complete SKILL.md").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText(preview).assertExists()
+        compose.onNodeWithText("Review the complete SKILL.md").assert(hasStateDescription("Expanded"))
+    }
+
+    @Test
+    fun `pending skill review collapses when settled with same message id and can reopen`() {
+        val preview = "Reads the invoice folder."
+        var answered by mutableStateOf<String?>(null)
+        show {
+            val card = OptionCard(
+                title = "Approval needed",
+                subtitle = "Send the March invoices to Dina Pratama",
+                options = listOf("Allow", "Deny"),
+                answered = answered,
+                requestId = "p",
+                tool = "Bash",
+                requestType = "permission",
+                skillRequest = skillRequest(sha256 = hash, preview = preview),
+            )
+            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+                MessageRow(chat, Message("q", Message.Role.BOT, Message.Kind.OPTIONS, 1.0, card = card))
+            }
+        }
+        compose.onNodeWithText(preview).assertExists()
+        compose.onNodeWithText("Review the complete SKILL.md").assert(hasStateDescription("Expanded"))
+
+        compose.runOnIdle { answered = "allow" }
+        compose.waitForIdle()
+        compose.onNodeWithText(preview).assertDoesNotExist()
+        compose.onNodeWithText("Review the complete SKILL.md").assert(hasStateDescription("Collapsed"))
+
+        compose.onNodeWithText("Review the complete SKILL.md").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText(preview).assertExists()
+        compose.onNodeWithText("Review the complete SKILL.md").assert(hasStateDescription("Expanded"))
+    }
+
     // The stream
 
     @Test
@@ -250,11 +306,12 @@ class ChatDesignTest {
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) { MessageRow(chat, message) }
     }
 
-    private fun showApproval(skill: SkillRequestCardData?) {
+    private fun showApproval(skill: SkillRequestCardData?, answered: String? = null) {
         val card = OptionCard(
             title = "Approval needed",
             subtitle = "Send the March invoices to Dina Pratama",
             options = listOf("Allow", "Deny"),
+            answered = answered,
             requestId = "p",
             tool = "Bash",
             requestType = "permission",

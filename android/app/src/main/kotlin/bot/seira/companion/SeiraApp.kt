@@ -1,6 +1,9 @@
 package bot.seira.companion
 
 import android.app.Application
+import android.app.ActivityManager
+import android.os.Build
+import android.os.Process
 import androidx.lifecycle.ProcessLifecycleOwner
 import bot.seira.companion.audio.LiveCallManager
 import bot.seira.companion.audio.VoicePreviewPlayer
@@ -115,6 +118,15 @@ class SeiraApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        // The isolated document renderer must not initialize the main app.
+        if (Process.myUid() != applicationInfo.uid) return
+        val processName = if (Build.VERSION.SDK_INT >= 28) {
+            Application.getProcessName()
+        } else {
+            getSystemService(ActivityManager::class.java)?.runningAppProcesses
+                ?.firstOrNull { it.pid == Process.myPid() }?.processName
+        }
+        if (processName != packageName) return
         shareInbox = ShareInbox()
         ShareInbox.cleanStale(cacheDir)
         // Launch stays non-blocking. The preview store awaits the shared

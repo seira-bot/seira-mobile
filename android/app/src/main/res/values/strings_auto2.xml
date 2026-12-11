@@ -36,4 +36,15 @@
     <string name="auto2_department_new">New department…</string>
     <string name="auto2_department_name">Department name</string>
     <string name="auto2_department_move">Move</string>
+    <string name="bot_action_new_thread">New thread</string>
+    <string name="bot_action_pause">Pause bot</string>
+    <string name="bot_action_resume">Resume bot</string>
+    <string name="bot_action_pause_all">Pause every bot</string>
+    <string name="bot_action_resume_all">Resume every bot</string>
+    <string name="bot_action_held_all">Paused with every bot: resume every bot</string>
+    <string name="bot_action_held_department">Paused with its department: resume the department</string>
+    <string name="bot_action_done_paused">Paused</string>
+    <string name="bot_action_done_resumed">Resumed</string>
+    <string name="bot_action_done_paused_all">Every bot paused</string>
+    <string name="bot_action_done_resumed_all">Every bot resumed</string>
 </resources>

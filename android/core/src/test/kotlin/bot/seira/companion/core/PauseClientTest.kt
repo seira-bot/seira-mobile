@@ -1,0 +1,68 @@
+package bot.seira.companion.core
+
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+import kotlinx.coroutines.runBlocking
+import okhttp3.mockwebserver.MockResponse
+import okhttp3.mockwebserver.MockWebServer
+
+class PauseClientTest {
+    private lateinit var server: MockWebServer
+    private lateinit var client: CompanionClient
+
+    @BeforeTest
+    fun setUp() {
+        server = MockWebServer()
+        server.start()
+        client = CompanionClient(requireNotNull(Connection.parse(server.url("/").toString())), "paired-token")
+    }
+
+    @AfterTest
+    fun tearDown() {
+        server.shutdown()
+    }
+
+    private fun json(body: String) = MockResponse().setResponseCode(200).setHeader("Content-Type", "application/json").setBody(body)
+
+    @Test
+    fun readsWhoIsPaused() = runBlocking {
+        server.enqueue(json("""{"bots":["b1"],"departments":["Sales"],"heldBots":["b1","b2"]}"""))
+
+        val state = client.pauseState()
+
+        assertTrue(state.pausedHere("b1"))
+        assertFalse(state.pausedHere("b2"))
+        assertTrue(state.held("b2"))
+        assertFalse(state.everyBotPaused)
+        val request = server.takeRequest()
+        assertEquals("GET", request.method)
+        assertEquals("/api/paused", request.path)
+    }
+
+    @Test
+    fun pausesOneBot() = runBlocking {
+        server.enqueue(json("""{"bots":["b1"],"departments":[],"heldBots":["b1"],"stopped":1}"""))
+
+        val state = client.setPaused("b1", paused = true)
+
+        assertTrue(state.pausedHere("b1"))
+        val request = server.takeRequest()
+        assertEquals("POST", request.method)
+        assertEquals("/api/paused", request.path)
+        assertEquals("""{"kind":"bot","id":"b1","paused":true}""", request.body.readUtf8())
+    }
+
+    @Test
+    fun resumesEveryBot() = runBlocking {
+        server.enqueue(json("""{"bots":[],"departments":[],"heldBots":[],"stopped":0}"""))
+
+        val state = client.setPaused(null, paused = false)
+
+        assertFalse(state.everyBotPaused)
+        assertEquals("""{"kind":"all","paused":false}""", server.takeRequest().body.readUtf8())
+    }
+}

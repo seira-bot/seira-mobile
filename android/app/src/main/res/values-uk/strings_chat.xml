@@ -107,6 +107,13 @@
     <string name="chat_suggest_summarize_prompt">Перекажи свою останню відповідь у 3 коротких пунктах.</string>
     <string name="chat_suggest_next">Що далі?</string>
     <string name="chat_suggest_next_prompt">Що нам робити далі?</string>
+    <string name="task_suggestions_title">Завдання, з якими я можу допомогти:</string>
+    <string name="task_suggestions_hide">Сховати</string>
+    <string name="task_suggestions_start">Почати</string>
+    <string name="task_suggestions_hidden_row">Сховано · %1$s</string>
+    <string name="task_suggestions_undo">Скасувати</string>
+    <string name="task_suggestions_started_row">Розпочато · %1$s</string>
+    <string name="task_suggestions_failed">Не вдалося. Спробуйте ще раз.</string>
     <string name="chat_suggest_explain">Поясни простіше</string>
     <string name="chat_suggest_explain_prompt">Поясни це простішими словами.</string>
     <string name="chat_suggest_option_prompt">Беремо варіант %1$d: %2$s</string>

@@ -36,4 +36,15 @@
     <string name="auto2_department_new">Yeni departman…</string>
     <string name="auto2_department_name">Departman adı</string>
     <string name="auto2_department_move">Taşı</string>
+    <string name="bot_action_new_thread">Yeni konu</string>
+    <string name="bot_action_pause">Botu duraklat</string>
+    <string name="bot_action_resume">Botu sürdür</string>
+    <string name="bot_action_pause_all">Tüm botları duraklat</string>
+    <string name="bot_action_resume_all">Tüm botları sürdür</string>
+    <string name="bot_action_held_all">Tüm botlarla duraklatıldı: tüm botları sürdürün</string>
+    <string name="bot_action_held_department">Departmanıyla duraklatıldı: departmanı sürdürün</string>
+    <string name="bot_action_done_paused">Duraklatıldı</string>
+    <string name="bot_action_done_resumed">Sürdürüldü</string>
+    <string name="bot_action_done_paused_all">Tüm botlar duraklatıldı</string>
+    <string name="bot_action_done_resumed_all">Tüm botlar sürdürüldü</string>
 </resources>

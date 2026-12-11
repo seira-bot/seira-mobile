@@ -229,6 +229,12 @@
                 <data android:mimeType="application/vnd.oasis.opendocument.presentation" />
             </intent-filter>
         </activity>
+        <service
+            android:name=".pdf.PdfRenderService"
+            android:exported="false"
+            android:isolatedProcess="true"
+            android:process=":pdf_renderer" />
+
         <!--
           The 25-second linger anchor (iOS buys the same window with
           beginBackgroundTask). An ordinary started service: no intent filter,

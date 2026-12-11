@@ -562,13 +562,13 @@ private fun TaskRow(
     }
 }
 
-private suspend fun createTask(session: Session, chat: Chat, title: String?): Chat? =
+internal suspend fun createTask(session: Session, chat: Chat, title: String?): Chat? =
     when (chat) {
         is Chat.BotChat -> session.createTask(chat.bot, title)?.let(Chat::BotChat)
         is Chat.RoomChat -> session.createTask(chat.room, title)?.let(Chat::RoomChat)
     }
 
-private suspend fun switchTask(session: Session, task: BotTask, chat: Chat): Chat? =
+internal suspend fun switchTask(session: Session, task: BotTask, chat: Chat): Chat? =
     when (chat) {
         is Chat.BotChat -> session.state.value.bots.firstOrNull { it.id == chat.id }
             ?.forTask(task.threadId)?.let(Chat::BotChat)

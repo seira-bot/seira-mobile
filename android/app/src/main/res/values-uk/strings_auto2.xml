@@ -36,4 +36,15 @@
     <string name="auto2_department_new">Новий відділ…</string>
     <string name="auto2_department_name">Назва відділу</string>
     <string name="auto2_department_move">Перемістити</string>
+    <string name="bot_action_new_thread">Нова гілка</string>
+    <string name="bot_action_pause">Призупинити бота</string>
+    <string name="bot_action_resume">Відновити бота</string>
+    <string name="bot_action_pause_all">Призупинити всіх ботів</string>
+    <string name="bot_action_resume_all">Відновити всіх ботів</string>
+    <string name="bot_action_held_all">Призупинено разом з усіма ботами: відновіть усіх ботів</string>
+    <string name="bot_action_held_department">Призупинено разом із відділом: відновіть відділ</string>
+    <string name="bot_action_done_paused">Призупинено</string>
+    <string name="bot_action_done_resumed">Відновлено</string>
+    <string name="bot_action_done_paused_all">Усіх ботів призупинено</string>
+    <string name="bot_action_done_resumed_all">Усіх ботів відновлено</string>
 </resources>

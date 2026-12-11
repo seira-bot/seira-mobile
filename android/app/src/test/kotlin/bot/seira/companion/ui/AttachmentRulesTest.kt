@@ -68,9 +68,42 @@ class AttachmentRulesTest {
         assertEquals(FilePreviewKind.MARKDOWN, FilePreviewRules.kind("application/octet-stream", "README.md"))
         assertEquals(FilePreviewKind.TEXT, FilePreviewRules.kind("text/plain", "notes"))
         assertEquals(FilePreviewKind.TEXT, FilePreviewRules.kind("application/json", "data.json"))
-        assertEquals(FilePreviewKind.OTHER, FilePreviewRules.kind("application/pdf", "report.pdf"))
+        assertEquals(FilePreviewKind.OTHER, FilePreviewRules.kind("application/zip", "report.zip"))
         assertEquals("report.pdf", FilePreviewRules.nameForOpening("/Users/x/report.pdf"))
         assertEquals("report.pdf", FilePreviewRules.nameForOpening("""C:\Users\x\report.pdf"""))
+    }
+
+    @Test
+    fun `a PDF MIME type selects the native preview even without an extension`() {
+        assertEquals("PDF", FilePreviewRules.kind("application/pdf", "report").name)
+    }
+
+    @Test
+    fun `a PDF suffix selects the native preview when MIME is generic`() {
+        assertEquals("PDF", FilePreviewRules.kind("application/octet-stream", "report.PDF").name)
+    }
+
+    @Test
+    fun `PDF render bounds preserve shape and reject invalid dimensions`() {
+        assertEquals(IntSize(768, 1536), PdfPreviewRules.bitmapSize(500, 1000))
+        assertEquals(IntSize(1536, 768), PdfPreviewRules.bitmapSize(Int.MAX_VALUE - 1, Int.MAX_VALUE / 2))
+        assertEquals(IntSize.Zero, PdfPreviewRules.bitmapSize(0, 200))
+        assertTrue(PdfPreviewRules.canPreview(1, 1))
+        assertFalse(PdfPreviewRules.canPreview(0, 1))
+        assertFalse(PdfPreviewRules.canPreview(PdfPreviewRules.MAXIMUM_FILE_BYTES + 1, 1))
+        assertFalse(PdfPreviewRules.canPreview(1, PdfPreviewRules.MAXIMUM_PAGES + 1))
+        assertFalse(PdfPreviewRules.canPreview(1, 0))
+    }
+
+    @Test
+    fun `PDF preview falls back on a protected or unreadable document`() {
+        assertEquals(null, PdfPreviewRules.orNull<Int> { throw SecurityException("Password required") })
+        assertEquals(null, PdfPreviewRules.orNull<Int> { throw java.io.IOException("Unreadable") })
+        assertEquals(null, PdfPreviewRules.orNull<Int> { throw IllegalArgumentException("Invalid page") })
+        assertEquals(2, PdfPreviewRules.orNull { 2 })
+        kotlin.test.assertFailsWith<kotlinx.coroutines.CancellationException> {
+            PdfPreviewRules.orNull<Int> { throw kotlinx.coroutines.CancellationException() }
+        }
     }
 
     @Test

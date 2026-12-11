@@ -16,6 +16,8 @@ import bot.seira.companion.core.RoutineSchedule
 import bot.seira.companion.core.Session
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
+import bot.seira.companion.ui.usage.PlanUsageRules
+import bot.seira.companion.ui.usage.PlanUsageSheet
 import bot.seira.companion.ui.theme.GlassCircleButton
 import bot.seira.companion.ui.theme.SeiraIcons
 import bot.seira.companion.ui.theme.BottomFade
@@ -103,7 +105,6 @@ import bot.seira.companion.core.ThreadRef
 import bot.seira.companion.core.TranscriptRow
 import bot.seira.companion.core.liveNarration
 import bot.seira.companion.core.showsTyping
-import bot.seira.companion.core.takeLastCharacters
 import bot.seira.companion.core.target
 import bot.seira.companion.core.ModelSelection
 import bot.seira.companion.core.transcriptRows
@@ -173,11 +174,14 @@ fun ChatScreen(
     retainsDraft: (chatId: String) -> Boolean = { false },
     /** An "Opened thread" chip pointing at another bot pushes that chat. */
     onOpenChat: (Chat) -> Unit = {},
+    /** "Threads" in the + sheet, the menu or the header pill opens the owner's thread list. */
+    onOpenThreads: (Chat) -> Unit = {},
     callsEnabled: Boolean = BuildConfig.LIVE_CALLS,
     /** A sign-in card for the built-in browser opens that bot's browser screen. */
     onOpenBrowser: (String) -> Unit = {},
     /** The menu's Activity row opens the bot's profile on its Activity tab. */
     onOpenActivity: (String) -> Unit = {},
+    onOpenAiUsage: () -> Unit = {},
 ) {
     val session = LocalCompanion.current.session
     val state by session.state.collectAsState()
@@ -206,7 +210,7 @@ fun ChatScreen(
                 }
             }
             CompositionLocalProvider(LocalSignInOpen provides signInOpen) {
-                LoadedChat(resolution.chat, state, onBack, onOpenComputer, onOpenOverview, retainsDraft, onResolved, onOpenChat, callsEnabled, onOpenActivity)
+                LoadedChat(resolution.chat, state, onBack, onOpenComputer, onOpenOverview, retainsDraft, onResolved, onOpenChat, onOpenThreads, callsEnabled, onOpenActivity, onOpenAiUsage)
             }
         }
     }
@@ -252,8 +256,10 @@ private fun LoadedChat(
     retainsDraft: (chatId: String) -> Boolean,
     onSelectTask: (ChatTarget) -> Unit,
     onOpenChat: (Chat) -> Unit,
+    onOpenThreads: (Chat) -> Unit,
     callsEnabled: Boolean,
     onOpenActivity: (String) -> Unit,
+    onOpenAiUsage: () -> Unit,
 ) {
     // This screen's selected task, independent of the desktop's selection.
     val threadId = chat.threadId
@@ -292,6 +298,18 @@ private fun LoadedChat(
     val engineCanSteer = steerTarget?.modelSelection?.instanceId
         ?.let { it in steeringInstanceIds }
         ?: false
+    val planSnapshot by environment.planUsage.snapshot.collectAsState()
+    val planConnection by session.connection.collectAsState()
+    val planEngines = planSnapshot?.takeIf { it.connectionId == planConnection?.id }?.report?.engines.orEmpty()
+    val limitWarning = remember(planEngines, steerTarget?.modelSelection?.instanceId) {
+        PlanUsageRules.warning(planEngines, steerTarget?.modelSelection?.instanceId)
+    }
+    var showingPlanUsage by remember(threadId) { mutableStateOf(false) }
+    LaunchedEffect(threadId, planConnection?.id) {
+        if (session.canAdminister && !session.aiUsageHidden) {
+            environment.planUsage.refresh(planConnection?.id) { session.aiUsage() }
+        }
+    }
     var steering by remember(threadId) { mutableStateOf(false) }
     LaunchedEffect(queuedSends.size, chat.busy) {
         if (queuedSends.isEmpty() || !chat.busy) steering = false
@@ -601,10 +619,8 @@ private fun LoadedChat(
         streaming = streaming, reasoning = reasoning, busy = chat.busy, detail = activityDetail, typing = typing,
     )
     val liveText = streaming?.takeIf { tail == TranscriptTail.STREAM }
-    // The status line's words: the reply as it streams, else the newest
-    // in-between message. Null unless Hidden and the bot is working.
     val liveStatus = if (chat.busy && activityDetail == ActivityDetail.HIDDEN) {
-        streaming?.takeIf { it.isNotBlank() }?.takeLastCharacters(240) ?: live.latest
+        live.latest
     } else {
         null
     }
@@ -1077,11 +1093,16 @@ private fun LoadedChat(
     }
 
     // Clear draft while still composed so rememberSaveable does not resurrect
-    // it after a roster pop. Computer push never takes this path.
+    // it after a roster pop. Computer push never takes this path. Back may land
+    // on the owner's thread list, which keeps the draft: the pop runs first, and
+    // the draft goes only when nothing of this owner is left on the stack. The
+    // pop and the clear share one frame, so the composer is still composed.
     fun leaveToRoster() {
-        composer.onLeaveToRoster()
-        publishFrom(composer)
         onBack()
+        if (!retainsDraft(chatId)) {
+            composer.onLeaveToRoster()
+            publishFrom(composer)
+        }
     }
 
     BackHandler(enabled = showingPlus) { showingPlus = false }
@@ -1359,6 +1380,12 @@ private fun LoadedChat(
                 goal = remember(rawTranscript) { GoalChip.text(rawTranscript) },
                 tools = composerTools,
                 contextPercent = contextMeter?.percent,
+                limitWarning = limitWarning,
+                onLimitWarning = {
+                    dictation.stop()
+                    focusManager.clearFocus()
+                    showingPlanUsage = true
+                },
                 onTool = { tool ->
                     haptics.play(HapticCue.SELECT)
                     when (tool) {
@@ -1612,6 +1639,17 @@ private fun LoadedChat(
         )
     }
 
+    if (showingPlanUsage) {
+        PlanUsageSheet(
+            engines = planEngines,
+            onDetails = {
+                showingPlanUsage = false
+                onOpenAiUsage()
+            },
+            onDismiss = { showingPlanUsage = false },
+        )
+    }
+
     if (showingContext && bot != null && contextMeter != null) {
         ContextSheet(
             meter = contextMeter,
@@ -1652,8 +1690,13 @@ private fun LoadedChat(
         )
     }
 
+    // The thread list is a screen now: every entry point sets the flag, and the
+    // flag hands over to the navigator once. A chat without threads shows nothing.
     if (showingTasks) {
-        if (chat.supportsTasks) TaskSheet(chat = chat, onDismiss = { showingTasks = false }, onSelectTask = onSelectTask, onDeletedCurrent = onBack)
+        LaunchedEffect(Unit) {
+            showingTasks = false
+            if (chat.supportsTasks) onOpenThreads(chat)
+        }
     }
 
     if (showingLiveSettings) {

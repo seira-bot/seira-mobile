@@ -108,11 +108,101 @@ class NavigationTest {
         navigator.push(Destination.Settings)
         navigator.openFromNotification(Chat.BotChat(bot(id = "bot-1").copy(threadId = "task-2")))
         assertEquals(
-            listOf(Destination.Roster, Destination.Chat(ChatTarget.Bot("bot-1", "task-2"))),
+            listOf(
+                Destination.Roster,
+                Destination.Threads("bot-1"),
+                Destination.Chat(ChatTarget.Bot("bot-1", "task-2")),
+            ),
+            navigator.stack,
+        )
+        // Back goes chat → the bot's thread list → Home.
+        navigator.pop()
+        assertEquals(Destination.Threads("bot-1"), navigator.current)
+        navigator.pop()
+        assertEquals(Destination.Roster, navigator.current)
+    }
+
+    @Test
+    fun `a tap on a bot opens its chat with its thread list behind it`() {
+        val navigator = CompanionNavigator()
+        navigator.openWithThreads(Chat.BotChat(bot(id = "bot-1")))
+        assertEquals(
+            listOf(
+                Destination.Roster,
+                Destination.Threads("bot-1"),
+                Destination.Chat(ChatTarget.Bot("bot-1", "thread-bot-1")),
+            ),
             navigator.stack,
         )
         navigator.pop()
+        assertEquals(Destination.Threads("bot-1"), navigator.current)
+        navigator.pop()
         assertEquals(Destination.Roster, navigator.current)
+        assertFalse(navigator.canGoBack)
+    }
+
+    @Test
+    fun `a tap on a group chat opens its thread list behind it`() {
+        val navigator = CompanionNavigator()
+        val room = room(id = "room-9").copy(tasks = emptyList())
+        navigator.openWithThreads(Chat.RoomChat(room))
+        assertEquals(
+            listOf(
+                Destination.Roster,
+                Destination.Threads("room-9", isRoom = true),
+                Destination.Chat(ChatTarget.Room("room-9", "thread-room-9")),
+            ),
+            navigator.stack,
+        )
+    }
+
+    @Test
+    fun `a direct message has no thread list`() {
+        val navigator = CompanionNavigator()
+        val dm = room(id = "dm-1").copy(dm = true)
+        navigator.openWithThreads(Chat.RoomChat(dm))
+        assertEquals(
+            listOf(Destination.Roster, Destination.Chat(ChatTarget.Room("dm-1", "thread-dm-1"))),
+            navigator.stack,
+        )
+    }
+
+    @Test
+    fun `plus then Threads leaves the chat for the list and back returns to Home`() {
+        val navigator = CompanionNavigator()
+        val chat = Chat.BotChat(bot(id = "bot-1"))
+        navigator.open(chat) // opened from somewhere without a list behind it
+        navigator.showThreads(chat)
+        assertEquals(listOf(Destination.Roster, Destination.Threads("bot-1")), navigator.stack)
+        navigator.pop()
+        assertEquals(Destination.Roster, navigator.current)
+    }
+
+    @Test
+    fun `plus then Threads with the list already behind the chat pops back to it`() {
+        val navigator = CompanionNavigator()
+        val chat = Chat.BotChat(bot(id = "bot-1"))
+        navigator.openWithThreads(chat)
+        navigator.showThreads(chat)
+        assertEquals(listOf(Destination.Roster, Destination.Threads("bot-1")), navigator.stack)
+    }
+
+    @Test
+    fun `a thread picked in the list opens above it and back returns to the list`() {
+        val navigator = CompanionNavigator()
+        navigator.openWithThreads(Chat.BotChat(bot(id = "bot-1")))
+        navigator.showThreads(Chat.BotChat(bot(id = "bot-1")))
+        navigator.openThreadFromList(ChatTarget.Bot("bot-1", "thread-b"))
+        assertEquals(
+            listOf(
+                Destination.Roster,
+                Destination.Threads("bot-1"),
+                Destination.Chat(ChatTarget.Bot("bot-1", "thread-b")),
+            ),
+            navigator.stack,
+        )
+        navigator.pop()
+        assertEquals(Destination.Threads("bot-1"), navigator.current)
     }
 
     @Test
@@ -128,6 +218,8 @@ class NavigationTest {
             Destination.Overview("bot:with:colons"),
             Destination.Chat(ChatTarget.Bot("bot:1:x", "thread:1:y")),
             Destination.Chat(ChatTarget.Room("room::9", "")),
+            Destination.Threads("bot:with:colons"),
+            Destination.Threads("room::9", isRoom = true),
         )
         assertEquals(stack, CompanionNavigator.decode(CompanionNavigator.encode(stack)))
     }

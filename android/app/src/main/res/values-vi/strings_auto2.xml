@@ -36,4 +36,15 @@
     <string name="auto2_department_new">Phòng ban mới…</string>
     <string name="auto2_department_name">Tên phòng ban</string>
     <string name="auto2_department_move">Chuyển</string>
+    <string name="bot_action_new_thread">Luồng mới</string>
+    <string name="bot_action_pause">Tạm dừng bot</string>
+    <string name="bot_action_resume">Tiếp tục bot</string>
+    <string name="bot_action_pause_all">Tạm dừng mọi bot</string>
+    <string name="bot_action_resume_all">Tiếp tục mọi bot</string>
+    <string name="bot_action_held_all">Đã tạm dừng cùng mọi bot: hãy tiếp tục mọi bot</string>
+    <string name="bot_action_held_department">Đã tạm dừng cùng phòng ban: hãy tiếp tục phòng ban</string>
+    <string name="bot_action_done_paused">Đã tạm dừng</string>
+    <string name="bot_action_done_resumed">Đã tiếp tục</string>
+    <string name="bot_action_done_paused_all">Đã tạm dừng mọi bot</string>
+    <string name="bot_action_done_resumed_all">Đã tiếp tục mọi bot</string>
 </resources>

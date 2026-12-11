@@ -30,6 +30,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -87,6 +88,7 @@ enum class FilePreviewKind {
     MARKDOWN,
     /** Monospace, in the app. */
     TEXT,
+    PDF,
     /** Handed to whatever app opens it — Android's Quick Look. */
     OTHER,
 }
@@ -102,6 +104,7 @@ object FilePreviewRules {
         if (mime.startsWith("image/") || suffix in setOf("png", "jpg", "jpeg", "gif", "webp")) {
             return FilePreviewKind.IMAGE
         }
+        if (mime == "application/pdf" || suffix == "pdf") return FilePreviewKind.PDF
         if (mime == "text/markdown" || suffix == "md" || suffix == "markdown") return FilePreviewKind.MARKDOWN
         if (mime.startsWith("text/") || mime == "application/json") return FilePreviewKind.TEXT
         return FilePreviewKind.OTHER
@@ -472,6 +475,7 @@ internal fun FilePreviewSheet(
     onOpen: () -> String?,
 ) {
     var actionError by remember(item.file.absolutePath) { mutableStateOf<String?>(null) }
+    var wrapLines by remember(item.file.absolutePath) { mutableStateOf(true) }
     val uriHandler = LocalUriHandler.current
     Dialog(
         onDismissRequest = onDismiss,
@@ -495,6 +499,15 @@ internal fun FilePreviewSheet(
                     )
                     TextButton(onClick = { actionError = onShare() }) { Text(stringResource(R.string.mobile_share_09ca55ca)) }
                     TextButton(onClick = { actionError = onOpen() }) { Text(stringResource(R.string.mobile_open_cf9b7706)) }
+                }
+                if (item.kind == FilePreviewKind.TEXT) {
+                    Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+                        FilterChip(
+                            selected = wrapLines,
+                            onClick = { wrapLines = !wrapLines },
+                            label = { Text(stringResource(R.string.file_preview_wrap_lines)) },
+                        )
+                    }
                 }
                 HorizontalDivider()
                 actionError?.let { message ->
@@ -538,11 +551,12 @@ internal fun FilePreviewSheet(
                                 modifier = Modifier
                                     .fillMaxSize()
                                     .verticalScroll(rememberScrollState())
-                                    .horizontalScroll(rememberScrollState())
+                                    .then(if (wrapLines) Modifier else Modifier.horizontalScroll(rememberScrollState()))
                                     .padding(20.dp),
                             )
                         }
                     }
+                    FilePreviewKind.PDF -> PdfFilePreview(item)
                     FilePreviewKind.OTHER -> GenericFilePreview(item)
                 }
             }
@@ -575,7 +589,7 @@ private fun FullScreenImage(item: FilePreviewItem) {
 }
 
 @Composable
-private fun ZoomableImage(image: ImageBitmap, name: String) {
+internal fun ZoomableImage(image: ImageBitmap, name: String, allowParentScroll: Boolean = false) {
     var scale by remember(image) { mutableFloatStateOf(1f) }
     var offset by remember(image) { mutableStateOf(Offset.Zero) }
     var viewport by remember(image) { mutableStateOf(IntSize.Zero) }
@@ -604,7 +618,7 @@ private fun ZoomableImage(image: ImageBitmap, name: String) {
                     translationX = offset.x
                     translationY = offset.y
                 }
-                .transformable(transform),
+                .transformable(transform, canPan = { !allowParentScroll || scale > 1f }),
         )
         if (scale > 1.01f) {
             TextButton(
@@ -645,7 +659,7 @@ object ImagePanRules {
 }
 
 @Composable
-private fun GenericFilePreview(item: FilePreviewItem) {
+internal fun GenericFilePreview(item: FilePreviewItem) {
     val suffix = item.filename.substringAfterLast('.', "file").uppercase().take(8)
     Column(
         modifier = Modifier.fillMaxSize().padding(24.dp),

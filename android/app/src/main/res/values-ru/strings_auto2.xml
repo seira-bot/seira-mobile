@@ -36,4 +36,15 @@
     <string name="auto2_department_new">Новый отдел…</string>
     <string name="auto2_department_name">Название отдела</string>
     <string name="auto2_department_move">Переместить</string>
+    <string name="bot_action_new_thread">Новая ветка</string>
+    <string name="bot_action_pause">Приостановить бота</string>
+    <string name="bot_action_resume">Возобновить бота</string>
+    <string name="bot_action_pause_all">Приостановить всех ботов</string>
+    <string name="bot_action_resume_all">Возобновить всех ботов</string>
+    <string name="bot_action_held_all">Приостановлен вместе со всеми ботами: возобновите всех ботов</string>
+    <string name="bot_action_held_department">Приостановлен вместе с отделом: возобновите отдел</string>
+    <string name="bot_action_done_paused">Приостановлен</string>
+    <string name="bot_action_done_resumed">Возобновлён</string>
+    <string name="bot_action_done_paused_all">Все боты приостановлены</string>
+    <string name="bot_action_done_resumed_all">Все боты возобновлены</string>
 </resources>

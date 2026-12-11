@@ -1,5 +1,6 @@
 package bot.seira.companion.ui
 
+import bot.seira.companion.ui.usage.PlanUsageStore
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import bot.seira.companion.audio.LiveCallManager
@@ -145,6 +146,8 @@ class CompanionEnvironment(
     val appUpdates: AppUpdateController? = null,
     /** The morning deck. Null where no deck exists, such as tests. */
     val briefing: bot.seira.companion.briefing.BriefingObserver? = null,
+    /** The paired computer's plan usage, shared by the drawer and the chats. */
+    val planUsage: PlanUsageStore = PlanUsageStore(),
 )
 
 val LocalCompanion = staticCompositionLocalOf<CompanionEnvironment> {

@@ -17,6 +17,7 @@ import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -156,6 +157,11 @@ class AndroidThreadNavigationTest {
                     onOpenComputer = {},
                     onOpenOverview = {},
                     retainsDraft = navigator::retainsChatDraft,
+                    onOpenThreads = navigator::showThreads,
+                )
+                is Destination.Threads -> ThreadListScreen(
+                    destination, onBack = navigator::pop, onOpenThread = navigator::openThreadFromList,
+                    retainsDraft = navigator::retainsChatDraft,
                 )
                 else -> Text("Fixture Home")
             }
@@ -175,6 +181,11 @@ class AndroidThreadNavigationTest {
         assertEquals("first", scene.session.state.value.bot(fixture.id)?.threadId)
         assertTrue(requests.none { it.method == "POST" && it.path?.contains("/tasks/") == true })
 
+        // Back from the chat goes to the thread list, and the draft waits there.
+        compose.onNodeWithContentDescription("Back").performClick()
+        compose.onNodeWithTag("thread-list").assertIsDisplayed()
+        assertEquals("Draft for the first thread", scene.environment.chatDrafts.get("first")?.text)
+        // Back from the list goes Home, and the drafts go with the chats.
         compose.onNodeWithContentDescription("Back").performClick()
         compose.onNodeWithText("Fixture Home").assertIsDisplayed()
         assertNull(scene.environment.chatDrafts.get("first"))
@@ -221,6 +232,11 @@ class AndroidThreadNavigationTest {
                 is Destination.Conversation -> ChatScreen(
                     destination, onResolved = { navigator.selectTask(destination, it) },
                     onBack = navigator::pop, onOpenComputer = {}, onOpenOverview = {},
+                    onOpenThreads = navigator::showThreads,
+                )
+                is Destination.Threads -> ThreadListScreen(
+                    destination, onBack = navigator::pop, onOpenThread = navigator::openThreadFromList,
+                    retainsDraft = navigator::retainsChatDraft,
                 )
                 else -> RosterScreen(navigator)
             }
@@ -229,6 +245,7 @@ class AndroidThreadNavigationTest {
         openThreads(on = "First thread")
         compose.onNodeWithText("Second thread").performClick()
         compose.waitFor { (navigator.current as? Destination.Chat)?.target?.threadId == "second" }
+        compose.onNodeWithContentDescription("Back").performClick()
         compose.onNodeWithContentDescription("Back").performClick()
         compose.onNodeWithText(fixture.name).performClick()
         assertEquals("second", (navigator.current as? Destination.Chat)?.target?.threadId)

@@ -515,7 +515,15 @@ internal fun PairedScreen(
                     // Push Computer keeps the chat under the top; pop to roster does not.
                     retainsDraft = navigator::retainsChatDraft,
                     onOpenChat = navigator::open,
+                    onOpenThreads = navigator::showThreads,
                     onOpenBrowser = { navigator.push(Destination.Browser(it)) },
+                    onOpenAiUsage = { navigator.push(Destination.AiUsage) },
+                )
+                is Destination.Threads -> ThreadListScreen(
+                    destination = destination,
+                    onBack = navigator::pop,
+                    onOpenThread = navigator::openThreadFromList,
+                    retainsDraft = navigator::retainsChatDraft,
                 )
                 is Destination.Computer -> ComputerScreen(
                     botId = destination.botId,

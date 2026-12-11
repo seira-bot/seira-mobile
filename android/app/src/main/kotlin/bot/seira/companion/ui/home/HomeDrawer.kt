@@ -47,6 +47,8 @@ import bot.seira.companion.ui.TouchTarget
 import bot.seira.companion.ui.theme.Seira
 import bot.seira.companion.ui.theme.SeiraIcons
 import bot.seira.companion.ui.theme.SeiraType
+import bot.seira.companion.ui.usage.PlanRing
+import bot.seira.companion.ui.usage.PlanUsageCard
 
 internal val DRAWER_WIDTH = 308.dp
 internal val DRAWER_SHIFT = 318.dp
@@ -67,6 +69,8 @@ internal class DrawerActions(
     val onCalendar: () -> Unit,
     val onConnectedApps: () -> Unit,
     val onAiUsage: () -> Unit,
+    val onRequestFeature: () -> Unit,
+    val onPlanUsage: () -> Unit,
     val onSettings: () -> Unit,
     val onNew: () -> Unit,
 )
@@ -83,6 +87,8 @@ internal data class DrawerState(
     val inboxCount: Int,
     /** The server answers Department memory, Connected apps and AI usage only for an admin session. */
     val canAdminister: Boolean,
+    /** The plans that report usage. Empty hides the usage card. */
+    val planRings: List<PlanRing> = emptyList(),
 )
 
 /** The left drawer: computer, search, departments and the workspace pages. */
@@ -181,14 +187,31 @@ internal fun HomeDrawer(state: DrawerState, actions: DrawerActions, modifier: Mo
                     selected = false,
                     onClick = actions.onConnectedApps,
                 )
-                DrawerRow(
-                    icon = SeiraIcons.Gauge,
-                    label = stringResource(R.string.ai_usage_title),
-                    selected = false,
-                    onClick = actions.onAiUsage,
-                )
+                if (state.planRings.isEmpty()) {
+                    DrawerRow(
+                        icon = SeiraIcons.Gauge,
+                        label = stringResource(R.string.ai_usage_title),
+                        selected = false,
+                        onClick = actions.onAiUsage,
+                    )
+                }
             }
+            DrawerRow(
+                icon = SeiraIcons.Lightbulb,
+                label = stringResource(R.string.shell_drawer_request_feature),
+                selected = false,
+                onClick = actions.onRequestFeature,
+                description = stringResource(R.string.shell_drawer_request_feature_a11y),
+                modifier = Modifier.testTag("home-drawer-request-feature"),
+            )
             Spacer(Modifier.size(8.dp))
+        }
+        if (state.canAdminister && state.planRings.isNotEmpty()) {
+            PlanUsageCard(
+                rings = state.planRings,
+                onClick = actions.onPlanUsage,
+                modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 8.dp),
+            )
         }
         DrawerFooter(onSettings = actions.onSettings, onNew = actions.onNew)
     }

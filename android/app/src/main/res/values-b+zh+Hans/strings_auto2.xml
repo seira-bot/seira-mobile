@@ -36,4 +36,15 @@
     <string name="auto2_department_new">新建部门…</string>
     <string name="auto2_department_name">部门名称</string>
     <string name="auto2_department_move">移动</string>
+    <string name="bot_action_new_thread">新建对话</string>
+    <string name="bot_action_pause">暂停机器人</string>
+    <string name="bot_action_resume">恢复机器人</string>
+    <string name="bot_action_pause_all">暂停所有机器人</string>
+    <string name="bot_action_resume_all">恢复所有机器人</string>
+    <string name="bot_action_held_all">随所有机器人一起暂停：请恢复所有机器人</string>
+    <string name="bot_action_held_department">随所在部门一起暂停：请恢复该部门</string>
+    <string name="bot_action_done_paused">已暂停</string>
+    <string name="bot_action_done_resumed">已恢复</string>
+    <string name="bot_action_done_paused_all">所有机器人已暂停</string>
+    <string name="bot_action_done_resumed_all">所有机器人已恢复</string>
 </resources>

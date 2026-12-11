@@ -18,6 +18,9 @@ object SettingsPolicy {
     const val PRIVACY_POLICY_URL = "https://seira.bot/privacy"
     const val HELP_REPORT_URL = "https://github.com/seira-bot/seira/issues"
 
+    /** Ideas go to GitHub Discussions, where people can vote on them. The phone only opens the page and sends nothing. */
+    const val FEATURE_REQUEST_URL = "https://github.com/seira-bot/seira/discussions/categories/ideas"
+
     const val NOTIFICATIONS_FOOTER =
         "Approvals and finished work appear while Seira is connected, including " +
             "frames replayed after a short background pause. Closed-app push needs a " +

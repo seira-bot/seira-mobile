@@ -36,4 +36,15 @@
     <string name="auto2_department_new">नया विभाग…</string>
     <string name="auto2_department_name">विभाग का नाम</string>
     <string name="auto2_department_move">ले जाएँ</string>
+    <string name="bot_action_new_thread">नया थ्रेड</string>
+    <string name="bot_action_pause">बॉट रोकें</string>
+    <string name="bot_action_resume">बॉट फिर से चलाएं</string>
+    <string name="bot_action_pause_all">हर बॉट रोकें</string>
+    <string name="bot_action_resume_all">हर बॉट फिर से चलाएं</string>
+    <string name="bot_action_held_all">हर बॉट के साथ रुका है: हर बॉट फिर से चलाएं</string>
+    <string name="bot_action_held_department">अपने विभाग के साथ रुका है: विभाग फिर से चलाएं</string>
+    <string name="bot_action_done_paused">रोका गया</string>
+    <string name="bot_action_done_resumed">फिर से चालू</string>
+    <string name="bot_action_done_paused_all">हर बॉट रोका गया</string>
+    <string name="bot_action_done_resumed_all">हर बॉट फिर से चालू</string>
 </resources>

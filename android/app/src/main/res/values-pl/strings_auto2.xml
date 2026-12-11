@@ -36,4 +36,15 @@
     <string name="auto2_department_new">Nowy dział…</string>
     <string name="auto2_department_name">Nazwa działu</string>
     <string name="auto2_department_move">Przenieś</string>
+    <string name="bot_action_new_thread">Nowy wątek</string>
+    <string name="bot_action_pause">Wstrzymaj bota</string>
+    <string name="bot_action_resume">Wznów bota</string>
+    <string name="bot_action_pause_all">Wstrzymaj wszystkie boty</string>
+    <string name="bot_action_resume_all">Wznów wszystkie boty</string>
+    <string name="bot_action_held_all">Wstrzymany razem ze wszystkimi botami: wznów wszystkie boty</string>
+    <string name="bot_action_held_department">Wstrzymany razem z działem: wznów dział</string>
+    <string name="bot_action_done_paused">Wstrzymano</string>
+    <string name="bot_action_done_resumed">Wznowiono</string>
+    <string name="bot_action_done_paused_all">Wszystkie boty wstrzymane</string>
+    <string name="bot_action_done_resumed_all">Wszystkie boty wznowione</string>
 </resources>

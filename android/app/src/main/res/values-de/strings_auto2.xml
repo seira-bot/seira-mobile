@@ -36,4 +36,15 @@
     <string name="auto2_department_new">Neue Abteilung…</string>
     <string name="auto2_department_name">Name der Abteilung</string>
     <string name="auto2_department_move">Verschieben</string>
+    <string name="bot_action_new_thread">Neuer Thread</string>
+    <string name="bot_action_pause">Bot pausieren</string>
+    <string name="bot_action_resume">Bot fortsetzen</string>
+    <string name="bot_action_pause_all">Alle Bots pausieren</string>
+    <string name="bot_action_resume_all">Alle Bots fortsetzen</string>
+    <string name="bot_action_held_all">Mit allen Bots pausiert: alle Bots fortsetzen</string>
+    <string name="bot_action_held_department">Mit seiner Abteilung pausiert: die Abteilung fortsetzen</string>
+    <string name="bot_action_done_paused">Pausiert</string>
+    <string name="bot_action_done_resumed">Fortgesetzt</string>
+    <string name="bot_action_done_paused_all">Alle Bots pausiert</string>
+    <string name="bot_action_done_resumed_all">Alle Bots fortgesetzt</string>
 </resources>

@@ -107,6 +107,13 @@
     <string name="chat_suggest_summarize_prompt">直前の回答を3つの短い点にまとめて。</string>
     <string name="chat_suggest_next">次は？</string>
     <string name="chat_suggest_next_prompt">次に何をしましょうか？</string>
+    <string name="task_suggestions_title">お手伝いできるタスク:</string>
+    <string name="task_suggestions_hide">非表示</string>
+    <string name="task_suggestions_start">開始</string>
+    <string name="task_suggestions_hidden_row">非表示にしました · %1$s</string>
+    <string name="task_suggestions_undo">元に戻す</string>
+    <string name="task_suggestions_started_row">開始しました · %1$s</string>
+    <string name="task_suggestions_failed">うまくいきませんでした。もう一度お試しください。</string>
     <string name="chat_suggest_explain">やさしく説明</string>
     <string name="chat_suggest_explain_prompt">もっとやさしい言葉で説明して。</string>
     <string name="chat_suggest_option_prompt">選択肢%1$dにします：%2$s</string>
