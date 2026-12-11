@@ -1080,11 +1080,16 @@ private fun LoadedChat(
     }
 
     // Clear draft while still composed so rememberSaveable does not resurrect
-    // it after a roster pop. Computer push never takes this path.
+    // it after a roster pop. Computer push never takes this path. Back may land
+    // on the owner's thread list, which keeps the draft: the pop runs first, and
+    // the draft goes only when nothing of this owner is left on the stack. The
+    // pop and the clear share one frame, so the composer is still composed.
     fun leaveToRoster() {
-        composer.onLeaveToRoster()
-        publishFrom(composer)
         onBack()
+        if (!retainsDraft(chatId)) {
+            composer.onLeaveToRoster()
+            publishFrom(composer)
+        }
     }
 
     BackHandler(enabled = showingPlus) { showingPlus = false }

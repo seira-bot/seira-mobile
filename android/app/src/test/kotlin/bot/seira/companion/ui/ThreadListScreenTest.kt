@@ -20,9 +20,13 @@ import bot.seira.companion.core.ChatTarget
 import bot.seira.companion.core.CompanionJson
 import bot.seira.companion.core.Connection
 import bot.seira.companion.core.Fleet
+import bot.seira.companion.core.Frame
+import bot.seira.companion.core.StreamFrame
 import bot.seira.companion.waitFor
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.flow.flow
 import okhttp3.mockwebserver.Dispatcher
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
@@ -94,6 +98,12 @@ class ThreadListScreenTest {
         scene = WiringScene(
             connection = Connection(id = "list-fixture", name = "Offline fixture", host = "127.0.0.1", port = server.port),
             fleet = Fleet(listOf(fixture), emptyList()),
+            events = {
+                flow {
+                    emit(StreamFrame(Frame.Hello(cursor = "fixture:1", resumed = false), seq = 1))
+                    awaitCancellation()
+                }
+            },
         )
         compose.setContent {
             CompositionLocalProvider(LocalCompanion provides scene.environment) {
