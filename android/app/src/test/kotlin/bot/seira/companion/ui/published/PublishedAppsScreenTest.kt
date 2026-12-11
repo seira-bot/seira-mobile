@@ -164,7 +164,8 @@ class PublishedAppsScreenTest {
                         actions = DrawerActions(
                             onComputer = {}, onSearch = {}, onAllChats = {}, onDepartment = {}, onAddDepartment = {},
                             onInbox = {}, onTeamMap = {}, onTeamMemory = {}, onCalendar = {}, onConnectedApps = {},
-                            onAiUsage = {}, onSettings = {}, onNew = {}, onPublishedApps = { tapped++ },
+                            onAiUsage = {}, onRequestFeature = {}, onPlanUsage = {}, onSettings = {}, onNew = {},
+                            onPublishedApps = { tapped++ },
                         ),
                     )
                 }
