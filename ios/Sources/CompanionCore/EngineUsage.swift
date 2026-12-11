@@ -66,6 +66,10 @@ public enum UsageTone: Hashable, Sendable {
     case fine, near, out
 }
 
+public enum LimitWindowKind: Hashable, Sendable {
+    case fiveHour, weekly, other
+}
+
 public enum EngineUsage {
     /// From this share of a window used, an engine counts as near its limit.
     public static let nearLimitPercent: Double = 90
@@ -92,6 +96,14 @@ public enum EngineUsage {
 
     public static func date(fromMilliseconds value: Double?) -> Date? {
         value.map { Date(timeIntervalSince1970: $0 / 1000) }
+    }
+
+    public static func windowKind(_ raw: String?) -> LimitWindowKind {
+        switch raw {
+        case "5-hour": return .fiveHour
+        case "weekly": return .weekly
+        default: return .other
+        }
     }
 }
 

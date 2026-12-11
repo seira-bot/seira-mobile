@@ -56,6 +56,8 @@ struct HomeTopBar: View {
     let new: (HomeNewAction) -> Void
     /// On iPhone Duo the + and Settings move to the rail.
     var showsActions = true
+    var openPlanUsage: () -> Void = {}
+    @ObservedObject private var planUsage = PlanUsageStore.shared
 
     private var live: Bool { session.status == .live }
 
@@ -105,9 +107,12 @@ struct HomeTopBar: View {
                 Button { route(.botProfiles) } label: { Label { Text("Bot profiles") } icon: { SeiraIcon.users.menuImage() } }
                 if session.canAdminister {
                     Button { route(.connectedApps) } label: { Label { Text("Connected apps") } icon: { SeiraIcon.plug.menuImage() } }
-                    Button { route(.usage) } label: { Label { Text("AI usage") } icon: { SeiraIcon.gauge.menuImage() } }
+                    if planRings.isEmpty {
+                        Button { route(.usage) } label: { Label { Text("AI usage") } icon: { SeiraIcon.gauge.menuImage() } }
+                    }
                 }
             }
+            planUsageSection
         } label: {
             HStack(spacing: 9) {
                 Circle()
@@ -129,6 +134,28 @@ struct HomeTopBar: View {
         .glassCapsule()
         .accessibilityLabel(Text("Computer and workspace"))
         .accessibilityIdentifier("home-menu")
+    }
+
+    private var planRings: [PlanRing] { planUsage.rings(for: session) }
+
+    /// One row per plan in place of the AI usage row. A tap opens the bars.
+    @ViewBuilder private var planUsageSection: some View {
+        let rings = planRings
+        if !rings.isEmpty {
+            Section("AI usage") {
+                ForEach(rings, id: \.engine) { ring in
+                    Button(action: openPlanUsage) {
+                        Label {
+                            Text(verbatim: ring.name)
+                            Text(verbatim: PlanUsageText.detail(ring))
+                        } icon: {
+                            ring.menuImage()
+                        }
+                    }
+                    .accessibilityIdentifier("home-menu-plan-usage.\(ring.engine)")
+                }
+            }
+        }
     }
 }
 

@@ -43,7 +43,7 @@
     <string name="plan_usage_percent">%1$d%%</string>
     <string name="plan_usage_week_left">%1$d%% of the week left</string>
     <string name="plan_usage_five_hour_left">%1$d%% of 5 hours left</string>
-    <string name="plan_usage_note">Only plans you signed in to show here. API keys have no plan limit.</string>
+    <string name="plan_usage_note">This list shows only the plans that you signed in to. API keys do not have a plan limit.</string>
     <string name="plan_usage_details">Usage details</string>
     <string name="plan_usage_chip">%1$s · %2$d%% left</string>
     <string name="plan_usage_chip_a11y">%1$s plan almost at its limit, %2$d%% left. Open AI usage</string>

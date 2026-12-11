@@ -48,7 +48,6 @@ import bot.seira.companion.core.SeiraLook
 import bot.seira.companion.core.Session
 import bot.seira.companion.core.VoiceLanguages
 import bot.seira.companion.locale.AppLanguage
-import bot.seira.companion.ui.usage.PlanUsageRules
 import bot.seira.companion.ui.home.PageTopBar
 import bot.seira.companion.ui.settings.ChatRowKind
 import bot.seira.companion.ui.settings.Chevron
@@ -67,6 +66,7 @@ import bot.seira.companion.ui.theme.Seira
 import bot.seira.companion.ui.theme.SeiraIcons
 import bot.seira.companion.ui.theme.SeiraType
 import bot.seira.companion.ui.theme.ThemeMode
+import bot.seira.companion.ui.usage.PlanUsageRules
 import kotlinx.coroutines.launch
 
 /**

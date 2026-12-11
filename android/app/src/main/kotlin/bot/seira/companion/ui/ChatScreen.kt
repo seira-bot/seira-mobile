@@ -16,8 +16,6 @@ import bot.seira.companion.core.RoutineSchedule
 import bot.seira.companion.core.Session
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
-import bot.seira.companion.ui.usage.PlanUsageRules
-import bot.seira.companion.ui.usage.PlanUsageSheet
 import bot.seira.companion.ui.theme.GlassCircleButton
 import bot.seira.companion.ui.theme.SeiraIcons
 import bot.seira.companion.ui.theme.BottomFade
@@ -136,6 +134,8 @@ import bot.seira.companion.ui.chat.composer.ModeChip
 import bot.seira.companion.ui.chat.composer.QueuedSteering
 import bot.seira.companion.core.approvalModeIn
 import bot.seira.companion.ui.chat.WorkFold
+import bot.seira.companion.ui.usage.PlanUsageRules
+import bot.seira.companion.ui.usage.PlanUsageSheet
 import java.util.Locale
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -305,8 +305,9 @@ private fun LoadedChat(
         PlanUsageRules.warning(planEngines, steerTarget?.modelSelection?.instanceId)
     }
     var showingPlanUsage by remember(threadId) { mutableStateOf(false) }
-    LaunchedEffect(threadId, planConnection?.id) {
-        if (session.canAdminister && !session.aiUsageHidden) {
+    val planStatus by session.status.collectAsState()
+    LaunchedEffect(threadId, planConnection?.id, planStatus == Session.Status.Live) {
+        if (planStatus == Session.Status.Live && session.canAdminister && !session.aiUsageHidden) {
             environment.planUsage.refresh(planConnection?.id) { session.aiUsage() }
         }
     }

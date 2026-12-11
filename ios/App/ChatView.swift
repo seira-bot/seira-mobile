@@ -62,6 +62,8 @@ struct ChatView: View {
     @State private var renamingThread = false
     @State private var renameText = ""
     @State private var showingContext = false
+    @State private var showingPlanUsage = false
+    @ObservedObject private var planUsage = PlanUsageStore.shared
     @State private var compactPhase = CompactPhase.idle
     @State private var copiedNotice = false
     @State private var showingPhotoPicker = false
@@ -349,6 +351,7 @@ struct ChatView: View {
         }
         .task(id: threadId) { await enterThread() }
         .task(id: threadId) { await session.keepOpen(threadId) }
+        .modifier(PlanUsageSupport(trigger: threadId, showingSheet: $showingPlanUsage))
         .onValueChange(of: selectedThreadWasRemoved) { removed in
             if removed { dismiss() }
         }
@@ -1327,6 +1330,30 @@ struct ChatView: View {
         return nil
     }
 
+    /// The chip for a chat whose plan is near or at its limit.
+    private var planLimitWarning: PlanLimitWarning? {
+        PlanUsageRules.warning(
+            planUsage.engines(for: session.connection?.id),
+            instanceId: currentBot?.modelSelection.instanceId
+        )
+    }
+
+    /// The approval-mode chip, then the plan limit chip, first in the Advanced row.
+    private func leadingChips(_ limitWarning: PlanLimitWarning?) -> AnyView? {
+        let bot = ModeChip.visible(current) ? currentBot : nil
+        guard bot != nil || limitWarning != nil else { return nil }
+        return AnyView(HStack(spacing: 8) {
+            if let bot { ComposerModeChip(bot: bot, threadId: threadId) }
+            if let limitWarning { PlanLimitChip(warning: limitWarning, action: openPlanUsage) }
+        })
+    }
+
+    private func openPlanUsage() {
+        dictation.stop()
+        composerFocused = false
+        showingPlanUsage = true
+    }
+
     /// The one start path for the header, the composer and the sheet.
     private func beginLiveCall() {
         guard let bot = currentBot else { return }
@@ -1975,17 +2002,18 @@ struct ChatView: View {
             )
             // The approval mode stays in view in both modes: it says how freely the bot acts, and it is where
             // the person lowers that before sending. Advanced puts the tools after it; Basic, the quick replies.
+            let limitWarning = planLimitWarning
             if advancedMode {
-                let modeChip: AnyView? = ModeChip.visible(current) ? currentBot.map {
-                    AnyView(ComposerModeChip(bot: $0, threadId: threadId))
-                } : nil
-                if !showCommandHUD, !tools.isEmpty || modeChip != nil {
-                    ComposerToolChips(tools: tools, contextPercent: contextMeter?.percent, leading: modeChip, onTool: useTool)
+                let leading = leadingChips(limitWarning)
+                if !showCommandHUD, !tools.isEmpty || leading != nil {
+                    ComposerToolChips(tools: tools, contextPercent: contextMeter?.percent, leading: leading, onTool: useTool)
                 }
             } else {
-                if !showCommandHUD, ModeChip.visible(current), let bot = currentBot {
+                let showsMode = ModeChip.visible(current) && currentBot != nil
+                if !showCommandHUD, showsMode || limitWarning != nil {
                     HStack {
-                        ComposerModeChip(bot: bot, threadId: threadId)
+                        if showsMode, let bot = currentBot { ComposerModeChip(bot: bot, threadId: threadId) }
+                        if let limitWarning { PlanLimitChip(warning: limitWarning, action: openPlanUsage) }
                         Spacer(minLength: 0)
                     }
                     .padding(.horizontal, 4)

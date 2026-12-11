@@ -20,8 +20,10 @@ internal data class PlanRing(
     val driver: String,
     /** The weekly window, or the only long window the plan reports. */
     val outerLeft: Int?,
+    val outerTone: UsageTone?,
     /** The 5-hour window, when the plan reports one next to a longer window. */
     val innerLeft: Int?,
+    val innerTone: UsageTone?,
     val weeklyLeft: Int?,
     val fiveHourLeft: Int?,
     /** The lowest share left over all windows. */
@@ -47,7 +49,9 @@ internal object PlanUsageRules {
             name = limit.name.ifBlank { limit.engine.replaceFirstChar { it.uppercase() } },
             driver = limit.driver,
             outerLeft = (longest ?: fiveHour)?.left,
+            outerTone = (longest ?: fiveHour)?.tone,
             innerLeft = fiveHour?.takeIf { longest != null }?.left,
+            innerTone = fiveHour?.takeIf { longest != null }?.tone,
             weeklyLeft = weekly?.left,
             fiveHourLeft = fiveHour?.left,
             left = rows.minOf { it.left },
@@ -93,7 +97,7 @@ class PlanUsageStore(private val clock: () -> Long = System::currentTimeMillis) 
         _snapshot.value = Snapshot(connectionId, report)
     }
 
-    private var asking = false
+    private val asking = mutableSetOf<String>()
 
     /** Whether a new ask is due: at most once a minute per computer unless [force] is set. */
     fun due(connectionId: String, force: Boolean = false): Boolean {
@@ -103,18 +107,23 @@ class PlanUsageStore(private val clock: () -> Long = System::currentTimeMillis) 
 
     suspend fun refresh(connectionId: String?, force: Boolean = false, ask: suspend () -> AiUsageResult) {
         connectionId ?: return
-        if (asking || !due(connectionId, force)) return
-        asking = true
+        if (connectionId in asking || !due(connectionId, force)) return
+        asking += connectionId
         try {
-            val result = ask()
-            lastAsk = connectionId to clock()
-            when (result) {
-                is AiUsageResult.Report -> accept(connectionId, result.report)
-                AiUsageResult.NotAvailable -> accept(connectionId, EngineLimitsReport())
+            // A failed ask does not count, so the next trigger asks again.
+            when (val result = ask()) {
+                is AiUsageResult.Report -> {
+                    lastAsk = connectionId to clock()
+                    accept(connectionId, result.report)
+                }
+                AiUsageResult.NotAvailable -> {
+                    lastAsk = connectionId to clock()
+                    accept(connectionId, EngineLimitsReport())
+                }
                 AiUsageResult.Failed -> Unit
             }
         } finally {
-            asking = false
+            asking -= connectionId
         }
     }
 

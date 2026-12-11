@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.windowInsetsPadding
 import bot.seira.companion.ui.chat.ReplyStrip
 import bot.seira.companion.ui.chat.ComposerTool
-import bot.seira.companion.ui.usage.PlanLimitWarning
 import bot.seira.companion.ui.chat.composer.ComposerChipRow
 import bot.seira.companion.ui.chat.composer.ComposerRound
 import bot.seira.companion.ui.chat.composer.RoundButton
@@ -84,6 +83,7 @@ import bot.seira.companion.core.Bot
 import bot.seira.companion.core.MentionChoice
 import bot.seira.companion.core.PendingMessageAttachment
 import bot.seira.companion.core.QueuedSend
+import bot.seira.companion.ui.usage.PlanLimitWarning
 
 /**
  * The names an @ can tag, above the composer while one is being typed — iOS

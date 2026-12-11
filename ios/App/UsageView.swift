@@ -93,15 +93,45 @@ struct UsageView: View {
     private func engineSection(_ limit: EngineLimit) -> some View {
         Section {
             ForEach(Array(usageRows(limit).enumerated()), id: \.offset) { _, row in
-                usageRow(row)
+                UsageRowView(row: row)
             }
         } header: {
             Text(verbatim: limit.name)
         }
     }
 
-    private func usageRow(_ row: UsageRow) -> some View {
-        let color = Self.color(for: row.tone)
+    static func color(for tone: UsageTone) -> Color {
+        switch tone {
+        case .fine: return Color.seiraAccent
+        case .near: return Color.seiraWarningText
+        case .out: return Color.seiraDangerText
+        }
+    }
+
+    private func load(refresh: Bool) async {
+        guard !checking else { return }
+        checking = true
+        defer { checking = false }
+        let connectionId = session.connection?.id
+        switch await session.loadEngineLimits(refresh: refresh) {
+        case let .report(loaded):
+            report = loaded
+            phase = .loaded
+            if session.connection?.id == connectionId { PlanUsageStore.shared.accept(loaded, for: connectionId) }
+        case .unavailable:
+            phase = .unavailable
+        case .failed:
+            phase = .failed
+        }
+    }
+}
+
+/// One window of a plan: its title, the share left as a bar, and when it resets.
+struct UsageRowView: View {
+    let row: UsageRow
+
+    var body: some View {
+        let color = UsageView.color(for: row.tone)
         return VStack(alignment: .leading, spacing: 6) {
             HStack {
                 Self.windowTitle(row.window)
@@ -129,29 +159,6 @@ struct UsageView: View {
         case "5-hour": return Text("5-hour limit")
         case "weekly": return Text("Weekly limit")
         default: return Text("Usage")
-        }
-    }
-
-    static func color(for tone: UsageTone) -> Color {
-        switch tone {
-        case .fine: return Color.seiraAccent
-        case .near: return Color.seiraWarningText
-        case .out: return Color.seiraDangerText
-        }
-    }
-
-    private func load(refresh: Bool) async {
-        guard !checking else { return }
-        checking = true
-        defer { checking = false }
-        switch await session.loadEngineLimits(refresh: refresh) {
-        case let .report(loaded):
-            report = loaded
-            phase = .loaded
-        case .unavailable:
-            phase = .unavailable
-        case .failed:
-            phase = .failed
         }
     }
 }

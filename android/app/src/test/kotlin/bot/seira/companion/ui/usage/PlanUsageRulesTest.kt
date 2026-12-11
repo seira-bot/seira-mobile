@@ -38,6 +38,13 @@ class PlanUsageRulesTest {
         assertEquals(72, ring.fiveHourLeft)
         assertEquals(58, ring.left)
         assertEquals(UsageTone.FINE, ring.tone)
+        assertEquals(UsageTone.FINE, ring.outerTone)
+    }
+
+    @Test
+    fun `the ring takes its color from the row, not from the rounded share`() {
+        val ring = PlanUsageRules.ring(codexOld.copy(usedPercent = 89.6))!!
+        assertEquals(ring.tone, ring.outerTone)
     }
 
     @Test
@@ -124,6 +131,29 @@ class PlanUsageRulesTest {
         now += PlanUsageStore.MIN_GAP_MILLIS
         store.refresh("pc") { AiUsageResult.NotAvailable }
         assertEquals(emptyList(), store.engines("pc"))
+    }
+
+    @Test
+    fun `a failed ask does not hold back the next one`() = runBlocking {
+        val store = PlanUsageStore(clock = { 0L })
+        store.refresh("pc") { AiUsageResult.Failed }
+        var asks = 0
+        store.refresh("pc") { asks++; AiUsageResult.NotAvailable }
+        assertEquals(1, asks)
+        store.refresh("pc") { asks++; AiUsageResult.NotAvailable }
+        assertEquals(1, asks)
+    }
+
+    @Test
+    fun `an ask for one computer does not hold back an ask for another`() = runBlocking {
+        val store = PlanUsageStore(clock = { 0L })
+        var asks = 0
+        store.refresh("pc") {
+            store.refresh("laptop") { asks++; AiUsageResult.NotAvailable }
+            asks++
+            AiUsageResult.NotAvailable
+        }
+        assertEquals(2, asks)
     }
 
     @Test
