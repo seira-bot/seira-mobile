@@ -39,12 +39,13 @@ enum HomeRoute: Hashable {
     case briefing
     case connectedApps
     case usage
+    case templates
     case botProfile(String)
 }
 
 /// What the + in the home bar can make.
 enum HomeNewAction: Hashable {
-    case chat, bot, group, routine, department
+    case chat, bot, group, routine, department, templates
 }
 
 /// The floating bar over every home tab: the computer and its pages on the left, new things and Settings on the right.
@@ -162,6 +163,7 @@ struct HomeTopBar: View {
 /// The + menu and the Settings button on one glass capsule, across in the home bar or down in the Duo rail.
 struct HomeActionsCapsule: View {
     @EnvironmentObject private var session: Session
+    @AppStorage(PrefKey.advancedMode) private var advancedMode = false
     let vertical: Bool
     let route: (HomeRoute) -> Void
     let new: (HomeNewAction) -> Void
@@ -177,6 +179,9 @@ struct HomeActionsCapsule: View {
                 if session.canAdminister {
                     Divider()
                     Button { new(.department) } label: { Label { Text("New department") } icon: { SeiraIcon.folder.menuImage() } }
+                    if advancedMode {
+                        Button { new(.templates) } label: { Label { Text("Templates") } icon: { SeiraIcon.file.menuImage() } }
+                    }
                 }
             } label: {
                 glyph(.plus)

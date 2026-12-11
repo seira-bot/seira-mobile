@@ -733,6 +733,25 @@ public struct CompanionClient: Sendable {
         return request
     }
 
+    /// The community templates. The computer fetches them from the public library.
+    public func teamCatalog() async throws -> TeamCatalog {
+        try await send(try makeRequest("GET", "/api/team-library/catalog"), as: TeamCatalog.self)
+    }
+
+    /// One community template, as the computer read and checked it.
+    public func libraryTeam(slug: String) async throws -> JSONValue {
+        guard Self.validRouteID(slug) else { throw APIError.badURL }
+        return try await send(try makeRequest("GET", "/api/team-library/teams/\(slug)"), as: JSONValue.self)
+    }
+
+    /// Adds a template's bots next to the ones already here; nothing existing changes.
+    public func importTeam(manifest: JSONValue) async throws -> TeamImportResult {
+        var request = try makeRequest("POST", "/api/teams/import", query: [URLQueryItem(name: "mode", value: "add")])
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = try JSONEncoder().encode(manifest)
+        return try await send(request, as: TeamImportResult.self)
+    }
+
     /// Encodable request bodies are used for contracts where omitted and null
     /// have different meanings. JSONSerialization cannot preserve that type
     /// distinction without rebuilding the object by hand at every call site.

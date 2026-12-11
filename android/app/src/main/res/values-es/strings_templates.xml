@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="templates_title">Plantillas</string>
+    <string name="templates_subtitle">Empieza con un playbook completo o trae el tuyo.</string>
+    <string name="templates_search">Buscar plantillas</string>
+    <string name="templates_community">Plantillas de la comunidad</string>
+    <string name="templates_search_results">Resultados de búsqueda</string>
+    <string name="templates_none_found">No se encontraron plantillas</string>
+    <string name="templates_try_different_search">Prueba con otra búsqueda.</string>
+    <string name="templates_bot_count">%1$d bot(s)</string>
+    <string name="templates_playbook_count">%1$d playbook(s)</string>
+    <string name="templates_load">Cargar</string>
+    <string name="templates_loading_short">Cargando</string>
+    <string name="templates_add_team">Añadir equipo</string>
+    <string name="templates_importing">Importando…</string>
+    <string name="templates_lead">Jefe de gabinete</string>
+    <string name="templates_row_instructions">Instrucciones</string>
+    <string name="templates_row_skills">Habilidades</string>
+    <string name="templates_row_routines">Rutinas (en pausa)</string>
+    <string name="templates_row_apps">Apps para conectar</string>
+    <string name="templates_row_group_chats">Chats de grupo</string>
+    <string name="templates_row_brief">Resumen del departamento</string>
+    <string name="templates_arrives">Las rutinas llegan en pausa. Las apps se conectan con tus propias cuentas.</string>
+    <string name="templates_added_one">1 bot añadido · se conservan los bots y chats existentes</string>
+    <string name="templates_added_many">%1$d bots añadidos · se conservan los bots y chats existentes</string>
+    <string name="templates_presets_added">Bots preajustados añadidos a Bot nuevo: %1$d</string>
+    <string name="templates_connections_to_finish">Conexiones por terminar en Apps → Servidores MCP: %1$d</string>
+    <string name="templates_catalog_seo_name">Equipo de crecimiento SEO</string>
+    <string name="templates_catalog_seo_summary">Encuentra y prioriza el trabajo de búsqueda con más probabilidades de aumentar el tráfico cualificado.</string>
+    <string name="templates_catalog_seo_outcome">Encuentra y prioriza el trabajo de búsqueda con más probabilidades de aumentar el tráfico cualificado.</string>
+    <string name="templates_catalog_engineering_name">Equipo de ingeniería</string>
+    <string name="templates_catalog_engineering_summary">Lleva un cambio de software desde la intención de producto hasta una decisión de lanzamiento verificada.</string>
+    <string name="templates_catalog_engineering_outcome">Lleva un cambio de software desde la intención de producto hasta una decisión de lanzamiento verificada.</string>
+    <string name="templates_catalog_marketing_name">Equipo de marketing 100x</string>
+    <string name="templates_catalog_marketing_summary">Lanza una campaña enfocada y decide con pruebas si detenerla o escalarla.</string>
+    <string name="templates_catalog_marketing_outcome">Lanza una campaña enfocada y decide con pruebas si detenerla o escalarla.</string>
+    <string name="templates_catalog_reddit_name">Buscador de leads en Reddit</string>
+    <string name="templates_catalog_reddit_summary">Encuentra cada mañana leads cualificados en Reddit, con pruebas y un siguiente paso útil.</string>
+    <string name="templates_catalog_reddit_outcome">Encuentra cada mañana leads cualificados en Reddit, con pruebas y un siguiente paso útil.</string>
+    <string name="templates_catalog_competitor_name">Vigilancia de la competencia</string>
+    <string name="templates_catalog_competitor_summary">Sabe qué movimientos de la competencia merecen respuesta y cuáles conviene ignorar.</string>
+    <string name="templates_catalog_competitor_outcome">Sabe qué movimientos de la competencia merecen respuesta y cuáles conviene ignorar.</string>
+    <string name="templates_catalog_inbox_name">Seguimiento de la bandeja de entrada</string>
+    <string name="templates_catalog_inbox_summary">Recupera conversaciones en las que tu equipo debe el siguiente paso, sin enviar nada automáticamente.</string>
+    <string name="templates_catalog_inbox_outcome">Recupera conversaciones en las que tu equipo debe el siguiente paso, sin enviar nada automáticamente.</string>
+    <string name="templates_load_failed">No se pudieron cargar las plantillas.</string>
+</resources>

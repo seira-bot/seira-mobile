@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="templates_title">Mẫu</string>
+    <string name="templates_subtitle">Bắt đầu với một playbook hoàn chỉnh hoặc dùng playbook của bạn.</string>
+    <string name="templates_search">Tìm mẫu</string>
+    <string name="templates_community">Mẫu cộng đồng</string>
+    <string name="templates_search_results">Kết quả tìm kiếm</string>
+    <string name="templates_none_found">Không tìm thấy mẫu</string>
+    <string name="templates_try_different_search">Hãy thử tìm kiếm khác.</string>
+    <string name="templates_bot_count">%1$d bot</string>
+    <string name="templates_playbook_count">%1$d playbook</string>
+    <string name="templates_load">Tải</string>
+    <string name="templates_loading_short">Đang tải</string>
+    <string name="templates_add_team">Thêm nhóm</string>
+    <string name="templates_importing">Đang nhập…</string>
+    <string name="templates_lead">Chánh văn phòng</string>
+    <string name="templates_row_instructions">Hướng dẫn</string>
+    <string name="templates_row_skills">Kỹ năng</string>
+    <string name="templates_row_routines">Quy trình tự động (đang tạm dừng)</string>
+    <string name="templates_row_apps">Ứng dụng cần kết nối</string>
+    <string name="templates_row_group_chats">Trò chuyện nhóm</string>
+    <string name="templates_row_brief">Bản tóm tắt phòng ban</string>
+    <string name="templates_arrives">Quy trình tự động được thêm ở trạng thái tạm dừng. Ứng dụng kết nối bằng tài khoản của chính bạn.</string>
+    <string name="templates_added_one">Đã thêm 1 bot · giữ lại bot và cuộc trò chuyện hiện có</string>
+    <string name="templates_added_many">Đã thêm %1$d bot · giữ lại bot và cuộc trò chuyện hiện có</string>
+    <string name="templates_presets_added">Bot tạo sẵn đã thêm vào Bot mới: %1$d</string>
+    <string name="templates_connections_to_finish">Kết nối cần hoàn tất trong Ứng dụng → Máy chủ MCP: %1$d</string>
+    <string name="templates_catalog_seo_name">Nhóm tăng trưởng SEO</string>
+    <string name="templates_catalog_seo_summary">Tìm và ưu tiên công việc tìm kiếm có khả năng tăng lưu lượng chất lượng nhất.</string>
+    <string name="templates_catalog_seo_outcome">Tìm và ưu tiên công việc tìm kiếm có khả năng tăng lưu lượng chất lượng nhất.</string>
+    <string name="templates_catalog_engineering_name">Nhóm kỹ thuật</string>
+    <string name="templates_catalog_engineering_summary">Đưa một thay đổi phần mềm từ ý định sản phẩm đến quyết định phát hành đã được kiểm chứng.</string>
+    <string name="templates_catalog_engineering_outcome">Đưa một thay đổi phần mềm từ ý định sản phẩm đến quyết định phát hành đã được kiểm chứng.</string>
+    <string name="templates_catalog_marketing_name">Nhóm marketing 100x</string>
+    <string name="templates_catalog_marketing_summary">Chạy một chiến dịch tập trung và quyết định dừng hay mở rộng dựa trên bằng chứng.</string>
+    <string name="templates_catalog_marketing_outcome">Chạy một chiến dịch tập trung và quyết định dừng hay mở rộng dựa trên bằng chứng.</string>
+    <string name="templates_catalog_reddit_name">Công cụ tìm khách hàng trên Reddit</string>
+    <string name="templates_catalog_reddit_summary">Mỗi sáng tìm ra khách hàng tiềm năng chất lượng trên Reddit kèm bằng chứng và bước tiếp theo hữu ích.</string>
+    <string name="templates_catalog_reddit_outcome">Mỗi sáng tìm ra khách hàng tiềm năng chất lượng trên Reddit kèm bằng chứng và bước tiếp theo hữu ích.</string>
+    <string name="templates_catalog_competitor_name">Theo dõi đối thủ</string>
+    <string name="templates_catalog_competitor_summary">Biết động thái nào của đối thủ cần phản hồi và động thái nào nên bỏ qua.</string>
+    <string name="templates_catalog_competitor_outcome">Biết động thái nào của đối thủ cần phản hồi và động thái nào nên bỏ qua.</string>
+    <string name="templates_catalog_inbox_name">Theo dõi hộp thư</string>
+    <string name="templates_catalog_inbox_summary">Khôi phục các cuộc trò chuyện mà nhóm bạn cần thực hiện bước tiếp theo, không tự động gửi.</string>
+    <string name="templates_catalog_inbox_outcome">Khôi phục các cuộc trò chuyện mà nhóm bạn cần thực hiện bước tiếp theo, không tự động gửi.</string>
+    <string name="templates_load_failed">Không thể tải mẫu.</string>
+</resources>

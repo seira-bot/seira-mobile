@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="templates_title">Şablonlar</string>
+    <string name="templates_subtitle">Hazır bir playbook ile başlayın ya da kendinizinkini getirin.</string>
+    <string name="templates_search">Şablonlarda ara</string>
+    <string name="templates_community">Topluluk şablonları</string>
+    <string name="templates_search_results">Arama sonuçları</string>
+    <string name="templates_none_found">Şablon bulunamadı</string>
+    <string name="templates_try_different_search">Farklı bir arama deneyin.</string>
+    <string name="templates_bot_count">%1$d bot</string>
+    <string name="templates_playbook_count">%1$d playbook</string>
+    <string name="templates_load">Yükle</string>
+    <string name="templates_loading_short">Yükleniyor</string>
+    <string name="templates_add_team">Ekibi ekle</string>
+    <string name="templates_importing">İçe aktarılıyor…</string>
+    <string name="templates_lead">Genel Koordinatör</string>
+    <string name="templates_row_instructions">Talimatlar</string>
+    <string name="templates_row_skills">Beceriler</string>
+    <string name="templates_row_routines">Rutinler (duraklatılmış)</string>
+    <string name="templates_row_apps">Bağlanacak uygulamalar</string>
+    <string name="templates_row_group_chats">Grup sohbetleri</string>
+    <string name="templates_row_brief">Departman özeti</string>
+    <string name="templates_arrives">Rutinler duraklatılmış olarak gelir. Uygulamalar kendi hesaplarınızla bağlanır.</string>
+    <string name="templates_added_one">1 bot eklendi · mevcut botlar ve sohbetler korundu</string>
+    <string name="templates_added_many">%1$d bot eklendi · mevcut botlar ve sohbetler korundu</string>
+    <string name="templates_presets_added">Yeni bot bölümüne eklenen ön ayarlı botlar: %1$d</string>
+    <string name="templates_connections_to_finish">Uygulamalar → MCP sunucuları bölümünde tamamlanacak bağlantılar: %1$d</string>
+    <string name="templates_catalog_seo_name">SEO Büyüme Ekibi</string>
+    <string name="templates_catalog_seo_summary">Nitelikli trafiği büyütme olasılığı en yüksek arama çalışmasını bulun ve önceliklendirin.</string>
+    <string name="templates_catalog_seo_outcome">Nitelikli trafiği büyütme olasılığı en yüksek arama çalışmasını bulun ve önceliklendirin.</string>
+    <string name="templates_catalog_engineering_name">Mühendislik Ekibi</string>
+    <string name="templates_catalog_engineering_summary">Bir yazılım değişikliğini ürün niyetinden doğrulanmış bir sürüm kararına taşıyın.</string>
+    <string name="templates_catalog_engineering_outcome">Bir yazılım değişikliğini ürün niyetinden doğrulanmış bir sürüm kararına taşıyın.</string>
+    <string name="templates_catalog_marketing_name">100x Pazarlama Ekibi</string>
+    <string name="templates_catalog_marketing_summary">Odaklı bir kampanya başlatın ve kanıta dayanarak durdurma ya da büyütme kararı verin.</string>
+    <string name="templates_catalog_marketing_outcome">Odaklı bir kampanya başlatın ve kanıta dayanarak durdurma ya da büyütme kararı verin.</string>
+    <string name="templates_catalog_reddit_name">Reddit Müşteri Adayı Bulucu</string>
+    <string name="templates_catalog_reddit_summary">Her sabah kanıtı ve faydalı bir sonraki adımı olan nitelikli Reddit müşteri adaylarını bulun.</string>
+    <string name="templates_catalog_reddit_outcome">Her sabah kanıtı ve faydalı bir sonraki adımı olan nitelikli Reddit müşteri adaylarını bulun.</string>
+    <string name="templates_catalog_competitor_name">Rakip Takibi</string>
+    <string name="templates_catalog_competitor_summary">Rakiplerin hangi hamlelerinin yanıt gerektirdiğini, hangilerinin göz ardı edilebileceğini bilin.</string>
+    <string name="templates_catalog_competitor_outcome">Rakiplerin hangi hamlelerinin yanıt gerektirdiğini, hangilerinin göz ardı edilebileceğini bilin.</string>
+    <string name="templates_catalog_inbox_name">Gelen Kutusu Takibi</string>
+    <string name="templates_catalog_inbox_summary">Bir sonraki adımı ekibinizin atması gereken konuşmaları, otomatik gönderim yapmadan geri kazanın.</string>
+    <string name="templates_catalog_inbox_outcome">Bir sonraki adımı ekibinizin atması gereken konuşmaları, otomatik gönderim yapmadan geri kazanın.</string>
+    <string name="templates_load_failed">Şablonlar yüklenemedi.</string>
+</resources>

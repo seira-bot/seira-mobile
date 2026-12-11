@@ -12,6 +12,7 @@ import bot.seira.companion.core.Bot
 import bot.seira.companion.core.Chat
 import bot.seira.companion.core.chatSummaries
 import bot.seira.companion.ui.CompanionNavigator
+import bot.seira.companion.ui.Destination
 import bot.seira.companion.ui.LocalCompanion
 import bot.seira.companion.ui.NewChatSheet
 import bot.seira.companion.ui.NewGroupSheet
@@ -43,6 +44,7 @@ internal fun NewChatHost(
     val haptics = rememberHaptics()
     val state by session.state.collectAsState()
     val activityDetail by environment.chatPreferences.activityDetail.collectAsState()
+    val advanced by environment.chatPreferences.advancedMode.collectAsState()
     var creatingBot by remember { mutableStateOf(false) }
     var botFailed by remember { mutableStateOf(false) }
     var creatingThreadFor by remember { mutableStateOf(emptySet<String>()) }
@@ -122,6 +124,7 @@ internal fun NewChatHost(
         bots = bots,
         canCreateBot = !creatingBot,
         canOrganize = remember(state) { SectionRules.selectable(state).isNotEmpty() },
+        showTemplates = advanced && session.canAdminister,
         onBot = { bot ->
             onDismiss()
             createThread(bot)
@@ -133,6 +136,10 @@ internal fun NewChatHost(
         onNewBot = {
             botFailed = false
             form = NewChatForm.BOT
+        },
+        onTemplates = {
+            onDismiss()
+            navigator.push(Destination.Templates)
         },
         onOrganize = {
             onDismiss()

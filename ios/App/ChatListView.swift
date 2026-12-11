@@ -234,6 +234,7 @@ struct ChatListView: View {
                     newChatWithChief: { newChat() },
                     openGroup: { show(Chat.room($0)) },
                     newSection: { openNewSection() },
+                    templates: { show(HomeRoute.templates) },
                     walkie: { Haptics.selection(); showingWalkie = true },
                     walkieDisabled: liveCall.machine.isActive
                 )
@@ -446,6 +447,11 @@ struct ChatListView: View {
         case .briefing: BriefingPage()
         case .connectedApps: ConnectedAppsView()
         case .usage: UsageView()
+        case .templates:
+            TemplatesPage { bot in
+                resetNavigation()
+                show(Chat.bot(session.state.bot(bot.id) ?? bot))
+            }
         case let .botProfile(botId):
             BotProfilePage(botId: botId, onDeleted: { resetNavigation() }, onMessage: {
                 if let bot = session.state.bot(botId) { show(Chat.bot(bot)) }
@@ -549,6 +555,7 @@ struct ChatListView: View {
         case .group: showingNewGroup = true
         case .routine: showingNewRoutine = true
         case .department: openNewSection()
+        case .templates: show(HomeRoute.templates)
         }
     }
 

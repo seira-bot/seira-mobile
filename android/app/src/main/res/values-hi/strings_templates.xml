@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="templates_title">टेम्पलेट</string>
+    <string name="templates_subtitle">पूरी प्लेबुक से शुरू करें या अपनी लाएँ।</string>
+    <string name="templates_search">टेम्पलेट खोजें</string>
+    <string name="templates_community">कम्युनिटी टेम्पलेट</string>
+    <string name="templates_search_results">खोज परिणाम</string>
+    <string name="templates_none_found">कोई टेम्पलेट नहीं मिला</string>
+    <string name="templates_try_different_search">कोई दूसरी खोज आज़माएँ।</string>
+    <string name="templates_bot_count">%1$d बॉट</string>
+    <string name="templates_playbook_count">%1$d प्लेबुक</string>
+    <string name="templates_load">लोड करें</string>
+    <string name="templates_loading_short">लोड हो रहा है</string>
+    <string name="templates_add_team">टीम जोड़ें</string>
+    <string name="templates_importing">इंपोर्ट हो रहा है…</string>
+    <string name="templates_lead">चीफ़ ऑफ़ स्टाफ़</string>
+    <string name="templates_row_instructions">निर्देश</string>
+    <string name="templates_row_skills">स्किल</string>
+    <string name="templates_row_routines">रूटीन (रुके हुए)</string>
+    <string name="templates_row_apps">जोड़ने के लिए ऐप</string>
+    <string name="templates_row_group_chats">ग्रुप चैट</string>
+    <string name="templates_row_brief">विभाग का ब्रीफ़</string>
+    <string name="templates_arrives">रूटीन रुकी हुई स्थिति में आती हैं। ऐप आपके अपने खातों से जुड़ते हैं।</string>
+    <string name="templates_added_one">1 बॉट जोड़ा गया · मौजूदा बॉट और चैट सुरक्षित हैं</string>
+    <string name="templates_added_many">%1$d बॉट जोड़े गए · मौजूदा बॉट और चैट सुरक्षित हैं</string>
+    <string name="templates_presets_added">नया बॉट में जोड़े गए प्रीसेट बॉट: %1$d</string>
+    <string name="templates_connections_to_finish">ऐप्स → MCP servers में पूरे करने वाले कनेक्शन: %1$d</string>
+    <string name="templates_catalog_seo_name">SEO ग्रोथ टीम</string>
+    <string name="templates_catalog_seo_summary">वह सर्च काम खोजें और प्राथमिकता दें जिससे योग्य ट्रैफ़िक बढ़ने की सबसे ज़्यादा संभावना है।</string>
+    <string name="templates_catalog_seo_outcome">वह सर्च काम खोजें और प्राथमिकता दें जिससे योग्य ट्रैफ़िक बढ़ने की सबसे ज़्यादा संभावना है।</string>
+    <string name="templates_catalog_engineering_name">इंजीनियरिंग टीम</string>
+    <string name="templates_catalog_engineering_summary">किसी सॉफ़्टवेयर बदलाव को प्रोडक्ट के इरादे से जाँचे गए रिलीज़ फ़ैसले तक ले जाएँ।</string>
+    <string name="templates_catalog_engineering_outcome">किसी सॉफ़्टवेयर बदलाव को प्रोडक्ट के इरादे से जाँचे गए रिलीज़ फ़ैसले तक ले जाएँ।</string>
+    <string name="templates_catalog_marketing_name">100x मार्केटिंग टीम</string>
+    <string name="templates_catalog_marketing_summary">एक केंद्रित कैंपेन शुरू करें और सबूत के आधार पर उसे रोकने या बढ़ाने का फ़ैसला करें।</string>
+    <string name="templates_catalog_marketing_outcome">एक केंद्रित कैंपेन शुरू करें और सबूत के आधार पर उसे रोकने या बढ़ाने का फ़ैसला करें।</string>
+    <string name="templates_catalog_reddit_name">Reddit लीड खोजक</string>
+    <string name="templates_catalog_reddit_summary">हर सुबह सबूत और अगले उपयोगी कदम के साथ योग्य Reddit लीड सामने लाएँ।</string>
+    <string name="templates_catalog_reddit_outcome">हर सुबह सबूत और अगले उपयोगी कदम के साथ योग्य Reddit लीड सामने लाएँ।</string>
+    <string name="templates_catalog_competitor_name">प्रतिस्पर्धी निगरानी</string>
+    <string name="templates_catalog_competitor_summary">जानें कि प्रतिस्पर्धियों के किन कदमों का जवाब देना है और किन्हें अनदेखा करना है।</string>
+    <string name="templates_catalog_competitor_outcome">जानें कि प्रतिस्पर्धियों के किन कदमों का जवाब देना है और किन्हें अनदेखा करना है।</string>
+    <string name="templates_catalog_inbox_name">इनबॉक्स फ़ॉलो-अप</string>
+    <string name="templates_catalog_inbox_summary">उन बातचीत को वापस लाएँ जहाँ अगला कदम आपकी टीम को उठाना है, बिना अपने-आप भेजे।</string>
+    <string name="templates_catalog_inbox_outcome">उन बातचीत को वापस लाएँ जहाँ अगला कदम आपकी टीम को उठाना है, बिना अपने-आप भेजे।</string>
+    <string name="templates_load_failed">टेम्पलेट लोड नहीं हो सके।</string>
+</resources>

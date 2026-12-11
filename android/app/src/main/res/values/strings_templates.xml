@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="templates_title">Templates</string>
+    <string name="templates_subtitle">Start with a complete playbook or bring your own.</string>
+    <string name="templates_search">Search templates</string>
+    <string name="templates_community">Community templates</string>
+    <string name="templates_search_results">Search results</string>
+    <string name="templates_none_found">No templates found</string>
+    <string name="templates_try_different_search">Try a different search.</string>
+    <string name="templates_bot_count">%1$d bot(s)</string>
+    <string name="templates_playbook_count">%1$d playbook(s)</string>
+    <string name="templates_load">Load</string>
+    <string name="templates_loading_short">Loading</string>
+    <string name="templates_add_team">Add team</string>
+    <string name="templates_importing">Importing…</string>
+    <string name="templates_lead">Chief of Staff</string>
+    <string name="templates_row_instructions">Instructions</string>
+    <string name="templates_row_skills">Skills</string>
+    <string name="templates_row_routines">Routines (paused)</string>
+    <string name="templates_row_apps">Apps to connect</string>
+    <string name="templates_row_group_chats">Group chats</string>
+    <string name="templates_row_brief">Department brief</string>
+    <string name="templates_arrives">Routines arrive paused. Apps connect with your own accounts.</string>
+    <string name="templates_added_one">1 bot added · existing bots and chats kept</string>
+    <string name="templates_added_many">%1$d bots added · existing bots and chats kept</string>
+    <string name="templates_presets_added">Preset bots added to New bot: %1$d</string>
+    <string name="templates_connections_to_finish">Connections to finish in Apps → MCP servers: %1$d</string>
+    <string name="templates_catalog_seo_name">SEO Growth Team</string>
+    <string name="templates_catalog_seo_summary">Find and prioritize the search work most likely to grow qualified traffic.</string>
+    <string name="templates_catalog_seo_outcome">Find and prioritize the search work most likely to grow qualified traffic.</string>
+    <string name="templates_catalog_engineering_name">Engineering Team</string>
+    <string name="templates_catalog_engineering_summary">Take a software change from product intent to a verified release decision.</string>
+    <string name="templates_catalog_engineering_outcome">Take a software change from product intent to a verified release decision.</string>
+    <string name="templates_catalog_marketing_name">100x Marketing Team</string>
+    <string name="templates_catalog_marketing_summary">Launch one focused campaign and make an evidence-based stop-or-scale decision.</string>
+    <string name="templates_catalog_marketing_outcome">Launch one focused campaign and make an evidence-based stop-or-scale decision.</string>
+    <string name="templates_catalog_reddit_name">Reddit Lead Miner</string>
+    <string name="templates_catalog_reddit_summary">Surface qualified Reddit leads with evidence and a useful next step each morning.</string>
+    <string name="templates_catalog_reddit_outcome">Surface qualified Reddit leads with evidence and a useful next step each morning.</string>
+    <string name="templates_catalog_competitor_name">Competitor Watch</string>
+    <string name="templates_catalog_competitor_summary">Know which competitor moves deserve a response and which should be ignored.</string>
+    <string name="templates_catalog_competitor_outcome">Know which competitor moves deserve a response and which should be ignored.</string>
+    <string name="templates_catalog_inbox_name">Inbox Follow-up</string>
+    <string name="templates_catalog_inbox_summary">Recover conversations where your team owes the next step without sending automatically.</string>
+    <string name="templates_catalog_inbox_outcome">Recover conversations where your team owes the next step without sending automatically.</string>
+    <string name="templates_load_failed">Couldn’t load the templates.</string>
+</resources>

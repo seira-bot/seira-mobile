@@ -3367,6 +3367,31 @@ final class Session: ObservableObject {
         }
     }
 
+    // MARK: - Templates
+
+    /// The community templates; nil when the read fails, with no action error.
+    func teamCatalog() async -> TeamCatalog? {
+        guard let client else { return nil }
+        let binding = bindRuntime()
+        guard let catalog = try? await client.teamCatalog(), isCurrent(binding) else { return nil }
+        return catalog
+    }
+
+    /// One template's file, for its preview and for `addTemplate`. Throws when the read fails.
+    func libraryTeam(slug: String) async throws -> JSONValue {
+        guard let client else { throw APIError.transport(String(localized: "This computer is offline.")) }
+        return try await client.libraryTeam(slug: slug)
+    }
+
+    /// Adds a template's bots and shows them at once. Throws when the computer refuses it.
+    func addTemplate(_ manifest: JSONValue) async throws -> TeamImportResult {
+        guard let client else { throw APIError.transport(String(localized: "This computer is offline.")) }
+        let binding = bindRuntime()
+        let result = try await client.importTeam(manifest: manifest)
+        for bot in result.bots { commit(.bot(bot), for: binding) }
+        return result
+    }
+
     // MARK: - Team memory
 
     /// The section's shared people, places, decisions and terms.

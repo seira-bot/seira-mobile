@@ -60,6 +60,9 @@ sealed interface Destination {
     /** The morning deck of decisions. */
     data object Briefing : Destination
 
+    /** The community templates, for adding a whole team. */
+    data object Templates : Destination
+
     /** The team map: who works with whom. */
     data object TeamMap : Destination
 
@@ -278,6 +281,7 @@ class CompanionNavigator(
         private const val ROOM_THREADS = "roomthreads:"
         private const val COMPUTERS = "computers"
         private const val BRIEFING = "briefing"
+        private const val TEMPLATES = "templates"
         private const val TEAM_MAP = "team-map"
         private const val TEAM_MEMORY = "team-memory"
         private const val PUBLISHED_APPS = "published-apps"
@@ -303,6 +307,7 @@ class CompanionNavigator(
                 is Destination.Threads -> (if (it.isRoom) ROOM_THREADS else BOT_THREADS) + it.ownerId
                 Destination.Computers -> COMPUTERS
                 Destination.Briefing -> BRIEFING
+                Destination.Templates -> TEMPLATES
                 Destination.TeamMap -> TEAM_MAP
                 Destination.TeamMemory -> TEAM_MEMORY
                 Destination.PublishedApps -> PUBLISHED_APPS
@@ -331,6 +336,7 @@ class CompanionNavigator(
                 it.startsWith(ROOM_THREADS) -> Destination.Threads(it.removePrefix(ROOM_THREADS), true)
                 it == COMPUTERS -> Destination.Computers
                 it == BRIEFING -> Destination.Briefing
+                it == TEMPLATES -> Destination.Templates
                 it == TEAM_MAP -> Destination.TeamMap
                 it == TEAM_MEMORY -> Destination.TeamMemory
                 it == PUBLISHED_APPS -> Destination.PublishedApps

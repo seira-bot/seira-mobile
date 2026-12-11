@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="templates_title">模板</string>
+    <string name="templates_subtitle">从一套完整的操作手册开始，或使用你自己的团队。</string>
+    <string name="templates_search">搜索模板</string>
+    <string name="templates_community">社区模板</string>
+    <string name="templates_search_results">搜索结果</string>
+    <string name="templates_none_found">未找到模板</string>
+    <string name="templates_try_different_search">换个关键词试试。</string>
+    <string name="templates_bot_count">%1$d 个机器人</string>
+    <string name="templates_playbook_count">%1$d 个操作手册</string>
+    <string name="templates_load">加载</string>
+    <string name="templates_loading_short">加载中</string>
+    <string name="templates_add_team">添加团队</string>
+    <string name="templates_importing">正在导入…</string>
+    <string name="templates_lead">幕僚长</string>
+    <string name="templates_row_instructions">指令</string>
+    <string name="templates_row_skills">技能</string>
+    <string name="templates_row_routines">例行任务（已暂停）</string>
+    <string name="templates_row_apps">需要连接的应用</string>
+    <string name="templates_row_group_chats">群聊</string>
+    <string name="templates_row_brief">部门简报</string>
+    <string name="templates_arrives">例行任务添加后处于暂停状态。应用使用你自己的账号连接。</string>
+    <string name="templates_added_one">已添加 1 个机器人 · 现有机器人和对话都保留</string>
+    <string name="templates_added_many">已添加 %1$d 个机器人 · 现有机器人和对话都保留</string>
+    <string name="templates_presets_added">已把 %1$d 个预设机器人添加到新建机器人</string>
+    <string name="templates_connections_to_finish">需在「应用 → MCP servers」中完成的连接：%1$d</string>
+    <string name="templates_catalog_seo_name">SEO 增长团队</string>
+    <string name="templates_catalog_seo_summary">找出并安排最有可能带来合格流量的搜索工作。</string>
+    <string name="templates_catalog_seo_outcome">找出并安排最有可能带来合格流量的搜索工作。</string>
+    <string name="templates_catalog_engineering_name">工程团队</string>
+    <string name="templates_catalog_engineering_summary">把一项软件改动从产品意图推进到有依据的发布决定。</string>
+    <string name="templates_catalog_engineering_outcome">把一项软件改动从产品意图推进到有依据的发布决定。</string>
+    <string name="templates_catalog_marketing_name">100x 营销团队</string>
+    <string name="templates_catalog_marketing_summary">发起一场有针对性的营销活动，并基于证据决定是停止还是加码。</string>
+    <string name="templates_catalog_marketing_outcome">发起一场有针对性的营销活动，并基于证据决定是停止还是加码。</string>
+    <string name="templates_catalog_reddit_name">Reddit 潜客挖掘</string>
+    <string name="templates_catalog_reddit_summary">每天早晨找出 Reddit 上的合格线索，附上依据和可执行的下一步。</string>
+    <string name="templates_catalog_reddit_outcome">每天早晨找出 Reddit 上的合格线索，附上依据和可执行的下一步。</string>
+    <string name="templates_catalog_competitor_name">竞对监控</string>
+    <string name="templates_catalog_competitor_summary">判断竞对的哪些动作值得回应，哪些可以忽略。</string>
+    <string name="templates_catalog_competitor_outcome">判断竞对的哪些动作值得回应，哪些可以忽略。</string>
+    <string name="templates_catalog_inbox_name">收件箱跟进</string>
+    <string name="templates_catalog_inbox_summary">找出那些轮到你们回复的对话并推动进展，但不会自动发送。</string>
+    <string name="templates_catalog_inbox_outcome">找出那些轮到你们回复的对话并推动进展，但不会自动发送。</string>
+    <string name="templates_load_failed">无法加载模板。</string>
+</resources>

@@ -651,6 +651,17 @@ class CompanionClient(
 
     suspend fun createBot(): Bot = createBot(NewBot())
 
+    /** The community templates. The computer fetches them from the public library. */
+    suspend fun teamCatalog(): TeamCatalog = send(makeRequest("GET", "/api/team-library/catalog"))
+
+    /** One community template, as the computer read and checked it. */
+    suspend fun libraryTeam(slug: String): JsonObject =
+        send(makeRequest("GET", "/api/team-library/teams/${segment(slug)}"))
+
+    /** Adds a template's bots next to the ones already here; nothing existing changes. */
+    suspend fun importTeam(manifest: JsonObject): TeamImportResult =
+        send(makeRequest("POST", "/api/teams/import", query = listOf("mode" to "add"), body = manifest))
+
     /** Say who a new bot is and how it looks. Anything left null is the computer's to choose. */
     suspend fun createBot(spec: NewBot): Bot {
         val body = if (spec.isEmpty) null else buildJsonObject {

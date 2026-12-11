@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="templates_title">Vorlagen</string>
+    <string name="templates_subtitle">Starte mit einem fertigen Playbook oder bring dein eigenes mit.</string>
+    <string name="templates_search">Vorlagen suchen</string>
+    <string name="templates_community">Community-Vorlagen</string>
+    <string name="templates_search_results">Suchergebnisse</string>
+    <string name="templates_none_found">Keine Vorlagen gefunden</string>
+    <string name="templates_try_different_search">Versuche eine andere Suche.</string>
+    <string name="templates_bot_count">%1$d Bot(s)</string>
+    <string name="templates_playbook_count">%1$d Playbook(s)</string>
+    <string name="templates_load">Laden</string>
+    <string name="templates_loading_short">Lädt</string>
+    <string name="templates_add_team">Team hinzufügen</string>
+    <string name="templates_importing">Wird importiert…</string>
+    <string name="templates_lead">Stabschef</string>
+    <string name="templates_row_instructions">Anweisungen</string>
+    <string name="templates_row_skills">Skills</string>
+    <string name="templates_row_routines">Routinen (pausiert)</string>
+    <string name="templates_row_apps">Zu verbindende Apps</string>
+    <string name="templates_row_group_chats">Gruppenchats</string>
+    <string name="templates_row_brief">Abteilungsbriefing</string>
+    <string name="templates_arrives">Routinen kommen pausiert an. Apps verbinden sich mit deinen eigenen Konten.</string>
+    <string name="templates_added_one">1 Bot hinzugefügt · vorhandene Bots und Chats bleiben</string>
+    <string name="templates_added_many">%1$d Bots hinzugefügt · vorhandene Bots und Chats bleiben</string>
+    <string name="templates_presets_added">Vorlagen-Bots unter „Neuer Bot“ hinzugefügt: %1$d</string>
+    <string name="templates_connections_to_finish">Offene Verbindungen unter Apps → MCP servers: %1$d</string>
+    <string name="templates_catalog_seo_name">SEO-Wachstumsteam</string>
+    <string name="templates_catalog_seo_summary">Finde und priorisiere die Suchmaschinenarbeit, die am ehesten qualifizierten Traffic bringt.</string>
+    <string name="templates_catalog_seo_outcome">Finde und priorisiere die Suchmaschinenarbeit, die am ehesten qualifizierten Traffic bringt.</string>
+    <string name="templates_catalog_engineering_name">Engineering-Team</string>
+    <string name="templates_catalog_engineering_summary">Bringe eine Softwareänderung von der Produktidee bis zur geprüften Release-Entscheidung.</string>
+    <string name="templates_catalog_engineering_outcome">Bringe eine Softwareänderung von der Produktidee bis zur geprüften Release-Entscheidung.</string>
+    <string name="templates_catalog_marketing_name">100x-Marketingteam</string>
+    <string name="templates_catalog_marketing_summary">Starte eine fokussierte Kampagne und entscheide anhand von Belegen, ob sie gestoppt oder skaliert wird.</string>
+    <string name="templates_catalog_marketing_outcome">Starte eine fokussierte Kampagne und entscheide anhand von Belegen, ob sie gestoppt oder skaliert wird.</string>
+    <string name="templates_catalog_reddit_name">Reddit-Lead-Finder</string>
+    <string name="templates_catalog_reddit_summary">Finde jeden Morgen qualifizierte Reddit-Leads mit Belegen und einem sinnvollen nächsten Schritt.</string>
+    <string name="templates_catalog_reddit_outcome">Finde jeden Morgen qualifizierte Reddit-Leads mit Belegen und einem sinnvollen nächsten Schritt.</string>
+    <string name="templates_catalog_competitor_name">Konkurrenzbeobachtung</string>
+    <string name="templates_catalog_competitor_summary">Erkenne, welche Schritte der Konkurrenz eine Antwort verdienen und welche du ignorieren kannst.</string>
+    <string name="templates_catalog_competitor_outcome">Erkenne, welche Schritte der Konkurrenz eine Antwort verdienen und welche du ignorieren kannst.</string>
+    <string name="templates_catalog_inbox_name">Posteingang-Nachfassen</string>
+    <string name="templates_catalog_inbox_summary">Hole Unterhaltungen zurück, in denen dein Team den nächsten Schritt schuldet, ohne automatisch zu senden.</string>
+    <string name="templates_catalog_inbox_outcome">Hole Unterhaltungen zurück, in denen dein Team den nächsten Schritt schuldet, ohne automatisch zu senden.</string>
+    <string name="templates_load_failed">Die Vorlagen konnten nicht geladen werden.</string>
+</resources>

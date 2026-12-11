@@ -26,6 +26,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.serialization.json.JsonObject
 import okhttp3.OkHttpClient
 
 /**
@@ -2212,6 +2213,31 @@ class Session(
     suspend fun alwaysAllow(bot: Bot, card: OptionCard) {
         val key = card.allowKey ?: return
         perform { it.alwaysAllow(bot.id, key, bot.threadId) }
+    }
+
+    /** The community templates; null when the read fails, with no action error. */
+    suspend fun loadTeamCatalog(): TeamCatalog? {
+        val (activeClient, binding) = bound() ?: return null
+        return try {
+            activeClient.teamCatalog().takeIf { binding.stillCurrent() }
+        } catch (error: Throwable) {
+            if (error is CancellationException) throw error
+            null
+        }
+    }
+
+    /** One template's file, for its preview and for [addTemplate]. Throws when the read fails. */
+    suspend fun loadLibraryTeam(slug: String): JsonObject {
+        val (activeClient, _) = bound() ?: throw IllegalStateException("Not connected.")
+        return activeClient.libraryTeam(slug)
+    }
+
+    /** Adds a template's bots and shows them at once. Throws when the computer refuses it. */
+    suspend fun addTemplate(manifest: JsonObject): TeamImportResult {
+        val (activeClient, binding) = bound() ?: throw IllegalStateException("Not connected.")
+        val result = activeClient.importTeam(manifest)
+        binding.commit { state -> result.bots.fold(state) { next, bot -> next.apply(Frame.Bot(bot)) } }
+        return result
     }
 
     suspend fun createBot(spec: NewBot = NewBot()): Bot? {

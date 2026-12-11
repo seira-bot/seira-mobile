@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="templates_title">템플릿</string>
+    <string name="templates_subtitle">완성된 플레이북으로 시작하거나 직접 가져오세요.</string>
+    <string name="templates_search">템플릿 검색</string>
+    <string name="templates_community">커뮤니티 템플릿</string>
+    <string name="templates_search_results">검색 결과</string>
+    <string name="templates_none_found">템플릿을 찾지 못했어요</string>
+    <string name="templates_try_different_search">다른 검색어를 써 보세요.</string>
+    <string name="templates_bot_count">봇 %1$d개</string>
+    <string name="templates_playbook_count">플레이북 %1$d개</string>
+    <string name="templates_load">불러오기</string>
+    <string name="templates_loading_short">불러오는 중</string>
+    <string name="templates_add_team">팀 추가</string>
+    <string name="templates_importing">가져오는 중…</string>
+    <string name="templates_lead">비서실장</string>
+    <string name="templates_row_instructions">지침</string>
+    <string name="templates_row_skills">스킬</string>
+    <string name="templates_row_routines">루틴(일시 중지됨)</string>
+    <string name="templates_row_apps">연결할 앱</string>
+    <string name="templates_row_group_chats">그룹 채팅</string>
+    <string name="templates_row_brief">부서 브리프</string>
+    <string name="templates_arrives">루틴은 일시 중지된 상태로 추가됩니다. 앱은 내 계정으로 연결됩니다.</string>
+    <string name="templates_added_one">봇 1개 추가됨 · 기존 봇과 채팅은 유지</string>
+    <string name="templates_added_many">봇 %1$d개 추가됨 · 기존 봇과 채팅은 유지</string>
+    <string name="templates_presets_added">새 봇에 추가된 프리셋 봇: %1$d개</string>
+    <string name="templates_connections_to_finish">앱 → MCP 서버에서 마무리할 연결: %1$d개</string>
+    <string name="templates_catalog_seo_name">SEO 성장 팀</string>
+    <string name="templates_catalog_seo_summary">양질의 검색 유입을 늘릴 가능성이 가장 높은 작업을 찾아 우선순위를 정해요.</string>
+    <string name="templates_catalog_seo_outcome">양질의 검색 유입을 늘릴 가능성이 가장 높은 작업을 찾아 우선순위를 정해요.</string>
+    <string name="templates_catalog_engineering_name">엔지니어링 팀</string>
+    <string name="templates_catalog_engineering_summary">소프트웨어 변경을 제품 의도에서 검증된 릴리스 결정까지 이끌어요.</string>
+    <string name="templates_catalog_engineering_outcome">소프트웨어 변경을 제품 의도에서 검증된 릴리스 결정까지 이끌어요.</string>
+    <string name="templates_catalog_marketing_name">100배 마케팅 팀</string>
+    <string name="templates_catalog_marketing_summary">집중된 캠페인 하나를 출시하고, 근거에 따라 중단할지 확대할지 결정해요.</string>
+    <string name="templates_catalog_marketing_outcome">집중된 캠페인 하나를 출시하고, 근거에 따라 중단할지 확대할지 결정해요.</string>
+    <string name="templates_catalog_reddit_name">Reddit 리드 발굴</string>
+    <string name="templates_catalog_reddit_summary">매일 아침 근거와 쓸모 있는 다음 단계를 담아 양질의 Reddit 리드를 찾아 드려요.</string>
+    <string name="templates_catalog_reddit_outcome">매일 아침 근거와 쓸모 있는 다음 단계를 담아 양질의 Reddit 리드를 찾아 드려요.</string>
+    <string name="templates_catalog_competitor_name">경쟁사 감시</string>
+    <string name="templates_catalog_competitor_summary">경쟁사의 어떤 움직임에 대응해야 하고 어떤 것을 무시해도 되는지 알려 드려요.</string>
+    <string name="templates_catalog_competitor_outcome">경쟁사의 어떤 움직임에 대응해야 하고 어떤 것을 무시해도 되는지 알려 드려요.</string>
+    <string name="templates_catalog_inbox_name">받은편지함 후속 조치</string>
+    <string name="templates_catalog_inbox_summary">팀이 다음 단계를 챙겨야 하는 대화를 자동 발송 없이 다시 찾아 드려요.</string>
+    <string name="templates_catalog_inbox_outcome">팀이 다음 단계를 챙겨야 하는 대화를 자동 발송 없이 다시 찾아 드려요.</string>
+    <string name="templates_load_failed">템플릿을 불러오지 못했습니다.</string>
+</resources>

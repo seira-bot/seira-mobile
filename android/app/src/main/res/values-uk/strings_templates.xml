@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="templates_title">Шаблони</string>
+    <string name="templates_subtitle">Почніть з готового плейбука або додайте власний.</string>
+    <string name="templates_search">Пошук шаблонів</string>
+    <string name="templates_community">Шаблони спільноти</string>
+    <string name="templates_search_results">Результати пошуку</string>
+    <string name="templates_none_found">Шаблонів не знайдено</string>
+    <string name="templates_try_different_search">Спробуйте інший запит.</string>
+    <string name="templates_bot_count">Ботів: %1$d</string>
+    <string name="templates_playbook_count">Плейбуків: %1$d</string>
+    <string name="templates_load">Завантажити</string>
+    <string name="templates_loading_short">Завантаження</string>
+    <string name="templates_add_team">Додати команду</string>
+    <string name="templates_importing">Імпорт…</string>
+    <string name="templates_lead">Керівник апарату</string>
+    <string name="templates_row_instructions">Інструкції</string>
+    <string name="templates_row_skills">Навички</string>
+    <string name="templates_row_routines">Рутини (призупинені)</string>
+    <string name="templates_row_apps">Застосунки для підключення</string>
+    <string name="templates_row_group_chats">Групові чати</string>
+    <string name="templates_row_brief">Бриф відділу</string>
+    <string name="templates_arrives">Рутини надходять призупиненими. Застосунки підключаються через ваші власні облікові записи.</string>
+    <string name="templates_added_one">1 бота додано · наявні боти й чати збережено</string>
+    <string name="templates_added_many">%1$d ботів додано · наявні боти й чати збережено</string>
+    <string name="templates_presets_added">Готових ботів додано до «Новий бот»: %1$d</string>
+    <string name="templates_connections_to_finish">Підключення, які треба завершити в «Застосунки → MCP servers»: %1$d</string>
+    <string name="templates_catalog_seo_name">Команда SEO-зростання</string>
+    <string name="templates_catalog_seo_summary">Знайдіть і визначте пріоритет пошукової роботи, яка найімовірніше збільшить якісний трафік.</string>
+    <string name="templates_catalog_seo_outcome">Знайдіть і визначте пріоритет пошукової роботи, яка найімовірніше збільшить якісний трафік.</string>
+    <string name="templates_catalog_engineering_name">Інженерна команда</string>
+    <string name="templates_catalog_engineering_summary">Проведіть зміну в програмі від задуму продукту до перевіреного рішення про реліз.</string>
+    <string name="templates_catalog_engineering_outcome">Проведіть зміну в програмі від задуму продукту до перевіреного рішення про реліз.</string>
+    <string name="templates_catalog_marketing_name">Маркетингова команда 100x</string>
+    <string name="templates_catalog_marketing_summary">Запустіть одну сфокусовану кампанію та ухваліть рішення зупинити чи масштабувати її на основі даних.</string>
+    <string name="templates_catalog_marketing_outcome">Запустіть одну сфокусовану кампанію та ухваліть рішення зупинити чи масштабувати її на основі даних.</string>
+    <string name="templates_catalog_reddit_name">Пошук лідів на Reddit</string>
+    <string name="templates_catalog_reddit_summary">Щоранку знаходьте якісних лідів на Reddit з доказами та корисним наступним кроком.</string>
+    <string name="templates_catalog_reddit_outcome">Щоранку знаходьте якісних лідів на Reddit з доказами та корисним наступним кроком.</string>
+    <string name="templates_catalog_competitor_name">Стеження за конкурентами</string>
+    <string name="templates_catalog_competitor_summary">Знайте, які кроки конкурентів потребують відповіді, а які варто ігнорувати.</string>
+    <string name="templates_catalog_competitor_outcome">Знайте, які кроки конкурентів потребують відповіді, а які варто ігнорувати.</string>
+    <string name="templates_catalog_inbox_name">Нагадування у вхідних</string>
+    <string name="templates_catalog_inbox_summary">Повертайте розмови, де наступний крок за вашою командою, без автоматичного надсилання.</string>
+    <string name="templates_catalog_inbox_outcome">Повертайте розмови, де наступний крок за вашою командою, без автоматичного надсилання.</string>
+    <string name="templates_load_failed">Не вдалося завантажити шаблони.</string>
+</resources>
