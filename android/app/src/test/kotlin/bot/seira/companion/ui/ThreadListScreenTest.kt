@@ -144,10 +144,10 @@ class ThreadListScreenTest {
             assertTrue(shown(title), title)
         }
         assertTrue(!shown("Archived thread"))
-        compose.onNodeWithTag("thread-pill.waiting").assertTextEquals("Waiting on you")
-        compose.onNodeWithTag("thread-pill.working").assertTextEquals("Working")
-        compose.onNodeWithTag("thread-pill.failed").assertTextEquals("Failed")
-        compose.onNodeWithTag("thread-pill.idle").assertDoesNotExist()
+        compose.onNodeWithTag("thread-pill.waiting", useUnmergedTree = true).assertTextEquals("Waiting on you")
+        compose.onNodeWithTag("thread-pill.working", useUnmergedTree = true).assertTextEquals("Working")
+        compose.onNodeWithTag("thread-pill.failed", useUnmergedTree = true).assertTextEquals("Failed")
+        compose.onNodeWithTag("thread-pill.idle", useUnmergedTree = true).assertDoesNotExist()
     }
 
     @Test

@@ -161,6 +161,7 @@ class AndroidThreadNavigationTest {
                 )
                 is Destination.Threads -> ThreadListScreen(
                     destination, onBack = navigator::pop, onOpenThread = navigator::openThreadFromList,
+                    retainsDraft = navigator::retainsChatDraft,
                 )
                 else -> Text("Fixture Home")
             }
@@ -235,6 +236,7 @@ class AndroidThreadNavigationTest {
                 )
                 is Destination.Threads -> ThreadListScreen(
                     destination, onBack = navigator::pop, onOpenThread = navigator::openThreadFromList,
+                    retainsDraft = navigator::retainsChatDraft,
                 )
                 else -> RosterScreen(navigator)
             }

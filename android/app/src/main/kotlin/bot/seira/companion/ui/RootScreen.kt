@@ -516,6 +516,7 @@ internal fun PairedScreen(
                     destination = destination,
                     onBack = navigator::pop,
                     onOpenThread = navigator::openThreadFromList,
+                    retainsDraft = navigator::retainsChatDraft,
                 )
                 is Destination.Computer -> ComputerScreen(
                     botId = destination.botId,

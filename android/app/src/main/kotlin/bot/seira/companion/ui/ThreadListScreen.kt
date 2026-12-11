@@ -25,6 +25,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -73,8 +74,23 @@ internal fun ThreadListScreen(
     onBack: () -> Unit,
     onOpenThread: (ChatTarget) -> Unit,
     nowMillis: () -> Long = System::currentTimeMillis,
+    retainsDraft: (ownerId: String) -> Boolean = { false },
 ) {
-    val session = LocalCompanion.current.session
+    val environment = LocalCompanion.current
+    val session = environment.session
+    val chatDrafts = environment.chatDrafts
+
+    // The chats above this list leave their drafts here (see ChatScreen). When
+    // the list itself leaves the stack and nothing of this owner is left, the
+    // drafts go with it. A thread picked from the list keeps the list under the
+    // chat, so that path keeps them.
+    DisposableEffect(destination.ownerId) {
+        onDispose {
+            if (!retainsDraft(destination.ownerId)) {
+                chatDrafts.clearOwner(destination.ownerId)
+            }
+        }
+    }
     val scope = rememberCoroutineScope()
     val state by session.state.collectAsState()
 
