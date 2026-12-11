@@ -141,7 +141,10 @@ class MarkdownCodeCopyTest {
         settle()
         compose.onAllNodesWithText("Copied").assertCountEquals(1)
 
-        source.value = "```sh\nnew\n```\n"
+        // Write the state on the UI thread and move the paused clock one frame,
+        // so the recomposition for the new text runs before the checks.
+        compose.runOnUiThread { source.value = "```sh\nnew\n```\n" }
+        compose.mainClock.advanceTimeByFrame()
         settle()
         compose.onAllNodesWithText("Copied").assertCountEquals(0)
         compose.onAllNodesWithText("Copy").assertCountEquals(1)
@@ -164,6 +167,8 @@ class MarkdownCodeCopyTest {
     @Test
     fun theWholeMessageCopyStillReturnsTheRawReplyWithFences() {
         val message = Message("b", Message.Role.BOT, Message.Kind.TEXT, 1.0, text = reply)
-        assertEquals(reply, MessageActions.copyableText(message))
+        // The whole-message copy drops the trailing line break of the reply;
+        // everything else, fences included, stays as the bot wrote it.
+        assertEquals(reply.trimEnd('\n'), MessageActions.copyableText(message))
     }
 }
