@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="published_apps_title">Ứng dụng đã xuất bản</string>
+    <string name="published_apps_empty_title">Chưa có gì được xuất bản</string>
+    <string name="published_apps_empty_body">Các trang web và ứng dụng mà bot của bạn đưa lên mạng sẽ hiện ở đây. Hãy nhờ một bot tạo trang web hoặc ứng dụng rồi xuất bản.</string>
+    <string name="published_apps_load_failed">Không tải được các ứng dụng đã xuất bản.</string>
+    <string name="published_apps_access_public">Công khai</string>
+    <string name="published_apps_access_netlify_team">Chỉ nhóm Netlify của bạn</string>
+    <string name="published_apps_access_link">Bất kỳ ai có liên kết</string>
+    <string name="published_apps_ask">Nhờ %1$s sửa nó</string>
+    <string name="published_apps_manage">Quản lý trên Netlify</string>
+    <string name="published_apps_delete_title">Xóa “%1$s”?</string>
+    <string name="published_apps_delete_body">Liên kết sẽ ngừng hoạt động với mọi người. Không thể hoàn tác.</string>
+    <string name="published_apps_delete_failed">Không xóa được ứng dụng này. Hãy thử lại.</string>
+    <string name="published_apps_delete_forbidden">Bạn không có quyền xóa ứng dụng này.</string>
+    <string name="published_apps_delete_no_token">Không thể xóa ứng dụng này tại đây: chưa lưu token Netlify. Hãy xóa trên Netlify.</string>
+    <string name="published_apps_delete_token_refused">Không thể xóa ứng dụng này tại đây: Netlify đã từ chối token đã lưu. Hãy xóa trên Netlify.</string>
+    <string name="published_apps_source_included">Lưu trữ đi kèm</string>
+    <string name="published_apps_source_netlify">Netlify của bạn</string>
+    <string name="published_apps_source_page">Trang Seira</string>
+    <string name="published_apps_status_taken_down">Đã gỡ</string>
+    <string name="published_apps_status_not_live">Chưa trực tuyến</string>
+    <string name="published_apps_included">Đã dùng %1$d trong %2$d ứng dụng có trong gói của bạn</string>
+    <string name="published_apps_open">Mở</string>
+    <string name="published_apps_copy_link">Sao chép liên kết</string>
+    <string name="published_apps_copied">Đã sao chép</string>
+    <string name="published_apps_delete">Xóa</string>
+    <string name="published_apps_cancel">Hủy</string>
+    <string name="published_apps_try_again">Thử lại</string>
+</resources>

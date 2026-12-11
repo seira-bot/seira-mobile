@@ -627,6 +627,22 @@ class CompanionClient(
         )
     }
 
+    suspend fun publishedApps(): PublishedAppsList = send(makeRequest("GET", "/api/published-apps"))
+
+    /** Takes one published app down for good. The computer's "gone" means it is already deleted. */
+    suspend fun deletePublishedApp(id: String): PublishedAppDeleteResult {
+        val raw = perform(makeRequest("POST", "/api/published-apps/delete", body = buildJsonObject { put("id", id) }))
+        if (raw.code in 200..299) return PublishedAppDeleteResult.Deleted
+        if (raw.code == 401) check(raw)
+        val body = runCatching {
+            CompanionJson.parseToJsonElement(raw.data.toString(Charsets.UTF_8)).jsonObject
+        }.getOrNull()
+        val code = (body?.get("code") as? JsonPrimitive)?.takeIf { it.isString }?.content
+        if (code == "gone") return PublishedAppDeleteResult.Deleted
+        val manageUrl = (body?.get("manageUrl") as? JsonPrimitive)?.takeIf { it.isString }?.content
+        return PublishedAppDeleteResult.Refused(PublishedAppDeleteRefusal.fromWire(code), manageUrl)
+    }
+
     suspend fun overview(botId: String): BotOverview =
         send(makeRequest("GET", "/api/bots/${segment(botId)}/overview"))
 

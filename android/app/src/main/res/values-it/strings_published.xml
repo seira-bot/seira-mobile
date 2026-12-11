@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="published_apps_title">App pubblicate</string>
+    <string name="published_apps_empty_title">Ancora niente di pubblicato</string>
+    <string name="published_apps_empty_body">Qui compaiono i siti e le app che i tuoi bot mettono online. Chiedi a un bot di creare un sito o un’app e di pubblicarlo.</string>
+    <string name="published_apps_load_failed">Impossibile caricare le tue app pubblicate.</string>
+    <string name="published_apps_access_public">Pubblica</string>
+    <string name="published_apps_access_netlify_team">Solo il tuo team Netlify</string>
+    <string name="published_apps_access_link">Chiunque abbia il link</string>
+    <string name="published_apps_ask">Chiedi a %1$s di modificarla</string>
+    <string name="published_apps_manage">Gestisci su Netlify</string>
+    <string name="published_apps_delete_title">Eliminare “%1$s”?</string>
+    <string name="published_apps_delete_body">Il suo link smetterà di funzionare per tutti. L’operazione non si può annullare.</string>
+    <string name="published_apps_delete_failed">Impossibile eliminare questa app. Riprova.</string>
+    <string name="published_apps_delete_forbidden">Non puoi eliminare questa app.</string>
+    <string name="published_apps_delete_no_token">Impossibile eliminare questa app da qui: non c’è un token Netlify salvato. Eliminala su Netlify.</string>
+    <string name="published_apps_delete_token_refused">Impossibile eliminare questa app da qui: Netlify ha rifiutato il token salvato. Eliminala su Netlify.</string>
+    <string name="published_apps_source_included">Hosting incluso</string>
+    <string name="published_apps_source_netlify">Il tuo Netlify</string>
+    <string name="published_apps_source_page">Pagina Seira</string>
+    <string name="published_apps_status_taken_down">Rimossa</string>
+    <string name="published_apps_status_not_live">Non ancora online</string>
+    <string name="published_apps_included">%1$d di %2$d app incluse nel tuo piano</string>
+    <string name="published_apps_open">Apri</string>
+    <string name="published_apps_copy_link">Copia link</string>
+    <string name="published_apps_copied">Copiato</string>
+    <string name="published_apps_delete">Elimina</string>
+    <string name="published_apps_cancel">Annulla</string>
+    <string name="published_apps_try_again">Riprova</string>
+</resources>

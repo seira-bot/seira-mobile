@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="published_apps_title">Опубліковані застосунки</string>
+    <string name="published_apps_empty_title">Ще нічого не опубліковано</string>
+    <string name="published_apps_empty_body">Тут з’являються сайти й застосунки, які ваші боти викладають у мережу. Попросіть бота створити сайт або застосунок і опублікувати його.</string>
+    <string name="published_apps_load_failed">Не вдалося завантажити опубліковані застосунки.</string>
+    <string name="published_apps_access_public">Публічний</string>
+    <string name="published_apps_access_netlify_team">Лише ваша команда Netlify</string>
+    <string name="published_apps_access_link">Усі, хто має посилання</string>
+    <string name="published_apps_ask">Попросити %1$s змінити його</string>
+    <string name="published_apps_manage">Керувати в Netlify</string>
+    <string name="published_apps_delete_title">Видалити «%1$s»?</string>
+    <string name="published_apps_delete_body">Посилання перестане працювати для всіх. Цю дію не можна скасувати.</string>
+    <string name="published_apps_delete_failed">Не вдалося видалити цей застосунок. Спробуйте ще раз.</string>
+    <string name="published_apps_delete_forbidden">Ви не можете видалити цей застосунок.</string>
+    <string name="published_apps_delete_no_token">Цей застосунок не можна видалити тут: немає збереженого токена Netlify. Видаліть його в Netlify.</string>
+    <string name="published_apps_delete_token_refused">Цей застосунок не можна видалити тут: Netlify відхилив збережений токен. Видаліть його в Netlify.</string>
+    <string name="published_apps_source_included">Включений хостинг</string>
+    <string name="published_apps_source_netlify">Ваш Netlify</string>
+    <string name="published_apps_source_page">Сторінка Seira</string>
+    <string name="published_apps_status_taken_down">Знято</string>
+    <string name="published_apps_status_not_live">Ще не в мережі</string>
+    <string name="published_apps_included">%1$d з %2$d застосунків, включених у ваш тариф</string>
+    <string name="published_apps_open">Відкрити</string>
+    <string name="published_apps_copy_link">Копіювати посилання</string>
+    <string name="published_apps_copied">Скопійовано</string>
+    <string name="published_apps_delete">Видалити</string>
+    <string name="published_apps_cancel">Скасувати</string>
+    <string name="published_apps_try_again">Спробувати ще раз</string>
+</resources>

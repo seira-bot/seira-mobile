@@ -3452,6 +3452,31 @@ class Session(
      * supplementary callers — the profile sheet's grants fetch — where a
      * failed read should leave one section absent, not error the profile.
      */
+    /** What the viewer's bots put online; null when the read fails, with no action error. */
+    suspend fun loadPublishedApps(): PublishedAppsList? {
+        val (activeClient, binding) = bound() ?: return null
+        return try {
+            val list = activeClient.publishedApps()
+            currentCoroutineContext().ensureActive()
+            list.takeIf { binding.stillCurrent() }
+        } catch (error: Throwable) {
+            if (error is CancellationException) throw error
+            null
+        }
+    }
+
+    /** A failed request reads as a refusal with no reason, so the screen says it couldn't delete. */
+    suspend fun deletePublishedApp(id: String): PublishedAppDeleteResult {
+        val failed = PublishedAppDeleteResult.Refused(PublishedAppDeleteRefusal.FAILED)
+        val (activeClient, binding) = bound() ?: return failed
+        return try {
+            activeClient.deletePublishedApp(id).takeIf { binding.stillCurrent() } ?: failed
+        } catch (error: Throwable) {
+            if (error is CancellationException) throw error
+            failed
+        }
+    }
+
     suspend fun loadOverview(botId: String, quiet: Boolean = false): BotOverview? {
         val (activeClient, binding) = bound() ?: return null
         return try {
