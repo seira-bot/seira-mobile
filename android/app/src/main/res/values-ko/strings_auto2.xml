@@ -47,4 +47,15 @@
     <string name="bot_action_done_resumed">재개됨</string>
     <string name="bot_action_done_paused_all">모든 봇 일시 중지됨</string>
     <string name="bot_action_done_resumed_all">모든 봇 재개됨</string>
+    <string name="bot_action_delete_all">모든 스레드 삭제…</string>
+    <string name="bot_action_delete_all_title">스레드 %1$d개를 모두 삭제할까요?</string>
+    <string name="bot_action_delete_all_confirm">%1$d개 삭제</string>
+    <string name="bot_action_delete_all_body">이 대화와 메시지를 영구 삭제해요. 생성된 프로젝트 파일은 유지돼요.</string>
+    <string name="bot_action_delete_all_pinned">고정된 스레드 포함: %1$d개.</string>
+    <string name="bot_action_delete_all_fresh">모든 스레드를 선택해서 빈 대화가 새로 시작돼요.</string>
+    <string name="bot_action_delete_all_result">삭제됨: %1$d개.</string>
+    <string name="bot_action_delete_all_busy">실행 중이라 유지됨: %1$d개.</string>
+    <string name="bot_action_delete_all_missing">이미 없어짐: %1$d개.</string>
+    <string name="bot_action_delete_all_error">중간에 멈춤: %1$s</string>
+    <string name="bot_action_cancel">취소</string>
 </resources>

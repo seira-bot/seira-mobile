@@ -3273,6 +3273,32 @@ class Session(
         }
     }
 
+    /**
+     * Deletes [threadIds] of [bot], one chunk at a time. A failed chunk stops
+     * the rest; earlier chunks stay deleted, as on desktop.
+     */
+    suspend fun deleteThreads(bot: Bot, threadIds: List<String>): BulkDeleteOutcome {
+        var deleted = 0
+        var busy = 0
+        var missing = 0
+        val (activeClient, binding) = bound() ?: return BulkDeleteOutcome(0, 0, 0, "Not connected.")
+        for (chunk in threadIds.chunked(CompanionClient.BULK_DELETE_CHUNK)) {
+            try {
+                val answer = activeClient.deleteTasks(bot.id, chunk)
+                currentCoroutineContext().ensureActive()
+                if (!binding.stillCurrent()) return BulkDeleteOutcome(deleted, busy, missing, "Not connected.")
+                answer.bot?.let { updated -> binding.commit { it.apply(Frame.Bot(updated)) } }
+                deleted += answer.deleted.size
+                busy += answer.refused.count { it.reason == "busy" }
+                missing += answer.refused.count { it.reason != "busy" }
+            } catch (error: Throwable) {
+                if (error is CancellationException) throw error
+                return BulkDeleteOutcome(deleted, busy, missing, error.message ?: "")
+            }
+        }
+        return BulkDeleteOutcome(deleted, busy, missing)
+    }
+
     /** Who is paused; null when the read fails, with no action error. */
     suspend fun loadPauseState(): PauseState? {
         val (activeClient, binding) = bound() ?: return null

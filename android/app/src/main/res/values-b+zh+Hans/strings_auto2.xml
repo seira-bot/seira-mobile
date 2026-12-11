@@ -47,4 +47,15 @@
     <string name="bot_action_done_resumed">已恢复</string>
     <string name="bot_action_done_paused_all">所有机器人已暂停</string>
     <string name="bot_action_done_resumed_all">所有机器人已恢复</string>
+    <string name="bot_action_delete_all">删除所有对话…</string>
+    <string name="bot_action_delete_all_title">要删除所有对话（%1$d 个）吗？</string>
+    <string name="bot_action_delete_all_confirm">删除 %1$d 项</string>
+    <string name="bot_action_delete_all_body">这会永久删除这些对话及其消息。生成的项目文件会保留。</string>
+    <string name="bot_action_delete_all_pinned">包含已置顶的对话：%1$d 个。</string>
+    <string name="bot_action_delete_all_fresh">已选中所有对话，因此会新建一个空白对话。</string>
+    <string name="bot_action_delete_all_result">已删除：%1$d 个。</string>
+    <string name="bot_action_delete_all_busy">因正在运行而保留：%1$d 个。</string>
+    <string name="bot_action_delete_all_missing">已不存在：%1$d 个。</string>
+    <string name="bot_action_delete_all_error">提前停止：%1$s</string>
+    <string name="bot_action_cancel">取消</string>
 </resources>

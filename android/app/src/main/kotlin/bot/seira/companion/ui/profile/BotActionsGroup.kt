@@ -12,11 +12,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -31,6 +33,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -80,6 +83,7 @@ internal fun BotActionsGroup(bot: Bot, onOpenChat: (ChatTarget) -> Unit = {}) {
     var answerTick by remember { mutableStateOf(0) }
     var moving by rememberSaveable { mutableStateOf(false) }
     var pause by remember { mutableStateOf<PauseState?>(null) }
+    var confirmingDeleteAll by remember { mutableStateOf(false) }
     val canAdminister = session.canAdminister
 
     LaunchedEffect(canAdminister) {
@@ -166,10 +170,12 @@ internal fun BotActionsGroup(bot: Bot, onOpenChat: (ChatTarget) -> Unit = {}) {
                         if (everyBotPaused) R.string.bot_action_resume_all else R.string.bot_action_pause_all,
                     )
                     BotAction.COPY_ID -> stringResource(R.string.auto2_copy_id)
+                    BotAction.DELETE_ALL -> stringResource(R.string.bot_action_delete_all)
                 }
                 val held = action == BotAction.PAUSE && heldElsewhere
                 ProfileRow(
                     title = title,
+                    titleColor = if (action == BotAction.DELETE_ALL) colors.danger else colors.ink,
                     subtitle = if (held) {
                         stringResource(if (everyBotPaused) R.string.bot_action_held_all else R.string.bot_action_held_department)
                     } else {
@@ -212,6 +218,7 @@ internal fun BotActionsGroup(bot: Bot, onOpenChat: (ChatTarget) -> Unit = {}) {
                                 haptics.play(HapticCue.SELECT)
                                 say(copiedDone)
                             }
+                            BotAction.DELETE_ALL -> confirmingDeleteAll = true
                         }
                     },
                 )
@@ -226,6 +233,55 @@ internal fun BotActionsGroup(bot: Bot, onOpenChat: (ChatTarget) -> Unit = {}) {
                 .heightIn(min = 20.dp)
                 .semantics { liveRegion = LiveRegionMode.Polite }
                 .testTag("bot-action-answer"),
+        )
+    }
+
+    if (confirmingDeleteAll) {
+        val threads = BotActionRules.deletableThreads(bot)
+        val pinnedCount = threads.count { it.pinned == true }
+        val body = listOfNotNull(
+            stringResource(R.string.bot_action_delete_all_body),
+            if (pinnedCount > 0) stringResource(R.string.bot_action_delete_all_pinned, pinnedCount) else null,
+            if (BotActionRules.deleteAllStartsFresh(bot)) stringResource(R.string.bot_action_delete_all_fresh) else null,
+        ).joinToString(" ")
+        val resources = LocalContext.current.resources
+        AlertDialog(
+            onDismissRequest = { if (!busy) confirmingDeleteAll = false },
+            title = { Text(stringResource(R.string.bot_action_delete_all_title, threads.size)) },
+            text = { Text(body) },
+            confirmButton = {
+                TextButton(
+                    enabled = !busy,
+                    modifier = Modifier.testTag("bot-action-delete-all-confirm"),
+                    onClick = {
+                        busy = true
+                        scope.launch {
+                            val outcome = try {
+                                session.deleteThreads(bot, threads.map { it.threadId })
+                            } finally {
+                                busy = false
+                                confirmingDeleteAll = false
+                            }
+                            if (outcome.error == null) haptics.play(HapticCue.SUCCESS)
+                            say(
+                                listOfNotNull(
+                                    resources.getString(R.string.bot_action_delete_all_result, outcome.deleted),
+                                    if (outcome.busy > 0) resources.getString(R.string.bot_action_delete_all_busy, outcome.busy) else null,
+                                    if (outcome.missing > 0) resources.getString(R.string.bot_action_delete_all_missing, outcome.missing) else null,
+                                    outcome.error?.let { resources.getString(R.string.bot_action_delete_all_error, it) },
+                                ).joinToString(" "),
+                            )
+                        }
+                    },
+                ) {
+                    Text(stringResource(R.string.bot_action_delete_all_confirm, threads.size), color = colors.danger)
+                }
+            },
+            dismissButton = {
+                TextButton(enabled = !busy, onClick = { confirmingDeleteAll = false }) {
+                    Text(stringResource(R.string.bot_action_cancel))
+                }
+            },
         )
     }
 

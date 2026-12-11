@@ -1124,6 +1124,21 @@ sealed interface LiveCallStart {
 @Serializable
 data class VpsStatus(val configured: Boolean? = null)
 
+/** One thread a bulk delete kept: busy (running) or not-found (already gone). */
+@Serializable
+data class BulkDeleteRefusal(val threadId: String, val reason: String = "not-found")
+
+/** The answer to `POST /api/bots/:id/tasks/delete`. */
+@Serializable
+data class BulkDeleteResponse(
+    val bot: Bot? = null,
+    val deleted: List<String> = emptyList(),
+    val refused: List<BulkDeleteRefusal> = emptyList(),
+)
+
+/** A bulk delete, summed over its chunks. [error] is set when a chunk failed and the rest did not run. */
+data class BulkDeleteOutcome(val deleted: Int, val busy: Int, val missing: Int, val error: String? = null)
+
 /**
  * What a person paused (`/api/paused`): bots and departments by id, or
  * every bot. [heldBots] are the bots that take no new work because of it.

@@ -65,4 +65,25 @@ class PauseClientTest {
         assertFalse(state.everyBotPaused)
         assertEquals("""{"kind":"all","paused":false}""", server.takeRequest().body.readUtf8())
     }
+
+    @Test
+    fun deletesThreadsInOneRequestAndReadsWhatWasKept() = runBlocking {
+        server.enqueue(
+            json(
+                """{"deleted":["t1","t2"],"refused":[{"threadId":"t3","reason":"busy"},{"threadId":"t4","reason":"not-found"}],
+                "bot":{"id":"b1","threadId":"t9","name":"Scout","title":"","description":"","notifications":true,
+                "color":"#000000","unread":false,"createdAt":1.0,"modelSelection":{"instanceId":"codex","model":"m"}}}""",
+            ),
+        )
+
+        val answer = client.deleteTasks("b1", listOf("t1", "t2", "t3", "t4"))
+
+        assertEquals(listOf("t1", "t2"), answer.deleted)
+        assertEquals(listOf("busy", "not-found"), answer.refused.map { it.reason })
+        assertEquals("t9", answer.bot?.threadId)
+        val request = server.takeRequest()
+        assertEquals("POST", request.method)
+        assertEquals("/api/bots/b1/tasks/delete", request.path)
+        assertEquals("""{"threadIds":["t1","t2","t3","t4"]}""", request.body.readUtf8())
+    }
 }
