@@ -3599,7 +3599,10 @@ class Session(
         }
     }
 
-    /** Asks the computer to change one task suggestion. False when the ask failed; the card keeps its last state. */
+    /**
+     * Asks the computer to change one task suggestion. False when the ask failed; the card keeps its last state.
+     * A conflict is not a failure: the computer sends the card as it is now, for example started on another device.
+     */
     suspend fun taskSuggestion(
         botId: String,
         inThreadId: String,
@@ -3614,7 +3617,7 @@ class Session(
             true
         } catch (conflict: TaskSuggestionConflict) {
             binding.commit { it.apply(Frame.MessagePatch(inThreadId, conflict.current)) }
-            false
+            true
         } catch (error: Throwable) {
             if (error is kotlinx.coroutines.CancellationException) throw error
             false

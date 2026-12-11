@@ -2757,6 +2757,11 @@ struct TextBubble: View {
 
     private var mine: Bool { message.role == .user }
 
+    /// A bot's task suggestions card, in a bot chat only: it brings its own surface.
+    private var suggestions: TaskSuggestionsCard? {
+        context.isBot ? TaskSuggestions.card(message) : nil
+    }
+
     private var bubbleFill: Color {
         presentation.webhook == nil ? Color.seiraBubble : BubbleColor.mine
     }
@@ -2772,7 +2777,7 @@ struct TextBubble: View {
     /// Your words sit on the accent; a bot's plain reply sits on a quiet panel. Diffs,
     /// webhooks and media-only replies keep their own frames.
     private var botBubble: Bool {
-        !mine && presentation.patch == nil && presentation.webhook == nil
+        !mine && presentation.patch == nil && presentation.webhook == nil && suggestions == nil
             && !(message.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
@@ -2845,6 +2850,10 @@ struct TextBubble: View {
             GitPRDiffCardView(filename: patch.filename, diffText: patch.diff)
         } else if let webhook = presentation.webhook {
             WebhookMessageBody(content: webhook)
+        } else if let suggestions {
+            TaskSuggestionsDeck(card: suggestions, enabled: true) { entry, action in
+                await actions.taskSuggestion(entry, action: action, in: message)
+            }
         } else if mine {
             let shared = presentation.attached
             ForEach(Array(shared.attachments.enumerated()), id: \.offset) { _, attachment in

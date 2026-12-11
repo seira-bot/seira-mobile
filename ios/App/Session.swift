@@ -3620,6 +3620,34 @@ final class Session: ObservableObject {
         } catch { report(error, for: binding) }
     }
 
+    /// Asks the computer to change one task suggestion. False when the ask failed; the card keeps its last state.
+    /// A conflict is not a failure: the computer sends the card as it is now, for example started on another device.
+    func taskSuggestion(
+        botId: String,
+        threadId: String,
+        message: Message,
+        suggestionId: String,
+        action: TaskSuggestionAction
+    ) async -> Bool {
+        guard let client else { return false }
+        let binding = bindRuntime()
+        do {
+            let patched = try await client.taskSuggestion(
+                botId: botId, threadId: threadId, messageId: message.id, suggestionId: suggestionId, action: action
+            )
+            commit(.messagePatch(threadId: threadId, message: patched), for: binding)
+            return true
+        } catch let conflict as TaskSuggestionConflict {
+            commit(.messagePatch(threadId: threadId, message: conflict.current), for: binding)
+            return true
+        } catch let error as APIError where error.isUnauthorized {
+            if isCurrent(binding) { status = .unauthorized }
+            return false
+        } catch {
+            return false
+        }
+    }
+
     /// Edit and retry. The edited text replaces the old message on screen
     /// the moment it is sent, hiding the old answer, and the computer's fork
     /// takes over as soon as either its response or its stream frames land.

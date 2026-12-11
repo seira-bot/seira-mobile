@@ -133,6 +133,15 @@ struct TranscriptActions: Equatable {
         await session.react(to: message, in: threadId, emoji: emoji)
     }
 
+    /// Start, hide or show one entry of a task suggestions card. False when the ask failed.
+    @MainActor
+    func taskSuggestion(_ entry: TaskSuggestion, action: TaskSuggestionAction, in message: Message) async -> Bool {
+        guard case let .bot(bot) = liveChat else { return false }
+        return await session.taskSuggestion(
+            botId: bot.id, threadId: threadId, message: message, suggestionId: entry.id, action: action
+        )
+    }
+
     @MainActor
     func switchVersion(to message: Message) async {
         guard case let .bot(bot) = liveChat else { return }

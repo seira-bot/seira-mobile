@@ -2015,6 +2015,9 @@ public struct CompanionClient: Sendable {
     }
 
     /// Starts, hides or shows one entry of a task suggestions card. Returns the changed card line.
+    ///
+    /// A 409 carries the card line as the computer has it now, which `check` would drop, so it is read here first and
+    /// thrown as `TaskSuggestionConflict`.
     public func taskSuggestion(
         botId: String,
         threadId: String,
@@ -2022,19 +2025,28 @@ public struct CompanionClient: Sendable {
         suggestionId: String,
         action: TaskSuggestionAction
     ) async throws -> Message {
-        try await send(
-            try makeRequest(
-                "POST",
-                "/api/bots/\(botId)/task-suggestions",
-                body: [
-                    "threadId": threadId,
-                    "messageId": messageId,
-                    "suggestionId": suggestionId,
-                    "action": action.rawValue,
-                ]
-            ),
-            as: MessageResponse.self
-        ).message
+        guard Self.validRouteID(botId) else { throw APIError.badURL }
+        let request = try makeRequest(
+            "POST",
+            "/api/bots/\(botId)/task-suggestions",
+            body: [
+                "threadId": threadId,
+                "messageId": messageId,
+                "suggestionId": suggestionId,
+                "action": action.rawValue,
+            ]
+        )
+        let (data, response) = try await perform(request)
+        if let http = response as? HTTPURLResponse, http.statusCode == 409,
+           let current = try? JSONDecoder().decode(MessageResponse.self, from: data).message {
+            throw TaskSuggestionConflict(current: current)
+        }
+        try Self.check(response, data)
+        do {
+            return try JSONDecoder().decode(MessageResponse.self, from: data).message
+        } catch {
+            throw APIError.transport("The computer sent something this app couldn't read.")
+        }
     }
 
     /// Fork the conversation at a user message. Returns the computer's new
