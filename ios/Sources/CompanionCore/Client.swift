@@ -1520,6 +1520,25 @@ public struct CompanionClient: Sendable {
         return try await send(request, as: BotResponse.self).bot
     }
 
+    /// Make or remove the Chief of Staff. Admin pairing only.
+    public func setChiefOfStaff(botId: String, on: Bool) async throws -> Bot {
+        guard Self.validRouteID(botId) else { throw APIError.badURL }
+        var request = try makeRequest("PATCH", "/api/bots/\(botId)", body: ["chiefOfStaff": on])
+        request.setValue("1", forHTTPHeaderField: "x-seira-companion")
+        return try await send(request, as: BotResponse.self).bot
+    }
+
+    /// Desktop's Duplicate: create with the source's restrictions, then patch its profile in. Admin pairing only.
+    public func duplicateBot(_ source: Bot) async throws -> Bot {
+        let created = try await send(
+            try makeRequest("POST", "/api/bots", encodedBody: BotCopy.createRequest(source)), as: CreatedBot.self
+        ).bot
+        guard Self.validRouteID(created.id) else { throw APIError.badURL }
+        var request = try makeRequest("PATCH", "/api/bots/\(created.id)", encodedBody: BotCopy.profile(source))
+        request.setValue("1", forHTTPHeaderField: "x-seira-companion")
+        return try await send(request, as: BotResponse.self).bot
+    }
+
     /// Moves one bot between no computer and its own server. Exactly one of two
     /// bodies, never a server address or any other field.
     public func setWorksOn(botId: String, ownServer: Bool) async throws -> Bot {

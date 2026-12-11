@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bot_action_make_chief">Make Chief of Staff</string>
+    <string name="bot_action_remove_chief">Remove Chief of Staff</string>
+    <string name="bot_action_chief_needs_engine">Choose Claude or an ACP model provider first</string>
+    <string name="bot_action_duplicate">Duplicate</string>
+    <string name="bot_action_done_chief_made">%1$s is now Chief of Staff</string>
+    <string name="bot_action_done_chief_removed">%1$s is no longer Chief of Staff</string>
+    <string name="bot_action_done_duplicated">Made a copy of %1$s</string>
+</resources>

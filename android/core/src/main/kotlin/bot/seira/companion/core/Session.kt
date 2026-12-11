@@ -2253,6 +2253,32 @@ class Session(
         }
     }
 
+    /** True once the computer answered; the bot changes only then. */
+    suspend fun setChiefOfStaff(botId: String, on: Boolean): Boolean {
+        val (activeClient, binding) = bound() ?: return false
+        return try {
+            val updated = activeClient.setChiefOfStaff(botId, on)
+            currentCoroutineContext().ensureActive()
+            binding.commit { it.apply(Frame.Bot(updated)) }
+        } catch (error: Throwable) {
+            if (error is CancellationException) throw error
+            false
+        }
+    }
+
+    /** The copy, once the computer made it and took its profile; null on failure. */
+    suspend fun duplicateBot(source: Bot): Bot? {
+        val (activeClient, binding) = bound() ?: return null
+        return try {
+            val copy = activeClient.duplicateBot(source)
+            if (!binding.commit { it.apply(Frame.Bot(copy)) }) return null
+            copy
+        } catch (error: Throwable) {
+            if (error is CancellationException) throw error
+            null
+        }
+    }
+
     /** True once the computer removed the bot; the bot leaves the list at once. */
     suspend fun deleteBot(bot: Bot): Boolean = mutateTask(false) { client ->
         client.deleteBot(bot.id)

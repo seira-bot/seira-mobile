@@ -86,4 +86,46 @@ class PauseClientTest {
         assertEquals("/api/bots/b1/tasks/delete", request.path)
         assertEquals("""{"threadIds":["t1","t2","t3","t4"]}""", request.body.readUtf8())
     }
+
+    @Test
+    fun duplicateKeepsRestrictionsInTheCreateRequestAndPatchesTheProfile() = runBlocking {
+        val copy = """{"bot":{"id":"b2","threadId":"t2","name":"Scout copy","title":"","description":"","notifications":true,
+            "color":"#000000","unread":false,"createdAt":1.0,"modelSelection":{"instanceId":"codex","model":"m"}}}"""
+        server.enqueue(json(copy))
+        server.enqueue(json(copy))
+        val source = CompanionJson.decodeFromString<Bot>(
+            """{"id":"b1","threadId":"t1","name":"Scout","title":"Lead","description":"d","notifications":false,
+            "color":"#000000","unread":false,"createdAt":1.0,"modelSelection":{"instanceId":"codex","model":"m"},
+            "visibility":{"people":["a"]},"toolScope":["read"],"helperModel":false,"soul":"Be brief.","avatarCrop":"circle"}""",
+        )
+
+        val made = client.duplicateBot(source)
+
+        assertEquals("b2", made.id)
+        val create = server.takeRequest()
+        assertEquals("POST", create.method)
+        assertEquals("/api/bots", create.path)
+        assertEquals(
+            """{"visibility":{"people":["a"]},"settings":{"toolScope":["read"],"helperModel":false}}""",
+            create.body.readUtf8(),
+        )
+        val patch = server.takeRequest()
+        assertEquals("PATCH", patch.method)
+        assertEquals("/api/bots/b2", patch.path)
+        val profile = CompanionJson.parseToJsonElement(patch.body.readUtf8()).toString()
+        assertTrue(profile.contains(""""name":"Scout copy""""))
+        assertTrue(profile.contains(""""soul":"Be brief.""""))
+        assertTrue(profile.contains(""""avatarCrop":"circle""""))
+        assertTrue(profile.contains(""""modelSelection":{"instanceId":"codex","model":"m"}"""))
+    }
+
+    @Test
+    fun anOpenBotMakesAPlainCopy() {
+        val open = CompanionJson.decodeFromString<Bot>(
+            """{"id":"b1","threadId":"t1","name":"Scout","title":"","description":"","notifications":true,
+            "color":"#000000","unread":false,"createdAt":1.0,"modelSelection":{"instanceId":"codex","model":"m"},
+            "visibility":"everyone","helperModel":true}""",
+        )
+        assertEquals("{}", BotCopy.createRequest(open).toString())
+    }
 }

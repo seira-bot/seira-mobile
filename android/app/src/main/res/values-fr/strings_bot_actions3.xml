@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bot_action_make_chief">Nommer chef de cabinet</string>
+    <string name="bot_action_remove_chief">Retirer le rôle de chef de cabinet</string>
+    <string name="bot_action_chief_needs_engine">Choisissez d\'abord Claude ou un fournisseur de modèles ACP</string>
+    <string name="bot_action_duplicate">Dupliquer</string>
+    <string name="bot_action_done_chief_made">%1$s est maintenant Chief of Staff</string>
+    <string name="bot_action_done_chief_removed">%1$s n’est plus Chief of Staff</string>
+    <string name="bot_action_done_duplicated">Copie de %1$s créée</string>
+</resources>

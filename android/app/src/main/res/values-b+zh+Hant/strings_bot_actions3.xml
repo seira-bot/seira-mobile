@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bot_action_make_chief">設為幕僚長</string>
+    <string name="bot_action_remove_chief">移除幕僚長</string>
+    <string name="bot_action_chief_needs_engine">請先選擇 Claude 或 ACP 模型供應商</string>
+    <string name="bot_action_duplicate">建立複本</string>
+    <string name="bot_action_done_chief_made">%1$s 現在是 Chief of Staff</string>
+    <string name="bot_action_done_chief_removed">%1$s 不再是 Chief of Staff</string>
+    <string name="bot_action_done_duplicated">已複製 %1$s</string>
+</resources>

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bot_action_make_chief">Đặt làm Chief of Staff</string>
+    <string name="bot_action_remove_chief">Gỡ Chief of Staff</string>
+    <string name="bot_action_chief_needs_engine">Trước tiên hãy chọn Claude hoặc nhà cung cấp mô hình ACP</string>
+    <string name="bot_action_duplicate">Tạo bản sao</string>
+    <string name="bot_action_done_chief_made">%1$s giờ là Chief of Staff</string>
+    <string name="bot_action_done_chief_removed">%1$s không còn là Chief of Staff</string>
+    <string name="bot_action_done_duplicated">Đã tạo bản sao của %1$s</string>
+</resources>

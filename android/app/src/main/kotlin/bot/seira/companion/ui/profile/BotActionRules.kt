@@ -2,9 +2,10 @@ package bot.seira.companion.ui.profile
 
 import bot.seira.companion.core.Bot
 import bot.seira.companion.core.BotTask
+import bot.seira.companion.core.Instance
 import bot.seira.companion.core.PauseState
 
-internal enum class BotAction { NEW_THREAD, PIN, MARK_UNREAD, MARK_ALL_READ, MOVE, PAUSE, PAUSE_ALL, COPY_ID, DELETE_ALL }
+internal enum class BotAction { NEW_THREAD, PIN, CHIEF, MARK_UNREAD, MARK_ALL_READ, MOVE, DUPLICATE, PAUSE, PAUSE_ALL, COPY_ID, DELETE_ALL }
 
 /** What the "Bot actions" group offers for one bot. */
 internal object BotActionRules {
@@ -15,9 +16,12 @@ internal object BotActionRules {
     fun visible(bot: Bot, canAdminister: Boolean = false, pause: PauseState? = null): List<BotAction> = buildList {
         add(BotAction.NEW_THREAD)
         add(BotAction.PIN)
+        // The computer takes these from an admin pairing only.
+        if (canAdminister) add(BotAction.CHIEF)
         add(BotAction.MARK_UNREAD)
         add(BotAction.MARK_ALL_READ)
         add(BotAction.MOVE)
+        if (canAdminister) add(BotAction.DUPLICATE)
         if (canAdminister && pause != null) {
             add(BotAction.PAUSE)
             add(BotAction.PAUSE_ALL)
@@ -32,6 +36,12 @@ internal object BotActionRules {
     /** The computer keeps a running thread, so a fresh conversation starts only when none is running. */
     fun deleteAllStartsFresh(bot: Bot): Boolean =
         deletableThreads(bot).all { it.activity != "working" && it.busy != true }
+
+    fun isChief(bot: Bot): Boolean = bot.chiefOfStaff == true
+
+    /** As on desktop, only an engine that can run other bots may become Chief of Staff. Removing is always allowed. */
+    fun canMakeChief(bot: Bot, instances: List<Instance>?): Boolean =
+        isChief(bot) || instances?.firstOrNull { it.instanceId == bot.modelSelection.instanceId }?.capabilities?.agentsMcp == true
 
     /** The first row reads Unpin once the bot is pinned. */
     fun isPinned(bot: Bot): Boolean = bot.pinned == true
