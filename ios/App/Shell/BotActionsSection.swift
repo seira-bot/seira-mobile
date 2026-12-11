@@ -21,6 +21,7 @@ struct BotActionsSection: View {
     @State private var answerFailed = false
     @State private var clearing: Task<Void, Never>?
     @State private var pause: PauseState?
+    @State private var confirmingDeleteAll = false
 
     private var pausedHere: Bool { pause?.pausedHere(bot.id) == true }
     private var everyBotPaused: Bool { pause?.everyBotPaused == true }
@@ -30,7 +31,11 @@ struct BotActionsSection: View {
         if advancedMode {
             Section {
                 ForEach(BotActionRules.visible(for: bot, canAdminister: session.canAdminister, pause: pause), id: \.self) { action in
-                    row(action)
+                    if action == .deleteAll {
+                        deleteAllRow
+                    } else {
+                        row(action)
+                    }
                 }
             } header: {
                 Text("Bot actions")
@@ -56,7 +61,7 @@ struct BotActionsSection: View {
         return Button { run(action) } label: {
             VStack(alignment: .leading, spacing: 2) {
                 Text(title(for: action))
-                    .foregroundStyle(Color.seiraInk)
+                    .foregroundStyle(action == .deleteAll ? Color.seiraBad : Color.seiraInk)
                 if held {
                     Text(heldNote)
                         .font(.footnote)
@@ -68,6 +73,29 @@ struct BotActionsSection: View {
         }
         .disabled(busy || held)
         .accessibilityIdentifier("bot-action-\(String(describing: action))")
+    }
+
+    private var deleteAllRow: some View {
+        let threads = BotActionRules.deletableThreads(bot)
+        return row(.deleteAll)
+            .confirmationDialog("Delete all threads (\(threads.count))?", isPresented: $confirmingDeleteAll, titleVisibility: .visible) {
+                Button("Delete \(threads.count)", role: .destructive) {
+                    deleteAll(threads.map(\.threadId))
+                }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text(verbatim: deleteAllMessage(threads))
+            }
+    }
+
+    private func deleteAllMessage(_ threads: [BotTask]) -> String {
+        let pinnedCount = threads.filter { $0.pinned == true }.count
+        var parts = [String(localized: "This permanently removes these conversations and their messages. Generated project files are kept.")]
+        if pinnedCount > 0 { parts.append(String(localized: "Pinned threads included: \(pinnedCount).")) }
+        if BotActionRules.deleteAllStartsFresh(bot) {
+            parts.append(String(localized: "Every thread is selected, so a new empty conversation will be started."))
+        }
+        return parts.joined(separator: " ")
     }
 
     private var heldNote: LocalizedStringKey {
@@ -84,6 +112,7 @@ struct BotActionsSection: View {
         case .markAllRead: return "Mark all conversations as read"
         case .move: return "Move to department"
         case .copyID: return "Copy conversation ID"
+        case .deleteAll: return "Delete all threads…"
         }
     }
 
@@ -108,6 +137,8 @@ struct BotActionsSection: View {
             UIPasteboard.general.string = bot.threadId
             Haptics.selection()
             say("Copied", failed: false)
+        case .deleteAll:
+            confirmingDeleteAll = true
         }
     }
 
@@ -142,6 +173,21 @@ struct BotActionsSection: View {
         }
     }
 
+    private func deleteAll(_ threadIds: [String]) {
+        guard !busy else { return }
+        busy = true
+        Task {
+            let outcome = await session.deleteThreads(botId: bot.id, threadIds: threadIds)
+            busy = false
+            if outcome.error == nil { Haptics.success() }
+            var parts = [String(localized: "Deleted: \(outcome.deleted).")]
+            if outcome.busy > 0 { parts.append(String(localized: "Kept because they are running: \(outcome.busy).")) }
+            if outcome.missing > 0 { parts.append(String(localized: "Already gone: \(outcome.missing).")) }
+            if let error = outcome.error { parts.append(String(localized: "Stopped early: \(error)")) }
+            announce(parts.joined(separator: " "), failed: outcome.error != nil)
+        }
+    }
+
     private func change(_ done: String.LocalizationValue, _ call: @escaping () async -> Bool) {
         guard !busy else { return }
         busy = true
@@ -158,7 +204,10 @@ struct BotActionsSection: View {
     }
 
     private func say(_ key: String.LocalizationValue, failed: Bool) {
-        let text = String(localized: key)
+        announce(String(localized: key), failed: failed)
+    }
+
+    private func announce(_ text: String, failed: Bool) {
         answer = text
         answerFailed = failed
         UIAccessibility.post(notification: .announcement, argument: text)

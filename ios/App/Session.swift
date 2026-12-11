@@ -2969,6 +2969,33 @@ final class Session: ObservableObject {
         await assignSection(name: name, botIds: [botId], reportsError: false) != nil
     }
 
+    /// Deletes `threadIds` of one bot, one chunk at a time. A failed chunk stops
+    /// the rest; earlier chunks stay deleted, as on desktop.
+    func deleteThreads(botId: String, threadIds: [String]) async -> BulkDeleteOutcome {
+        var outcome = BulkDeleteOutcome()
+        let offline = String(localized: "This computer is offline.")
+        guard let client else {
+            outcome.error = offline
+            return outcome
+        }
+        let binding = bindRuntime()
+        for chunk in BulkDeleteOutcome.chunks(threadIds) {
+            do {
+                let answer = try await client.deleteTasks(botId: botId, threadIds: chunk)
+                guard !Task.isCancelled, isCurrent(binding) else {
+                    outcome.error = offline
+                    return outcome
+                }
+                if let updated = answer.bot { commit(.bot(updated), for: binding) }
+                outcome.add(answer)
+            } catch {
+                outcome.error = error.localizedDescription
+                return outcome
+            }
+        }
+        return outcome
+    }
+
     /// Who is paused; nil when the read fails, with no action error.
     func loadPauseState() async -> PauseState? {
         guard let client else { return nil }

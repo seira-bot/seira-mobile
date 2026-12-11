@@ -2,14 +2,23 @@ import XCTest
 @testable import CompanionCore
 
 final class BotActionRulesTests: XCTestCase {
-    private func bot(threadId: String, pinned: Bool? = nil) -> Bot {
+    private func bot(threadId: String, pinned: Bool? = nil, tasks: [BotTask]? = nil) -> Bot {
         var bot = Bot(
             id: "b", threadId: threadId, name: "Scout", title: "", description: "",
             notifications: true, color: "green", unread: false,
             modelSelection: ModelSelection(instanceId: "codex", model: "m"), createdAt: 1
         )
         bot.pinned = pinned
+        bot.tasks = tasks
         return bot
+    }
+
+    private func task(_ id: String, busy: Bool? = nil, activity: String? = nil, routineRunId: String? = nil) -> BotTask {
+        var task = BotTask(threadId: id, title: "x", createdAt: 1)
+        task.busy = busy
+        task.activity = activity
+        task.routineRunId = routineRunId
+        return task
     }
 
     func testCopyIsHiddenWhenTheBotHasNoConversation() {
@@ -31,6 +40,36 @@ final class BotActionRulesTests: XCTestCase {
         XCTAssertTrue(BotActionRules.pauseHeldElsewhere(bot(threadId: "t1"), PauseState(departments: ["Sales"], heldBots: ["b"])))
         XCTAssertFalse(BotActionRules.pauseHeldElsewhere(bot(threadId: "t1"), PauseState(bots: ["b"], heldBots: ["b"])))
         XCTAssertFalse(BotActionRules.pauseHeldElsewhere(bot(threadId: "t1"), PauseState()))
+    }
+
+    func testDeleteAllNeedsAnAdminAndTwoThreadsAndSkipsARoutinesRuns() {
+        let two = bot(threadId: "t1", tasks: [task("t1"), task("t2")])
+        let oneAndARun = bot(threadId: "t1", tasks: [task("t1"), task("r1", routineRunId: "run")])
+        XCTAssertTrue(BotActionRules.visible(for: two, canAdminister: true).contains(.deleteAll))
+        XCTAssertFalse(BotActionRules.visible(for: two, canAdminister: false).contains(.deleteAll))
+        XCTAssertFalse(BotActionRules.visible(for: oneAndARun, canAdminister: true).contains(.deleteAll))
+        XCTAssertEqual(BotActionRules.deletableThreads(oneAndARun).map(\.threadId), ["t1"])
+    }
+
+    func testARunningThreadMeansNoFreshConversation() {
+        XCTAssertTrue(BotActionRules.deleteAllStartsFresh(bot(threadId: "t1", tasks: [task("t1"), task("t2")])))
+        XCTAssertFalse(BotActionRules.deleteAllStartsFresh(bot(threadId: "t1", tasks: [task("t1"), task("t2", busy: true)])))
+        XCTAssertFalse(BotActionRules.deleteAllStartsFresh(bot(threadId: "t1", tasks: [task("t1", activity: "working"), task("t2")])))
+    }
+
+    func testBulkDeleteSplitsIntoChunksAndSumsTheAnswers() throws {
+        let ids = (0..<450).map { "t\($0)" }
+        XCTAssertEqual(BulkDeleteOutcome.chunks(ids).map(\.count), [200, 200, 50])
+        XCTAssertEqual(BulkDeleteOutcome.chunks([]), [])
+
+        let answer = try JSONDecoder().decode(
+            BulkDeleteResponse.self,
+            from: Data(#"{"deleted":["t1","t2"],"refused":[{"threadId":"t3","reason":"busy"},{"threadId":"t4","reason":"not-found"}]}"#.utf8)
+        )
+        var outcome = BulkDeleteOutcome()
+        outcome.add(answer)
+        outcome.add(answer)
+        XCTAssertEqual(outcome, BulkDeleteOutcome(deleted: 4, busy: 2, missing: 2))
     }
 
     func testPinReadsFromTheBot() {
