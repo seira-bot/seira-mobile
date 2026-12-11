@@ -22,6 +22,7 @@ struct BotActionsSection: View {
     @State private var clearing: Task<Void, Never>?
     @State private var pause: PauseState?
     @State private var confirmingDeleteAll = false
+    @State private var confirmingArchive = false
     @State private var instances: [Instance]?
 
     private var pausedHere: Bool { pause?.pausedHere(bot.id) == true }
@@ -32,10 +33,10 @@ struct BotActionsSection: View {
         if advancedMode {
             Section {
                 ForEach(BotActionRules.visible(for: bot, canAdminister: session.canAdminister, pause: pause), id: \.self) { action in
-                    if action == .deleteAll {
-                        deleteAllRow
-                    } else {
-                        row(action)
+                    switch action {
+                    case .deleteAll: deleteAllRow
+                    case .archive: archiveRow
+                    default: row(action)
                     }
                 }
             } header: {
@@ -91,6 +92,18 @@ struct BotActionsSection: View {
             }
     }
 
+    private var archiveRow: some View {
+        row(.archive)
+            .confirmationDialog("Archive \(bot.name)?", isPresented: $confirmingArchive, titleVisibility: .visible) {
+                Button("Archive") {
+                    change("\(bot.name) archived") { await session.setArchived(botId: bot.id, archived: true) }
+                }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text("\(bot.name) leaves the sidebar, but every conversation is kept. You can restore it any time from Archived bots.")
+            }
+    }
+
     private func deleteAllMessage(_ threads: [BotTask]) -> String {
         let pinnedCount = threads.filter { $0.pinned == true }.count
         var parts = [String(localized: "This permanently removes these conversations and their messages. Generated project files are kept.")]
@@ -106,6 +119,13 @@ struct BotActionsSection: View {
         if action == .pause, heldElsewhere { return heldNote }
         if action == .chief, !BotActionRules.canMakeChief(bot, instances: instances) {
             return "Choose Claude or an ACP model provider first"
+        }
+        if action == .archive {
+            switch BotActionRules.archiveBlock(bot, bots: session.state.bots) {
+            case .chief: return "Choose another Chief of Staff first"
+            case .last: return "Keep at least one active bot"
+            case nil: return nil
+            }
         }
         return nil
     }
@@ -126,6 +146,7 @@ struct BotActionsSection: View {
         case .markAllRead: return "Mark all conversations as read"
         case .move: return "Move to department"
         case .copyID: return "Copy conversation ID"
+        case .archive: return "Archive"
         case .deleteAll: return "Delete all threads…"
         }
     }
@@ -158,6 +179,8 @@ struct BotActionsSection: View {
             UIPasteboard.general.string = bot.threadId
             Haptics.selection()
             say("Copied", failed: false)
+        case .archive:
+            confirmingArchive = true
         case .deleteAll:
             confirmingDeleteAll = true
         }

@@ -2982,6 +2982,19 @@ final class Session: ObservableObject {
         }
     }
 
+    /// True once the computer archived or restored the bot; the lists change only then.
+    func setArchived(botId: String, archived: Bool) async -> Bool {
+        guard let client else { return false }
+        let binding = bindRuntime()
+        do {
+            let updated = try await client.setArchived(botId: botId, archived: archived)
+            guard !Task.isCancelled else { return false }
+            return commit(.bot(updated), for: binding)
+        } catch {
+            return false
+        }
+    }
+
     /// The copy, once the computer made it and took its profile; nil on failure.
     func duplicateBot(_ source: Bot) async -> Bot? {
         guard let client else { return nil }

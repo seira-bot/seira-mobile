@@ -215,3 +215,98 @@ struct BotProfilesPage: View {
         .navigationBarTitleDisplayMode(.inline)
     }
 }
+
+/// Desktop's Archived bots: the bots taken off the list, each with Restore.
+/// Advanced mode, admin pairing only: restoring patches `hidden`, which the computer takes from an admin only.
+struct ArchivedBotsPage: View {
+    @EnvironmentObject private var session: Session
+    @Environment(\.dismiss) private var dismiss
+    @State private var busy = false
+    @State private var failed = false
+    @State private var answer: String?
+
+    private var archived: [Bot] { ArchivedBots.of(session.state.bots) }
+
+    var body: some View {
+        List {
+            Section {
+                ForEach(archived) { bot in row(bot) }
+            } header: {
+                Text("Conversations are kept until you choose to delete a bot.")
+            } footer: {
+                status
+            }
+        }
+        .navigationTitle("Archived bots")
+        .seiraPageChrome()
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                if archived.count > 1 {
+                    Button("Restore all") { restore(archived) }
+                        .disabled(busy)
+                        .accessibilityIdentifier("archived-restore-all")
+                }
+            }
+        }
+        .onValueChange(of: archived.isEmpty, initial: true) { empty in
+            if empty, !busy { dismiss() }
+        }
+    }
+
+    @ViewBuilder
+    private var status: some View {
+        if failed {
+            Text("Could not save. Try again.")
+                .foregroundStyle(Color.seiraBad)
+                .accessibilityIdentifier("archived-failed")
+        } else if let answer {
+            Text(verbatim: answer)
+                .foregroundStyle(Color.seiraInk2)
+        }
+    }
+
+    private func row(_ bot: Bot) -> some View {
+        HStack(spacing: 12) {
+            SeiraAvatar(bot: bot, size: 36)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(verbatim: bot.name).font(.headline).lineLimit(1)
+                if !bot.title.isEmpty {
+                    Text(verbatim: bot.title).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                }
+            }
+            Spacer(minLength: 0)
+            Button("Restore") { restore([bot]) }
+                .buttonStyle(.borderless)
+                .disabled(busy)
+                .accessibilityIdentifier("archived-restore-\(bot.id)")
+        }
+    }
+
+    private func restore(_ bots: [Bot]) {
+        guard !busy, let first = bots.first else { return }
+        busy = true
+        failed = false
+        Task {
+            var restored = 0
+            for bot in bots {
+                guard await session.setArchived(botId: bot.id, archived: false) else { break }
+                restored += 1
+            }
+            busy = false
+            failed = restored < bots.count
+            if restored == 1, bots.count == 1 {
+                announce(String(localized: "\(first.name) restored"))
+            } else if restored > 0 {
+                announce(String(localized: "\(restored) bots restored"))
+            }
+            if archived.isEmpty { dismiss() }
+        }
+    }
+
+    private func announce(_ text: String) {
+        Haptics.success()
+        answer = text
+        UIAccessibility.post(notification: .announcement, argument: text)
+    }
+}
