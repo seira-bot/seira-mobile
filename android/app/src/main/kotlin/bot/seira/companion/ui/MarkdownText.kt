@@ -236,7 +236,6 @@ private fun CodeCopyButton(text: String, tint: Color) {
         color = tint,
         modifier = Modifier
             .testTag(CODE_COPY_TAG)
-            .minimumInteractiveComponentSize()
             .clickable(role = Role.Button) {
                 scope.launch {
                     clipboard.setClipEntry(ClipEntry(ClipData.newPlainText(CODE_CLIP_LABEL, text)))
@@ -245,6 +244,7 @@ private fun CodeCopyButton(text: String, tint: Color) {
                     copiedTick++
                 }
             }
+            .minimumInteractiveComponentSize()
             .padding(horizontal = 8.dp, vertical = 6.dp),
     )
 }
