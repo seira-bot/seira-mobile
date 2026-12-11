@@ -2969,6 +2969,31 @@ final class Session: ObservableObject {
         await assignSection(name: name, botIds: [botId], reportsError: false) != nil
     }
 
+    /// True once the computer answered; the bot changes only then.
+    func setChiefOfStaff(botId: String, on: Bool) async -> Bool {
+        guard let client else { return false }
+        let binding = bindRuntime()
+        do {
+            let updated = try await client.setChiefOfStaff(botId: botId, on: on)
+            guard !Task.isCancelled else { return false }
+            return commit(.bot(updated), for: binding)
+        } catch {
+            return false
+        }
+    }
+
+    /// The copy, once the computer made it and took its profile; nil on failure.
+    func duplicateBot(_ source: Bot) async -> Bot? {
+        guard let client else { return nil }
+        let binding = bindRuntime()
+        do {
+            let copy = try await client.duplicateBot(source)
+            return commit(.bot(copy), for: binding) ? copy : nil
+        } catch {
+            return nil
+        }
+    }
+
     /// Deletes `threadIds` of one bot, one chunk at a time. A failed chunk stops
     /// the rest; earlier chunks stay deleted, as on desktop.
     func deleteThreads(botId: String, threadIds: [String]) async -> BulkDeleteOutcome {

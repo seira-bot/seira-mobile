@@ -22,6 +22,7 @@ struct BotActionsSection: View {
     @State private var clearing: Task<Void, Never>?
     @State private var pause: PauseState?
     @State private var confirmingDeleteAll = false
+    @State private var instances: [Instance]?
 
     private var pausedHere: Bool { pause?.pausedHere(bot.id) == true }
     private var everyBotPaused: Bool { pause?.everyBotPaused == true }
@@ -46,7 +47,9 @@ struct BotActionsSection: View {
                     .accessibilityIdentifier("bot-action-answer")
             }
             .task(id: session.canAdminister) {
-                if session.canAdminister { pause = await session.loadPauseState() }
+                guard session.canAdminister else { return }
+                pause = await session.loadPauseState()
+                instances = await session.modelInstances()
             }
             .onValueChange(of: pickedDepartment) { name in
                 guard let name else { return }
@@ -57,13 +60,13 @@ struct BotActionsSection: View {
     }
 
     private func row(_ action: BotAction) -> some View {
-        let held = action == .pause && heldElsewhere
+        let note = self.note(for: action)
         return Button { run(action) } label: {
             VStack(alignment: .leading, spacing: 2) {
                 Text(title(for: action))
                     .foregroundStyle(action == .deleteAll ? Color.seiraBad : Color.seiraInk)
-                if held {
-                    Text(heldNote)
+                if let note {
+                    Text(note)
                         .font(.footnote)
                         .foregroundStyle(Color.seiraInk2)
                 }
@@ -71,7 +74,7 @@ struct BotActionsSection: View {
             .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
             .contentShape(Rectangle())
         }
-        .disabled(busy || held)
+        .disabled(busy || note != nil)
         .accessibilityIdentifier("bot-action-\(String(describing: action))")
     }
 
@@ -98,6 +101,15 @@ struct BotActionsSection: View {
         return parts.joined(separator: " ")
     }
 
+    /// Why a row is off, or nil when it is on.
+    private func note(for action: BotAction) -> LocalizedStringKey? {
+        if action == .pause, heldElsewhere { return heldNote }
+        if action == .chief, !BotActionRules.canMakeChief(bot, instances: instances) {
+            return "Choose Claude or an ACP model provider first"
+        }
+        return nil
+    }
+
     private var heldNote: LocalizedStringKey {
         everyBotPaused ? "Paused with every bot: resume every bot" : "Paused with its department: resume the department"
     }
@@ -108,6 +120,8 @@ struct BotActionsSection: View {
         case .pause: return pausedHere ? "Resume bot" : "Pause bot"
         case .pauseAll: return everyBotPaused ? "Resume every bot" : "Pause every bot"
         case .pin: return BotActionRules.isPinned(bot) ? "Unpin" : "Pin"
+        case .chief: return BotActionRules.isChief(bot) ? "Remove Chief of Staff" : "Make Chief of Staff"
+        case .duplicate: return "Duplicate"
         case .markUnread: return "Mark as unread"
         case .markAllRead: return "Mark all conversations as read"
         case .move: return "Move to department"
@@ -127,6 +141,13 @@ struct BotActionsSection: View {
         case .pin:
             let pin = !BotActionRules.isPinned(bot)
             change(pin ? "Pinned" : "Unpinned") { await session.setBotFlags(botId: bot.id, pinned: pin) }
+        case .chief:
+            let chief = !BotActionRules.isChief(bot)
+            change(chief ? "\(bot.name) is now Chief of Staff" : "\(bot.name) is no longer Chief of Staff") {
+                await session.setChiefOfStaff(botId: bot.id, on: chief)
+            }
+        case .duplicate:
+            change("Made a copy of \(bot.name)") { await session.duplicateBot(bot) != nil }
         case .markUnread:
             change("Marked as unread") { await session.setBotFlags(botId: bot.id, unread: true) }
         case .markAllRead:
