@@ -1861,6 +1861,55 @@ object SystemPromptPreviewSerializer : KSerializer<SystemPromptPreview> {
     }
 }
 
+/**
+ * One change to a bot's profile (`GET /api/bots/:id/history`). Only a
+ * [field] "soul" row can be undone, and only when [canRestore] is true;
+ * [restoreUnavailableReason] says why not.
+ */
+@Serializable
+data class BotHistoryRow(
+    val id: String,
+    val at: Double,
+    val actor: String = "",
+    val via: String = "",
+    val field: String = "",
+    val summary: String = "",
+    val canRestore: Boolean? = null,
+    val restoreUnavailableReason: String? = null,
+)
+
+/** A bot's change history, and the profile [revision] an undo must name. A row this build cannot read is dropped. */
+@Serializable(with = BotHistorySerializer::class)
+data class BotHistory(val rows: List<BotHistoryRow> = emptyList(), val revision: String? = null)
+
+object BotHistorySerializer : KSerializer<BotHistory> {
+    override val descriptor: SerialDescriptor = JsonObject.serializer().descriptor
+
+    override fun deserialize(decoder: Decoder): BotHistory {
+        val input = decoder as? JsonDecoder
+            ?: throw SerializationException("BotHistory can only be decoded from JSON")
+        val value = input.decodeJsonElement() as? JsonObject
+            ?: throw SerializationException("BotHistory must be a JSON object")
+        return BotHistory(
+            rows = runCatching {
+                value["rows"]?.jsonArray?.mapNotNull { entry ->
+                    runCatching { input.json.decodeFromJsonElement<BotHistoryRow>(entry) }.getOrNull()
+                } ?: emptyList()
+            }.getOrDefault(emptyList()),
+            revision = runCatching { value["revision"]?.jsonPrimitive?.contentOrNull }.getOrNull(),
+        )
+    }
+
+    override fun serialize(encoder: Encoder, value: BotHistory) {
+        val output = encoder as? JsonEncoder
+            ?: throw SerializationException("BotHistory can only be encoded as JSON")
+        output.encodeJsonElement(buildJsonObject {
+            put("rows", JsonArray(value.rows.map { output.json.encodeToJsonElement(BotHistoryRow.serializer(), it) }))
+            value.revision?.let { put("revision", JsonPrimitive(it)) }
+        })
+    }
+}
+
 /** One connected-app service's tool grants, as the overview summarizes them. */
 @Serializable
 data class BotOverviewGrant(

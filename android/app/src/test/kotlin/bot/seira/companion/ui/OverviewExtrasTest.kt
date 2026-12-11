@@ -34,6 +34,7 @@ class OverviewExtrasTest {
     private val scene by lazy { WiringScene() }
     private val opened = mutableListOf<String>()
     private var setups = 0
+    private var viewAlls = 0
 
     private val overview = BotOverview(
         who = BotOverviewWho(name = "Kiwi", title = "Tracker", blurb = "Files bugs.", soulLead = "File bugs."),
@@ -66,6 +67,7 @@ class OverviewExtrasTest {
             promptFailed = failed,
             onOpenSection = { opened += it },
             onSetup = if (canSetUp) ({ setups += 1 }) else null,
+            onViewAll = { viewAlls += 1 },
         )
 
     @Test
@@ -82,6 +84,16 @@ class OverviewExtrasTest {
         compose.onAllNodesWithTag("overview-setup-ideas").assertCountEquals(0)
         compose.onAllNodesWithTag("overview-read-all").assertCountEquals(0)
         compose.onAllNodesWithTag("overview-prompt-preview").assertCountEquals(0)
+        compose.onAllNodesWithTag("overview-view-all").assertCountEquals(0)
+    }
+
+    @Test
+    fun viewAllOpensTheHistory() {
+        show(extras())
+
+        compose.onNodeWithTag("overview-view-all").performClick()
+
+        assertEquals(1, viewAlls)
     }
 
     @Test

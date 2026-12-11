@@ -45,14 +45,15 @@ import java.text.NumberFormat
 /**
  * The Advanced-mode parts of the overview, as on the desktop Overview
  * (seira `OverviewSection.tsx`): setup ideas, "Read all" under the
- * instructions, and the prompt preview. [onSetup] is null when the bot
- * cannot take a setup turn now.
+ * instructions, the prompt preview and "View all" for the history.
+ * [onSetup] is null when the bot cannot take a setup turn now.
  */
 internal class OverviewExtras(
     val prompt: SystemPromptPreview?,
     val promptFailed: Boolean,
     val onOpenSection: (String) -> Unit,
     val onSetup: (() -> Unit)?,
+    val onViewAll: () -> Unit = {},
 )
 
 internal object OverviewExtrasRules {
@@ -129,6 +130,13 @@ internal fun ReadAllButton(extras: OverviewExtras) {
         modifier = Modifier.testTag("overview-read-all"),
     ) {
         Text(stringResource(R.string.overview_read_all))
+    }
+}
+
+@Composable
+internal fun ViewAllButton(extras: OverviewExtras) {
+    TextButton(onClick = extras.onViewAll, modifier = Modifier.testTag("overview-view-all")) {
+        Text(stringResource(R.string.overview_view_all))
     }
 }
 

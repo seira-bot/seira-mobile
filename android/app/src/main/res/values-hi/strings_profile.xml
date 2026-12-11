@@ -103,4 +103,15 @@
     <string name="overview_setup_schedule">शेड्यूल या ट्रिगर जोड़ें</string>
     <string name="overview_prompt_open">खुला</string>
     <string name="overview_prompt_closed">बंद</string>
+    <string name="overview_view_all">सब देखें</string>
+    <string name="history_title">हाल के बदलाव</string>
+    <string name="history_loading">लोड हो रहा है…</string>
+    <string name="history_empty">अभी तक कोई बदलाव दर्ज नहीं हुआ।</string>
+    <string name="history_failed">इतिहास लोड नहीं हो सका।</string>
+    <string name="history_undo">यह बदलाव पहले जैसा करें</string>
+    <string name="history_restore_unavailable">पिछले निर्देश ठीक-ठीक उपलब्ध नहीं हैं, इसलिए यह बदलाव पहले जैसा नहीं किया जा सकता।</string>
+    <string name="history_restore_title">पिछले निर्देश वापस लाएं?</string>
+    <string name="history_restore_body">मौजूदा निर्देशों को इस बदलाव से पहले वाले संस्करण से बदल देता है। मौजूदा संस्करण इतिहास में रहता है।</string>
+    <string name="history_restore_confirm">निर्देश वापस लाएं</string>
+    <string name="history_by">%1$s, %2$s से</string>
 </resources>

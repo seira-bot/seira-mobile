@@ -103,4 +103,15 @@
     <string name="overview_setup_schedule">Bir zamanlama veya tetikleyici ekle</string>
     <string name="overview_prompt_open">Açık</string>
     <string name="overview_prompt_closed">Kapalı</string>
+    <string name="overview_view_all">Tümünü gör</string>
+    <string name="history_title">Son değişiklikler</string>
+    <string name="history_loading">Yükleniyor…</string>
+    <string name="history_empty">Henüz kayıtlı değişiklik yok.</string>
+    <string name="history_failed">Geçmiş yüklenemedi.</string>
+    <string name="history_undo">Bu değişikliği geri al</string>
+    <string name="history_restore_unavailable">Önceki talimatların tam hâli yok, bu yüzden bu değişiklik geri alınamaz.</string>
+    <string name="history_restore_title">Önceki talimatlar geri yüklensin mi?</string>
+    <string name="history_restore_body">Mevcut talimatları bu değişiklikten önceki sürümle değiştirir. Mevcut sürüm geçmişte kalır.</string>
+    <string name="history_restore_confirm">Talimatları geri yükle</string>
+    <string name="history_by">%1$s, %2$s üzerinden</string>
 </resources>

@@ -103,4 +103,15 @@
     <string name="overview_setup_schedule">Añade una programación o un disparador</string>
     <string name="overview_prompt_open">Abierto</string>
     <string name="overview_prompt_closed">Cerrado</string>
+    <string name="overview_view_all">Ver todo</string>
+    <string name="history_title">Cambios recientes</string>
+    <string name="history_loading">Cargando…</string>
+    <string name="history_empty">Aún no hay cambios registrados.</string>
+    <string name="history_failed">No se pudo cargar el historial.</string>
+    <string name="history_undo">Deshacer este cambio</string>
+    <string name="history_restore_unavailable">Las instrucciones anteriores exactas no están disponibles, así que este cambio no se puede deshacer.</string>
+    <string name="history_restore_title">¿Restaurar las instrucciones anteriores?</string>
+    <string name="history_restore_body">Sustituye las instrucciones actuales por la versión anterior a este cambio. La versión actual queda en el historial.</string>
+    <string name="history_restore_confirm">Restaurar instrucciones</string>
+    <string name="history_by">%1$s mediante %2$s</string>
 </resources>

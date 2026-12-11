@@ -1438,6 +1438,23 @@ public struct CompanionClient: Sendable {
         return try await send(try makeRequest("GET", "/api/bots/\(botId)/system-prompt"), as: SystemPromptPreview.self)
     }
 
+    public func history(botId: String, limit: Int = 100) async throws -> BotHistory {
+        guard Self.validRouteID(botId) else { throw APIError.badURL }
+        return try await send(
+            try makeRequest("GET", "/api/bots/\(botId)/history", query: [URLQueryItem(name: "limit", value: String(limit))]),
+            as: BotHistory.self
+        )
+    }
+
+    /// Puts back the instructions from before history row `rowId`. A changed profile answers 409: reload first.
+    public func rollbackHistory(botId: String, rowId: String, expectedRevision: String) async throws -> Bot {
+        guard Self.validRouteID(botId) else { throw APIError.badURL }
+        return try await send(
+            try makeRequest("POST", "/api/bots/\(botId)/history/rollback", body: ["id": rowId, "expectedRevision": expectedRevision]),
+            as: BotResponse.self
+        ).bot
+    }
+
     /// What the bot did, newest first: every tool it used and every approval
     /// it asked for, with the outcome. Read-only, like the overview.
     public func activity(botId: String, limit: Int = 200) async throws -> [ActivityRow] {

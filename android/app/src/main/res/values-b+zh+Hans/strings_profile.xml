@@ -101,4 +101,15 @@
     <string name="overview_setup_schedule">添加计划或触发器</string>
     <string name="overview_prompt_open">已展开</string>
     <string name="overview_prompt_closed">已收起</string>
+    <string name="overview_view_all">查看全部</string>
+    <string name="history_title">近期改动</string>
+    <string name="history_loading">正在加载…</string>
+    <string name="history_empty">还没有记录任何更改。</string>
+    <string name="history_failed">无法载入历史记录。</string>
+    <string name="history_undo">撤销此更改</string>
+    <string name="history_restore_unavailable">无法获取确切的原有指示，因此无法撤销此更改。</string>
+    <string name="history_restore_title">恢复之前的指令？</string>
+    <string name="history_restore_body">用这次更改之前的版本替换当前的 SOUL。当前版本仍会留在历史记录里。</string>
+    <string name="history_restore_confirm">恢复指令</string>
+    <string name="history_by">%1$s 通过 %2$s</string>
 </resources>

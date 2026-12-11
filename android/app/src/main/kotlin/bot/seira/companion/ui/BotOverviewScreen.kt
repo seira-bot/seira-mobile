@@ -184,5 +184,6 @@ internal fun OverviewBody(overview: BotOverview, extras: OverviewExtras? = null)
                 }
             }
         }
+        if (extras != null) ViewAllButton(extras)
     }
 }

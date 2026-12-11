@@ -1045,6 +1045,51 @@ public struct BotSetupStep: Codable, Hashable, Sendable {
     }
 }
 
+/// One change to a bot's profile (`GET /api/bots/:id/history`). Only a `field` "soul" row can be undone,
+/// and only when `canRestore` is true; `restoreUnavailableReason` says why not.
+public struct BotHistoryRow: Codable, Hashable, Sendable {
+    public var id: String
+    public var at: Double
+    public var actor: String
+    public var via: String
+    public var field: String
+    public var summary: String
+    public var canRestore: Bool?
+    public var restoreUnavailableReason: String?
+
+    private enum CodingKeys: String, CodingKey {
+        case id, at, actor, via, field, summary, canRestore, restoreUnavailableReason
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decode(String.self, forKey: .id)
+        at = try container.decode(Double.self, forKey: .at)
+        actor = (try? container.decodeIfPresent(String.self, forKey: .actor)) ?? ""
+        via = (try? container.decodeIfPresent(String.self, forKey: .via)) ?? ""
+        field = (try? container.decodeIfPresent(String.self, forKey: .field)) ?? ""
+        summary = (try? container.decodeIfPresent(String.self, forKey: .summary)) ?? ""
+        canRestore = try? container.decodeIfPresent(Bool.self, forKey: .canRestore)
+        restoreUnavailableReason = try? container.decodeIfPresent(String.self, forKey: .restoreUnavailableReason)
+    }
+}
+
+/// A bot's change history, and the profile `revision` an undo must name. A row this build cannot read is dropped.
+public struct BotHistory: Codable, Hashable, Sendable {
+    public var rows: [BotHistoryRow]
+    public var revision: String?
+
+    private enum CodingKeys: String, CodingKey {
+        case rows, revision
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        rows = ((try? container.decodeIfPresent([Lossy<BotHistoryRow>].self, forKey: .rows)) ?? nil)?.compactMap(\.value) ?? []
+        revision = try? container.decodeIfPresent(String.self, forKey: .revision)
+    }
+}
+
 /// What the computer sends the model for one bot, part by part (`GET /api/bots/:id/system-prompt`).
 public struct SystemPromptPreview: Codable, Hashable, Sendable {
     public struct Section: Codable, Hashable, Sendable {

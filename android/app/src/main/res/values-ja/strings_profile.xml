@@ -101,4 +101,15 @@
     <string name="overview_setup_schedule">スケジュールまたはトリガーを追加する</string>
     <string name="overview_prompt_open">開いています</string>
     <string name="overview_prompt_closed">閉じています</string>
+    <string name="overview_view_all">すべて表示</string>
+    <string name="history_title">最近の変更</string>
+    <string name="history_loading">読み込み中…</string>
+    <string name="history_empty">記録された変更はまだありません。</string>
+    <string name="history_failed">履歴を読み込めませんでした。</string>
+    <string name="history_undo">この変更を元に戻す</string>
+    <string name="history_restore_unavailable">以前の指示を正確に復元できないため、この変更は元に戻せません。</string>
+    <string name="history_restore_title">以前の指示を復元しますか？</string>
+    <string name="history_restore_body">現在の指示を、この変更の前のバージョンに置き換えます。現在のバージョンは履歴に残ります。</string>
+    <string name="history_restore_confirm">指示を復元</string>
+    <string name="history_by">%1$s（%2$s 経由）</string>
 </resources>

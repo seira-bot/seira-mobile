@@ -103,4 +103,15 @@
     <string name="overview_setup_schedule">Ajoutez un planning ou un déclencheur</string>
     <string name="overview_prompt_open">Ouvert</string>
     <string name="overview_prompt_closed">Fermé</string>
+    <string name="overview_view_all">Tout voir</string>
+    <string name="history_title">Modifications récentes</string>
+    <string name="history_loading">Chargement…</string>
+    <string name="history_empty">Aucune modification enregistrée pour l’instant.</string>
+    <string name="history_failed">Impossible de charger l’historique.</string>
+    <string name="history_undo">Annuler cette modification</string>
+    <string name="history_restore_unavailable">Les instructions précédentes exactes ne sont pas disponibles, cette modification ne peut donc pas être annulée.</string>
+    <string name="history_restore_title">Restaurer les instructions précédentes ?</string>
+    <string name="history_restore_body">Remplace les instructions actuelles par la version d’avant cette modification. La version actuelle reste dans l’historique.</string>
+    <string name="history_restore_confirm">Restaurer les instructions</string>
+    <string name="history_by">%1$s via %2$s</string>
 </resources>

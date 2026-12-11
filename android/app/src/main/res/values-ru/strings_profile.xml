@@ -107,4 +107,15 @@
     <string name="overview_setup_schedule">Добавьте расписание или триггер</string>
     <string name="overview_prompt_open">Развёрнуто</string>
     <string name="overview_prompt_closed">Свёрнуто</string>
+    <string name="overview_view_all">Показать все</string>
+    <string name="history_title">Недавние изменения</string>
+    <string name="history_loading">Загрузка…</string>
+    <string name="history_empty">Изменения пока не зафиксированы.</string>
+    <string name="history_failed">Не удалось загрузить историю.</string>
+    <string name="history_undo">Отменить это изменение</string>
+    <string name="history_restore_unavailable">Точные прежние инструкции недоступны, поэтому это изменение нельзя отменить.</string>
+    <string name="history_restore_title">Вернуть прежние инструкции?</string>
+    <string name="history_restore_body">Заменяет текущие инструкции версией до этого изменения. Текущая версия останется в истории.</string>
+    <string name="history_restore_confirm">Вернуть инструкции</string>
+    <string name="history_by">%1$s через %2$s</string>
 </resources>

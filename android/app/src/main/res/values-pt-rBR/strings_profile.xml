@@ -103,4 +103,15 @@
     <string name="overview_setup_schedule">Adicionar uma rotina ou um gatilho</string>
     <string name="overview_prompt_open">Aberto</string>
     <string name="overview_prompt_closed">Fechado</string>
+    <string name="overview_view_all">Ver tudo</string>
+    <string name="history_title">Alterações recentes</string>
+    <string name="history_loading">Carregando…</string>
+    <string name="history_empty">Nenhuma alteração registrada ainda.</string>
+    <string name="history_failed">Não foi possível carregar o histórico.</string>
+    <string name="history_undo">Desfazer esta alteração</string>
+    <string name="history_restore_unavailable">Não é possível desfazer esta alteração porque a versão exata das instruções anteriores não está disponível.</string>
+    <string name="history_restore_title">Restaurar as instruções anteriores?</string>
+    <string name="history_restore_body">Substitui as instruções atuais pela versão anterior a esta alteração. A versão atual fica no Histórico.</string>
+    <string name="history_restore_confirm">Restaurar instruções</string>
+    <string name="history_by">%1$s via %2$s</string>
 </resources>

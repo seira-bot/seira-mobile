@@ -103,4 +103,15 @@
     <string name="overview_setup_schedule">Add a schedule or a trigger</string>
     <string name="overview_prompt_open">Open</string>
     <string name="overview_prompt_closed">Closed</string>
+    <string name="overview_view_all">View all</string>
+    <string name="history_title">Recent changes</string>
+    <string name="history_loading">Loading…</string>
+    <string name="history_empty">No changes recorded yet.</string>
+    <string name="history_failed">Couldn’t load history.</string>
+    <string name="history_undo">Undo this change</string>
+    <string name="history_restore_unavailable">The exact previous instructions are unavailable, so this change cannot be undone.</string>
+    <string name="history_restore_title">Restore previous instructions?</string>
+    <string name="history_restore_body">Replaces current SOUL with the version before this change. Current version stays in History.</string>
+    <string name="history_restore_confirm">Restore instructions</string>
+    <string name="history_by">%1$s via %2$s</string>
 </resources>

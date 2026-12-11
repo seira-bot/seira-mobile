@@ -101,6 +101,20 @@ final class OverviewClientTests: XCTestCase {
         XCTAssertEqual(preview.note, "Tools are not shown.")
     }
 
+    func testFetchesTheHistoryAndDropsAMalformedRow() async throws {
+        OverviewRequestStub.responseBody = Data(#"""
+        {"rows":[{"id":"h1","at":1788600000000,"actor":"you","via":"desktop","field":"soul","summary":"soul: 0 → 29 bytes","canRestore":true},{"id":"h2","at":1788600100000,"actor":"Kiwi","via":"tool","field":"title","summary":"title changed"},{"summary":"no id"}],"revision":"rev-7"}
+        """#.utf8)
+
+        let history = try await client.history(botId: "bot-1")
+
+        XCTAssertEqual(OverviewRequestStub.capturedRequest?.url?.path, "/api/bots/bot-1/history")
+        XCTAssertEqual(OverviewRequestStub.capturedRequest?.url?.query, "limit=100")
+        XCTAssertEqual(history.rows.map(\.id), ["h1", "h2"])
+        XCTAssertEqual(history.rows.first?.canRestore, true)
+        XCTAssertEqual(history.revision, "rev-7")
+    }
+
     func testRejectsAnUnsafeBotID() async {
         do {
             _ = try await client.overview(botId: "bad/slash")

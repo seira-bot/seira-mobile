@@ -101,4 +101,15 @@
     <string name="overview_setup_schedule">Thêm lịch hoặc trình kích hoạt</string>
     <string name="overview_prompt_open">Đang mở</string>
     <string name="overview_prompt_closed">Đã đóng</string>
+    <string name="overview_view_all">Xem tất cả</string>
+    <string name="history_title">Thay đổi gần đây</string>
+    <string name="history_loading">Đang tải…</string>
+    <string name="history_empty">Chưa có thay đổi nào được ghi lại.</string>
+    <string name="history_failed">Không tải được lịch sử.</string>
+    <string name="history_undo">Hoàn tác thay đổi này</string>
+    <string name="history_restore_unavailable">Không còn bản hướng dẫn trước đó chính xác, nên không thể hoàn tác thay đổi này.</string>
+    <string name="history_restore_title">Khôi phục hướng dẫn trước đó?</string>
+    <string name="history_restore_body">Thay hướng dẫn hiện tại bằng phiên bản trước thay đổi này. Phiên bản hiện tại vẫn nằm trong lịch sử.</string>
+    <string name="history_restore_confirm">Khôi phục hướng dẫn</string>
+    <string name="history_by">%1$s qua %2$s</string>
 </resources>

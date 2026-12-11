@@ -103,4 +103,15 @@
     <string name="overview_setup_schedule">Aggiungi una pianificazione o un trigger</string>
     <string name="overview_prompt_open">Aperto</string>
     <string name="overview_prompt_closed">Chiuso</string>
+    <string name="overview_view_all">Vedi tutto</string>
+    <string name="history_title">Modifiche recenti</string>
+    <string name="history_loading">Caricamento…</string>
+    <string name="history_empty">Ancora nessuna modifica registrata.</string>
+    <string name="history_failed">Impossibile caricare la cronologia.</string>
+    <string name="history_undo">Annulla questa modifica</string>
+    <string name="history_restore_unavailable">Le istruzioni precedenti esatte non sono disponibili, quindi questa modifica non si può annullare.</string>
+    <string name="history_restore_title">Ripristinare le istruzioni precedenti?</string>
+    <string name="history_restore_body">Sostituisce le istruzioni attuali con la versione precedente a questa modifica. La versione attuale resta nella cronologia.</string>
+    <string name="history_restore_confirm">Ripristina istruzioni</string>
+    <string name="history_by">%1$s tramite %2$s</string>
 </resources>

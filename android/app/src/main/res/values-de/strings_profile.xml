@@ -103,4 +103,15 @@
     <string name="overview_setup_schedule">Füge einen Zeitplan oder Auslöser hinzu</string>
     <string name="overview_prompt_open">Geöffnet</string>
     <string name="overview_prompt_closed">Geschlossen</string>
+    <string name="overview_view_all">Alle anzeigen</string>
+    <string name="history_title">Letzte Änderungen</string>
+    <string name="history_loading">Wird geladen…</string>
+    <string name="history_empty">Noch keine Änderungen erfasst.</string>
+    <string name="history_failed">Der Verlauf konnte nicht geladen werden.</string>
+    <string name="history_undo">Diese Änderung rückgängig machen</string>
+    <string name="history_restore_unavailable">Die vorherigen Anweisungen sind nicht genau verfügbar, daher kann diese Änderung nicht rückgängig gemacht werden.</string>
+    <string name="history_restore_title">Vorherige Anweisungen wiederherstellen?</string>
+    <string name="history_restore_body">Ersetzt die aktuellen Anweisungen durch die Version vor dieser Änderung. Die aktuelle Version bleibt im Verlauf.</string>
+    <string name="history_restore_confirm">Anweisungen wiederherstellen</string>
+    <string name="history_by">%1$s über %2$s</string>
 </resources>
