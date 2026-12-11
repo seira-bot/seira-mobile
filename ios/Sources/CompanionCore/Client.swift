@@ -1390,6 +1390,23 @@ public struct CompanionClient: Sendable {
         return (response.routines, response.runs)
     }
 
+    public func publishedApps() async throws -> PublishedAppsList {
+        try await send(try makeRequest("GET", "/api/published-apps"), as: PublishedAppsList.self)
+    }
+
+    /// Takes one published app down for good.
+    public func deletePublishedApp(id: String) async throws -> PublishedAppDeleteResult {
+        let (data, response) = try await perform(try makeRequest("POST", "/api/published-apps/delete", body: ["id": id]))
+        let status = (response as? HTTPURLResponse)?.statusCode ?? 200
+        if (200...299).contains(status) { return .deleted }
+        if status == 401 { try Self.check(response, data) }
+        let body = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
+        let code = body?["code"] as? String
+        if code == "gone" { return .deleted }
+        let known = ["forbidden", "no_token", "token_refused"]
+        return .refused(reason: code.flatMap { known.contains($0) ? $0 : nil } ?? "failed", manageUrl: body?["manageUrl"] as? String)
+    }
+
     /// A read-only summary of one bot: who it is, what it does and won't do,
     /// and its recent activity. No settings, no transcript.
     public func overview(botId: String) async throws -> BotOverview {

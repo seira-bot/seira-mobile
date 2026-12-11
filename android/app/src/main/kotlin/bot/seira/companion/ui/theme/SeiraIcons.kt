@@ -146,6 +146,12 @@ object SeiraIcons {
     val Plug = strokeIcon("Plug", "M9 3v5 M15 3v5 M6 8h12v3a6 6 0 0 1-12 0Z M12 17v4")
     val Warning = strokeIcon("Warning", "M12 4l9 16H3Z", "M12 10v4 M12 17v.01")
     val Gauge = strokeIcon("Gauge", "M4.5 17a8.5 8.5 0 1 1 15 0", "M12 15l4-5")
+    val Globe = strokeIcon(
+        "Globe",
+        "M12 2a10 10 0 1 0 0 20 10 10 0 1 0 0-20Z",
+        "M2 12h20",
+        "M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10Z",
+    )
     val MoreHorizontal = strokeIcon(
         "MoreHorizontal",
         "M6 11.2a.8.8 0 1 0 0 1.6.8.8 0 1 0 0-1.6Z",
@@ -159,7 +165,7 @@ object SeiraIcons {
             Phone, PhoneOff, Mic, MicOff, Volume2, Captions, Camera, Image, File, CalendarClock,
             Monitor, Flashlight, FlashlightOff, Check, Sun, Moon, Smartphone, User, LogOut,
             Bell, Shield, Download, Laptop, BarChart, Menu, MessageCircle, Inbox, Clock, Users, Network,
-            BookMarked, Calendar, Sliders, Plug, Gauge, MoreHorizontal, Warning,
+            BookMarked, Calendar, Sliders, Plug, Gauge, MoreHorizontal, Warning, Globe,
         )
     }
 }

@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="published_apps_title">公開したアプリ</string>
+    <string name="published_apps_empty_title">まだ何も公開されていません</string>
+    <string name="published_apps_empty_body">ボットが公開したサイトやアプリがここに表示されます。ボットにサイトやアプリを作って公開するよう頼んでください。</string>
+    <string name="published_apps_load_failed">公開したアプリを読み込めませんでした。</string>
+    <string name="published_apps_access_public">公開</string>
+    <string name="published_apps_access_netlify_team">Netlify チームのみ</string>
+    <string name="published_apps_access_link">リンクを知っている全員</string>
+    <string name="published_apps_ask">%1$s に変更を依頼</string>
+    <string name="published_apps_manage">Netlify で管理</string>
+    <string name="published_apps_delete_title">「%1$s」を削除しますか？</string>
+    <string name="published_apps_delete_body">リンクは誰にとっても使えなくなります。この操作は取り消せません。</string>
+    <string name="published_apps_delete_failed">このアプリを削除できませんでした。もう一度お試しください。</string>
+    <string name="published_apps_delete_forbidden">このアプリを削除する権限がありません。</string>
+    <string name="published_apps_delete_no_token">ここではこのアプリを削除できません：保存された Netlify トークンがありません。Netlify で削除してください。</string>
+    <string name="published_apps_delete_token_refused">ここではこのアプリを削除できません：Netlify が保存されたトークンを拒否しました。Netlify で削除してください。</string>
+    <string name="published_apps_source_included">付属ホスティング</string>
+    <string name="published_apps_source_netlify">あなたの Netlify</string>
+    <string name="published_apps_source_page">Seira ページ</string>
+    <string name="published_apps_status_taken_down">公開停止</string>
+    <string name="published_apps_status_not_live">まだオンラインではありません</string>
+    <string name="published_apps_included">プランに含まれるアプリ %2$d 件中 %1$d 件を使用中</string>
+    <string name="published_apps_open">開く</string>
+    <string name="published_apps_copy_link">リンクをコピー</string>
+    <string name="published_apps_copied">コピーしました</string>
+    <string name="published_apps_delete">削除</string>
+    <string name="published_apps_cancel">キャンセル</string>
+</resources>

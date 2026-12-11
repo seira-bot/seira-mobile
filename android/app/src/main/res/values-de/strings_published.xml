@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="published_apps_title">Veröffentlichte Apps</string>
+    <string name="published_apps_empty_title">Noch nichts veröffentlicht</string>
+    <string name="published_apps_empty_body">Websites und Apps, die deine Bots online stellen, erscheinen hier. Bitte einen Bot, eine Website oder App zu bauen und zu veröffentlichen.</string>
+    <string name="published_apps_load_failed">Deine veröffentlichten Apps konnten nicht geladen werden.</string>
+    <string name="published_apps_access_public">Öffentlich</string>
+    <string name="published_apps_access_netlify_team">Nur dein Netlify-Team</string>
+    <string name="published_apps_access_link">Alle mit dem Link</string>
+    <string name="published_apps_ask">%1$s bitten, sie zu ändern</string>
+    <string name="published_apps_manage">Auf Netlify verwalten</string>
+    <string name="published_apps_delete_title">„%1$s“ löschen?</string>
+    <string name="published_apps_delete_body">Der Link funktioniert dann für niemanden mehr. Das kann nicht rückgängig gemacht werden.</string>
+    <string name="published_apps_delete_failed">Diese App konnte nicht gelöscht werden. Versuche es erneut.</string>
+    <string name="published_apps_delete_forbidden">Diese App darfst du nicht löschen.</string>
+    <string name="published_apps_delete_no_token">Diese App kann hier nicht gelöscht werden: Es ist kein Netlify-Token gespeichert. Lösche sie stattdessen auf Netlify.</string>
+    <string name="published_apps_delete_token_refused">Diese App kann hier nicht gelöscht werden: Netlify hat das gespeicherte Token abgelehnt. Lösche sie stattdessen auf Netlify.</string>
+    <string name="published_apps_source_included">Enthaltenes Hosting</string>
+    <string name="published_apps_source_netlify">Dein Netlify</string>
+    <string name="published_apps_source_page">Seira-Seite</string>
+    <string name="published_apps_status_taken_down">Entfernt</string>
+    <string name="published_apps_status_not_live">Noch nicht online</string>
+    <string name="published_apps_included">%1$d von %2$d Apps in deinem Tarif enthalten</string>
+    <string name="published_apps_open">Öffnen</string>
+    <string name="published_apps_copy_link">Link kopieren</string>
+    <string name="published_apps_copied">Kopiert</string>
+    <string name="published_apps_delete">Löschen</string>
+    <string name="published_apps_cancel">Abbrechen</string>
+</resources>

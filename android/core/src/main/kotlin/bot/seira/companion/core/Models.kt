@@ -1563,6 +1563,95 @@ data class RoutineRunAvailability(
 @Serializable
 data class APIErrorBody(val error: String)
 
+/** The bot an app came from. [name] is empty once that bot is gone. */
+@Serializable
+data class PublishedAppBot(val id: String = "", val name: String = "")
+
+/** One thing a bot put online (`GET /api/published-apps`). */
+@Serializable
+data class PublishedApp(
+    val id: String,
+    /** page, netlify or included. */
+    val source: String = "page",
+    val title: String = "",
+    /** Empty for an included app that has no address yet. */
+    val url: String = "",
+    val bot: PublishedAppBot = PublishedAppBot(),
+    /** A conversation the viewer can read where the bot published it. */
+    val threadId: String? = null,
+    /** Milliseconds since 1970. */
+    val publishedAt: Double = 0.0,
+    /** link, public, netlify-team or unknown. */
+    val access: String = "unknown",
+    /** The site's page in the person's Netlify account. */
+    val manageUrl: String? = null,
+    /** taken_down or not_live; absent for an app that is online. */
+    val status: String? = null,
+    val canDelete: Boolean = false,
+)
+
+@Serializable
+data class PublishedAppsIncluded(val used: Int, val max: Int)
+
+/** The apps, and how many of the plan's included apps are in use when the plan reaches this server. */
+@Serializable(with = PublishedAppsListSerializer::class)
+data class PublishedAppsList(
+    val apps: List<PublishedApp> = emptyList(),
+    val included: PublishedAppsIncluded? = null,
+)
+
+/** A malformed app is dropped, not the whole list. */
+object PublishedAppsListSerializer : KSerializer<PublishedAppsList> {
+    override val descriptor: SerialDescriptor = JsonObject.serializer().descriptor
+
+    override fun deserialize(decoder: Decoder): PublishedAppsList {
+        val input = decoder as? JsonDecoder
+            ?: throw SerializationException("PublishedAppsList can only be decoded from JSON")
+        val value = input.decodeJsonElement() as? JsonObject
+            ?: throw SerializationException("PublishedAppsList must be a JSON object")
+        return PublishedAppsList(
+            apps = runCatching {
+                value["apps"]?.jsonArray?.mapNotNull { entry ->
+                    runCatching { input.json.decodeFromJsonElement<PublishedApp>(entry) }.getOrNull()
+                } ?: emptyList()
+            }.getOrDefault(emptyList()),
+            included = value["included"]?.let { runCatching { input.json.decodeFromJsonElement<PublishedAppsIncluded>(it) }.getOrNull() },
+        )
+    }
+
+    override fun serialize(encoder: Encoder, value: PublishedAppsList) {
+        val output = encoder as? JsonEncoder
+            ?: throw SerializationException("PublishedAppsList can only be encoded as JSON")
+        output.encodeJsonElement(
+            buildJsonObject {
+                put("apps", JsonArray(value.apps.map { output.json.encodeToJsonElement(PublishedApp.serializer(), it) }))
+                value.included?.let { put("included", output.json.encodeToJsonElement(PublishedAppsIncluded.serializer(), it)) }
+            },
+        )
+    }
+}
+
+/** Why the computer did not delete a published app. */
+enum class PublishedAppDeleteRefusal(val wire: String) {
+    FORBIDDEN("forbidden"),
+    NO_TOKEN("no_token"),
+    TOKEN_REFUSED("token_refused"),
+    FAILED("failed"),
+    ;
+
+    companion object {
+        fun fromWire(raw: String?): PublishedAppDeleteRefusal = entries.firstOrNull { it.wire == raw } ?: FAILED
+    }
+}
+
+sealed interface PublishedAppDeleteResult {
+    /** Deleted, or already gone. */
+    data object Deleted : PublishedAppDeleteResult
+
+    /** [manageUrl] is where to delete it instead, when the computer names one. */
+    data class Refused(val reason: PublishedAppDeleteRefusal, val manageUrl: String? = null) : PublishedAppDeleteResult
+}
+
 data class ScreenFrame(val png: String, val mime: String) {
     val data: ByteArray?
         get() = try {

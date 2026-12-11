@@ -802,9 +802,6 @@ public struct BotOverviewGrant: Codable, Hashable, Sendable {
     }
 }
 
-/// A read-only summary of one bot: who it is, what it does, what it can
-/// reach, what it won't do, and its recent activity. No settings and no
-/// transcript — this is the shape a phone is allowed to poll for.
 /// The answer to `POST /api/bots/:id/tasks/delete`: what went, and what the computer kept
 /// (`busy` for a running thread, `not-found` for one already gone).
 public struct BulkDeleteResponse: Decodable, Sendable {
@@ -855,6 +852,88 @@ public struct PauseState: Codable, Hashable, Sendable {
     public func held(_ botId: String) -> Bool { heldBots.contains(botId) }
 }
 
+/// One thing a bot put online (`GET /api/published-apps`).
+public struct PublishedApp: Codable, Hashable, Sendable, Identifiable {
+    public struct Owner: Codable, Hashable, Sendable {
+        public var id: String
+        /// Empty once that bot is gone.
+        public var name: String
+
+        public init(from decoder: Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            id = (try? container.decodeIfPresent(String.self, forKey: .id)) ?? ""
+            name = (try? container.decodeIfPresent(String.self, forKey: .name)) ?? ""
+        }
+
+        private enum CodingKeys: String, CodingKey { case id, name }
+    }
+
+    public var id: String
+    /// page, netlify or included.
+    public var source: String
+    public var title: String
+    /// Empty for an included app that has no address yet.
+    public var url: String
+    public var bot: Owner?
+    public var threadId: String?
+    /// Milliseconds since 1970.
+    public var publishedAt: Double
+    /// link, public, netlify-team or unknown.
+    public var access: String
+    public var manageUrl: String?
+    /// taken_down or not_live; absent for an app that is online.
+    public var status: String?
+    public var canDelete: Bool
+
+    private enum CodingKeys: String, CodingKey {
+        case id, source, title, url, bot, threadId, publishedAt, access, manageUrl, status, canDelete
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decode(String.self, forKey: .id)
+        source = (try? container.decodeIfPresent(String.self, forKey: .source)) ?? "page"
+        title = (try? container.decodeIfPresent(String.self, forKey: .title)) ?? ""
+        url = (try? container.decodeIfPresent(String.self, forKey: .url)) ?? ""
+        bot = try? container.decodeIfPresent(Owner.self, forKey: .bot)
+        threadId = try? container.decodeIfPresent(String.self, forKey: .threadId)
+        publishedAt = (try? container.decodeIfPresent(Double.self, forKey: .publishedAt)) ?? 0
+        access = (try? container.decodeIfPresent(String.self, forKey: .access)) ?? "unknown"
+        manageUrl = try? container.decodeIfPresent(String.self, forKey: .manageUrl)
+        status = try? container.decodeIfPresent(String.self, forKey: .status)
+        canDelete = (try? container.decodeIfPresent(Bool.self, forKey: .canDelete)) ?? false
+    }
+}
+
+/// The apps, and how many of the plan's included apps are in use when the plan reaches this server.
+public struct PublishedAppsList: Codable, Hashable, Sendable {
+    public struct Included: Codable, Hashable, Sendable {
+        public var used: Int
+        public var max: Int
+    }
+
+    public var apps: [PublishedApp]
+    public var included: Included?
+
+    private enum CodingKeys: String, CodingKey { case apps, included }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        apps = ((try? container.decodeIfPresent([Lossy<PublishedApp>].self, forKey: .apps)) ?? nil)?.compactMap(\.value) ?? []
+        included = try? container.decodeIfPresent(Included.self, forKey: .included)
+    }
+}
+
+/// What a delete of a published app came to. `gone` from the computer reads as deleted.
+public enum PublishedAppDeleteResult: Equatable, Sendable {
+    case deleted
+    /// `reason` is forbidden, no_token, token_refused or failed; `manageUrl` is where to delete it instead.
+    case refused(reason: String, manageUrl: String?)
+}
+
+/// A read-only summary of one bot: who it is, what it does, what it can
+/// reach, what it won't do, and its recent activity. No settings and no
+/// transcript — this is the shape a phone is allowed to poll for.
 public struct BotOverview: Codable, Hashable, Sendable {
     public var who: BotOverviewWho
     public var does: [String]
