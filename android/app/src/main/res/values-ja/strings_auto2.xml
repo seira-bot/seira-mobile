@@ -47,4 +47,15 @@
     <string name="bot_action_done_resumed">再開しました</string>
     <string name="bot_action_done_paused_all">すべてのボットを一時停止しました</string>
     <string name="bot_action_done_resumed_all">すべてのボットを再開しました</string>
+    <string name="bot_action_delete_all">すべてのスレッドを削除…</string>
+    <string name="bot_action_delete_all_title">すべてのスレッド（%1$d件）を削除しますか？</string>
+    <string name="bot_action_delete_all_confirm">%1$d件を削除</string>
+    <string name="bot_action_delete_all_body">これらの会話とメッセージが完全に削除されます。生成されたプロジェクトファイルは残ります。</string>
+    <string name="bot_action_delete_all_pinned">固定されたスレッドが含まれています：%1$d件。</string>
+    <string name="bot_action_delete_all_fresh">すべてのスレッドが選択されているため、新しい空の会話が開始されます。</string>
+    <string name="bot_action_delete_all_result">削除：%1$d件。</string>
+    <string name="bot_action_delete_all_busy">実行中のため残したもの：%1$d件。</string>
+    <string name="bot_action_delete_all_missing">すでに存在しないもの：%1$d件。</string>
+    <string name="bot_action_delete_all_error">途中で停止しました：%1$s</string>
+    <string name="bot_action_cancel">キャンセル</string>
 </resources>

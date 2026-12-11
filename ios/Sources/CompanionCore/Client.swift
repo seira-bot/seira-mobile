@@ -2047,6 +2047,15 @@ public struct CompanionClient: Sendable {
         ).activeLeafId
     }
 
+    /// Deletes up to 200 of one bot's threads; the computer keeps a running one.
+    public func deleteTasks(botId: String, threadIds: [String]) async throws -> BulkDeleteResponse {
+        guard Self.validRouteID(botId) else { throw APIError.badURL }
+        return try await send(
+            try makeRequest("POST", "/api/bots/\(botId)/tasks/delete", body: ["threadIds": threadIds]),
+            as: BulkDeleteResponse.self
+        )
+    }
+
     public func pauseState() async throws -> PauseState {
         try await send(try makeRequest("GET", "/api/paused"), as: PauseState.self)
     }

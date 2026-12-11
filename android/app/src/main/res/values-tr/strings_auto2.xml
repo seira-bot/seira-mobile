@@ -47,4 +47,15 @@
     <string name="bot_action_done_resumed">Sürdürüldü</string>
     <string name="bot_action_done_paused_all">Tüm botlar duraklatıldı</string>
     <string name="bot_action_done_resumed_all">Tüm botlar sürdürüldü</string>
+    <string name="bot_action_delete_all">Tüm konuları sil…</string>
+    <string name="bot_action_delete_all_title">Tüm konular silinsin mi (%1$d)?</string>
+    <string name="bot_action_delete_all_confirm">Sil (%1$d)</string>
+    <string name="bot_action_delete_all_body">Bu işlem bu sohbetleri ve mesajlarını kalıcı olarak kaldırır. Oluşturulan proje dosyaları korunur.</string>
+    <string name="bot_action_delete_all_pinned">Dahil edilen sabitlenmiş konular: %1$d.</string>
+    <string name="bot_action_delete_all_fresh">Tüm konular seçili olduğundan yeni ve boş bir sohbet başlatılacak.</string>
+    <string name="bot_action_delete_all_result">Silinen: %1$d.</string>
+    <string name="bot_action_delete_all_busy">Çalıştıkları için korunan: %1$d.</string>
+    <string name="bot_action_delete_all_missing">Zaten silinmiş: %1$d.</string>
+    <string name="bot_action_delete_all_error">Erken durduruldu: %1$s</string>
+    <string name="bot_action_cancel">İptal</string>
 </resources>

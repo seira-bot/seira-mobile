@@ -47,4 +47,15 @@
     <string name="bot_action_done_resumed">Đã tiếp tục</string>
     <string name="bot_action_done_paused_all">Đã tạm dừng mọi bot</string>
     <string name="bot_action_done_resumed_all">Đã tiếp tục mọi bot</string>
+    <string name="bot_action_delete_all">Xóa tất cả luồng…</string>
+    <string name="bot_action_delete_all_title">Xóa tất cả luồng (%1$d)?</string>
+    <string name="bot_action_delete_all_confirm">Xóa %1$d</string>
+    <string name="bot_action_delete_all_body">Thao tác này sẽ xóa vĩnh viễn các cuộc trò chuyện này cùng tin nhắn của chúng. Các tệp dự án đã tạo vẫn được giữ lại.</string>
+    <string name="bot_action_delete_all_pinned">Bao gồm các luồng đã ghim: %1$d.</string>
+    <string name="bot_action_delete_all_fresh">Mọi luồng đều được chọn, vì vậy một cuộc trò chuyện trống mới sẽ được bắt đầu.</string>
+    <string name="bot_action_delete_all_result">Đã xóa: %1$d.</string>
+    <string name="bot_action_delete_all_busy">Được giữ lại vì đang chạy: %1$d.</string>
+    <string name="bot_action_delete_all_missing">Đã bị xóa trước đó: %1$d.</string>
+    <string name="bot_action_delete_all_error">Đã dừng sớm: %1$s</string>
+    <string name="bot_action_cancel">Hủy</string>
 </resources>

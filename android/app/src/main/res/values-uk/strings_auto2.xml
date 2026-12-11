@@ -47,4 +47,15 @@
     <string name="bot_action_done_resumed">Відновлено</string>
     <string name="bot_action_done_paused_all">Усіх ботів призупинено</string>
     <string name="bot_action_done_resumed_all">Усіх ботів відновлено</string>
+    <string name="bot_action_delete_all">Видалити всі гілки…</string>
+    <string name="bot_action_delete_all_title">Видалити всі гілки (%1$d)?</string>
+    <string name="bot_action_delete_all_confirm">Видалити %1$d</string>
+    <string name="bot_action_delete_all_body">Це назавжди видаляє ці розмови та їхні повідомлення. Згенеровані файли проєкту зберігаються.</string>
+    <string name="bot_action_delete_all_pinned">Серед них закріплені гілки: %1$d.</string>
+    <string name="bot_action_delete_all_fresh">Вибрано всі гілки, тому буде розпочато нову порожню розмову.</string>
+    <string name="bot_action_delete_all_result">Видалено: %1$d.</string>
+    <string name="bot_action_delete_all_busy">Залишено, бо вони виконуються: %1$d.</string>
+    <string name="bot_action_delete_all_missing">Уже видалено: %1$d.</string>
+    <string name="bot_action_delete_all_error">Зупинено раніше: %1$s</string>
+    <string name="bot_action_cancel">Скасувати</string>
 </resources>

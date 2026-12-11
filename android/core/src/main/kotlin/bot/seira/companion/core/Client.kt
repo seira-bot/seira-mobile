@@ -1294,6 +1294,16 @@ class CompanionClient(
             body = jsonBody("messageId" to messageId, "threadId" to threadId),
         )).activeLeafId
 
+    /** Deletes up to [BULK_DELETE_CHUNK] of one bot's threads; the computer keeps a running one. */
+    suspend fun deleteTasks(botId: String, threadIds: List<String>): BulkDeleteResponse =
+        send(
+            makeRequest(
+                "POST",
+                "/api/bots/${segment(botId)}/tasks/delete",
+                body = buildJsonObject { put("threadIds", JsonArray(threadIds.map(::JsonPrimitive))) },
+            ),
+        )
+
     suspend fun pauseState(): PauseState = send(makeRequest("GET", "/api/paused"))
 
     /** Pauses or resumes one bot ([id]), or every bot when [id] is null. */
@@ -1674,6 +1684,9 @@ class CompanionClient(
          * Matched positively, never by status alone — see [cancelQueued].
          */
         const val ALREADY_DRAINED = "no such queued message"
+
+        /** The most thread ids one bulk delete takes, as on desktop. */
+        const val BULK_DELETE_CHUNK = 200
 
         private const val ACTION_TIMEOUT_SECONDS = 20L
         private const val LIVE_SESSION_TIMEOUT_SECONDS = 35L

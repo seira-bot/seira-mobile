@@ -9,11 +9,31 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class BotActionRulesTest {
-    private fun bot(threadId: String, pinned: Boolean? = null): Bot = CompanionJson.decodeFromString(
+    private fun bot(threadId: String, pinned: Boolean? = null, tasks: String = ""): Bot = CompanionJson.decodeFromString(
         """{"id":"b","threadId":"$threadId","name":"Scout","title":"","description":"","notifications":true,
             "color":"#000000","unread":false,"createdAt":1.0,${if (pinned == null) "" else "\"pinned\":$pinned,"}
+            ${if (tasks.isEmpty()) "" else "\"tasks\":[$tasks],"}
             "modelSelection":{"instanceId":"codex","model":"m"}}""",
     )
+
+    private fun task(id: String, extra: String = "") = """{"threadId":"$id","title":"x","createdAt":1.0$extra}"""
+
+    @Test
+    fun `delete all needs an admin and two threads, and skips a routine's runs`() {
+        val two = bot("t1", tasks = listOf(task("t1"), task("t2")).joinToString(","))
+        val oneAndARun = bot("t1", tasks = listOf(task("t1"), task("r1", ",\"routineRunId\":\"run\"")).joinToString(","))
+        assertTrue(BotAction.DELETE_ALL in BotActionRules.visible(two, canAdminister = true))
+        assertFalse(BotAction.DELETE_ALL in BotActionRules.visible(two, canAdminister = false))
+        assertFalse(BotAction.DELETE_ALL in BotActionRules.visible(oneAndARun, canAdminister = true))
+        assertEquals(listOf("t1"), BotActionRules.deletableThreads(oneAndARun).map { it.threadId })
+    }
+
+    @Test
+    fun `a running thread means no fresh conversation`() {
+        assertTrue(BotActionRules.deleteAllStartsFresh(bot("t1", tasks = listOf(task("t1"), task("t2")).joinToString(","))))
+        assertFalse(BotActionRules.deleteAllStartsFresh(bot("t1", tasks = listOf(task("t1"), task("t2", ",\"busy\":true")).joinToString(","))))
+        assertFalse(BotActionRules.deleteAllStartsFresh(bot("t1", tasks = listOf(task("t1", ",\"activity\":\"working\""), task("t2")).joinToString(","))))
+    }
 
     @Test
     fun `copy is hidden when the bot has no conversation`() {

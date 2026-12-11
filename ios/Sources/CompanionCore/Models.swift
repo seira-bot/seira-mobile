@@ -805,6 +805,28 @@ public struct BotOverviewGrant: Codable, Hashable, Sendable {
 /// A read-only summary of one bot: who it is, what it does, what it can
 /// reach, what it won't do, and its recent activity. No settings and no
 /// transcript — this is the shape a phone is allowed to poll for.
+/// The answer to `POST /api/bots/:id/tasks/delete`: what went, and what the computer kept
+/// (`busy` for a running thread, `not-found` for one already gone).
+public struct BulkDeleteResponse: Decodable, Sendable {
+    public struct Refusal: Decodable, Hashable, Sendable {
+        public var threadId: String
+        public var reason: String
+    }
+
+    public var bot: Bot?
+    public var deleted: [String]
+    public var refused: [Refusal]
+
+    private enum CodingKeys: String, CodingKey { case bot, deleted, refused }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        bot = try? container.decodeIfPresent(Bot.self, forKey: .bot)
+        deleted = (try? container.decodeIfPresent([String].self, forKey: .deleted)) ?? []
+        refused = ((try? container.decodeIfPresent([Lossy<Refusal>].self, forKey: .refused)) ?? nil)?.compactMap(\.value) ?? []
+    }
+}
+
 /// What a person paused (`/api/paused`): bots and departments by id, or every bot.
 /// `heldBots` are the bots that take no new work because of it.
 public struct PauseState: Codable, Hashable, Sendable {

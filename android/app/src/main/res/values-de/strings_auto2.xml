@@ -47,4 +47,15 @@
     <string name="bot_action_done_resumed">Fortgesetzt</string>
     <string name="bot_action_done_paused_all">Alle Bots pausiert</string>
     <string name="bot_action_done_resumed_all">Alle Bots fortgesetzt</string>
+    <string name="bot_action_delete_all">Alle Threads löschen…</string>
+    <string name="bot_action_delete_all_title">Alle Threads löschen (%1$d)?</string>
+    <string name="bot_action_delete_all_confirm">%1$d löschen</string>
+    <string name="bot_action_delete_all_body">Damit werden diese Unterhaltungen und ihre Nachrichten dauerhaft entfernt. Erzeugte Projektdateien bleiben erhalten.</string>
+    <string name="bot_action_delete_all_pinned">Angeheftete Threads dabei: %1$d.</string>
+    <string name="bot_action_delete_all_fresh">Alle Threads sind ausgewählt, daher wird eine neue leere Unterhaltung gestartet.</string>
+    <string name="bot_action_delete_all_result">Gelöscht: %1$d.</string>
+    <string name="bot_action_delete_all_busy">Behalten, weil sie laufen: %1$d.</string>
+    <string name="bot_action_delete_all_missing">Schon weg: %1$d.</string>
+    <string name="bot_action_delete_all_error">Vorzeitig gestoppt: %1$s</string>
+    <string name="bot_action_cancel">Abbrechen</string>
 </resources>

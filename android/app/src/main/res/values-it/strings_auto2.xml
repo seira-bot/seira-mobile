@@ -47,4 +47,15 @@
     <string name="bot_action_done_resumed">Ripreso</string>
     <string name="bot_action_done_paused_all">Tutti i bot in pausa</string>
     <string name="bot_action_done_resumed_all">Tutti i bot ripresi</string>
+    <string name="bot_action_delete_all">Elimina tutte le conversazioni…</string>
+    <string name="bot_action_delete_all_title">Eliminare tutte le conversazioni (%1$d)?</string>
+    <string name="bot_action_delete_all_confirm">Elimina %1$d</string>
+    <string name="bot_action_delete_all_body">Rimuove in modo permanente queste conversazioni e i loro messaggi. I file di progetto generati restano.</string>
+    <string name="bot_action_delete_all_pinned">Conversazioni fissate incluse: %1$d.</string>
+    <string name="bot_action_delete_all_fresh">Tutte le conversazioni sono selezionate, quindi ne partirà una nuova vuota.</string>
+    <string name="bot_action_delete_all_result">Eliminate: %1$d.</string>
+    <string name="bot_action_delete_all_busy">Tenute perché sono in corso: %1$d.</string>
+    <string name="bot_action_delete_all_missing">Già sparite: %1$d.</string>
+    <string name="bot_action_delete_all_error">Interrotto in anticipo: %1$s</string>
+    <string name="bot_action_cancel">Annulla</string>
 </resources>
