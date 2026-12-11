@@ -2743,6 +2743,11 @@ struct TextBubble: View {
         ).map { UserBubbleTint.fill(colorName: $0) }
     }
 
+    /// White on the bot's colour, whose top stop is dark enough for white text.
+    private var attachmentInk: Color {
+        mine && botTint != nil ? Color.white : Color.seiraInk
+    }
+
     var body: some View {
         HStack(alignment: .bottom, spacing: 0) {
             if mine { Spacer(minLength: 56) }
@@ -2806,13 +2811,13 @@ struct TextBubble: View {
             ForEach(message.generatedImages, id: \.path) { attachment in
                 TranscriptAttachmentView(
                     attachment: attachment, messageId: message.id, actions: actions,
-                    foreground: Color.seiraInk
+                    foreground: attachmentInk
                 )
             }
             ForEach(message.attachedFiles, id: \.path) { attachment in
                 TranscriptAttachmentView(
                     attachment: attachment, messageId: message.id, actions: actions,
-                    foreground: Color.seiraInk
+                    foreground: attachmentInk
                 )
             }
             words(mine: mine)
@@ -2838,7 +2843,7 @@ struct TextBubble: View {
             ForEach(Array(shared.attachments.enumerated()), id: \.offset) { _, attachment in
                 TranscriptAttachmentView(
                     attachment: attachment, messageId: message.id, actions: actions,
-                    foreground: Color.seiraInk
+                    foreground: attachmentInk
                 )
             }
             if !shared.text.isEmpty {
