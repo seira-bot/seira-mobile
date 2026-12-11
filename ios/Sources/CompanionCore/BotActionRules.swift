@@ -12,7 +12,7 @@ public enum ArchiveBlock: Hashable, Sendable {
 /// Desktop's Archived bots: the bots taken off the list, by name.
 public enum ArchivedBots {
     public static func of(_ bots: [Bot]) -> [Bot] {
-        bots.filter { $0.hidden == true }.sorted { $0.name.lowercased() < $1.name.lowercased() }
+        bots.filter { $0.hidden == true && ($0.movedTo == nil || $0.movedTo == .null) }.sorted { $0.name.lowercased() < $1.name.lowercased() }
     }
 }
 

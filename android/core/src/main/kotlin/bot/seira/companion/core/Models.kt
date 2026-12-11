@@ -635,6 +635,8 @@ data class Bot(
     val chiefOfStaff: Boolean? = null,
     /** Set on the workspace's built-in bot, which is hidden from the sidebar instead of archived. */
     val defaultBot: JsonElement? = null,
+    /** Set once a team holds or has taken the bot. Such a bot is not listed under Archived bots. */
+    val movedTo: JsonElement? = null,
     /** Who may see the bot. A copy keeps any restriction from its first moment. */
     val visibility: JsonElement? = null,
     /** Which tools the bot may use, kept as sent. */

@@ -667,6 +667,8 @@ public struct Bot: Codable, Hashable, Identifiable, Sendable {
     public var chiefOfStaff: Bool?
     /// Set on the workspace's built-in bot, which is hidden from the sidebar instead of archived.
     public var defaultBot: JSONValue?
+    /// Set once a team holds or has taken the bot. Such a bot is not listed under Archived bots.
+    public var movedTo: JSONValue?
     /// Who may see the bot. A copy keeps any restriction from its first moment.
     public var visibility: JSONValue?
     /// Which tools the bot may use, kept as sent.

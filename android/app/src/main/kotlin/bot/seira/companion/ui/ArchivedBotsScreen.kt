@@ -35,10 +35,11 @@ import bot.seira.companion.ui.settings.PageActionPill
 import bot.seira.companion.ui.theme.Seira
 import bot.seira.companion.ui.theme.SeiraType
 import kotlinx.coroutines.launch
+import kotlinx.serialization.json.JsonNull
 
 /** Desktop's Archived bots: the bots taken off the list, each with Restore. */
 internal object ArchivedBots {
-    fun of(bots: List<Bot>): List<Bot> = bots.filter { it.hidden == true }.sortedBy { it.name.lowercase() }
+    fun of(bots: List<Bot>): List<Bot> = bots.filter { it.hidden == true && (it.movedTo == null || it.movedTo == JsonNull) }.sortedBy { it.name.lowercase() }
 }
 
 /** Advanced mode, admin pairing only: restoring patches `hidden`, which the computer takes from an admin only. */

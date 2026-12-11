@@ -77,6 +77,8 @@ class BotActionRulesTest {
         assertEquals(ArchiveBlock.LAST, BotActionRules.archiveBlock(plain, listOf(plain, bot("t2").copy(hidden = true))))
         assertEquals(null, BotActionRules.archiveBlock(plain, listOf(plain, bot("t2"))))
         assertEquals(listOf("t2"), bot.seira.companion.ui.ArchivedBots.of(listOf(plain, bot("t2").copy(hidden = true))).map { it.threadId })
+        val moved = bot("t3").copy(hidden = true, movedTo = CompanionJson.parseToJsonElement("""{"state":"moved"}"""))
+        assertEquals(listOf("t2"), bot.seira.companion.ui.ArchivedBots.of(listOf(plain, bot("t2").copy(hidden = true), moved)).map { it.threadId })
     }
 
     @Test

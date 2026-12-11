@@ -104,6 +104,10 @@ final class BotActionRulesTests: XCTestCase {
         other.hidden = true
         XCTAssertEqual(BotActionRules.archiveBlock(plain, bots: [plain, other]), .last)
         XCTAssertEqual(ArchivedBots.of([plain, other]).map(\.threadId), ["t2"])
+        var moved = bot(threadId: "t3")
+        moved.hidden = true
+        moved.movedTo = .object(["state": .string("moved")])
+        XCTAssertEqual(ArchivedBots.of([plain, other, moved]).map(\.threadId), ["t2"])
     }
 
     func testPinReadsFromTheBot() {
