@@ -133,23 +133,21 @@ class MarkdownCodeCopyTest {
 
     @Test
     fun aBlockWhoseTextChangesDoesNotKeepCopied() {
-        compose.mainClock.autoAdvance = false
+        // No caret here, so nothing animates for ever and the clock can run by
+        // itself: waitForIdle applies the new text and recomposes. The 2 second
+        // timer is a delay, and waitForIdle does not run it out.
         val source = mutableStateOf("```sh\nold\n```\n")
         compose.setContent { MarkdownText(source.value) }
-        settle()
         compose.onAllNodesWithTag(CODE_COPY_TAG)[0].performClick()
-        settle()
+        compose.waitForIdle()
         compose.onAllNodesWithText("Copied").assertCountEquals(1)
 
-        // Write the state on the UI thread and move the paused clock one frame,
-        // so the recomposition for the new text runs before the checks.
-        compose.runOnUiThread { source.value = "```sh\nnew\n```\n" }
-        compose.mainClock.advanceTimeByFrame()
-        settle()
+        compose.runOnIdle { source.value = "```sh\nnew\n```\n" }
+        compose.waitForIdle()
         compose.onAllNodesWithText("Copied").assertCountEquals(0)
         compose.onAllNodesWithText("Copy").assertCountEquals(1)
         compose.onAllNodesWithTag(CODE_COPY_TAG)[0].performClick()
-        settle()
+        compose.waitForIdle()
         assertEquals("new", clipboardText())
     }
 
