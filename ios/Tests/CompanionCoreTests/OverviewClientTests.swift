@@ -88,14 +88,15 @@ final class OverviewClientTests: XCTestCase {
 
     func testFetchesTheSystemPromptPreview() async throws {
         OverviewRequestStub.responseBody = Data(#"""
-        {"sections":[{"id":"soul","label":"Standing instructions","text":"File bugs.","bytes":10},{"label":"no id"}],"totalBytes":1234,"approxTokens":309,"note":"Tools are not shown."}
+        {"sections":[{"id":"soul","label":"Standing instructions","text":"File bugs.","bytes":10},{"id":"skills","label":"Skills","text":"None."},{"label":"no id"}],"totalBytes":1234,"approxTokens":309,"note":"Tools are not shown."}
         """#.utf8)
 
         let preview = try await client.systemPrompt(botId: "bot-1")
 
         XCTAssertEqual(OverviewRequestStub.capturedRequest?.url?.path, "/api/bots/bot-1/system-prompt")
         XCTAssertEqual(OverviewRequestStub.capturedRequest?.httpMethod, "GET")
-        XCTAssertEqual(preview.sections.map(\.id), ["soul"])
+        XCTAssertEqual(preview.sections.map(\.id), ["soul", "skills"])
+        XCTAssertEqual(preview.sections.map(\.bytes), [10, 0])
         XCTAssertEqual(preview.totalBytes, 1234)
         XCTAssertEqual(preview.approxTokens, 309)
         XCTAssertEqual(preview.note, "Tools are not shown.")

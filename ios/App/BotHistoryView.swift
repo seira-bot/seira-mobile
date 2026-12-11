@@ -44,7 +44,7 @@ struct BotHistoryView: View {
                 .accessibilityIdentifier("history-restore-confirm")
             Button("Cancel", role: .cancel) {}
         } message: { _ in
-            Text("Replaces current SOUL with the version before this change. Current version stays in History.")
+            Text("Replaces the current instructions with the version before this change. The current version stays in History.")
         }
     }
 
@@ -58,7 +58,7 @@ struct BotHistoryView: View {
                         .foregroundStyle(.secondary)
                 }
                 Spacer(minLength: 0)
-                if BotHistoryRules.canUndo(row, canAdminister: session.canAdminister) {
+                if BotHistoryRules.canUndo(row, canAdminister: session.canAdminister && history?.revision != nil) {
                     Button("Undo this change") {
                         if history?.revision != nil { target = row }
                     }

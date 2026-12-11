@@ -61,12 +61,12 @@ class OverviewClientTest {
 
     @Test
     fun fetchesTheSystemPromptPreview() = runBlocking {
-        server.enqueue(json("""{"sections":[{"id":"soul","label":"Standing instructions","text":"File bugs.","bytes":10},{"label":"no id"}],"totalBytes":1234,"approxTokens":309,"note":"Tools are not shown."}"""))
+        server.enqueue(json("""{"sections":[{"id":"soul","label":"Standing instructions","text":"File bugs.","bytes":10},{"id":"skills","label":"Skills","text":"None."},{"label":"no id"}],"totalBytes":1234,"approxTokens":309,"note":"Tools are not shown."}"""))
 
         val preview = client.systemPrompt("bot-1")
 
-        assertEquals(listOf("soul"), preview.sections.map { it.id })
-        assertEquals(10L, preview.sections.single().bytes)
+        assertEquals(listOf("soul", "skills"), preview.sections.map { it.id })
+        assertEquals(listOf(10L, 0L), preview.sections.map { it.bytes })
         assertEquals(1234L, preview.totalBytes)
         assertEquals(309L, preview.approxTokens)
         assertEquals("Tools are not shown.", preview.note)

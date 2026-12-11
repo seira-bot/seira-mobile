@@ -109,7 +109,7 @@
     <string name="history_undo">撤销此更改</string>
     <string name="history_restore_unavailable">无法获取确切的原有指示，因此无法撤销此更改。</string>
     <string name="history_restore_title">恢复之前的指令？</string>
-    <string name="history_restore_body">用这次更改之前的版本替换当前的 SOUL。当前版本仍会留在历史记录里。</string>
+    <string name="history_restore_body">用这次更改之前的版本替换当前的指令。当前版本仍会留在历史记录里。</string>
     <string name="history_restore_confirm">恢复指令</string>
     <string name="history_by">%1$s 通过 %2$s</string>
 </resources>

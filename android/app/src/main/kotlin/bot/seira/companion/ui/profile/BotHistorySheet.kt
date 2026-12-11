@@ -90,7 +90,7 @@ internal fun BotHistorySheet(bot: Bot, onDismiss: () -> Unit) {
             BotHistoryList(
                 history = history,
                 loading = loading,
-                canAdminister = session.canAdminister,
+                canAdminister = session.canAdminister && history?.revision != null,
                 rollingBack = rollingBack,
                 onUndo = { row -> if (history?.revision != null) target = row },
             )

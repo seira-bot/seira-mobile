@@ -1117,6 +1117,22 @@ public struct SystemPromptPreview: Codable, Hashable, Sendable {
         public var label: String
         public var text: String
         public var bytes: Int
+
+        public init(id: String, label: String, text: String, bytes: Int = 0) {
+            self.id = id
+            self.label = label
+            self.text = text
+            self.bytes = bytes
+        }
+
+        /// A missing or bad `bytes` is 0, as on Android.
+        public init(from decoder: Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            id = try container.decode(String.self, forKey: .id)
+            label = try container.decode(String.self, forKey: .label)
+            text = try container.decode(String.self, forKey: .text)
+            bytes = (try? container.decodeIfPresent(Int.self, forKey: .bytes)) ?? 0
+        }
     }
 
     public var sections: [Section]

@@ -111,7 +111,7 @@
     <string name="history_undo">Undo this change</string>
     <string name="history_restore_unavailable">The exact previous instructions are unavailable, so this change cannot be undone.</string>
     <string name="history_restore_title">Restore previous instructions?</string>
-    <string name="history_restore_body">Replaces current SOUL with the version before this change. Current version stays in History.</string>
+    <string name="history_restore_body">Replaces the current instructions with the version before this change. The current version stays in History.</string>
     <string name="history_restore_confirm">Restore instructions</string>
     <string name="history_by">%1$s via %2$s</string>
 </resources>

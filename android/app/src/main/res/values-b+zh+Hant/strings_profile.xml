@@ -109,7 +109,7 @@
     <string name="history_undo">復原這項變更</string>
     <string name="history_restore_unavailable">無法取得先前的確切指示，因此無法復原這項變更。</string>
     <string name="history_restore_title">要還原先前的指示嗎？</string>
-    <string name="history_restore_body">以這次變更前的版本取代目前的 SOUL。目前的版本會保留在「歷史記錄」中。</string>
+    <string name="history_restore_body">以這次變更前的版本取代目前的指示。目前的版本會保留在「歷史記錄」中。</string>
     <string name="history_restore_confirm">還原指示</string>
     <string name="history_by">%1$s 透過 %2$s</string>
 </resources>
