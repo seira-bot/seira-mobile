@@ -54,7 +54,7 @@ internal object BotHistoryRules {
 /** The bot's change history, with "Undo this change" for instructions changes. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun BotHistorySheet(bot: Bot, onDismiss: () -> Unit) {
+internal fun BotHistorySheet(bot: Bot, onRestored: (Bot) -> Unit, onDismiss: () -> Unit) {
     val session = LocalCompanion.current.session
     val scope = rememberCoroutineScope()
     var history by remember(bot.id) { mutableStateOf<BotHistory?>(null) }
@@ -110,7 +110,7 @@ internal fun BotHistorySheet(bot: Bot, onDismiss: () -> Unit) {
                         scope.launch {
                             rollingBack = true
                             try {
-                                session.rollbackHistory(bot.id, row.id, revision)
+                                session.rollbackHistory(bot.id, row.id, revision)?.let(onRestored)
                                 load()
                             } finally {
                                 rollingBack = false

@@ -67,6 +67,15 @@ internal object ProfileDraftRules {
     fun canSave(draft: ProfileDraft, baseline: ProfileDraft, busy: Boolean): Boolean =
         !busy && draft.name.trim().isNotEmpty() && isDirty(draft, baseline)
 
+    /**
+     * After an undo restores [soul]: the baseline takes it, and the draft takes it too unless
+     * the person has typed their own instructions since the last save.
+     */
+    fun restored(draft: ProfileDraft, baseline: ProfileDraft, soul: String): Pair<ProfileDraft, ProfileDraft> {
+        val untouched = draft.soul.trim() == baseline.soul.trim()
+        return Pair(if (untouched) draft.copy(soul = soul) else draft, baseline.copy(soul = soul))
+    }
+
     private fun changed(value: String, baseline: String): String? =
         value.trim().takeIf { it != baseline.trim() }
 }

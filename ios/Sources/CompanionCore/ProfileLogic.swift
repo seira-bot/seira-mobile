@@ -62,6 +62,17 @@ public enum ProfileDraftRules {
             && isDirty(draft, baseline: baseline)
     }
 
+    /// After an undo restores `soul`: the baseline takes it, and the draft takes it too
+    /// unless the person has typed their own instructions since the last save.
+    public static func restored(_ draft: ProfileDraft, baseline: ProfileDraft, soul: String) -> (draft: ProfileDraft, baseline: ProfileDraft) {
+        let trim = { (text: String) in text.trimmingCharacters(in: .whitespacesAndNewlines) }
+        var nextDraft = draft
+        var nextBaseline = baseline
+        if trim(draft.soul) == trim(baseline.soul) { nextDraft.soul = soul }
+        nextBaseline.soul = soul
+        return (nextDraft, nextBaseline)
+    }
+
     private static func changed(_ value: String, _ baseline: String) -> String? {
         let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
         return trimmed == baseline.trimmingCharacters(in: .whitespacesAndNewlines) ? nil : trimmed

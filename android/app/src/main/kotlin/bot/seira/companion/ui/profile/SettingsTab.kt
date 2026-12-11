@@ -65,6 +65,7 @@ internal fun SettingsTab(
     baseline: ProfileDraft,
     onDraft: (ProfileDraft) -> Unit,
     onSaved: (ProfileDraft) -> Unit,
+    onRestored: (Bot) -> Unit,
     onDeleting: (Boolean) -> Unit,
     onDeleted: () -> Unit,
     onOpenTab: (ProfileTab) -> Unit = {},
@@ -355,7 +356,7 @@ internal fun SettingsTab(
         OverviewSheet(overview = overview, extras = extras, onDismiss = { showingOverview = false })
     }
 
-    if (showingHistory) BotHistorySheet(bot = bot, onDismiss = { showingHistory = false })
+    if (showingHistory) BotHistorySheet(bot = bot, onRestored = onRestored, onDismiss = { showingHistory = false })
 
     if (confirmingDelete) {
         AlertDialog(

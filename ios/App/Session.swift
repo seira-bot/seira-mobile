@@ -3364,16 +3364,16 @@ final class Session: ObservableObject {
         }
     }
 
-    /// Undoes one instructions change. False when the computer refuses; its reason becomes the action error.
-    func rollbackHistory(for bot: Bot, rowId: String, expectedRevision: String) async -> Bool {
-        guard let client else { return false }
+    /// Undoes one instructions change and returns the restored bot. Nil when the computer refuses; its reason becomes the action error.
+    func rollbackHistory(for bot: Bot, rowId: String, expectedRevision: String) async -> Bot? {
+        guard let client else { return nil }
         let binding = bindRuntime()
         do {
             let updated = try await client.rollbackHistory(botId: bot.id, rowId: rowId, expectedRevision: expectedRevision)
-            return commit(.bot(updated), for: binding)
+            return commit(.bot(updated), for: binding) ? updated : nil
         } catch {
             if !Task.isCancelled { report(error, for: binding) }
-            return false
+            return nil
         }
     }
 

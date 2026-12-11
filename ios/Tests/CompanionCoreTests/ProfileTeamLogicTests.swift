@@ -75,6 +75,27 @@ final class ProfileTeamLogicTests: XCTestCase {
         XCTAssertEqual(patch.replyStyle, .conversational)
     }
 
+    func testUndoReplacesAnUntouchedSoulInDraftAndBaseline() {
+        let baseline = ProfileDraft(name: "Ada", title: "Helper", description: "", soul: "New text.")
+        var draft = baseline
+        draft.soul = "New text. "
+        let next = ProfileDraftRules.restored(draft, baseline: baseline, soul: "Old text.")
+        XCTAssertEqual(next.draft.soul, "Old text.")
+        XCTAssertEqual(next.baseline.soul, "Old text.")
+        XCTAssertNil(ProfileDraftRules.patch(next.draft, baseline: next.baseline).soul)
+    }
+
+    func testUndoKeepsTypedInstructionsAndMovesTheBaseline() {
+        let baseline = ProfileDraft(name: "Ada", title: "Helper", description: "", soul: "New text.")
+        var draft = baseline
+        draft.soul = "My own text."
+        draft.title = "Lead"
+        let next = ProfileDraftRules.restored(draft, baseline: baseline, soul: "Old text.")
+        XCTAssertEqual(next.draft.soul, "My own text.")
+        XCTAssertEqual(next.draft.title, "Lead")
+        XCTAssertEqual(next.baseline.soul, "Old text.")
+    }
+
     func testSaveNeedsANameAndAChange() {
         let baseline = ProfileDraft(name: "Ada", title: "Helper", description: "")
         XCTAssertFalse(ProfileDraftRules.canSave(baseline, baseline: baseline, busy: false))

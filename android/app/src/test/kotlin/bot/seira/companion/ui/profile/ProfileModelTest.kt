@@ -86,6 +86,25 @@ class ProfileModelTest {
     }
 
     @Test
+    fun `an undo replaces an untouched soul in the draft and the baseline`() {
+        val base = ProfileDraft.of(bot().copy(soul = "New text."))
+        val (draft, baseline) = ProfileDraftRules.restored(base.copy(soul = "New text. "), base, "Old text.")
+        assertEquals("Old text.", draft.soul)
+        assertEquals("Old text.", baseline.soul)
+        assertEquals(BotProfilePatch(), ProfileDraftRules.patch(draft, baseline))
+    }
+
+    @Test
+    fun `an undo keeps instructions the person typed and still moves the baseline`() {
+        val base = ProfileDraft.of(bot().copy(soul = "New text."))
+        val typed = base.copy(soul = "My own text.", title = "Lead")
+        val (draft, baseline) = ProfileDraftRules.restored(typed, base, "Old text.")
+        assertEquals("My own text.", draft.soul)
+        assertEquals("Old text.", baseline.soul)
+        assertEquals("Lead", draft.title)
+    }
+
+    @Test
     fun `save needs a name, a change and no save in flight`() {
         val base = ProfileDraft.of(bot())
         assertTrue(ProfileDraftRules.canSave(base.copy(title = "Lead"), base, busy = false))

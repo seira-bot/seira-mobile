@@ -3568,16 +3568,19 @@ class Session(
         }
     }
 
-    /** Undoes one instructions change. False when the computer refuses; its reason becomes the action error. */
-    suspend fun rollbackHistory(botId: String, rowId: String, expectedRevision: String): Boolean {
-        val (activeClient, binding) = bound() ?: return false
+    /** Undoes one instructions change and returns the restored bot. Null when the computer refuses; its reason becomes the action error. */
+    suspend fun rollbackHistory(botId: String, rowId: String, expectedRevision: String): Bot? {
+        val (activeClient, binding) = bound() ?: return null
         return try {
-            activeClient.rollbackHistory(botId, rowId, expectedRevision)
-            true
+            val updated = activeClient.rollbackHistory(botId, rowId, expectedRevision)
+            currentCoroutineContext().ensureActive()
+            if (!binding.commit { it.apply(Frame.Bot(updated)) }) return null
+            updated
         } catch (error: Throwable) {
             if (error is CancellationException) throw error
+            if (error is APIError && error.isUnauthorized) binding.markUnauthorized()
             binding.reportError(error.message)
-            false
+            null
         }
     }
 

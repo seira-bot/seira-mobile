@@ -5,6 +5,7 @@ import SwiftUI
 /// instructions changes. The phone twin of the desktop History section.
 struct BotHistoryView: View {
     let bot: Bot
+    var onRestored: (Bot) -> Void = { _ in }
 
     @EnvironmentObject private var session: Session
     @State private var history: BotHistory?
@@ -103,7 +104,9 @@ struct BotHistoryView: View {
         guard let revision = history?.revision else { return }
         rollingBack = true
         Task {
-            _ = await session.rollbackHistory(for: bot, rowId: row.id, expectedRevision: revision)
+            if let restored = await session.rollbackHistory(for: bot, rowId: row.id, expectedRevision: revision) {
+                onRestored(restored)
+            }
             await load()
             rollingBack = false
         }

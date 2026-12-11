@@ -108,7 +108,7 @@ struct BotOverviewView: View {
                     }
                     if extras != nil {
                         NavigationLink("View all") {
-                            BotHistoryView(bot: bot)
+                            BotHistoryView(bot: bot, onRestored: extras?.onRestored ?? { _ in })
                         }
                         .accessibilityIdentifier("overview-view-all")
                     }
@@ -286,6 +286,8 @@ struct OverviewExtras {
     let onOpenSection: (String) -> Void
     /// Nil when the bot cannot take a setup turn now.
     let onSetup: (() -> Void)?
+    /// Called with the bot an undo put back, so the screen can refresh what it is editing.
+    let onRestored: (Bot) -> Void
 }
 
 /// One part of the prompt preview: its name and size, and its text when opened.

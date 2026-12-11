@@ -132,6 +132,11 @@ internal fun BotProfileScreen(
                             baseline = baseline,
                             onDraft = { draft = it },
                             onSaved = { saved -> draft = saved; baseline = saved },
+                            onRestored = { restored ->
+                                val next = ProfileDraftRules.restored(draft, baseline, restored.soul.orEmpty())
+                                draft = next.first
+                                baseline = next.second
+                            },
                             onDeleting = { deleting = it },
                             onDeleted = onDeleted,
                             onOpenTab = { selected = it.key },

@@ -256,7 +256,12 @@ private struct BotSettingsTab: View {
             : nil
         return OverviewExtras(
             onOpenSection: { section in onOpenTab(OverviewExtrasRules.tab(forSection: section)) },
-            onSetup: onSetup
+            onSetup: onSetup,
+            onRestored: { restored in
+                let next = ProfileDraftRules.restored(draft, baseline: baseline, soul: restored.soul ?? "")
+                draft = next.draft
+                baseline = next.baseline
+            }
         )
     }
 
