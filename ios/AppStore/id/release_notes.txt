@@ -1,6 +1,6 @@
 Lihat pemakaian paket AI, dengan penanda di chat saat dekat limit.
 
-Salin blok kode dari balasan bot dengan sekali ketuk. Tautan yang Slack tulis sebagai <alamat|label> kini tampil sebagai tautan.
+Salin blok kode dari balasan bot dengan sekali ketuk. Tautan gaya Slack di balasan bot kini tampil sebagai tautan.
 
 Geser saran tugas ke kanan untuk memulai, atau ke kiri untuk menyembunyikannya.
 

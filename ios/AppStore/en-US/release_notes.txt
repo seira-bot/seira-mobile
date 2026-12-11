@@ -1,6 +1,6 @@
 See your AI plan usage, with a chip in chat when you near a limit.
 
-Copy a code block from a bot reply with one tap. Links that Slack writes as <address|label> now show as links.
+Copy a code block from a bot reply with one tap. Slack-style links in bot replies now show as links.
 
 Swipe a task suggestion right to start it, or left to hide it.
 

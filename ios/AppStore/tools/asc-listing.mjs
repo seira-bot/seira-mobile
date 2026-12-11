@@ -108,6 +108,7 @@ function check() {
       const size = field === "keywords" ? Buffer.byteLength(text) : [...text].length;
       if (size > max) problems.push(`${locale}/${field}.txt has ${size}, limit ${max}`);
       if (field === "keywords" && /,\s|\s,/.test(text)) problems.push(`${locale}/keywords.txt has a space next to a comma`);
+      if (/[<>]/.test(text)) problems.push(`${locale}/${field}.txt has < or >, which App Store Connect refuses as markup`);
     }
     for (const field of URL_FIELDS) {
       const text = read(locale, field);
