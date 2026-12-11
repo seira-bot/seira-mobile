@@ -2969,6 +2969,60 @@ final class Session: ObservableObject {
         await assignSection(name: name, botIds: [botId], reportsError: false) != nil
     }
 
+    /// Deletes `threadIds` of one bot, one chunk at a time. A failed chunk stops
+    /// the rest; earlier chunks stay deleted, as on desktop.
+    func deleteThreads(botId: String, threadIds: [String]) async -> BulkDeleteOutcome {
+        var outcome = BulkDeleteOutcome()
+        let offline = String(localized: "This computer is offline.")
+        guard let client else {
+            outcome.error = offline
+            return outcome
+        }
+        let binding = bindRuntime()
+        for chunk in BulkDeleteOutcome.chunks(threadIds) {
+            do {
+                let answer = try await client.deleteTasks(botId: botId, threadIds: chunk)
+                guard !Task.isCancelled, isCurrent(binding) else {
+                    outcome.error = offline
+                    return outcome
+                }
+                if let updated = answer.bot { commit(.bot(updated), for: binding) }
+                outcome.add(answer)
+            } catch {
+                outcome.error = error.localizedDescription
+                return outcome
+            }
+        }
+        return outcome
+    }
+
+    /// Who is paused; nil when the read fails, with no action error.
+    func loadPauseState() async -> PauseState? {
+        guard let client else { return nil }
+        let binding = bindRuntime()
+        do {
+            let loaded = try await client.pauseState()
+            guard !Task.isCancelled, isCurrent(binding) else { return nil }
+            return loaded
+        } catch {
+            return nil
+        }
+    }
+
+    /// Pauses or resumes one bot, or every bot when `botId` is nil.
+    /// Nil when the computer refuses; its reason becomes the action error.
+    func setPaused(botId: String?, paused: Bool) async -> PauseState? {
+        guard let client else { return nil }
+        let binding = bindRuntime()
+        do {
+            let next = try await client.setPaused(id: botId, paused: paused)
+            return isCurrent(binding) ? next : nil
+        } catch {
+            report(error, for: binding)
+            return nil
+        }
+    }
+
     func setWorksOn(botId: String, ownServer: Bool) async -> WorksOnOutcome {
         guard let client else { return .refused(.failed) }
         let binding = bindRuntime()

@@ -11,6 +11,8 @@ struct BotActionsSection: View {
     let bot: Bot
     @Binding var moving: Bool
     @Binding var pickedDepartment: String?
+    /// Opens the bot's chat on the thread that New thread made.
+    var onOpenChat: ((Bot) -> Void)? = nil
 
     @AppStorage(PrefKey.advancedMode) private var advancedMode = false
     @EnvironmentObject private var session: Session
@@ -18,19 +20,22 @@ struct BotActionsSection: View {
     @State private var answer: String?
     @State private var answerFailed = false
     @State private var clearing: Task<Void, Never>?
+    @State private var pause: PauseState?
+    @State private var confirmingDeleteAll = false
+
+    private var pausedHere: Bool { pause?.pausedHere(bot.id) == true }
+    private var everyBotPaused: Bool { pause?.everyBotPaused == true }
+    private var heldElsewhere: Bool { pause.map { BotActionRules.pauseHeldElsewhere(bot, $0) } == true }
 
     var body: some View {
         if advancedMode {
             Section {
-                ForEach(BotActionRules.visible(for: bot), id: \.self) { action in
-                    Button { run(action) } label: {
-                        Text(title(for: action))
-                            .foregroundStyle(Color.seiraInk)
-                            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                            .contentShape(Rectangle())
+                ForEach(BotActionRules.visible(for: bot, canAdminister: session.canAdminister, pause: pause), id: \.self) { action in
+                    if action == .deleteAll {
+                        deleteAllRow
+                    } else {
+                        row(action)
                     }
-                    .disabled(busy)
-                    .accessibilityIdentifier("bot-action-\(String(describing: action))")
                 }
             } header: {
                 Text("Bot actions")
@@ -40,6 +45,9 @@ struct BotActionsSection: View {
                     .frame(minHeight: 20, alignment: .leading)
                     .accessibilityIdentifier("bot-action-answer")
             }
+            .task(id: session.canAdminister) {
+                if session.canAdminister { pause = await session.loadPauseState() }
+            }
             .onValueChange(of: pickedDepartment) { name in
                 guard let name else { return }
                 pickedDepartment = nil
@@ -48,18 +56,74 @@ struct BotActionsSection: View {
         }
     }
 
+    private func row(_ action: BotAction) -> some View {
+        let held = action == .pause && heldElsewhere
+        return Button { run(action) } label: {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title(for: action))
+                    .foregroundStyle(action == .deleteAll ? Color.seiraBad : Color.seiraInk)
+                if held {
+                    Text(heldNote)
+                        .font(.footnote)
+                        .foregroundStyle(Color.seiraInk2)
+                }
+            }
+            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .disabled(busy || held)
+        .accessibilityIdentifier("bot-action-\(String(describing: action))")
+    }
+
+    private var deleteAllRow: some View {
+        let threads = BotActionRules.deletableThreads(bot)
+        return row(.deleteAll)
+            .confirmationDialog("Delete all threads (\(threads.count))?", isPresented: $confirmingDeleteAll, titleVisibility: .visible) {
+                Button("Delete \(threads.count)", role: .destructive) {
+                    deleteAll(threads.map(\.threadId))
+                }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text(verbatim: deleteAllMessage(threads))
+            }
+    }
+
+    private func deleteAllMessage(_ threads: [BotTask]) -> String {
+        let pinnedCount = threads.filter { $0.pinned == true }.count
+        var parts = [String(localized: "This permanently removes these conversations and their messages. Generated project files are kept.")]
+        if pinnedCount > 0 { parts.append(String(localized: "Pinned threads included: \(pinnedCount).")) }
+        if BotActionRules.deleteAllStartsFresh(bot) {
+            parts.append(String(localized: "Every thread is selected, so a new empty conversation will be started."))
+        }
+        return parts.joined(separator: " ")
+    }
+
+    private var heldNote: LocalizedStringKey {
+        everyBotPaused ? "Paused with every bot: resume every bot" : "Paused with its department: resume the department"
+    }
+
     private func title(for action: BotAction) -> LocalizedStringKey {
         switch action {
+        case .newThread: return "New thread"
+        case .pause: return pausedHere ? "Resume bot" : "Pause bot"
+        case .pauseAll: return everyBotPaused ? "Resume every bot" : "Pause every bot"
         case .pin: return BotActionRules.isPinned(bot) ? "Unpin" : "Pin"
         case .markUnread: return "Mark as unread"
         case .markAllRead: return "Mark all conversations as read"
         case .move: return "Move to department"
         case .copyID: return "Copy conversation ID"
+        case .deleteAll: return "Delete all threads…"
         }
     }
 
     private func run(_ action: BotAction) {
         switch action {
+        case .newThread:
+            openNewThread()
+        case .pause:
+            setPaused(botId: bot.id, paused: !pausedHere, done: pausedHere ? "Resumed" : "Paused")
+        case .pauseAll:
+            setPaused(botId: nil, paused: !everyBotPaused, done: everyBotPaused ? "Every bot resumed" : "Every bot paused")
         case .pin:
             let pin = !BotActionRules.isPinned(bot)
             change(pin ? "Pinned" : "Unpinned") { await session.setBotFlags(botId: bot.id, pinned: pin) }
@@ -73,6 +137,54 @@ struct BotActionsSection: View {
             UIPasteboard.general.string = bot.threadId
             Haptics.selection()
             say("Copied", failed: false)
+        case .deleteAll:
+            confirmingDeleteAll = true
+        }
+    }
+
+    private func openNewThread() {
+        guard !busy else { return }
+        busy = true
+        Task {
+            let created = await session.createTask(for: bot, title: nil)
+            busy = false
+            if let created {
+                Haptics.success()
+                onOpenChat?(created)
+            } else {
+                say("Could not save. Try again.", failed: true)
+            }
+        }
+    }
+
+    private func setPaused(botId: String?, paused: Bool, done: String.LocalizationValue) {
+        guard !busy else { return }
+        busy = true
+        Task {
+            let next = await session.setPaused(botId: botId, paused: paused)
+            busy = false
+            if let next {
+                pause = next
+                Haptics.success()
+                say(done, failed: false)
+            } else {
+                say("Could not save. Try again.", failed: true)
+            }
+        }
+    }
+
+    private func deleteAll(_ threadIds: [String]) {
+        guard !busy else { return }
+        busy = true
+        Task {
+            let outcome = await session.deleteThreads(botId: bot.id, threadIds: threadIds)
+            busy = false
+            if outcome.error == nil { Haptics.success() }
+            var parts = [String(localized: "Deleted: \(outcome.deleted).")]
+            if outcome.busy > 0 { parts.append(String(localized: "Kept because they are running: \(outcome.busy).")) }
+            if outcome.missing > 0 { parts.append(String(localized: "Already gone: \(outcome.missing).")) }
+            if let error = outcome.error { parts.append(String(localized: "Stopped early: \(error)")) }
+            announce(parts.joined(separator: " "), failed: outcome.error != nil)
         }
     }
 
@@ -92,7 +204,10 @@ struct BotActionsSection: View {
     }
 
     private func say(_ key: String.LocalizationValue, failed: Bool) {
-        let text = String(localized: key)
+        announce(String(localized: key), failed: failed)
+    }
+
+    private func announce(_ text: String, failed: Bool) {
         answer = text
         answerFailed = failed
         UIAccessibility.post(notification: .announcement, argument: text)

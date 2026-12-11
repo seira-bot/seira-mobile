@@ -824,6 +824,38 @@ public struct BulkDeleteResponse: Decodable, Sendable {
     }
 }
 
+/// A bulk delete, summed over its chunks. `error` is set when a chunk failed and the rest did not run.
+public struct BulkDeleteOutcome: Equatable, Sendable {
+    /// The most thread ids one bulk delete takes, as on desktop.
+    public static let chunkSize = 200
+
+    public var deleted: Int
+    public var busy: Int
+    public var missing: Int
+    public var error: String?
+
+    public init(deleted: Int = 0, busy: Int = 0, missing: Int = 0, error: String? = nil) {
+        self.deleted = deleted
+        self.busy = busy
+        self.missing = missing
+        self.error = error
+    }
+
+    /// `threadIds` in requests of at most `chunkSize`, in order.
+    public static func chunks(_ threadIds: [String]) -> [[String]] {
+        stride(from: 0, to: threadIds.count, by: chunkSize).map { start in
+            Array(threadIds[start..<min(start + chunkSize, threadIds.count)])
+        }
+    }
+
+    /// Adds one chunk's answer: what went, what was running, what was already gone.
+    public mutating func add(_ answer: BulkDeleteResponse) {
+        deleted += answer.deleted.count
+        busy += answer.refused.filter { $0.reason == "busy" }.count
+        missing += answer.refused.filter { $0.reason != "busy" }.count
+    }
+}
+
 /// What a person paused (`/api/paused`): bots and departments by id, or every bot.
 /// `heldBots` are the bots that take no new work because of it.
 public struct PauseState: Codable, Hashable, Sendable {
@@ -834,6 +866,13 @@ public struct PauseState: Codable, Hashable, Sendable {
 
     private enum CodingKeys: String, CodingKey {
         case bots, departments, all, heldBots
+    }
+
+    public init(bots: [String] = [], departments: [String] = [], all: Bool? = nil, heldBots: [String] = []) {
+        self.bots = bots
+        self.departments = departments
+        self.all = all
+        self.heldBots = heldBots
     }
 
     public init(from decoder: Decoder) throws {

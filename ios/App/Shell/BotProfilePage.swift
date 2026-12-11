@@ -8,6 +8,8 @@ struct BotProfilePage: View {
     var onDeleted: () -> Void = {}
     /// Opens the bot's chat; absent where the page sits over that chat already.
     var onMessage: (() -> Void)? = nil
+    /// Opens the bot's chat on a thread that the page made.
+    var onOpenChat: ((Bot) -> Void)? = nil
 
     @EnvironmentObject private var session: Session
     @Environment(\.dismiss) private var dismiss
@@ -136,7 +138,8 @@ struct BotProfilePage: View {
                     } else {
                         dismiss()
                     }
-                }
+                },
+                onOpenThread: onOpenChat
             )
         case .library: BotLibraryTab(bot: bot)
         case .computer: ComputerView(bot: bot)
@@ -149,6 +152,7 @@ private struct BotSettingsTab: View {
     let onDeleted: () -> Void
     let onOpenTab: (ProfileTab) -> Void
     let onOpenChat: () -> Void
+    let onOpenThread: ((Bot) -> Void)?
 
     @AppStorage(PrefKey.advancedMode) private var advancedMode = false
     @EnvironmentObject private var session: Session
@@ -165,11 +169,13 @@ private struct BotSettingsTab: View {
         bot: Bot,
         onDeleted: @escaping () -> Void,
         onOpenTab: @escaping (ProfileTab) -> Void,
-        onOpenChat: @escaping () -> Void
+        onOpenChat: @escaping () -> Void,
+        onOpenThread: ((Bot) -> Void)?
     ) {
         self.bot = bot
         self.onDeleted = onDeleted
         self.onOpenTab = onOpenTab
+        self.onOpenThread = onOpenThread
         self.onOpenChat = onOpenChat
         let seed = ProfileDraft.of(bot)
         _draft = State(initialValue: seed)
@@ -216,7 +222,9 @@ private struct BotSettingsTab: View {
                 Button("Delete \(bot.name)", role: .destructive) { confirmingDelete = true }
                     .disabled(busy)
             }
-            BotActionsSection(bot: bot, moving: $movingToDepartment, pickedDepartment: $pickedDepartment)
+            BotActionsSection(
+                bot: bot, moving: $movingToDepartment, pickedDepartment: $pickedDepartment, onOpenChat: onOpenThread
+            )
         }
         .scrollContentBackground(.hidden)
         .sheet(isPresented: $movingToDepartment) {

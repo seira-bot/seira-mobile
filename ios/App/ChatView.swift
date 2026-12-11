@@ -415,6 +415,9 @@ struct ChatView: View {
                     BotProfilePage(botId: bot.id, onDeleted: {
                         showingProfile = false
                         dismiss()
+                    }, onOpenChat: { created in
+                        selectedThreadId = created.threadId
+                        showingProfile = false
                     })
                 }
                 .environmentObject(session)
