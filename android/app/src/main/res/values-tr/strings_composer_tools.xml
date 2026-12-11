@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="composer_tool_goal">Bitene kadar çalış</string>
+    <string name="composer_tool_goal_room">Birlikte tamamlayın</string>
+    <string name="composer_tool_teach">Bir görev öğret</string>
+    <string name="composer_tool_before_acts">%1$s işlem yapmadan önce</string>
+    <string name="composer_tool_goal_sub">Hedef tamamlanana kadar bu botun çalışmasını sağlayın</string>
+    <string name="composer_tool_goal_room_sub">Hedef tamamlanana kadar ekibin çalışmasını sağlayın</string>
+    <string name="composer_tool_teach_sub">Bu sohbetten yeniden kullanılabilir bir beceri taslağı oluşturun</string>
+</resources>

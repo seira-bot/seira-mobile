@@ -101,6 +101,18 @@ object SeiraIcons {
         "M2 2l20 20",
     )
     val Play = strokeIcon("Play", "M7 4.5l12 7.5-12 7.5V4.5Z")
+    val Target = strokeIcon(
+        "Target",
+        "M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18Z",
+        "M12 7a5 5 0 1 0 0 10a5 5 0 1 0 0-10Z",
+        "M12 11a1 1 0 1 0 0 2a1 1 0 1 0 0-2Z",
+    )
+    val GraduationCap = strokeIcon(
+        "GraduationCap",
+        "M22 10L12 5 2 10l10 5 10-5Z",
+        "M6 12v5c3 3 9 3 12 0v-5",
+        "M22 10v6",
+    )
     val Lightbulb = strokeIcon(
         "Lightbulb",
         "M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5",

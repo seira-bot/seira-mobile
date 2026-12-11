@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="composer_tool_goal">Работать до завершения</string>
+    <string name="composer_tool_goal_room">Завершить вместе</string>
+    <string name="composer_tool_teach">Научить задаче</string>
+    <string name="composer_tool_before_acts">Перед действиями %1$s</string>
+    <string name="composer_tool_goal_sub">Держать этого бота в работе, пока цель не будет достигнута</string>
+    <string name="composer_tool_goal_room_sub">Держит команду в работе, пока цель не достигнута</string>
+    <string name="composer_tool_teach_sub">Составляет переиспользуемый навык из этого диалога</string>
+</resources>

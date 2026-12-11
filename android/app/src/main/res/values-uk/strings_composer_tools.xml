@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="composer_tool_goal">Працювати до кінця</string>
+    <string name="composer_tool_goal_room">Завершити разом</string>
+    <string name="composer_tool_teach">Навчити завдання</string>
+    <string name="composer_tool_before_acts">Перед тим як %1$s діє</string>
+    <string name="composer_tool_goal_sub">Тримати цього бота в роботі, доки ціль не буде досягнута</string>
+    <string name="composer_tool_goal_room_sub">Тримати команду в роботі, доки ціль не буде досягнута</string>
+    <string name="composer_tool_teach_sub">Скласти повторно використовувану навичку з цієї розмови</string>
+</resources>

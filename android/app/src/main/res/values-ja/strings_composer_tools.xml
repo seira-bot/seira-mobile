@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="composer_tool_goal">終わるまで続ける</string>
+    <string name="composer_tool_goal_room">みんなで仕上げる</string>
+    <string name="composer_tool_teach">タスクを教える</string>
+    <string name="composer_tool_before_acts">%1$s が行動する前に</string>
+    <string name="composer_tool_goal_sub">目標を達成するまでこのボットに作業を続けさせます</string>
+    <string name="composer_tool_goal_room_sub">目標を達成するまでチームに作業を続けさせます</string>
+    <string name="composer_tool_teach_sub">この会話から再利用できるスキルの下書きを作成</string>
+</resources>

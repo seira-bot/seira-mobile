@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="composer_tool_goal">Travailler jusqu\'au bout</string>
+    <string name="composer_tool_goal_room">Terminer ensemble</string>
+    <string name="composer_tool_teach">Apprendre une tâche</string>
+    <string name="composer_tool_before_acts">Avant que %1$s agisse</string>
+    <string name="composer_tool_goal_sub">Faire travailler ce bot jusqu\'à ce que l\'objectif soit atteint</string>
+    <string name="composer_tool_goal_room_sub">Faire travailler une équipe jusqu\'à ce que l\'objectif soit atteint</string>
+    <string name="composer_tool_teach_sub">Rédiger un skill réutilisable à partir de cette conversation</string>
+</resources>

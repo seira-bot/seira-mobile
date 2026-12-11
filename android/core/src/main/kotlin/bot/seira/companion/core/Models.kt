@@ -1000,6 +1000,8 @@ data class InstanceCapabilities(
     val queueing: Boolean? = null,
     /** The engine has computer tools, so it can work on a cloud computer. */
     val computerMcp: Boolean? = null,
+    /** The engine can run other bots as agents, which Teach a task needs. */
+    val agentsMcp: Boolean? = null,
 )
 
 @Serializable
@@ -1173,6 +1175,8 @@ data class ConfigStatus(
     val vps: VpsStatus? = null,
     /** True only on a server that accepts a change of where a bot works from a phone. */
     val phoneWorksOn: Boolean? = null,
+    /** Feature switches. Absent on an older computer. */
+    val features: ConfigFeatures? = null,
 ) {
     /**
      * "This engine can speak", not "a key is on file" — under the built-in
@@ -1999,3 +2003,14 @@ data class MessageImageAttachment(
     /** The file's name as the bot sent it, for `kind == "file"`. Presentation only; basenamed before display. */
     val name: String? = null,
 )
+
+/** The workspace feature switches the phone reads. A missing switch keeps the computer's default. */
+@Serializable
+data class ConfigFeatures(val skillAuthoring: Boolean? = null)
+
+/** `canLearn` in desktop `Composer.tsx`: skill authoring is on and an engine in the chat can run agents. */
+object TeachGate {
+    fun allows(config: ConfigStatus?, instances: List<Instance>, instanceIds: List<String>): Boolean =
+        config?.features?.skillAuthoring != false &&
+            instanceIds.any { id -> instances.firstOrNull { it.instanceId == id }?.capabilities?.agentsMcp == true }
+}

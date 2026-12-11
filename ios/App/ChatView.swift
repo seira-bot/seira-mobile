@@ -64,6 +64,11 @@ struct ChatView: View {
     @State private var showingContext = false
     @State private var showingPlanUsage = false
     @ObservedObject private var planUsage = PlanUsageStore.shared
+    /// Desktop's learn gate for this chat: skill authoring is on and an engine here can run agents.
+    @State private var learnAllowed = false
+    @State private var showingApprovalMode = false
+    /// The runtime the + sheet's approval row was tapped on. The sheet is shown for it and for no other.
+    @State private var approvalRuntime: RuntimeBinding?
     @State private var compactPhase = CompactPhase.idle
     @State private var copiedNotice = false
     @State private var showingPhotoPicker = false
@@ -352,6 +357,7 @@ struct ChatView: View {
         .task(id: threadId) { await enterThread() }
         .task(id: threadId) { await session.keepOpen(threadId) }
         .modifier(PlanUsageSupport(trigger: threadId, showingSheet: $showingPlanUsage))
+        .task(id: teachGateKey) { await refreshTeachGate() }
         .onValueChange(of: selectedThreadWasRemoved) { removed in
             if removed { dismiss() }
         }
@@ -441,6 +447,12 @@ struct ChatView: View {
             if let meter = contextMeter {
                 ContextSheet(meter: meter, phase: compactPhase, canCompact: !current.busy, onCompact: compactContext)
             }
+        }
+        .sheet(isPresented: $showingApprovalMode) { approvalModeSheet }
+        // A new runtime retires the approval sheet that was open for the old one, as the mode chip does.
+        .onValueChange(of: session.runtimeGeneration) { _ in
+            showingApprovalMode = false
+            approvalRuntime = nil
         }
         .alert("Rename thread", isPresented: $renamingThread) {
             TextField("Thread title", text: $renameText)
@@ -1375,6 +1387,7 @@ struct ChatView: View {
             let actions = plusActions
             AddToChatSheet(
                 tiles: addTiles(from: actions),
+                tools: toolActions,
                 featured: featuredActions(from: actions),
                 more: actions.filter { !Self.sheetLeadingIds.contains($0.id) },
                 onClose: closePlus
@@ -1383,6 +1396,72 @@ struct ChatView: View {
     }
 
     private static let sheetLeadingIds: Set<String> = ["photos", "files", "computer"]
+
+    /// Advanced mode's Tools card, right under the attachments as on desktop.
+    private var toolActions: [AddToChatAction] {
+        ChatAdvanced.plusTools(
+            current, advanced: advancedMode, learnAllowed: learnAllowed,
+            goalRunning: GoalChip.text(messages) != nil
+        ).map { toolAction($0) }
+    }
+
+    private func toolAction(_ row: PlusToolRow) -> AddToChatAction {
+        switch row.tool {
+        case .goal:
+            let room = !current.isBot
+            let title: LocalizedStringKey = room ? "Finish together" : "Work until done"
+            let subtitle: LocalizedStringKey = room
+                ? "Keep a team working until the goal is complete"
+                : "Keep this bot working until the goal is complete"
+            return AddToChatAction(
+                id: "tool-goal", systemImage: "target", title: title, subtitle: subtitle,
+                disabled: !row.enabled
+            ) { useTool(.goal) }
+        case .teach:
+            return AddToChatAction(
+                id: "tool-teach", systemImage: "graduationcap", title: "Teach a task",
+                subtitle: "Draft a reusable skill from this conversation"
+            ) { useTool(.teach) }
+        case .approval:
+            let mode = currentBot.flatMap { session.approvalMode(bot: $0, threadId: threadId) } ?? .ask
+            return AddToChatAction(
+                id: "tool-approval", systemImage: "shield", title: "Before \(current.name) acts",
+                subtitle: mode.title
+            ) { openApprovalMode() }
+        }
+    }
+
+    private func openApprovalMode() {
+        dictation.stop()
+        composerFocused = false
+        approvalRuntime = session.currentRuntimeBinding()
+        showingApprovalMode = true
+    }
+
+    @ViewBuilder private var approvalModeSheet: some View {
+        if let bot = currentBot, let runtime = approvalRuntime {
+            ApprovalModeSheet(bot: bot, threadId: threadId, runtime: runtime)
+                .environmentObject(session)
+                .presentationDetents([.medium])
+        }
+    }
+
+    /// Changes when the answer to the learn gate can change: the mode, the paired computer or the chat's engines.
+    private var teachGateKey: String {
+        let engines = ChatAdvanced.teachEngines(current, bots: session.state.bots)
+        return "\(advancedMode)|\(session.runtimeGeneration)|\(engines.joined(separator: ","))"
+    }
+
+    private func refreshTeachGate() async {
+        learnAllowed = false
+        guard advancedMode else { return }
+        let engines = ChatAdvanced.teachEngines(current, bots: session.state.bots)
+        guard !engines.isEmpty else { return }
+        let config = await session.configStatus()
+        let instances = await session.modelInstances()
+        guard !Task.isCancelled else { return }
+        learnAllowed = TeachGate.allows(config: config, instances: instances, instanceIds: engines)
+    }
 
     private func closePlus() {
         withSeiraAnimation(SeiraMotion.sheet) { showingPlus = false }
@@ -1997,7 +2076,7 @@ struct ChatView: View {
             composerNotices
 
             let tools = ChatAdvanced.tools(
-                current, advanced: advancedMode, learnAllowed: false,
+                current, advanced: advancedMode, learnAllowed: learnAllowed,
                 goalRunning: GoalChip.text(messages) != nil, context: contextMeter
             )
             // The approval mode stays in view in both modes: it says how freely the bot acts, and it is where

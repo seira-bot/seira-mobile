@@ -1612,6 +1612,8 @@ public struct ConfigStatus: Codable, Sendable {
     public var vps: VpsStatus?
     /// True only on a server that accepts a change of where a bot works from a phone.
     public var phoneWorksOn: Bool?
+    /// Feature switches. Absent on an older computer.
+    public var features: ConfigFeatures?
 
     /// Whether synthesis is available on the paired computer. Deliberately
     /// provider-neutral: under ElevenLabs this is a key on file, while under
@@ -2259,4 +2261,21 @@ extension Message {
     /// A request a person spoke on a Live call. Only user lines get the
     /// label: the bot's answers on a call are ordinary answers.
     public var isViaCall: Bool { role == .user && via == "call" }
+}
+
+/// The workspace feature switches the phone reads. A missing switch keeps the computer's default.
+public struct ConfigFeatures: Codable, Hashable, Sendable {
+    public var skillAuthoring: Bool?
+
+    public init(skillAuthoring: Bool? = nil) {
+        self.skillAuthoring = skillAuthoring
+    }
+}
+
+/// `canLearn` in desktop `Composer.tsx`: skill authoring is on and an engine in the chat can run agents.
+public enum TeachGate {
+    public static func allows(config: ConfigStatus?, instances: [Instance], instanceIds: [String]) -> Bool {
+        config?.features?.skillAuthoring != false
+            && instanceIds.contains { id in instances.first { $0.instanceId == id }?.capabilities?.agentsMcp == true }
+    }
 }

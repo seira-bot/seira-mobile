@@ -28,6 +28,8 @@ struct AddToChatTile: Identifiable {
 /// bottom. A tap on the scrim, the close button or a swipe down puts it away.
 struct AddToChatSheet: View {
     let tiles: [AddToChatTile]
+    /// Advanced mode's composer tools: Work until done, Teach a task, Before it acts.
+    let tools: [AddToChatAction]
     let featured: [AddToChatAction]
     let more: [AddToChatAction]
     let onClose: () -> Void
@@ -56,6 +58,7 @@ struct AddToChatSheet: View {
             ScrollView {
                 VStack(spacing: 14) {
                     tileRow
+                    rowCard(tools)
                     rowCard(featured)
                     rowCard(more)
                 }

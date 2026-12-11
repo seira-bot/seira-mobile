@@ -86,6 +86,7 @@ import bot.seira.companion.core.Chat
 import bot.seira.companion.core.SignInOpenTarget
 import bot.seira.companion.core.ComposerMention
 import bot.seira.companion.core.ComposerQuestion
+import bot.seira.companion.core.TeachGate
 import bot.seira.companion.core.TypedAnswerResult
 import bot.seira.companion.core.ChatTarget
 import bot.seira.companion.core.LocalMessageLink
@@ -839,8 +840,19 @@ private fun LoadedChat(
     val commands = SlashCommands.forChat(chat, skills = slashSkills)
     val contextMeter = remember(bot) { bot?.let { ChatAdvanced.contextMeter(ChatAdvanced.currentTask(it)) } }
     val goalRunning = remember(rawTranscript) { GoalChip.text(rawTranscript) != null }
-    val composerTools = remember(chat, advanced, goalRunning, contextMeter) {
-        ChatAdvanced.tools(chat, advanced, learnAllowed = LEARN_GATE, goalRunning = goalRunning, context = contextMeter)
+    val teachEngines = remember(chat, state.bots) {
+        when (chat) {
+            is Chat.BotChat -> listOf(chat.bot.modelSelection.instanceId)
+            is Chat.RoomChat -> chat.room.memberIds.mapNotNull { id -> state.bots.firstOrNull { it.id == id }?.modelSelection?.instanceId }
+        }
+    }
+    var learnAllowed by remember(teachEngines) { mutableStateOf(false) }
+    LaunchedEffect(advanced, teachEngines) {
+        if (!advanced) return@LaunchedEffect
+        learnAllowed = TeachGate.allows(session.configStatus(), session.modelInstances(), teachEngines)
+    }
+    val composerTools = remember(chat, advanced, learnAllowed, goalRunning, contextMeter) {
+        ChatAdvanced.tools(chat, advanced, learnAllowed = learnAllowed, goalRunning = goalRunning, context = contextMeter)
     }
     val density = LocalDensity.current
     var headerPx by remember { mutableIntStateOf(0) }
@@ -922,6 +934,8 @@ private fun LoadedChat(
             ChatActionId.SHARE_MARKDOWN -> share(scope, environment, threadId, ShareFormat.MARKDOWN)
             ChatActionId.SHARE_JSON -> share(scope, environment, threadId, ShareFormat.JSON)
             ChatActionId.INTERRUPT -> if (bot != null) scope.launch { session.interrupt(bot) }
+            // The composer tools act on the field, so the sheet below handles them.
+            ChatActionId.GOAL, ChatActionId.TEACH, ChatActionId.APPROVAL -> Unit
         }
         Unit
     }
@@ -1496,19 +1510,33 @@ private fun LoadedChat(
         ChatPlusSheet(
             open = showingPlus,
             chat = chat,
-            actions = remember(chat, pendingApproval, canAddAttachment, hasCamera) {
+            actions = remember(chat, pendingApproval, canAddAttachment, hasCamera, advanced, learnAllowed, goalRunning) {
                 ComposerPlus.actions(
                     chat,
                     hasPendingApproval = pendingApproval,
                     canAddAttachment = canAddAttachment,
                     hasCamera = hasCamera,
                     offersSchedule = bot != null,
+                    advanced = advanced,
+                    learnAllowed = learnAllowed,
+                    goalRunning = goalRunning,
                 )
             },
+            approvalMode = bot?.approvalModeIn(threadId),
             onDismiss = { showingPlus = false },
             onAction = {
                 showingPlus = false
-                onAction(it)
+                when (it) {
+                    ChatActionId.GOAL -> insertCommand(ComposerCommands.GOAL)
+                    ChatActionId.TEACH -> insertCommand(ComposerCommands.LEARN)
+                    ChatActionId.APPROVAL -> {
+                        dictation.stop()
+                        focusManager.clearFocus()
+                        modeShownFor = session.runtimeBinding()
+                        showingMode = modeShownFor != null
+                    }
+                    else -> onAction(it)
+                }
             },
         )
     }
@@ -1747,8 +1775,6 @@ private fun share(
 /** The title field of the rename dialog, with what the save is doing. */
 private data class RenameDraft(val title: String, val saving: Boolean = false, val failed: Boolean = false)
 
-/** The learn gate. The phone gets no signal for it, so Teach stays hidden until one exists. */
-private const val LEARN_GATE = false
 private const val COMPACT_CLOSE_MILLIS = 900L
 private const val TRANSCRIPT_CLIP_LABEL = "Seira transcript"
 

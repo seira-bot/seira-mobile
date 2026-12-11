@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="composer_tool_goal">Pracuj do skutku</string>
+    <string name="composer_tool_goal_room">Zakończcie razem</string>
+    <string name="composer_tool_teach">Naucz zadania</string>
+    <string name="composer_tool_before_acts">Zanim %1$s zacznie działać</string>
+    <string name="composer_tool_goal_sub">Utrzymuj tego bota w pracy, aż cel zostanie osiągnięty</string>
+    <string name="composer_tool_goal_room_sub">Utrzymuj zespół w pracy, aż cel zostanie osiągnięty</string>
+    <string name="composer_tool_teach_sub">Utwórz z tej rozmowy umiejętność wielokrotnego użytku</string>
+</resources>
