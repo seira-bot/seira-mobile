@@ -1,7 +1,19 @@
 import Foundation
 
 public enum BotAction: Hashable, Sendable {
-    case newThread, pin, chief, markUnread, markAllRead, move, duplicate, pause, pauseAll, copyID, deleteAll
+    case newThread, pin, chief, markUnread, markAllRead, move, duplicate, pause, pauseAll, copyID, archive, deleteAll
+}
+
+/// Why Archive is off, in desktop's words.
+public enum ArchiveBlock: Hashable, Sendable {
+    case chief, last
+}
+
+/// Desktop's Archived bots: the bots taken off the list, by name.
+public enum ArchivedBots {
+    public static func of(_ bots: [Bot]) -> [Bot] {
+        bots.filter { $0.hidden == true }.sorted { $0.name.lowercased() < $1.name.lowercased() }
+    }
 }
 
 /// What the "Bot actions" group offers for one bot.
@@ -18,6 +30,8 @@ public enum BotActionRules {
         if canAdminister { actions.append(.duplicate) }
         if canAdminister, pause != nil { actions += [.pause, .pauseAll] }
         if !bot.threadId.isEmpty { actions.append(.copyID) }
+        // The built-in bot is hidden from the sidebar on desktop, never archived.
+        if canAdminister, !isDefault(bot) { actions.append(.archive) }
         if canAdminister, deletableThreads(bot).count >= 2 { actions.append(.deleteAll) }
         return actions
     }
@@ -26,6 +40,15 @@ public enum BotActionRules {
     public static func isPinned(_ bot: Bot) -> Bool { bot.pinned == true }
 
     public static func isChief(_ bot: Bot) -> Bool { bot.chiefOfStaff == true }
+
+    public static func isDefault(_ bot: Bot) -> Bool { bot.defaultBot != nil && bot.defaultBot != .null }
+
+    /// Desktop keeps a Chief of Staff and the last active bot out of the archive.
+    public static func archiveBlock(_ bot: Bot, bots: [Bot]) -> ArchiveBlock? {
+        if isChief(bot) { return .chief }
+        if bots.filter({ $0.hidden != true }).count <= 1 { return .last }
+        return nil
+    }
 
     /// As on desktop, only an engine that can run other bots may become Chief of Staff. Removing is always allowed.
     public static func canMakeChief(_ bot: Bot, instances: [Instance]?) -> Bool {

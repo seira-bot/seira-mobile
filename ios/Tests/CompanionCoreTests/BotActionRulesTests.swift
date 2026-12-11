@@ -32,7 +32,7 @@ final class BotActionRulesTests: XCTestCase {
         XCTAssertFalse(BotActionRules.visible(for: bot(threadId: "t1"), canAdminister: true, pause: nil).contains(.pause))
         XCTAssertEqual(
             BotActionRules.visible(for: bot(threadId: "t1"), canAdminister: true, pause: known),
-            [.newThread, .pin, .chief, .markUnread, .markAllRead, .move, .duplicate, .pause, .pauseAll, .copyID]
+            [.newThread, .pin, .chief, .markUnread, .markAllRead, .move, .duplicate, .pause, .pauseAll, .copyID, .archive]
         )
     }
 
@@ -88,6 +88,22 @@ final class BotActionRulesTests: XCTestCase {
         var chief = bot(threadId: "t1")
         chief.chiefOfStaff = true
         XCTAssertTrue(BotActionRules.canMakeChief(chief, instances: nil))
+    }
+
+    func testArchiveIsForAnAdminNeverTheBuiltInBotAndKeepsAChiefAndTheLastActiveBot() {
+        let plain = bot(threadId: "t1")
+        XCTAssertFalse(BotActionRules.visible(for: plain, canAdminister: false).contains(.archive))
+        var builtIn = bot(threadId: "t0")
+        builtIn.defaultBot = .object([:])
+        XCTAssertFalse(BotActionRules.visible(for: builtIn, canAdminister: true).contains(.archive))
+        var chief = plain
+        chief.chiefOfStaff = true
+        var other = bot(threadId: "t2")
+        XCTAssertEqual(BotActionRules.archiveBlock(chief, bots: [chief, other]), .chief)
+        XCTAssertNil(BotActionRules.archiveBlock(plain, bots: [plain, other]))
+        other.hidden = true
+        XCTAssertEqual(BotActionRules.archiveBlock(plain, bots: [plain, other]), .last)
+        XCTAssertEqual(ArchivedBots.of([plain, other]).map(\.threadId), ["t2"])
     }
 
     func testPinReadsFromTheBot() {

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="archive_action">封存</string>
+    <string name="archive_blocked_chief">請先選擇其他幕僚長</string>
+    <string name="archive_blocked_last">請至少保留一個使用中的機器人</string>
+    <string name="archive_done">已封存 %1$s</string>
+    <string name="archive_confirm_title">要封存 %1$s 嗎？</string>
+    <string name="archive_confirm_body">%1$s 會從側邊欄消失，但所有對話都會保留。你隨時可以從「已封存的機器人」還原。</string>
+    <string name="archived_title">已封存的機器人</string>
+    <string name="archived_subtitle">在你選擇刪除機器人之前，對話都會保留。</string>
+    <string name="archived_restore">還原</string>
+    <string name="archived_restore_all">全部還原</string>
+    <string name="archived_restored">已還原 %1$s</string>
+    <string name="archived_restored_many">已還原 %1$d 個機器人</string>
+    <string name="archived_count">已封存 %1$d 個</string>
+    <string name="archive_cancel">取消</string>
+</resources>

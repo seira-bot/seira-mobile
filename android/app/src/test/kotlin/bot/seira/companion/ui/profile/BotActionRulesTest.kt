@@ -64,6 +64,22 @@ class BotActionRulesTest {
     }
 
     @Test
+    fun `archive is for an admin, never the built-in bot, and keeps a Chief and the last active bot`() {
+        val plain = bot("t1")
+        assertFalse(BotAction.ARCHIVE in BotActionRules.visible(plain, canAdminister = false))
+        val builtIn = CompanionJson.decodeFromString<Bot>(
+            """{"id":"seira","threadId":"t0","name":"Seira","title":"","description":"","notifications":true,"color":"#000000",
+            "unread":false,"createdAt":1.0,"modelSelection":{"instanceId":"codex","model":"m"},"defaultBot":{}}""",
+        )
+        assertFalse(BotAction.ARCHIVE in BotActionRules.visible(builtIn, canAdminister = true))
+        val chief = plain.copy(chiefOfStaff = true)
+        assertEquals(ArchiveBlock.CHIEF, BotActionRules.archiveBlock(chief, listOf(chief, bot("t2"))))
+        assertEquals(ArchiveBlock.LAST, BotActionRules.archiveBlock(plain, listOf(plain, bot("t2").copy(hidden = true))))
+        assertEquals(null, BotActionRules.archiveBlock(plain, listOf(plain, bot("t2"))))
+        assertEquals(listOf("t2"), bot.seira.companion.ui.ArchivedBots.of(listOf(plain, bot("t2").copy(hidden = true))).map { it.threadId })
+    }
+
+    @Test
     fun `pausing shows for an admin once the pause state is known`() {
         val known = PauseState()
         assertFalse(BotAction.PAUSE in BotActionRules.visible(bot("t1"), canAdminister = false, pause = known))
@@ -71,7 +87,7 @@ class BotActionRulesTest {
         assertEquals(
             listOf(
                 BotAction.NEW_THREAD, BotAction.PIN, BotAction.CHIEF, BotAction.MARK_UNREAD, BotAction.MARK_ALL_READ,
-                BotAction.MOVE, BotAction.DUPLICATE, BotAction.PAUSE, BotAction.PAUSE_ALL, BotAction.COPY_ID,
+                BotAction.MOVE, BotAction.DUPLICATE, BotAction.PAUSE, BotAction.PAUSE_ALL, BotAction.COPY_ID, BotAction.ARCHIVE,
             ),
             BotActionRules.visible(bot("t1"), canAdminister = true, pause = known),
         )

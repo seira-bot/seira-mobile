@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="archive_action">Archivieren</string>
+    <string name="archive_blocked_chief">Wähle zuerst einen anderen Stabschef</string>
+    <string name="archive_blocked_last">Behalte mindestens einen aktiven Bot</string>
+    <string name="archive_done">%1$s archiviert</string>
+    <string name="archive_confirm_title">%1$s archivieren?</string>
+    <string name="archive_confirm_body">%1$s verschwindet aus der Seitenleiste, aber jede Unterhaltung bleibt erhalten. Du kannst den Bot jederzeit unter „Archivierte Bots“ wiederherstellen.</string>
+    <string name="archived_title">Archivierte Bots</string>
+    <string name="archived_subtitle">Unterhaltungen bleiben erhalten, bis du einen Bot löschst.</string>
+    <string name="archived_restore">Wiederherstellen</string>
+    <string name="archived_restore_all">Alle wiederherstellen</string>
+    <string name="archived_restored">%1$s wiederhergestellt</string>
+    <string name="archived_restored_many">%1$d Bots wiederhergestellt</string>
+    <string name="archived_count">%1$d archiviert</string>
+    <string name="archive_cancel">Abbrechen</string>
+</resources>

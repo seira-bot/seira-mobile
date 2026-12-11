@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="archive_action">Архивировать</string>
+    <string name="archive_blocked_chief">Сначала назначьте другого шефа</string>
+    <string name="archive_blocked_last">Должен остаться хотя бы один активный бот</string>
+    <string name="archive_done">%1$s архивирован</string>
+    <string name="archive_confirm_title">Архивировать %1$s?</string>
+    <string name="archive_confirm_body">%1$s покинет боковую панель, но все беседы сохранятся. Вернуть его можно в любой момент из «Архивных ботов».</string>
+    <string name="archived_title">Архивные боты</string>
+    <string name="archived_subtitle">Беседы сохраняются, пока вы сами не удалите бота.</string>
+    <string name="archived_restore">Восстановить</string>
+    <string name="archived_restore_all">Восстановить все</string>
+    <string name="archived_restored">%1$s восстановлен</string>
+    <string name="archived_restored_many">Восстановлено ботов: %1$d</string>
+    <string name="archived_count">В архиве: %1$d</string>
+    <string name="archive_cancel">Отмена</string>
+</resources>

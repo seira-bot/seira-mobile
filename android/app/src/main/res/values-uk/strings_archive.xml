@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="archive_action">Архівувати</string>
+    <string name="archive_blocked_chief">Спершу оберіть іншого керівника штабу</string>
+    <string name="archive_blocked_last">Залиште щонайменше одного активного бота</string>
+    <string name="archive_done">%1$s архівовано</string>
+    <string name="archive_confirm_title">Архівувати %1$s?</string>
+    <string name="archive_confirm_body">%1$s зникає з бічної панелі, але кожна розмова зберігається. Відновити можна будь-коли через «Архівовані боти».</string>
+    <string name="archived_title">Архівовані боти</string>
+    <string name="archived_subtitle">Розмови зберігаються, доки ви самі не вирішите видалити бота.</string>
+    <string name="archived_restore">Відновити</string>
+    <string name="archived_restore_all">Відновити всі</string>
+    <string name="archived_restored">%1$s відновлено</string>
+    <string name="archived_restored_many">%1$d ботів відновлено</string>
+    <string name="archived_count">%1$d архівовано</string>
+    <string name="archive_cancel">Скасувати</string>
+</resources>

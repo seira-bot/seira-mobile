@@ -85,6 +85,7 @@ internal fun BotActionsGroup(bot: Bot, onOpenChat: (ChatTarget) -> Unit = {}) {
     var moving by rememberSaveable { mutableStateOf(false) }
     var pause by remember { mutableStateOf<PauseState?>(null) }
     var confirmingDeleteAll by remember { mutableStateOf(false) }
+    var confirmingArchive by remember { mutableStateOf(false) }
     val canAdminister = session.canAdminister
 
     var instances by remember { mutableStateOf<List<Instance>?>(null) }
@@ -109,6 +110,7 @@ internal fun BotActionsGroup(bot: Bot, onOpenChat: (ChatTarget) -> Unit = {}) {
     val chiefMadeDone = stringResource(R.string.bot_action_done_chief_made, bot.name)
     val chiefRemovedDone = stringResource(R.string.bot_action_done_chief_removed, bot.name)
     val duplicatedDone = stringResource(R.string.bot_action_done_duplicated, bot.name)
+    val archivedDone = stringResource(R.string.archive_done, bot.name)
 
     LaunchedEffect(answerTick) {
         if (answer == null) return@LaunchedEffect
@@ -161,6 +163,7 @@ internal fun BotActionsGroup(bot: Bot, onOpenChat: (ChatTarget) -> Unit = {}) {
     val pinned = BotActionRules.isPinned(bot)
     val chief = BotActionRules.isChief(bot)
     val chiefBlocked = !BotActionRules.canMakeChief(bot, instances)
+    val archiveBlock = BotActionRules.archiveBlock(bot, state.bots)
     val pausedHere = pause?.pausedHere(bot.id) == true
     val everyBotPaused = pause?.everyBotPaused == true
     val heldElsewhere = pause?.let { BotActionRules.pauseHeldElsewhere(bot, it) } == true
@@ -182,19 +185,23 @@ internal fun BotActionsGroup(bot: Bot, onOpenChat: (ChatTarget) -> Unit = {}) {
                         if (everyBotPaused) R.string.bot_action_resume_all else R.string.bot_action_pause_all,
                     )
                     BotAction.COPY_ID -> stringResource(R.string.auto2_copy_id)
+                    BotAction.ARCHIVE -> stringResource(R.string.archive_action)
                     BotAction.DELETE_ALL -> stringResource(R.string.bot_action_delete_all)
                 }
                 val held = action == BotAction.PAUSE && heldElsewhere
                 val noChief = action == BotAction.CHIEF && chiefBlocked
+                val noArchive = if (action == BotAction.ARCHIVE) archiveBlock else null
                 ProfileRow(
                     title = title,
                     titleColor = if (action == BotAction.DELETE_ALL) colors.danger else colors.ink,
                     subtitle = when {
                         held -> stringResource(if (everyBotPaused) R.string.bot_action_held_all else R.string.bot_action_held_department)
                         noChief -> stringResource(R.string.bot_action_chief_needs_engine)
+                        noArchive == ArchiveBlock.CHIEF -> stringResource(R.string.archive_blocked_chief)
+                        noArchive == ArchiveBlock.LAST -> stringResource(R.string.archive_blocked_last)
                         else -> null
                     },
-                    enabled = !busy && !held && !noChief,
+                    enabled = !busy && !held && !noChief && noArchive == null,
                     modifier = Modifier.testTag("bot-action-${action.name}"),
                     onClick = {
                         when (action) {
@@ -235,6 +242,7 @@ internal fun BotActionsGroup(bot: Bot, onOpenChat: (ChatTarget) -> Unit = {}) {
                                 haptics.play(HapticCue.SELECT)
                                 say(copiedDone)
                             }
+                            BotAction.ARCHIVE -> confirmingArchive = true
                             BotAction.DELETE_ALL -> confirmingDeleteAll = true
                         }
                     },
@@ -250,6 +258,27 @@ internal fun BotActionsGroup(bot: Bot, onOpenChat: (ChatTarget) -> Unit = {}) {
                 .heightIn(min = 20.dp)
                 .semantics { liveRegion = LiveRegionMode.Polite }
                 .testTag("bot-action-answer"),
+        )
+    }
+
+    if (confirmingArchive) {
+        AlertDialog(
+            onDismissRequest = { confirmingArchive = false },
+            modifier = Modifier.testTag("bot-action-archive-dialog"),
+            title = { Text(stringResource(R.string.archive_confirm_title, bot.name)) },
+            text = { Text(stringResource(R.string.archive_confirm_body, bot.name)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        confirmingArchive = false
+                        change(archivedDone) { session.setArchived(bot.id, true) }
+                    },
+                    modifier = Modifier.testTag("bot-action-archive-confirm"),
+                ) { Text(stringResource(R.string.archive_action)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmingArchive = false }) { Text(stringResource(R.string.archive_cancel)) }
+            },
         )
     }
 

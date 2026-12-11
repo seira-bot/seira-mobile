@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="archive_action">Lưu trữ</string>
+    <string name="archive_blocked_chief">Hãy chọn một Chief of Staff khác trước</string>
+    <string name="archive_blocked_last">Giữ lại ít nhất một bot đang hoạt động</string>
+    <string name="archive_done">Đã lưu trữ %1$s</string>
+    <string name="archive_confirm_title">Lưu trữ %1$s?</string>
+    <string name="archive_confirm_body">%1$s sẽ bị ẩn khỏi thanh bên, nhưng mọi cuộc trò chuyện đều được giữ lại. Bạn có thể khôi phục bất kỳ lúc nào từ mục Bot đã lưu trữ.</string>
+    <string name="archived_title">Bot đã lưu trữ</string>
+    <string name="archived_subtitle">Các cuộc trò chuyện được giữ lại cho đến khi bạn chọn xóa bot.</string>
+    <string name="archived_restore">Khôi phục</string>
+    <string name="archived_restore_all">Khôi phục tất cả</string>
+    <string name="archived_restored">Đã khôi phục %1$s</string>
+    <string name="archived_restored_many">Đã khôi phục %1$d bot</string>
+    <string name="archived_count">%1$d đã lưu trữ</string>
+    <string name="archive_cancel">Hủy</string>
+</resources>

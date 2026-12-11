@@ -44,6 +44,9 @@ sealed interface Destination {
     /** Settings → Workspace → AI usage. */
     data object AiUsage : Destination
 
+    /** Drawer → Archived bots, in Advanced mode for an admin pairing. */
+    data object ArchivedBots : Destination
+
     /** Search across chats, bots and routines. */
     data object Search : Destination
 
@@ -276,6 +279,7 @@ class CompanionNavigator(
         private const val CALENDAR = "calendar"
         private const val CONNECTED_APPS = "connected-apps"
         private const val AI_USAGE = "ai-usage"
+        private const val ARCHIVED_BOTS = "archived-bots"
         private const val SEARCH = "search"
         private const val BOT_THREADS = "botthreads:"
         private const val ROOM_THREADS = "roomthreads:"
@@ -303,6 +307,7 @@ class CompanionNavigator(
                 Destination.Calendar -> CALENDAR
                 Destination.ConnectedApps -> CONNECTED_APPS
                 Destination.AiUsage -> AI_USAGE
+                Destination.ArchivedBots -> ARCHIVED_BOTS
                 Destination.Search -> SEARCH
                 is Destination.Threads -> (if (it.isRoom) ROOM_THREADS else BOT_THREADS) + it.ownerId
                 Destination.Computers -> COMPUTERS
@@ -331,6 +336,7 @@ class CompanionNavigator(
                 it == CALENDAR -> Destination.Calendar
                 it == CONNECTED_APPS -> Destination.ConnectedApps
                 it == AI_USAGE -> Destination.AiUsage
+                it == ARCHIVED_BOTS -> Destination.ArchivedBots
                 it == SEARCH -> Destination.Search
                 it.startsWith(BOT_THREADS) -> Destination.Threads(it.removePrefix(BOT_THREADS), false)
                 it.startsWith(ROOM_THREADS) -> Destination.Threads(it.removePrefix(ROOM_THREADS), true)

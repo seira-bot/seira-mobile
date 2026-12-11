@@ -2253,6 +2253,19 @@ class Session(
         }
     }
 
+    /** True once the computer archived or restored the bot; the lists change only then. */
+    suspend fun setArchived(botId: String, archived: Boolean): Boolean {
+        val (activeClient, binding) = bound() ?: return false
+        return try {
+            val updated = activeClient.setArchived(botId, archived)
+            currentCoroutineContext().ensureActive()
+            binding.commit { it.apply(Frame.Bot(updated)) }
+        } catch (error: Throwable) {
+            if (error is CancellationException) throw error
+            false
+        }
+    }
+
     /** True once the computer answered; the bot changes only then. */
     suspend fun setChiefOfStaff(botId: String, on: Boolean): Boolean {
         val (activeClient, binding) = bound() ?: return false

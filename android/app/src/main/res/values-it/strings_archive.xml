@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="archive_action">Archivia</string>
+    <string name="archive_blocked_chief">Scegli prima un altro capo di gabinetto</string>
+    <string name="archive_blocked_last">Tieni almeno un bot attivo</string>
+    <string name="archive_done">%1$s archiviato</string>
+    <string name="archive_confirm_title">Archiviare %1$s?</string>
+    <string name="archive_confirm_body">%1$s esce dalla barra laterale, ma tutte le conversazioni restano. Puoi ripristinarlo quando vuoi da Bot archiviati.</string>
+    <string name="archived_title">Bot archiviati</string>
+    <string name="archived_subtitle">Le conversazioni restano finché non scegli di eliminare un bot.</string>
+    <string name="archived_restore">Ripristina</string>
+    <string name="archived_restore_all">Ripristina tutti</string>
+    <string name="archived_restored">%1$s ripristinato</string>
+    <string name="archived_restored_many">%1$d bot ripristinati</string>
+    <string name="archived_count">%1$d archiviati</string>
+    <string name="archive_cancel">Annulla</string>
+</resources>

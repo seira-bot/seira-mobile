@@ -633,6 +633,8 @@ data class Bot(
     /** Desktop sidebar section. Missing or blank means the built-in Bots area. */
     val section: String? = null,
     val chiefOfStaff: Boolean? = null,
+    /** Set on the workspace's built-in bot, which is hidden from the sidebar instead of archived. */
+    val defaultBot: JsonElement? = null,
     /** Who may see the bot. A copy keeps any restriction from its first moment. */
     val visibility: JsonElement? = null,
     /** Which tools the bot may use, kept as sent. */
