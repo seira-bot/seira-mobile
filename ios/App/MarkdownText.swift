@@ -211,7 +211,9 @@ struct MarkdownText: View {
                         .font(.system(size: 11, weight: .medium, design: .monospaced))
                         .foregroundStyle(Color.seiraInk3)
                     Spacer(minLength: 8)
-                    CodeCopyButton(text: text)
+                    // The live tail is still arriving, and may have no closing
+                    // fence yet. Copy appears on a settled block only.
+                    if !tail { CodeCopyButton(text: text) }
                 }
                 // Horizontal scroll rather than wrapping: wrapped code is
                 // harder to read than code you have to push sideways, and
@@ -466,28 +468,66 @@ struct MarkdownText: View {
     }
 }
 
-private struct CodeCopyButton: View {
+/// What one code block's Copy button says. A pure value, so the rules are
+/// tested without a view.
+///
+/// - "Copied" belongs to the text that was copied. A block whose text changes
+///   is back to "Copy".
+/// - Each copy gets a new `generation`. The timer is keyed on it, so the latest
+///   tap restarts the interval, and an old timer cannot clear a newer copy.
+struct CodeCopyState: Equatable {
+    static let visibleFor: Duration = .seconds(2)
+
+    private(set) var generation = 0
+    private var copiedText: String?
+
+    mutating func didCopy(_ text: String) {
+        copiedText = text
+        generation += 1
+    }
+
+    /// Ends the "Copied" label, but only if no newer copy has happened since.
+    mutating func expire(generation expired: Int) {
+        guard expired == generation else { return }
+        copiedText = nil
+    }
+
+    func isCopied(for text: String) -> Bool {
+        copiedText == text
+    }
+}
+
+struct CodeCopyButton: View {
+    static let identifier = "code-copy"
+    /// Apple's smallest touch target. The label is small, so the frame is
+    /// larger than it and the row gives back the extra height.
+    static let minTouchSize: CGFloat = 44
+
     let text: String
-    @State private var copied = false
+    var copy: (String) -> Void = { PlatformBridge.copyToPasteboard($0) }
+    @State private var state = CodeCopyState()
 
     var body: some View {
+        let copied = state.isCopied(for: text)
         Button {
-            PlatformBridge.copyToPasteboard(text)
-            copied = true
+            copy(text)
+            state.didCopy(text)
         } label: {
             (copied ? Text("Copied") : Text("Copy"))
                 .font(.system(size: 12, weight: .medium))
                 .foregroundStyle(Color.seiraInk3)
                 .padding(.horizontal, 8)
-                .padding(.vertical, 6)
+                .frame(minWidth: Self.minTouchSize, minHeight: Self.minTouchSize)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityIdentifier("code-copy")
-        .task(id: copied) {
-            guard copied else { return }
-            try? await Task.sleep(for: .seconds(2))
-            copied = false
+        .padding(.vertical, -((Self.minTouchSize - 16) / 2))
+        .accessibilityIdentifier(Self.identifier)
+        .task(id: state.generation) {
+            let generation = state.generation
+            guard generation > 0 else { return }
+            do { try await Task.sleep(for: CodeCopyState.visibleFor) } catch { return }
+            state.expire(generation: generation)
         }
     }
 }

@@ -10,13 +10,19 @@ import androidx.compose.foundation.text.InlineTextContent
 import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.platform.LocalClipboard
+import androidx.compose.ui.platform.ClipEntry
+import android.content.ClipData
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import bot.seira.companion.R
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
@@ -185,7 +191,9 @@ private fun MarkdownBlockView(block: MarkdownBlock, tail: Boolean) {
                         color = muted,
                         modifier = Modifier.weight(1f),
                     )
-                    CodeCopyButton(block.text, muted)
+                    // The live tail is still arriving (and may have no closing
+                    // fence yet): offer Copy only on a settled block, as desktop does.
+                    if (!tail) CodeCopyButton(block.text, muted)
                 }
                 // Horizontal scroll rather than wrapping: wrapped code is harder
                 // to read than code you have to push sideways, and indentation is
@@ -211,10 +219,16 @@ private fun MarkdownBlockView(block: MarkdownBlock, tail: Boolean) {
 
 @Composable
 private fun CodeCopyButton(text: String, tint: Color) {
-    val copy = rememberCopy()
+    val clipboard = LocalClipboard.current
+    val haptics = rememberHaptics()
+    val scope = rememberCoroutineScope()
+    // `copiedTick` counts finished copies of this block. It keys the timer, so
+    // a second tap restarts the two seconds. `copied` is cleared with the text:
+    // a block whose text changes never keeps the old "Copied".
     var copied by remember(text) { mutableStateOf(false) }
-    LaunchedEffect(copied) {
-        if (copied) {
+    var copiedTick by remember(text) { mutableIntStateOf(0) }
+    LaunchedEffect(text, copiedTick) {
+        if (copiedTick > 0) {
             delay(COPIED_VISIBLE_MS)
             copied = false
         }
@@ -227,15 +241,21 @@ private fun CodeCopyButton(text: String, tint: Color) {
         modifier = Modifier
             .testTag(CODE_COPY_TAG)
             .clickable(role = Role.Button) {
-                copy(text)
-                copied = true
+                // Feedback comes after the clipboard write has finished.
+                scope.launch {
+                    clipboard.setClipEntry(ClipEntry(ClipData.newPlainText(CODE_CLIP_LABEL, text)))
+                    haptics.play(HapticCue.SELECT)
+                    copied = true
+                    copiedTick++
+                }
             }
             .padding(horizontal = 8.dp, vertical = 6.dp),
     )
 }
 
 internal const val CODE_COPY_TAG = "code-copy"
-private const val COPIED_VISIBLE_MS = 2000L
+internal const val COPIED_VISIBLE_MS = 2000L
+private const val CODE_CLIP_LABEL = "Seira code"
 
 @Composable
 private fun MarkerRow(symbol: String, indent: Int, text: String, tail: Boolean, muted: Color) {
