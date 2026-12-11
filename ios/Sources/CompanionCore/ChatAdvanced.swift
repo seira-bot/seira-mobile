@@ -61,6 +61,22 @@ public enum ComposerTool: String, CaseIterable, Sendable {
     case teach, goal, context
 }
 
+/// A row of the Tools card in the + sheet.
+public enum PlusTool: String, CaseIterable, Sendable {
+    case goal, teach, approval
+}
+
+public struct PlusToolRow: Hashable, Sendable {
+    public var tool: PlusTool
+    /// False while a goal runs: the Work until done row stays in view, greyed out.
+    public var enabled: Bool
+
+    public init(tool: PlusTool, enabled: Bool = true) {
+        self.tool = tool
+        self.enabled = enabled
+    }
+}
+
 public enum ChatAdvanced {
     public static let renameLimit = 80
     private static let defaultFile = "conversation"
@@ -91,6 +107,32 @@ public enum ChatAdvanced {
         if !goalRunning && !isDirectMessage(chat) { tools.append(.goal) }
         if chat.isBot && context != nil { tools.append(.context) }
         return tools
+    }
+
+    /// The Tools card of the + sheet, in desktop's `ComposerPlusMenu` order: Work until done (Finish together
+    /// in a group), Teach a task, then the thread's approval level. Basic mode gets none of them.
+    public static func plusTools(
+        _ chat: Chat,
+        advanced: Bool,
+        learnAllowed: Bool,
+        goalRunning: Bool
+    ) -> [PlusToolRow] {
+        guard advanced else { return [] }
+        var rows: [PlusToolRow] = []
+        if !isDirectMessage(chat) { rows.append(PlusToolRow(tool: .goal, enabled: !goalRunning)) }
+        if learnAllowed { rows.append(PlusToolRow(tool: .teach)) }
+        if ModeChip.visible(chat) { rows.append(PlusToolRow(tool: .approval)) }
+        return rows
+    }
+
+    /// The engines whose capabilities decide Teach: the bot's own, or each member's in a group.
+    public static func teachEngines(_ chat: Chat, bots: [Bot]) -> [String] {
+        switch chat {
+        case let .bot(bot):
+            return [bot.modelSelection.instanceId]
+        case let .room(room):
+            return room.memberIds.compactMap { id in bots.first { $0.id == id }?.modelSelection.instanceId }
+        }
     }
 
     private static func isDirectMessage(_ chat: Chat) -> Bool {

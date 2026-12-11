@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="composer_tool_goal">Làm đến khi xong</string>
+    <string name="composer_tool_goal_room">Cùng hoàn thành</string>
+    <string name="composer_tool_teach">Dạy một tác vụ</string>
+    <string name="composer_tool_before_acts">Trước khi %1$s hành động</string>
+    <string name="composer_tool_goal_sub">Duy trì bot này làm việc cho đến khi hoàn thành mục tiêu</string>
+    <string name="composer_tool_goal_room_sub">Duy trì team làm việc cho đến khi hoàn thành mục tiêu</string>
+    <string name="composer_tool_teach_sub">Soạn thảo một kỹ năng có thể tái sử dụng từ cuộc trò chuyện này</string>
+</resources>

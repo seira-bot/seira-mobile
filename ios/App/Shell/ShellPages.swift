@@ -12,6 +12,16 @@ extension EnvironmentValues {
         get { self[ReturnToChatsKey.self] }
         set { self[ReturnToChatsKey.self] = newValue }
     }
+
+    /// Opens a chat on top of the current page; nil where no page stack can show one.
+    var openChat: ((Chat) -> Void)? {
+        get { self[OpenChatKey.self] }
+        set { self[OpenChatKey.self] = newValue }
+    }
+}
+
+private struct OpenChatKey: EnvironmentKey {
+    static var defaultValue: ((Chat) -> Void)? { nil }
 }
 
 struct TeamMapPage: View {

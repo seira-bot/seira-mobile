@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="composer_tool_goal">Trabalhar até concluir</string>
+    <string name="composer_tool_goal_room">Concluir juntos</string>
+    <string name="composer_tool_teach">Ensinar uma tarefa</string>
+    <string name="composer_tool_before_acts">Antes de %1$s agir</string>
+    <string name="composer_tool_goal_sub">Manter este bot trabalhando até concluir o objetivo</string>
+    <string name="composer_tool_goal_room_sub">Manter a equipe trabalhando até alcançar o objetivo</string>
+    <string name="composer_tool_teach_sub">Rascunhar uma habilidade reutilizável a partir desta conversa</string>
+</resources>

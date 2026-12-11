@@ -1,5 +1,8 @@
 package bot.seira.companion.ui
 
+import androidx.compose.ui.platform.testTag
+import bot.seira.companion.ui.chat.composer.ModeChip
+import bot.seira.companion.core.ApprovalMode
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -62,11 +65,15 @@ private val TILE_IDS = listOf(ChatActionId.CAMERA, ChatActionId.PHOTOS, ChatActi
 /** The first card: the things a bot does with you, live or later. */
 private val LIVE_IDS = listOf(ChatActionId.LIVE_CALL, ChatActionId.SCHEDULE, ChatActionId.WATCH_COMPUTER)
 
-/** How the sheet splits [ChatActions.sheet]: tiles, the live card, the rest. */
+/** Advanced mode's composer tools, right under the attachments as on desktop. */
+private val TOOL_IDS = listOf(ChatActionId.GOAL, ChatActionId.TEACH, ChatActionId.APPROVAL)
+
+/** How the sheet splits [ChatActions.sheet]: tiles, the tools card, the live card, the rest. */
 internal object ChatSheetLayout {
     fun tiles(actions: List<ChatAction>) = actions.filter { it.id in TILE_IDS }.sortedBy { TILE_IDS.indexOf(it.id) }
+    fun tools(actions: List<ChatAction>) = actions.filter { it.id in TOOL_IDS }.sortedBy { TOOL_IDS.indexOf(it.id) }
     fun live(actions: List<ChatAction>) = actions.filter { it.id in LIVE_IDS }.sortedBy { LIVE_IDS.indexOf(it.id) }
-    fun rest(actions: List<ChatAction>) = actions.filter { it.id !in TILE_IDS && it.id !in LIVE_IDS }
+    fun rest(actions: List<ChatAction>) = actions.filter { it.id !in TILE_IDS && it.id !in TOOL_IDS && it.id !in LIVE_IDS }
 }
 
 private val SHEET_RADIUS = 34.dp
@@ -95,6 +102,8 @@ internal fun BoxScope.ChatPlusSheet(
     actions: List<ChatAction>,
     onDismiss: () -> Unit,
     onAction: (ChatActionId) -> Unit,
+    /** The thread's approval level, which the Before-it-acts row shows. */
+    approvalMode: ApprovalMode? = null,
 ) {
     val colors = Seira.colors
     AnimatedVisibility(
@@ -168,10 +177,12 @@ internal fun BoxScope.ChatPlusSheet(
                         }
                     }
                 }
+                val tools = ChatSheetLayout.tools(actions)
+                if (tools.isNotEmpty()) ActionCard(tools, chat, onAction, approvalMode, Modifier.testTag("chat-sheet-tools"))
                 val live = ChatSheetLayout.live(actions)
-                if (live.isNotEmpty()) ActionCard(live, chat, onAction)
+                if (live.isNotEmpty()) ActionCard(live, chat, onAction, approvalMode)
                 val rest = ChatSheetLayout.rest(actions)
-                if (rest.isNotEmpty()) ActionCard(rest, chat, onAction)
+                if (rest.isNotEmpty()) ActionCard(rest, chat, onAction, approvalMode)
             }
         }
     }
@@ -204,11 +215,17 @@ private fun ActionTile(action: ChatAction, modifier: Modifier, onClick: () -> Un
 }
 
 @Composable
-private fun ActionCard(actions: List<ChatAction>, chat: Chat, onAction: (ChatActionId) -> Unit) {
+private fun ActionCard(
+    actions: List<ChatAction>,
+    chat: Chat,
+    onAction: (ChatActionId) -> Unit,
+    approvalMode: ApprovalMode?,
+    modifier: Modifier = Modifier,
+) {
     val colors = Seira.colors
     val shape = RoundedCornerShape(CARD_RADIUS)
     val art = actions.any { chatActionArt(it.id) != null }
-    Column(modifier = Modifier.fillMaxWidth().clip(shape).background(cardColor(), shape).padding(vertical = 4.dp)) {
+    Column(modifier = modifier.fillMaxWidth().clip(shape).background(cardColor(), shape).padding(vertical = 4.dp)) {
         actions.forEach { action ->
             val tint = if (action.destructive) colors.danger else colors.ink
             val alpha = if (action.enabled) 1f else 0.45f
@@ -217,6 +234,7 @@ private fun ActionCard(actions: List<ChatAction>, chat: Chat, onAction: (ChatAct
                     .fillMaxWidth()
                     .heightIn(min = ROW_HEIGHT)
                     .clickable(enabled = action.enabled, role = Role.Button) { onAction(action.id) }
+                    .testTag("chat-action-${action.id.name.lowercase()}")
                     .padding(horizontal = if (art) 12.dp else 16.dp, vertical = if (art) 2.dp else 6.dp),
                 horizontalArrangement = Arrangement.spacedBy(if (art) 8.dp else 14.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -224,13 +242,13 @@ private fun ActionCard(actions: List<ChatAction>, chat: Chat, onAction: (ChatAct
                 ActionGlyph(action.id, tint.copy(alpha = alpha), alpha)
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = chatActionTitle(action.id),
+                        text = chatActionTitle(action.id, chat),
                         style = SeiraType.bodyMedium.copy(lineHeight = 20.sp),
                         color = tint.copy(alpha = alpha),
                         maxLines = 1,
                     )
                     Text(
-                        text = chatActionSubtitle(action.id, chat),
+                        text = chatActionSubtitle(action.id, chat, approvalMode),
                         style = SeiraType.caption,
                         color = colors.ink3.copy(alpha = alpha),
                         maxLines = 1,
@@ -265,7 +283,7 @@ private fun chatActionArt(id: ChatActionId): Pair<Int, String>? = when (id) {
 }
 
 @Composable
-internal fun chatActionTitle(id: ChatActionId): String = when (id) {
+internal fun chatActionTitle(id: ChatActionId, chat: Chat? = null): String = when (id) {
     ChatActionId.CAMERA -> stringResource(R.string.chat_sheet_camera)
     ChatActionId.PHOTOS -> stringResource(R.string.chat_sheet_photos)
     ChatActionId.FILES -> stringResource(R.string.chat_sheet_files)
@@ -278,10 +296,13 @@ internal fun chatActionTitle(id: ChatActionId): String = when (id) {
     ChatActionId.SHARE_MARKDOWN -> stringResource(R.string.mobile_share_transcript_004e223a)
     ChatActionId.SHARE_JSON -> stringResource(R.string.mobile_share_as_json_df80c8e6)
     ChatActionId.INTERRUPT -> stringResource(R.string.mobile_interrupt_d5db4549)
+    ChatActionId.GOAL -> stringResource(if (chat is Chat.RoomChat) R.string.composer_tool_goal_room else R.string.composer_tool_goal)
+    ChatActionId.TEACH -> stringResource(R.string.composer_tool_teach)
+    ChatActionId.APPROVAL -> stringResource(R.string.composer_tool_before_acts, chat?.name.orEmpty())
 }
 
 @Composable
-internal fun chatActionSubtitle(id: ChatActionId, chat: Chat): String = when (id) {
+internal fun chatActionSubtitle(id: ChatActionId, chat: Chat, approvalMode: ApprovalMode? = null): String = when (id) {
     ChatActionId.CAMERA -> stringResource(R.string.chat_sheet_camera)
     ChatActionId.PHOTOS -> stringResource(R.string.mobile_action_add_photo)
     ChatActionId.FILES -> stringResource(R.string.mobile_action_add_document)
@@ -297,6 +318,9 @@ internal fun chatActionSubtitle(id: ChatActionId, chat: Chat): String = when (id
     ChatActionId.SHARE_MARKDOWN -> stringResource(R.string.mobile_action_markdown_transcript)
     ChatActionId.SHARE_JSON -> stringResource(R.string.mobile_action_structured_transcript)
     ChatActionId.INTERRUPT -> stringResource(R.string.mobile_action_stop_turn)
+    ChatActionId.GOAL -> stringResource(if (chat is Chat.RoomChat) R.string.composer_tool_goal_room_sub else R.string.composer_tool_goal_sub)
+    ChatActionId.TEACH -> stringResource(R.string.composer_tool_teach_sub)
+    ChatActionId.APPROVAL -> stringResource(ModeChip.nameRes(approvalMode))
 }
 
 private fun chatActionIcon(id: ChatActionId): ImageVector = when (id) {
@@ -311,4 +335,7 @@ private fun chatActionIcon(id: ChatActionId): ImageVector = when (id) {
     ChatActionId.SETTINGS -> Icons.Filled.Settings
     ChatActionId.SHARE_MARKDOWN, ChatActionId.SHARE_JSON -> Icons.Filled.Share
     ChatActionId.INTERRUPT -> SeiraIcons.X
+    ChatActionId.GOAL -> SeiraIcons.Target
+    ChatActionId.TEACH -> SeiraIcons.GraduationCap
+    ChatActionId.APPROVAL -> SeiraIcons.Shield
 }

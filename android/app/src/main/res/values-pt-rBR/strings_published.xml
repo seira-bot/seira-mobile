@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="published_apps_title">Apps publicados</string>
+    <string name="published_apps_empty_title">Nada publicado ainda</string>
+    <string name="published_apps_empty_body">Os sites e apps que seus bots colocam no ar aparecem aqui. Peça a um bot para criar um site ou app e publicá-lo.</string>
+    <string name="published_apps_load_failed">Não foi possível carregar seus apps publicados.</string>
+    <string name="published_apps_access_public">Público</string>
+    <string name="published_apps_access_netlify_team">Só sua equipe da Netlify</string>
+    <string name="published_apps_access_link">Qualquer pessoa com o link</string>
+    <string name="published_apps_ask">Pedir a %1$s para alterar</string>
+    <string name="published_apps_manage">Gerenciar na Netlify</string>
+    <string name="published_apps_delete_title">Excluir “%1$s”?</string>
+    <string name="published_apps_delete_body">O link vai parar de funcionar para todo mundo. Não dá para desfazer.</string>
+    <string name="published_apps_delete_failed">Não foi possível excluir este app. Tente de novo.</string>
+    <string name="published_apps_delete_forbidden">Você não pode excluir este app.</string>
+    <string name="published_apps_delete_no_token">Não dá para excluir este app por aqui: não há um token da Netlify salvo para usar. Exclua-o na Netlify.</string>
+    <string name="published_apps_delete_token_refused">Não dá para excluir este app por aqui: a Netlify recusou o token salvo. Exclua-o na Netlify.</string>
+    <string name="published_apps_source_included">Hospedagem incluída</string>
+    <string name="published_apps_source_netlify">Sua Netlify</string>
+    <string name="published_apps_source_page">Página Seira</string>
+    <string name="published_apps_status_taken_down">Tirado do ar</string>
+    <string name="published_apps_status_not_live">Ainda não está no ar</string>
+    <string name="published_apps_included">%1$d de %2$d apps incluídos no seu plano</string>
+    <string name="published_apps_open">Abrir</string>
+    <string name="published_apps_copy_link">Copiar link</string>
+    <string name="published_apps_copied">Copiado</string>
+    <string name="published_apps_delete">Excluir</string>
+    <string name="published_apps_cancel">Cancelar</string>
+</resources>

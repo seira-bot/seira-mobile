@@ -47,4 +47,15 @@
     <string name="bot_action_done_resumed">Retomado</string>
     <string name="bot_action_done_paused_all">Todos os bots pausados</string>
     <string name="bot_action_done_resumed_all">Todos os bots retomados</string>
+    <string name="bot_action_delete_all">Excluir todas as conversas…</string>
+    <string name="bot_action_delete_all_title">Excluir todas as conversas (%1$d)?</string>
+    <string name="bot_action_delete_all_confirm">Excluir %1$d</string>
+    <string name="bot_action_delete_all_body">Isso remove permanentemente essas conversas e suas mensagens. Os arquivos gerados para o projeto ficam salvos.</string>
+    <string name="bot_action_delete_all_pinned">Conversas fixadas incluídas: %1$d.</string>
+    <string name="bot_action_delete_all_fresh">Todas as conversas estão selecionadas. Por isso, o app vai abrir uma nova conversa vazia.</string>
+    <string name="bot_action_delete_all_result">Excluídas: %1$d.</string>
+    <string name="bot_action_delete_all_busy">Mantidas por estarem em andamento: %1$d.</string>
+    <string name="bot_action_delete_all_missing">Conversas que já não existiam: %1$d.</string>
+    <string name="bot_action_delete_all_error">Parou antes do fim: %1$s</string>
+    <string name="bot_action_cancel">Cancelar</string>
 </resources>

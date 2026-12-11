@@ -107,4 +107,17 @@ final class PauseStateTests: XCTestCase {
         XCTAssertEqual(body["paused"] as? Bool, false)
         XCTAssertFalse(state.everyBotPaused)
     }
+
+    func testDeletesThreadsAndReadsWhatWasKept() async throws {
+        PauseRequestStub.responseBody = Data(#"{"deleted":["t1","t2"],"refused":[{"threadId":"t3","reason":"busy"}]}"#.utf8)
+
+        let answer = try await client.deleteTasks(botId: "b1", threadIds: ["t1", "t2", "t3"])
+
+        XCTAssertEqual(PauseRequestStub.capturedRequest?.httpMethod, "POST")
+        XCTAssertEqual(PauseRequestStub.capturedRequest?.url?.path, "/api/bots/b1/tasks/delete")
+        XCTAssertEqual(try sentBody()["threadIds"] as? [String], ["t1", "t2", "t3"])
+        XCTAssertEqual(answer.deleted, ["t1", "t2"])
+        XCTAssertEqual(answer.refused.map(\.reason), ["busy"])
+        XCTAssertNil(answer.bot)
+    }
 }

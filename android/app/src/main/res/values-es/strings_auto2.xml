@@ -47,4 +47,15 @@
     <string name="bot_action_done_resumed">Reanudado</string>
     <string name="bot_action_done_paused_all">Todos los bots en pausa</string>
     <string name="bot_action_done_resumed_all">Todos los bots reanudados</string>
+    <string name="bot_action_delete_all">Eliminar todos los hilos…</string>
+    <string name="bot_action_delete_all_title">¿Eliminar todos los hilos (%1$d)?</string>
+    <string name="bot_action_delete_all_confirm">Eliminar %1$d</string>
+    <string name="bot_action_delete_all_body">Esto elimina de forma permanente estas conversaciones y sus mensajes. Los archivos de proyecto generados se conservan.</string>
+    <string name="bot_action_delete_all_pinned">Incluye hilos fijados: %1$d.</string>
+    <string name="bot_action_delete_all_fresh">Están seleccionados todos los hilos, así que se iniciará una conversación nueva vacía.</string>
+    <string name="bot_action_delete_all_result">Eliminados: %1$d.</string>
+    <string name="bot_action_delete_all_busy">Conservados porque están en ejecución: %1$d.</string>
+    <string name="bot_action_delete_all_missing">Ya no existían: %1$d.</string>
+    <string name="bot_action_delete_all_error">Se detuvo antes de tiempo: %1$s</string>
+    <string name="bot_action_cancel">Cancelar</string>
 </resources>

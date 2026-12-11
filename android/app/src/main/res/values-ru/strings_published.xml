@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="published_apps_title">Опубликованные приложения</string>
+    <string name="published_apps_empty_title">Пока ничего не опубликовано</string>
+    <string name="published_apps_empty_body">Здесь появляются сайты и приложения, которые ваши боты выкладывают в сеть. Попросите бота создать сайт или приложение и опубликовать его.</string>
+    <string name="published_apps_load_failed">Не удалось загрузить опубликованные приложения.</string>
+    <string name="published_apps_access_public">Публичное</string>
+    <string name="published_apps_access_netlify_team">Только ваша команда Netlify</string>
+    <string name="published_apps_access_link">Все, у кого есть ссылка</string>
+    <string name="published_apps_ask">Попросить %1$s изменить его</string>
+    <string name="published_apps_manage">Управлять в Netlify</string>
+    <string name="published_apps_delete_title">Удалить «%1$s»?</string>
+    <string name="published_apps_delete_body">Ссылка перестанет работать для всех. Это нельзя отменить.</string>
+    <string name="published_apps_delete_failed">Не удалось удалить это приложение. Попробуйте ещё раз.</string>
+    <string name="published_apps_delete_forbidden">Вы не можете удалить это приложение.</string>
+    <string name="published_apps_delete_no_token">Это приложение нельзя удалить здесь: нет сохранённого токена Netlify. Удалите его в Netlify.</string>
+    <string name="published_apps_delete_token_refused">Это приложение нельзя удалить здесь: Netlify отклонил сохранённый токен. Удалите его в Netlify.</string>
+    <string name="published_apps_source_included">Включённый хостинг</string>
+    <string name="published_apps_source_netlify">Ваш Netlify</string>
+    <string name="published_apps_source_page">Страница Seira</string>
+    <string name="published_apps_status_taken_down">Снято</string>
+    <string name="published_apps_status_not_live">Ещё не в сети</string>
+    <string name="published_apps_included">%1$d из %2$d приложений, включённых в ваш тариф</string>
+    <string name="published_apps_open">Открыть</string>
+    <string name="published_apps_copy_link">Скопировать ссылку</string>
+    <string name="published_apps_copied">Скопировано</string>
+    <string name="published_apps_delete">Удалить</string>
+    <string name="published_apps_cancel">Отмена</string>
+</resources>

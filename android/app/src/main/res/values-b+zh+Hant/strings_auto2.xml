@@ -47,4 +47,15 @@
     <string name="bot_action_done_resumed">已恢復</string>
     <string name="bot_action_done_paused_all">所有機器人已暫停</string>
     <string name="bot_action_done_resumed_all">所有機器人已恢復</string>
+    <string name="bot_action_delete_all">刪除所有對話…</string>
+    <string name="bot_action_delete_all_title">要刪除所有對話（%1$d 個）嗎？</string>
+    <string name="bot_action_delete_all_confirm">刪除 %1$d 個</string>
+    <string name="bot_action_delete_all_body">這會永久移除這些對話及其訊息。產生的專案檔案會保留。</string>
+    <string name="bot_action_delete_all_pinned">包含已釘選的對話：%1$d 個。</string>
+    <string name="bot_action_delete_all_fresh">已選取所有對話，因此會開始一個新的空白對話。</string>
+    <string name="bot_action_delete_all_result">已刪除：%1$d 個。</string>
+    <string name="bot_action_delete_all_busy">因執行中而保留：%1$d 個。</string>
+    <string name="bot_action_delete_all_missing">已不存在：%1$d 個。</string>
+    <string name="bot_action_delete_all_error">提前停止：%1$s</string>
+    <string name="bot_action_cancel">取消</string>
 </resources>

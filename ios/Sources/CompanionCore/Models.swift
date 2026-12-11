@@ -802,9 +802,60 @@ public struct BotOverviewGrant: Codable, Hashable, Sendable {
     }
 }
 
-/// A read-only summary of one bot: who it is, what it does, what it can
-/// reach, what it won't do, and its recent activity. No settings and no
-/// transcript — this is the shape a phone is allowed to poll for.
+/// The answer to `POST /api/bots/:id/tasks/delete`: what went, and what the computer kept
+/// (`busy` for a running thread, `not-found` for one already gone).
+public struct BulkDeleteResponse: Decodable, Sendable {
+    public struct Refusal: Decodable, Hashable, Sendable {
+        public var threadId: String
+        public var reason: String
+    }
+
+    public var bot: Bot?
+    public var deleted: [String]
+    public var refused: [Refusal]
+
+    private enum CodingKeys: String, CodingKey { case bot, deleted, refused }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        bot = try? container.decodeIfPresent(Bot.self, forKey: .bot)
+        deleted = (try? container.decodeIfPresent([String].self, forKey: .deleted)) ?? []
+        refused = ((try? container.decodeIfPresent([Lossy<Refusal>].self, forKey: .refused)) ?? nil)?.compactMap(\.value) ?? []
+    }
+}
+
+/// A bulk delete, summed over its chunks. `error` is set when a chunk failed and the rest did not run.
+public struct BulkDeleteOutcome: Equatable, Sendable {
+    /// The most thread ids one bulk delete takes, as on desktop.
+    public static let chunkSize = 200
+
+    public var deleted: Int
+    public var busy: Int
+    public var missing: Int
+    public var error: String?
+
+    public init(deleted: Int = 0, busy: Int = 0, missing: Int = 0, error: String? = nil) {
+        self.deleted = deleted
+        self.busy = busy
+        self.missing = missing
+        self.error = error
+    }
+
+    /// `threadIds` in requests of at most `chunkSize`, in order.
+    public static func chunks(_ threadIds: [String]) -> [[String]] {
+        stride(from: 0, to: threadIds.count, by: chunkSize).map { start in
+            Array(threadIds[start..<min(start + chunkSize, threadIds.count)])
+        }
+    }
+
+    /// Adds one chunk's answer: what went, what was running, what was already gone.
+    public mutating func add(_ answer: BulkDeleteResponse) {
+        deleted += answer.deleted.count
+        busy += answer.refused.filter { $0.reason == "busy" }.count
+        missing += answer.refused.filter { $0.reason != "busy" }.count
+    }
+}
+
 /// What a person paused (`/api/paused`): bots and departments by id, or every bot.
 /// `heldBots` are the bots that take no new work because of it.
 public struct PauseState: Codable, Hashable, Sendable {
@@ -815,6 +866,13 @@ public struct PauseState: Codable, Hashable, Sendable {
 
     private enum CodingKeys: String, CodingKey {
         case bots, departments, all, heldBots
+    }
+
+    public init(bots: [String] = [], departments: [String] = [], all: Bool? = nil, heldBots: [String] = []) {
+        self.bots = bots
+        self.departments = departments
+        self.all = all
+        self.heldBots = heldBots
     }
 
     public init(from decoder: Decoder) throws {
@@ -833,6 +891,88 @@ public struct PauseState: Codable, Hashable, Sendable {
     public func held(_ botId: String) -> Bool { heldBots.contains(botId) }
 }
 
+/// One thing a bot put online (`GET /api/published-apps`).
+public struct PublishedApp: Codable, Hashable, Sendable, Identifiable {
+    public struct Owner: Codable, Hashable, Sendable {
+        public var id: String
+        /// Empty once that bot is gone.
+        public var name: String
+
+        public init(from decoder: Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            id = (try? container.decodeIfPresent(String.self, forKey: .id)) ?? ""
+            name = (try? container.decodeIfPresent(String.self, forKey: .name)) ?? ""
+        }
+
+        private enum CodingKeys: String, CodingKey { case id, name }
+    }
+
+    public var id: String
+    /// page, netlify or included.
+    public var source: String
+    public var title: String
+    /// Empty for an included app that has no address yet.
+    public var url: String
+    public var bot: Owner?
+    public var threadId: String?
+    /// Milliseconds since 1970.
+    public var publishedAt: Double
+    /// link, public, netlify-team or unknown.
+    public var access: String
+    public var manageUrl: String?
+    /// taken_down or not_live; absent for an app that is online.
+    public var status: String?
+    public var canDelete: Bool
+
+    private enum CodingKeys: String, CodingKey {
+        case id, source, title, url, bot, threadId, publishedAt, access, manageUrl, status, canDelete
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decode(String.self, forKey: .id)
+        source = (try? container.decodeIfPresent(String.self, forKey: .source)) ?? "page"
+        title = (try? container.decodeIfPresent(String.self, forKey: .title)) ?? ""
+        url = (try? container.decodeIfPresent(String.self, forKey: .url)) ?? ""
+        bot = try? container.decodeIfPresent(Owner.self, forKey: .bot)
+        threadId = try? container.decodeIfPresent(String.self, forKey: .threadId)
+        publishedAt = (try? container.decodeIfPresent(Double.self, forKey: .publishedAt)) ?? 0
+        access = (try? container.decodeIfPresent(String.self, forKey: .access)) ?? "unknown"
+        manageUrl = try? container.decodeIfPresent(String.self, forKey: .manageUrl)
+        status = try? container.decodeIfPresent(String.self, forKey: .status)
+        canDelete = (try? container.decodeIfPresent(Bool.self, forKey: .canDelete)) ?? false
+    }
+}
+
+/// The apps, and how many of the plan's included apps are in use when the plan reaches this server.
+public struct PublishedAppsList: Codable, Hashable, Sendable {
+    public struct Included: Codable, Hashable, Sendable {
+        public var used: Int
+        public var max: Int
+    }
+
+    public var apps: [PublishedApp]
+    public var included: Included?
+
+    private enum CodingKeys: String, CodingKey { case apps, included }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        apps = ((try? container.decodeIfPresent([Lossy<PublishedApp>].self, forKey: .apps)) ?? nil)?.compactMap(\.value) ?? []
+        included = try? container.decodeIfPresent(Included.self, forKey: .included)
+    }
+}
+
+/// What a delete of a published app came to. `gone` from the computer reads as deleted.
+public enum PublishedAppDeleteResult: Equatable, Sendable {
+    case deleted
+    /// `reason` is forbidden, no_token, token_refused or failed; `manageUrl` is where to delete it instead.
+    case refused(reason: String, manageUrl: String?)
+}
+
+/// A read-only summary of one bot: who it is, what it does, what it can
+/// reach, what it won't do, and its recent activity. No settings and no
+/// transcript — this is the shape a phone is allowed to poll for.
 public struct BotOverview: Codable, Hashable, Sendable {
     public var who: BotOverviewWho
     public var does: [String]
@@ -843,9 +983,11 @@ public struct BotOverview: Codable, Hashable, Sendable {
     /// record. Older computers omit the key entirely (legacy all-tools
     /// behavior); an empty list is an explicit no-tools record.
     public var grants: [BotOverviewGrant]?
+    /// Setup ideas, done or not. Older computers send none.
+    public var setup: [BotSetupStep]
 
     private enum CodingKeys: String, CodingKey {
-        case who, does, reaches, wont, recent, grants
+        case who, does, reaches, wont, recent, grants, setup
     }
 
     public init(
@@ -854,7 +996,8 @@ public struct BotOverview: Codable, Hashable, Sendable {
         reaches: [String],
         wont: [String],
         recent: [BotOverviewRecent],
-        grants: [BotOverviewGrant]? = nil
+        grants: [BotOverviewGrant]? = nil,
+        setup: [BotSetupStep] = []
     ) {
         self.who = who
         self.does = does
@@ -862,6 +1005,7 @@ public struct BotOverview: Codable, Hashable, Sendable {
         self.wont = wont
         self.recent = recent
         self.grants = grants
+        self.setup = setup
     }
 
     public init(from decoder: Decoder) throws {
@@ -881,6 +1025,50 @@ public struct BotOverview: Codable, Hashable, Sendable {
         } else {
             grants = nil
         }
+        setup = ((try? container.decodeIfPresent([Lossy<BotSetupStep>].self, forKey: .setup)) ?? nil)?.compactMap(\.value) ?? []
+    }
+}
+
+/// One step of the overview's "Setup ideas". `id` is identity, soul, folder, apps or schedule;
+/// `section` names the settings page that does the step (identity, soul, access, routines), nil when no page does.
+public struct BotSetupStep: Codable, Hashable, Sendable {
+    public var id: String
+    public var label: String
+    public var done: Bool
+    public var section: String?
+
+    public init(id: String, label: String, done: Bool, section: String? = nil) {
+        self.id = id
+        self.label = label
+        self.done = done
+        self.section = section
+    }
+}
+
+/// What the computer sends the model for one bot, part by part (`GET /api/bots/:id/system-prompt`).
+public struct SystemPromptPreview: Codable, Hashable, Sendable {
+    public struct Section: Codable, Hashable, Sendable {
+        public var id: String
+        public var label: String
+        public var text: String
+        public var bytes: Int
+    }
+
+    public var sections: [Section]
+    public var totalBytes: Int
+    public var approxTokens: Int
+    public var note: String
+
+    private enum CodingKeys: String, CodingKey {
+        case sections, totalBytes, approxTokens, note
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        sections = ((try? container.decodeIfPresent([Lossy<Section>].self, forKey: .sections)) ?? nil)?.compactMap(\.value) ?? []
+        totalBytes = (try? container.decodeIfPresent(Int.self, forKey: .totalBytes)) ?? 0
+        approxTokens = (try? container.decodeIfPresent(Int.self, forKey: .approxTokens)) ?? 0
+        note = (try? container.decodeIfPresent(String.self, forKey: .note)) ?? ""
     }
 }
 
@@ -1424,6 +1612,8 @@ public struct ConfigStatus: Codable, Sendable {
     public var vps: VpsStatus?
     /// True only on a server that accepts a change of where a bot works from a phone.
     public var phoneWorksOn: Bool?
+    /// Feature switches. Absent on an older computer.
+    public var features: ConfigFeatures?
 
     /// Whether synthesis is available on the paired computer. Deliberately
     /// provider-neutral: under ElevenLabs this is a key on file, while under
@@ -2071,4 +2261,21 @@ extension Message {
     /// A request a person spoke on a Live call. Only user lines get the
     /// label: the bot's answers on a call are ordinary answers.
     public var isViaCall: Bool { role == .user && via == "call" }
+}
+
+/// The workspace feature switches the phone reads. A missing switch keeps the computer's default.
+public struct ConfigFeatures: Codable, Hashable, Sendable {
+    public var skillAuthoring: Bool?
+
+    public init(skillAuthoring: Bool? = nil) {
+        self.skillAuthoring = skillAuthoring
+    }
+}
+
+/// `canLearn` in desktop `Composer.tsx`: skill authoring is on and an engine in the chat can run agents.
+public enum TeachGate {
+    public static func allows(config: ConfigStatus?, instances: [Instance], instanceIds: [String]) -> Bool {
+        config?.features?.skillAuthoring != false
+            && instanceIds.contains { id in instances.first { $0.instanceId == id }?.capabilities?.agentsMcp == true }
+    }
 }

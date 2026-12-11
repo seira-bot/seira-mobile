@@ -134,6 +134,7 @@ internal fun BotProfileScreen(
                             onSaved = { saved -> draft = saved; baseline = saved },
                             onDeleting = { deleting = it },
                             onDeleted = onDeleted,
+                            onOpenTab = { selected = it.key },
                             onOpenChat = onOpenChat,
                         )
                         ProfileTab.LIBRARY -> LibraryTab(bot = bot)

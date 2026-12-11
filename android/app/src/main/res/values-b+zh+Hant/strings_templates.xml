@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="templates_title">範本</string>
+    <string name="templates_subtitle">從完整的工作手冊開始，或匯入你自己的團隊。</string>
+    <string name="templates_search">搜尋範本</string>
+    <string name="templates_community">社群範本</string>
+    <string name="templates_search_results">搜尋結果</string>
+    <string name="templates_none_found">找不到範本</string>
+    <string name="templates_try_different_search">請試試其他搜尋字詞。</string>
+    <string name="templates_bot_count">%1$d 個機器人</string>
+    <string name="templates_playbook_count">%1$d 份工作手冊</string>
+    <string name="templates_load">載入</string>
+    <string name="templates_loading_short">載入中</string>
+    <string name="templates_add_team">新增團隊</string>
+    <string name="templates_importing">匯入中…</string>
+    <string name="templates_lead">幕僚長</string>
+    <string name="templates_row_instructions">指示</string>
+    <string name="templates_row_skills">技能</string>
+    <string name="templates_row_routines">例行任務（已暫停）</string>
+    <string name="templates_row_apps">需要連接的應用程式</string>
+    <string name="templates_row_group_chats">群組聊天</string>
+    <string name="templates_row_brief">部門簡報</string>
+    <string name="templates_arrives">例行任務新增後為暫停狀態。應用程式使用你自己的帳號連接。</string>
+    <string name="templates_added_one">已新增 1 個機器人 · 現有機器人與對話皆保留</string>
+    <string name="templates_added_many">已新增 %1$d 個機器人 · 現有機器人與對話皆保留</string>
+    <string name="templates_presets_added">已加入「新增機器人」的預設組態：%1$d</string>
+    <string name="templates_connections_to_finish">需在「應用程式 → MCP 伺服器」中完成的連線：%1$d</string>
+    <string name="templates_catalog_seo_name">SEO 成長團隊</string>
+    <string name="templates_catalog_seo_summary">找出最有可能帶來優質流量的搜尋優化工作，並排定優先順序。</string>
+    <string name="templates_catalog_seo_outcome">找出最有可能帶來優質流量的搜尋優化工作，並排定優先順序。</string>
+    <string name="templates_catalog_engineering_name">工程團隊</string>
+    <string name="templates_catalog_engineering_summary">把一項軟體變更從產品構想一路帶到經過驗證的發布決定。</string>
+    <string name="templates_catalog_engineering_outcome">把一項軟體變更從產品構想一路帶到經過驗證的發布決定。</string>
+    <string name="templates_catalog_marketing_name">100 倍行銷團隊</string>
+    <string name="templates_catalog_marketing_summary">推出一個聚焦的行銷活動，並根據數據決定停止或擴大。</string>
+    <string name="templates_catalog_marketing_outcome">推出一個聚焦的行銷活動，並根據數據決定停止或擴大。</string>
+    <string name="templates_catalog_reddit_name">Reddit 潛在客戶挖掘</string>
+    <string name="templates_catalog_reddit_summary">每天早上找出合格的 Reddit 潛在客戶，附上依據和實用的下一步。</string>
+    <string name="templates_catalog_reddit_outcome">每天早上找出合格的 Reddit 潛在客戶，附上依據和實用的下一步。</string>
+    <string name="templates_catalog_competitor_name">競爭對手觀察</string>
+    <string name="templates_catalog_competitor_summary">了解哪些競爭對手的動作值得回應，哪些可以忽略。</string>
+    <string name="templates_catalog_competitor_outcome">了解哪些競爭對手的動作值得回應，哪些可以忽略。</string>
+    <string name="templates_catalog_inbox_name">收件匣追蹤</string>
+    <string name="templates_catalog_inbox_summary">找回輪到你的團隊回覆的對話，但不會自動寄出。</string>
+    <string name="templates_catalog_inbox_outcome">找回輪到你的團隊回覆的對話，但不會自動寄出。</string>
+    <string name="templates_load_failed">無法載入範本。</string>
+</resources>

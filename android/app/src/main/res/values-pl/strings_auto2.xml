@@ -47,4 +47,15 @@
     <string name="bot_action_done_resumed">Wznowiono</string>
     <string name="bot_action_done_paused_all">Wszystkie boty wstrzymane</string>
     <string name="bot_action_done_resumed_all">Wszystkie boty wznowione</string>
+    <string name="bot_action_delete_all">Usuń wszystkie wątki…</string>
+    <string name="bot_action_delete_all_title">Usunąć wszystkie wątki (%1$d)?</string>
+    <string name="bot_action_delete_all_confirm">Usuń: %1$d</string>
+    <string name="bot_action_delete_all_body">Spowoduje to trwałe usunięcie tych rozmów i ich wiadomości. Wygenerowane pliki projektu zostaną zachowane.</string>
+    <string name="bot_action_delete_all_pinned">W tym przypięte wątki: %1$d.</string>
+    <string name="bot_action_delete_all_fresh">Zaznaczono wszystkie wątki, więc zostanie rozpoczęta nowa pusta rozmowa.</string>
+    <string name="bot_action_delete_all_result">Usunięte: %1$d.</string>
+    <string name="bot_action_delete_all_busy">Zachowane, ponieważ są uruchomione: %1$d.</string>
+    <string name="bot_action_delete_all_missing">Już nieistniejące: %1$d.</string>
+    <string name="bot_action_delete_all_error">Zatrzymano przedwcześnie: %1$s</string>
+    <string name="bot_action_cancel">Anuluj</string>
 </resources>

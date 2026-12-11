@@ -1,6 +1,5 @@
 package bot.seira.companion.ui
 
-import bot.seira.companion.ui.usage.PlanUsageStore
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import bot.seira.companion.audio.LiveCallManager
@@ -15,6 +14,7 @@ import bot.seira.companion.permissions.CompanionPermissions
 import bot.seira.companion.sharing.ShareInbox
 import bot.seira.companion.storage.OnboardingPreferences
 import bot.seira.companion.storage.ChatPreferences
+import bot.seira.companion.ui.usage.PlanUsageStore
 import bot.seira.companion.update.AppUpdateController
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow

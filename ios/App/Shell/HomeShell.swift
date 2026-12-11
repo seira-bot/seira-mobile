@@ -39,12 +39,13 @@ enum HomeRoute: Hashable {
     case briefing
     case connectedApps
     case usage
+    case templates
     case botProfile(String)
 }
 
 /// What the + in the home bar can make.
 enum HomeNewAction: Hashable {
-    case chat, bot, group, routine, department
+    case chat, bot, group, routine, department, templates
 }
 
 /// The floating bar over every home tab: the computer and its pages on the left, new things and Settings on the right.
@@ -56,6 +57,8 @@ struct HomeTopBar: View {
     let new: (HomeNewAction) -> Void
     /// On iPhone Duo the + and Settings move to the rail.
     var showsActions = true
+    var openPlanUsage: () -> Void = {}
+    @ObservedObject private var planUsage = PlanUsageStore.shared
 
     private var live: Bool { session.status == .live }
 
@@ -105,9 +108,12 @@ struct HomeTopBar: View {
                 Button { route(.botProfiles) } label: { Label { Text("Bot profiles") } icon: { SeiraIcon.users.menuImage() } }
                 if session.canAdminister {
                     Button { route(.connectedApps) } label: { Label { Text("Connected apps") } icon: { SeiraIcon.plug.menuImage() } }
-                    Button { route(.usage) } label: { Label { Text("AI usage") } icon: { SeiraIcon.gauge.menuImage() } }
+                    if planRings.isEmpty {
+                        Button { route(.usage) } label: { Label { Text("AI usage") } icon: { SeiraIcon.gauge.menuImage() } }
+                    }
                 }
             }
+            planUsageSection
         } label: {
             HStack(spacing: 9) {
                 Circle()
@@ -130,11 +136,34 @@ struct HomeTopBar: View {
         .accessibilityLabel(Text("Computer and workspace"))
         .accessibilityIdentifier("home-menu")
     }
+
+    private var planRings: [PlanRing] { planUsage.rings(for: session) }
+
+    /// One row per plan in place of the AI usage row. A tap opens the bars.
+    @ViewBuilder private var planUsageSection: some View {
+        let rings = planRings
+        if !rings.isEmpty {
+            Section("AI usage") {
+                ForEach(rings, id: \.engine) { ring in
+                    Button(action: openPlanUsage) {
+                        Label {
+                            Text(verbatim: ring.name)
+                            Text(verbatim: PlanUsageText.detail(ring))
+                        } icon: {
+                            ring.menuImage()
+                        }
+                    }
+                    .accessibilityIdentifier("home-menu-plan-usage.\(ring.engine)")
+                }
+            }
+        }
+    }
 }
 
 /// The + menu and the Settings button on one glass capsule, across in the home bar or down in the Duo rail.
 struct HomeActionsCapsule: View {
     @EnvironmentObject private var session: Session
+    @AppStorage(PrefKey.advancedMode) private var advancedMode = false
     let vertical: Bool
     let route: (HomeRoute) -> Void
     let new: (HomeNewAction) -> Void
@@ -150,6 +179,9 @@ struct HomeActionsCapsule: View {
                 if session.canAdminister {
                     Divider()
                     Button { new(.department) } label: { Label { Text("New department") } icon: { SeiraIcon.folder.menuImage() } }
+                    if advancedMode {
+                        Button { new(.templates) } label: { Label { Text("Templates") } icon: { SeiraIcon.file.menuImage() } }
+                    }
                 }
             } label: {
                 glyph(.plus)

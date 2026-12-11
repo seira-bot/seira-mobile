@@ -47,4 +47,15 @@
     <string name="bot_action_done_resumed">फिर से चालू</string>
     <string name="bot_action_done_paused_all">हर बॉट रोका गया</string>
     <string name="bot_action_done_resumed_all">हर बॉट फिर से चालू</string>
+    <string name="bot_action_delete_all">सभी थ्रेड हटाएँ…</string>
+    <string name="bot_action_delete_all_title">सभी थ्रेड हटाएँ (%1$d)?</string>
+    <string name="bot_action_delete_all_confirm">%1$d हटाएँ</string>
+    <string name="bot_action_delete_all_body">इससे ये बातचीत और उनके संदेश हमेशा के लिए हट जाते हैं। बनाई गई प्रोजेक्ट फ़ाइलें बनी रहती हैं।</string>
+    <string name="bot_action_delete_all_pinned">पिन किए गए थ्रेड शामिल हैं: %1$d।</string>
+    <string name="bot_action_delete_all_fresh">सभी थ्रेड चुने गए हैं, इसलिए एक नई खाली बातचीत शुरू होगी।</string>
+    <string name="bot_action_delete_all_result">हटाए गए: %1$d।</string>
+    <string name="bot_action_delete_all_busy">चल रहे होने के कारण रखे गए: %1$d।</string>
+    <string name="bot_action_delete_all_missing">पहले से हटे हुए: %1$d।</string>
+    <string name="bot_action_delete_all_error">बीच में रुक गया: %1$s</string>
+    <string name="bot_action_cancel">रद्द करें</string>
 </resources>

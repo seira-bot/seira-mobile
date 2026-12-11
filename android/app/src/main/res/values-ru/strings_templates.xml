@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="templates_title">Шаблоны</string>
+    <string name="templates_subtitle">Начните с готового сценария или создайте свой.</string>
+    <string name="templates_search">Поиск шаблонов</string>
+    <string name="templates_community">Шаблоны сообщества</string>
+    <string name="templates_search_results">Результаты поиска</string>
+    <string name="templates_none_found">Шаблоны не найдены</string>
+    <string name="templates_try_different_search">Попробуйте изменить условия поиска.</string>
+    <string name="templates_bot_count">ботов: %1$d</string>
+    <string name="templates_playbook_count">плейбуков: %1$d</string>
+    <string name="templates_load">Загрузить</string>
+    <string name="templates_loading_short">Загрузка</string>
+    <string name="templates_add_team">Добавить команду</string>
+    <string name="templates_importing">Импорт…</string>
+    <string name="templates_lead">Руководитель аппарата</string>
+    <string name="templates_row_instructions">Инструкции</string>
+    <string name="templates_row_skills">Навыки</string>
+    <string name="templates_row_routines">Рутины (на паузе)</string>
+    <string name="templates_row_apps">Приложения для подключения</string>
+    <string name="templates_row_group_chats">Групповые чаты</string>
+    <string name="templates_row_brief">Бриф отдела</string>
+    <string name="templates_arrives">Рутины добавляются на паузе. Приложения подключаются через ваши собственные аккаунты.</string>
+    <string name="templates_added_one">1 бот добавлен · существующие боты и чаты сохранены</string>
+    <string name="templates_added_many">Добавлено ботов: %1$d · существующие боты и чаты сохранены</string>
+    <string name="templates_presets_added">Пресеты ботов добавлены в «Новый бот»: %1$d</string>
+    <string name="templates_connections_to_finish">Соединения для завершения в Приложения → MCP-серверы: %1$d</string>
+    <string name="templates_catalog_seo_name">Команда роста SEO</string>
+    <string name="templates_catalog_seo_summary">Найти и приоритизировать работу над поиском, которая вероятнее всего растит целевой трафик.</string>
+    <string name="templates_catalog_seo_outcome">Найти и приоритизировать работу над поиском, которая вероятнее всего растит целевой трафик.</string>
+    <string name="templates_catalog_engineering_name">Инженерная команда</string>
+    <string name="templates_catalog_engineering_summary">Довести изменение кода от постановки задачи до обоснованного решения о выпуске.</string>
+    <string name="templates_catalog_engineering_outcome">Довести изменение кода от постановки задачи до обоснованного решения о выпуске.</string>
+    <string name="templates_catalog_marketing_name">Маркетинговая команда 100x</string>
+    <string name="templates_catalog_marketing_summary">Запустить одну сфокусированную кампанию и принять решение «остановить или масштабировать» на основе фактов.</string>
+    <string name="templates_catalog_marketing_outcome">Запустить одну сфокусированную кампанию и принять решение «остановить или масштабировать» на основе фактов.</string>
+    <string name="templates_catalog_reddit_name">Поиск лидов в Reddit</string>
+    <string name="templates_catalog_reddit_summary">Каждое утро находить квалифицированных лидов в Reddit с доказательствами и полезным следующим шагом.</string>
+    <string name="templates_catalog_reddit_outcome">Каждое утро находить квалифицированных лидов в Reddit с доказательствами и полезным следующим шагом.</string>
+    <string name="templates_catalog_competitor_name">Наблюдение за конкурентами</string>
+    <string name="templates_catalog_competitor_summary">Понимать, на какие действия конкурентов стоит реагировать, а какие следует проигнорировать.</string>
+    <string name="templates_catalog_competitor_outcome">Понимать, на какие действия конкурентов стоит реагировать, а какие следует проигнорировать.</string>
+    <string name="templates_catalog_inbox_name">Продолжение переписки</string>
+    <string name="templates_catalog_inbox_summary">Возвращать к жизни диалоги, в которых следующий шаг за вашей командой, без автоматической отправки.</string>
+    <string name="templates_catalog_inbox_outcome">Восстановите диалоги, в которых следующий шаг за вашей командой, без автоматической отправки сообщений.</string>
+    <string name="templates_load_failed">Не удалось загрузить шаблоны.</string>
+</resources>

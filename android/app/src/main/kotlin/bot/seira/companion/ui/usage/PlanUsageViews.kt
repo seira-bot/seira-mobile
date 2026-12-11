@@ -48,7 +48,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import bot.seira.companion.R
 import bot.seira.companion.core.EngineLimit
-import bot.seira.companion.core.EngineUsage
 import bot.seira.companion.core.UsageTone
 import bot.seira.companion.core.usageRows
 import bot.seira.companion.ui.UsageRowView
@@ -74,19 +73,13 @@ private fun toneColor(tone: UsageTone, fine: Color): Color = when (tone) {
     UsageTone.OUT -> Seira.colors.danger
 }
 
-private fun toneOf(left: Int): UsageTone = when {
-    left <= 0 -> UsageTone.OUT
-    left <= 100 - EngineUsage.nearLimitPercent.toInt() -> UsageTone.NEAR
-    else -> UsageTone.FINE
-}
-
 /** Two rings around the plan's mark: the outer one for the week, the inner one for 5 hours. */
 @Composable
 private fun PlanRingMark(ring: PlanRing, modifier: Modifier = Modifier) {
     val colors = Seira.colors
     val track = colors.hairline
-    val outerColor = ring.outerLeft?.let { toneColor(toneOf(it), colors.accent) } ?: track
-    val innerColor = ring.innerLeft?.let { toneColor(toneOf(it), colors.ink2) } ?: track
+    val outerColor = ring.outerTone?.let { toneColor(it, colors.accent) } ?: track
+    val innerColor = ring.innerTone?.let { toneColor(it, colors.ink2) } ?: track
     Box(modifier = modifier.size(36.dp), contentAlignment = Alignment.Center) {
         Canvas(modifier = Modifier.size(36.dp)) {
             val width = 3.dp.toPx()

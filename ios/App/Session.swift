@@ -2969,6 +2969,60 @@ final class Session: ObservableObject {
         await assignSection(name: name, botIds: [botId], reportsError: false) != nil
     }
 
+    /// Deletes `threadIds` of one bot, one chunk at a time. A failed chunk stops
+    /// the rest; earlier chunks stay deleted, as on desktop.
+    func deleteThreads(botId: String, threadIds: [String]) async -> BulkDeleteOutcome {
+        var outcome = BulkDeleteOutcome()
+        let offline = String(localized: "This computer is offline.")
+        guard let client else {
+            outcome.error = offline
+            return outcome
+        }
+        let binding = bindRuntime()
+        for chunk in BulkDeleteOutcome.chunks(threadIds) {
+            do {
+                let answer = try await client.deleteTasks(botId: botId, threadIds: chunk)
+                guard !Task.isCancelled, isCurrent(binding) else {
+                    outcome.error = offline
+                    return outcome
+                }
+                if let updated = answer.bot { commit(.bot(updated), for: binding) }
+                outcome.add(answer)
+            } catch {
+                outcome.error = error.localizedDescription
+                return outcome
+            }
+        }
+        return outcome
+    }
+
+    /// Who is paused; nil when the read fails, with no action error.
+    func loadPauseState() async -> PauseState? {
+        guard let client else { return nil }
+        let binding = bindRuntime()
+        do {
+            let loaded = try await client.pauseState()
+            guard !Task.isCancelled, isCurrent(binding) else { return nil }
+            return loaded
+        } catch {
+            return nil
+        }
+    }
+
+    /// Pauses or resumes one bot, or every bot when `botId` is nil.
+    /// Nil when the computer refuses; its reason becomes the action error.
+    func setPaused(botId: String?, paused: Bool) async -> PauseState? {
+        guard let client else { return nil }
+        let binding = bindRuntime()
+        do {
+            let next = try await client.setPaused(id: botId, paused: paused)
+            return isCurrent(binding) ? next : nil
+        } catch {
+            report(error, for: binding)
+            return nil
+        }
+    }
+
     func setWorksOn(botId: String, ownServer: Bool) async -> WorksOnOutcome {
         guard let client else { return .refused(.failed) }
         let binding = bindRuntime()
@@ -3284,6 +3338,19 @@ final class Session: ObservableObject {
         }
     }
 
+    /// The prompt preview. A failed read gives nil and raises no action error: the preview says so itself.
+    func systemPrompt(for bot: Bot) async -> SystemPromptPreview? {
+        guard let client else { return nil }
+        let binding = bindRuntime()
+        do {
+            let preview = try await client.systemPrompt(botId: bot.id)
+            guard !Task.isCancelled, isCurrent(binding) else { return nil }
+            return preview
+        } catch {
+            return nil
+        }
+    }
+
     /// What the bot did, with the outcome. Read-only, like the overview.
     func botActivity(for bot: Bot) async -> [ActivityRow]? {
         guard let client else { return nil }
@@ -3298,6 +3365,31 @@ final class Session: ObservableObject {
             actionError = error.localizedDescription
             return nil
         }
+    }
+
+    // MARK: - Templates
+
+    /// The community templates; nil when the read fails, with no action error.
+    func teamCatalog() async -> TeamCatalog? {
+        guard let client else { return nil }
+        let binding = bindRuntime()
+        guard let catalog = try? await client.teamCatalog(), isCurrent(binding) else { return nil }
+        return catalog
+    }
+
+    /// One template's file, for its preview and for `addTemplate`. Throws when the read fails.
+    func libraryTeam(slug: String) async throws -> JSONValue {
+        guard let client else { throw APIError.transport(String(localized: "This computer is offline.")) }
+        return try await client.libraryTeam(slug: slug)
+    }
+
+    /// Adds a template's bots and shows them at once. Throws when the computer refuses it.
+    func addTemplate(_ manifest: JSONValue) async throws -> TeamImportResult {
+        guard let client else { throw APIError.transport(String(localized: "This computer is offline.")) }
+        let binding = bindRuntime()
+        let result = try await client.importTeam(manifest: manifest)
+        for bot in result.bots { commit(.bot(bot), for: binding) }
+        return result
     }
 
     // MARK: - Team memory
@@ -3551,6 +3643,34 @@ final class Session: ObservableObject {
             let patched = try await client.toggleReaction(threadId: threadId, messageId: message.id, emoji: emoji)
             commit(.messagePatch(threadId: threadId, message: patched), for: binding)
         } catch { report(error, for: binding) }
+    }
+
+    /// Asks the computer to change one task suggestion. False when the ask failed; the card keeps its last state.
+    /// A conflict is not a failure: the computer sends the card as it is now, for example started on another device.
+    func taskSuggestion(
+        botId: String,
+        threadId: String,
+        message: Message,
+        suggestionId: String,
+        action: TaskSuggestionAction
+    ) async -> Bool {
+        guard let client else { return false }
+        let binding = bindRuntime()
+        do {
+            let patched = try await client.taskSuggestion(
+                botId: botId, threadId: threadId, messageId: message.id, suggestionId: suggestionId, action: action
+            )
+            commit(.messagePatch(threadId: threadId, message: patched), for: binding)
+            return true
+        } catch let conflict as TaskSuggestionConflict {
+            commit(.messagePatch(threadId: threadId, message: conflict.current), for: binding)
+            return true
+        } catch let error as APIError where error.isUnauthorized {
+            if isCurrent(binding) { status = .unauthorized }
+            return false
+        } catch {
+            return false
+        }
     }
 
     /// Edit and retry. The edited text replaces the old message on screen

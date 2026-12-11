@@ -62,6 +62,13 @@ struct ChatView: View {
     @State private var renamingThread = false
     @State private var renameText = ""
     @State private var showingContext = false
+    @State private var showingPlanUsage = false
+    @ObservedObject private var planUsage = PlanUsageStore.shared
+    /// Desktop's learn gate for this chat: skill authoring is on and an engine here can run agents.
+    @State private var learnAllowed = false
+    @State private var showingApprovalMode = false
+    /// The runtime the + sheet's approval row was tapped on. The sheet is shown for it and for no other.
+    @State private var approvalRuntime: RuntimeBinding?
     @State private var compactPhase = CompactPhase.idle
     @State private var copiedNotice = false
     @State private var showingPhotoPicker = false
@@ -349,6 +356,8 @@ struct ChatView: View {
         }
         .task(id: threadId) { await enterThread() }
         .task(id: threadId) { await session.keepOpen(threadId) }
+        .modifier(PlanUsageSupport(trigger: threadId, showingSheet: $showingPlanUsage))
+        .task(id: teachGateKey) { await refreshTeachGate() }
         .onValueChange(of: selectedThreadWasRemoved) { removed in
             if removed { dismiss() }
         }
@@ -415,6 +424,9 @@ struct ChatView: View {
                     BotProfilePage(botId: bot.id, onDeleted: {
                         showingProfile = false
                         dismiss()
+                    }, onOpenChat: { created in
+                        selectedThreadId = created.threadId
+                        showingProfile = false
                     })
                 }
                 .environmentObject(session)
@@ -435,6 +447,12 @@ struct ChatView: View {
             if let meter = contextMeter {
                 ContextSheet(meter: meter, phase: compactPhase, canCompact: !current.busy, onCompact: compactContext)
             }
+        }
+        .sheet(isPresented: $showingApprovalMode) { approvalModeSheet }
+        // A new runtime retires the approval sheet that was open for the old one, as the mode chip does.
+        .onValueChange(of: session.runtimeGeneration) { _ in
+            showingApprovalMode = false
+            approvalRuntime = nil
         }
         .alert("Rename thread", isPresented: $renamingThread) {
             TextField("Thread title", text: $renameText)
@@ -1324,6 +1342,30 @@ struct ChatView: View {
         return nil
     }
 
+    /// The chip for a chat whose plan is near or at its limit.
+    private var planLimitWarning: PlanLimitWarning? {
+        PlanUsageRules.warning(
+            planUsage.engines(for: session.connection?.id),
+            instanceId: currentBot?.modelSelection.instanceId
+        )
+    }
+
+    /// The approval-mode chip, then the plan limit chip, first in the Advanced row.
+    private func leadingChips(_ limitWarning: PlanLimitWarning?) -> AnyView? {
+        let bot = ModeChip.visible(current) ? currentBot : nil
+        guard bot != nil || limitWarning != nil else { return nil }
+        return AnyView(HStack(spacing: 8) {
+            if let bot { ComposerModeChip(bot: bot, threadId: threadId) }
+            if let limitWarning { PlanLimitChip(warning: limitWarning, action: openPlanUsage) }
+        })
+    }
+
+    private func openPlanUsage() {
+        dictation.stop()
+        composerFocused = false
+        showingPlanUsage = true
+    }
+
     /// The one start path for the header, the composer and the sheet.
     private func beginLiveCall() {
         guard let bot = currentBot else { return }
@@ -1345,6 +1387,7 @@ struct ChatView: View {
             let actions = plusActions
             AddToChatSheet(
                 tiles: addTiles(from: actions),
+                tools: toolActions,
                 featured: featuredActions(from: actions),
                 more: actions.filter { !Self.sheetLeadingIds.contains($0.id) },
                 onClose: closePlus
@@ -1353,6 +1396,72 @@ struct ChatView: View {
     }
 
     private static let sheetLeadingIds: Set<String> = ["photos", "files", "computer"]
+
+    /// Advanced mode's Tools card, right under the attachments as on desktop.
+    private var toolActions: [AddToChatAction] {
+        ChatAdvanced.plusTools(
+            current, advanced: advancedMode, learnAllowed: learnAllowed,
+            goalRunning: GoalChip.text(messages) != nil
+        ).map { toolAction($0) }
+    }
+
+    private func toolAction(_ row: PlusToolRow) -> AddToChatAction {
+        switch row.tool {
+        case .goal:
+            let room = !current.isBot
+            let title: LocalizedStringKey = room ? "Finish together" : "Work until done"
+            let subtitle: LocalizedStringKey = room
+                ? "Keep a team working until the goal is complete"
+                : "Keep this bot working until the goal is complete"
+            return AddToChatAction(
+                id: "tool-goal", systemImage: "target", title: title, subtitle: subtitle,
+                disabled: !row.enabled
+            ) { useTool(.goal) }
+        case .teach:
+            return AddToChatAction(
+                id: "tool-teach", systemImage: "graduationcap", title: "Teach a task",
+                subtitle: "Draft a reusable skill from this conversation"
+            ) { useTool(.teach) }
+        case .approval:
+            let mode = currentBot.flatMap { session.approvalMode(bot: $0, threadId: threadId) } ?? .ask
+            return AddToChatAction(
+                id: "tool-approval", systemImage: "shield", title: "Before \(current.name) acts",
+                subtitle: mode.title
+            ) { openApprovalMode() }
+        }
+    }
+
+    private func openApprovalMode() {
+        dictation.stop()
+        composerFocused = false
+        approvalRuntime = session.currentRuntimeBinding()
+        showingApprovalMode = true
+    }
+
+    @ViewBuilder private var approvalModeSheet: some View {
+        if let bot = currentBot, let runtime = approvalRuntime {
+            ApprovalModeSheet(bot: bot, threadId: threadId, runtime: runtime)
+                .environmentObject(session)
+                .presentationDetents([.medium])
+        }
+    }
+
+    /// Changes when the answer to the learn gate can change: the mode, the paired computer or the chat's engines.
+    private var teachGateKey: String {
+        let engines = ChatAdvanced.teachEngines(current, bots: session.state.bots)
+        return "\(advancedMode)|\(session.runtimeGeneration)|\(engines.joined(separator: ","))"
+    }
+
+    private func refreshTeachGate() async {
+        learnAllowed = false
+        guard advancedMode else { return }
+        let engines = ChatAdvanced.teachEngines(current, bots: session.state.bots)
+        guard !engines.isEmpty else { return }
+        let config = await session.configStatus()
+        let instances = await session.modelInstances()
+        guard !Task.isCancelled else { return }
+        learnAllowed = TeachGate.allows(config: config, instances: instances, instanceIds: engines)
+    }
 
     private func closePlus() {
         withSeiraAnimation(SeiraMotion.sheet) { showingPlus = false }
@@ -1967,22 +2076,23 @@ struct ChatView: View {
             composerNotices
 
             let tools = ChatAdvanced.tools(
-                current, advanced: advancedMode, learnAllowed: false,
+                current, advanced: advancedMode, learnAllowed: learnAllowed,
                 goalRunning: GoalChip.text(messages) != nil, context: contextMeter
             )
             // The approval mode stays in view in both modes: it says how freely the bot acts, and it is where
             // the person lowers that before sending. Advanced puts the tools after it; Basic, the quick replies.
+            let limitWarning = planLimitWarning
             if advancedMode {
-                let modeChip: AnyView? = ModeChip.visible(current) ? currentBot.map {
-                    AnyView(ComposerModeChip(bot: $0, threadId: threadId))
-                } : nil
-                if !showCommandHUD, !tools.isEmpty || modeChip != nil {
-                    ComposerToolChips(tools: tools, contextPercent: contextMeter?.percent, leading: modeChip, onTool: useTool)
+                let leading = leadingChips(limitWarning)
+                if !showCommandHUD, !tools.isEmpty || leading != nil {
+                    ComposerToolChips(tools: tools, contextPercent: contextMeter?.percent, leading: leading, onTool: useTool)
                 }
             } else {
-                if !showCommandHUD, ModeChip.visible(current), let bot = currentBot {
+                let showsMode = ModeChip.visible(current) && currentBot != nil
+                if !showCommandHUD, showsMode || limitWarning != nil {
                     HStack {
-                        ComposerModeChip(bot: bot, threadId: threadId)
+                        if showsMode, let bot = currentBot { ComposerModeChip(bot: bot, threadId: threadId) }
+                        if let limitWarning { PlanLimitChip(warning: limitWarning, action: openPlanUsage) }
                         Spacer(minLength: 0)
                     }
                     .padding(.horizontal, 4)
@@ -2726,6 +2836,11 @@ struct TextBubble: View {
 
     private var mine: Bool { message.role == .user }
 
+    /// A bot's task suggestions card, in a bot chat only: it brings its own surface.
+    private var suggestions: TaskSuggestionsCard? {
+        context.isBot ? TaskSuggestions.card(message) : nil
+    }
+
     private var bubbleFill: Color {
         presentation.webhook == nil ? Color.seiraBubble : BubbleColor.mine
     }
@@ -2759,7 +2874,7 @@ struct TextBubble: View {
     /// Your words sit on the accent; a bot's plain reply sits on a quiet panel. Diffs,
     /// webhooks and media-only replies keep their own frames.
     private var botBubble: Bool {
-        !mine && presentation.patch == nil && presentation.webhook == nil
+        !mine && presentation.patch == nil && presentation.webhook == nil && suggestions == nil
             && !(message.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
@@ -2838,6 +2953,10 @@ struct TextBubble: View {
             GitPRDiffCardView(filename: patch.filename, diffText: patch.diff)
         } else if let webhook = presentation.webhook {
             WebhookMessageBody(content: webhook)
+        } else if let suggestions {
+            TaskSuggestionsDeck(card: suggestions, enabled: true) { entry, action in
+                await actions.taskSuggestion(entry, action: action, in: message)
+            }
         } else if mine {
             let shared = presentation.attached
             ForEach(Array(shared.attachments.enumerated()), id: \.offset) { _, attachment in

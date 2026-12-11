@@ -84,4 +84,21 @@
     <string name="team_memory_delete_body">봇이 “%1$s”을(를) 더 이상 읽지 않습니다.</string>
     <string name="team_memory_changed">이 메모가 변경되었습니다. 최신 내용을 표시합니다.</string>
     <string name="voice_engine_change_on_computer">음성 엔진은 컴퓨터에서 변경하세요.</string>
+    <string name="overview_setup_ideas">설정 아이디어</string>
+    <string name="overview_setup_optional">이 봇을 꾸밀 수 있는 선택 사항이에요. 지금 바로 채팅을 시작해도 돼요.</string>
+    <string name="overview_setup_with_bot">봇과 함께 설정하기</string>
+    <string name="overview_setup_help">몇 가지를 물어보고 설정을 도와줘요.</string>
+    <string name="overview_read_all">전체 읽기</string>
+    <string name="overview_prompt_preview">프롬프트 미리보기</string>
+    <string name="overview_prompt_preview_count">프롬프트 미리보기 · %1$s바이트 ≈ %2$s토큰</string>
+    <string name="overview_prompt_bytes">%1$s바이트</string>
+    <string name="overview_prompt_loading">불러오는 중…</string>
+    <string name="overview_prompt_failed">프롬프트 미리보기를 불러오지 못했어요.</string>
+    <string name="overview_setup_identity">이름과 역할 정하기</string>
+    <string name="overview_setup_soul">상시 지침 쓰기</string>
+    <string name="overview_setup_folder">작업 폴더 고르기</string>
+    <string name="overview_setup_apps">필요한 앱 연결하기</string>
+    <string name="overview_setup_schedule">일정이나 트리거 추가하기</string>
+    <string name="overview_prompt_open">열림</string>
+    <string name="overview_prompt_closed">닫힘</string>
 </resources>

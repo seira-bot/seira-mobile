@@ -16,6 +16,8 @@ import bot.seira.companion.ui.home.HomeShell
 import bot.seira.companion.ui.profile.BotProfileScreen
 import bot.seira.companion.ui.profile.ProfileTab
 import bot.seira.companion.ui.search.SearchScreen
+import bot.seira.companion.ui.published.PublishedAppsScreen
+import bot.seira.companion.ui.templates.TemplatesScreen
 import bot.seira.companion.ui.team.TeamMapScreen
 import bot.seira.companion.ui.team.TeamMemoryScreen
 import bot.seira.companion.ui.theme.Seira
@@ -476,6 +478,17 @@ internal fun PairedScreen(
                     onOpenBot = { navigator.push(Destination.BotProfile(it)) },
                 )
                 Destination.TeamMemory -> TeamMemoryScreen(onBack = navigator::pop)
+                Destination.PublishedApps -> PublishedAppsScreen(
+                    onBack = navigator::pop,
+                    onOpenChat = { navigator.push(Destination.Chat(it)) },
+                )
+                Destination.Templates -> TemplatesScreen(
+                    onBack = navigator::pop,
+                    onOpenChat = {
+                        navigator.pop()
+                        navigator.push(Destination.Chat(it))
+                    },
+                )
                 Destination.Briefing -> BriefingScreen(
                     onBack = navigator::pop,
                     onOpenChat = { navigator.push(Destination.Chat(bot.seira.companion.core.ChatTarget.Bot(it.botId, it.threadId))) },

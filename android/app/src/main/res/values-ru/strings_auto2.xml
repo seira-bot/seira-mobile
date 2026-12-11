@@ -47,4 +47,15 @@
     <string name="bot_action_done_resumed">Возобновлён</string>
     <string name="bot_action_done_paused_all">Все боты приостановлены</string>
     <string name="bot_action_done_resumed_all">Все боты возобновлены</string>
+    <string name="bot_action_delete_all">Удалить все ветки…</string>
+    <string name="bot_action_delete_all_title">Удалить все ветки (%1$d)?</string>
+    <string name="bot_action_delete_all_confirm">Удалить %1$d</string>
+    <string name="bot_action_delete_all_body">Эти переписки и их сообщения будут удалены безвозвратно. Сгенерированные файлы проекта сохранятся.</string>
+    <string name="bot_action_delete_all_pinned">В том числе закреплённых диалогов: %1$d.</string>
+    <string name="bot_action_delete_all_fresh">Выбраны все диалоги, поэтому будет начата новая пустая переписка.</string>
+    <string name="bot_action_delete_all_result">Удалено: %1$d.</string>
+    <string name="bot_action_delete_all_busy">Пропущены запущенные: %1$d.</string>
+    <string name="bot_action_delete_all_missing">Уже отсутствовали: %1$d.</string>
+    <string name="bot_action_delete_all_error">Остановлено раньше времени: %1$s</string>
+    <string name="bot_action_cancel">Отмена</string>
 </resources>

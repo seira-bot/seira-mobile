@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="composer_tool_goal">끝날 때까지 일하기</string>
+    <string name="composer_tool_goal_room">함께 끝내기</string>
+    <string name="composer_tool_teach">작업 가르치기</string>
+    <string name="composer_tool_before_acts">%1$s이(가) 행동하기 전에</string>
+    <string name="composer_tool_goal_sub">목표를 달성할 때까지 이 봇이 계속 일하게 하기</string>
+    <string name="composer_tool_goal_room_sub">목표를 달성할 때까지 팀이 계속 일하게 하기</string>
+    <string name="composer_tool_teach_sub">이 대화로 재사용할 수 있는 스킬 초안 만들기</string>
+</resources>

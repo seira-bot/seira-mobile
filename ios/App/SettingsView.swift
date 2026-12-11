@@ -19,6 +19,7 @@ struct SettingsView: View {
     @AppStorage(PrefKey.liveCaptions) private var liveCaptions = true
     @AppStorage(PrefKey.advancedMode) private var advancedMode = false
     @AppStorage(PrefKey.botColorBubbles) private var botColorBubbles = false
+    @ObservedObject private var planUsage = PlanUsageStore.shared
     private let onConnect: (() -> Void)?
 
     init(onConnect: (() -> Void)? = nil) {
@@ -55,6 +56,7 @@ struct SettingsView: View {
         .toolbarBackground(.hidden, for: .navigationBar)
         .background(SwipeBackBridge())
         .task { await session.refreshNotificationAuthorization() }
+        .modifier(PlanUsageRefresh(trigger: "settings"))
         .confirmationDialog(
             "Remove this connection?",
             isPresented: $confirmingSignOut,
@@ -402,13 +404,16 @@ struct SettingsView: View {
                     }
                     .buttonStyle(SettingsRowButtonStyle())
                     if session.canAdminister {
-                        SettingsDivider()
-                        NavigationLink {
-                            UsageView()
-                        } label: {
-                            SettingsLinkLabel(symbol: "gauge.with.dots.needle.50percent", title: "AI usage")
+                        // The home menu lists the plans in place of this row.
+                        if planUsage.rings(for: session).isEmpty {
+                            SettingsDivider()
+                            NavigationLink {
+                                UsageView()
+                            } label: {
+                                SettingsLinkLabel(symbol: "gauge.with.dots.needle.50percent", title: "AI usage")
+                            }
+                            .buttonStyle(SettingsRowButtonStyle())
                         }
-                        .buttonStyle(SettingsRowButtonStyle())
                         SettingsDivider()
                         NavigationLink {
                             ConnectedAppsView()

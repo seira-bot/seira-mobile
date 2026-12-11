@@ -1,9 +1,10 @@
 package bot.seira.companion.ui.profile
 
 import bot.seira.companion.core.Bot
+import bot.seira.companion.core.BotTask
 import bot.seira.companion.core.PauseState
 
-internal enum class BotAction { NEW_THREAD, PIN, MARK_UNREAD, MARK_ALL_READ, MOVE, PAUSE, PAUSE_ALL, COPY_ID }
+internal enum class BotAction { NEW_THREAD, PIN, MARK_UNREAD, MARK_ALL_READ, MOVE, PAUSE, PAUSE_ALL, COPY_ID, DELETE_ALL }
 
 /** What the "Bot actions" group offers for one bot. */
 internal object BotActionRules {
@@ -22,7 +23,15 @@ internal object BotActionRules {
             add(BotAction.PAUSE_ALL)
         }
         if (bot.threadId.isNotBlank()) add(BotAction.COPY_ID)
+        if (canAdminister && deletableThreads(bot).size >= 2) add(BotAction.DELETE_ALL)
     }
+
+    /** The threads "Delete all threads" removes: every one but a routine's own runs. */
+    fun deletableThreads(bot: Bot): List<BotTask> = bot.tasks.orEmpty().filter { it.routineRunId == null }
+
+    /** The computer keeps a running thread, so a fresh conversation starts only when none is running. */
+    fun deleteAllStartsFresh(bot: Bot): Boolean =
+        deletableThreads(bot).all { it.activity != "working" && it.busy != true }
 
     /** The first row reads Unpin once the bot is pinned. */
     fun isPinned(bot: Bot): Boolean = bot.pinned == true

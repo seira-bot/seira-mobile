@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="templates_title">Szablony</string>
+    <string name="templates_subtitle">Zacznij od gotowego scenariusza lub dodaj własny.</string>
+    <string name="templates_search">Szukaj szablonów</string>
+    <string name="templates_community">Szablony społeczności</string>
+    <string name="templates_search_results">Wyniki wyszukiwania</string>
+    <string name="templates_none_found">Nie znaleziono szablonów</string>
+    <string name="templates_try_different_search">Spróbuj innego wyszukiwania.</string>
+    <string name="templates_bot_count">Boty: %1$d</string>
+    <string name="templates_playbook_count">Scenariusze: %1$d</string>
+    <string name="templates_load">Wczytaj</string>
+    <string name="templates_loading_short">Ładowanie</string>
+    <string name="templates_add_team">Dodaj zespół</string>
+    <string name="templates_importing">Importowanie…</string>
+    <string name="templates_lead">Szef sztabu</string>
+    <string name="templates_row_instructions">Instrukcje</string>
+    <string name="templates_row_skills">Umiejętności</string>
+    <string name="templates_row_routines">Rutyny (wstrzymane)</string>
+    <string name="templates_row_apps">Aplikacje do połączenia</string>
+    <string name="templates_row_group_chats">Czaty grupowe</string>
+    <string name="templates_row_brief">Brief działu</string>
+    <string name="templates_arrives">Rutyny przychodzą wstrzymane. Aplikacje łączą się z Twoimi własnymi kontami.</string>
+    <string name="templates_added_one">Dodano 1 bota · istniejące boty i czaty zachowane</string>
+    <string name="templates_added_many">Dodane boty: %1$d · istniejące boty i czaty zachowane</string>
+    <string name="templates_presets_added">Boty z ustawień wstępnych dodane do okna Nowy bot: %1$d</string>
+    <string name="templates_connections_to_finish">Połączenia do dokończenia (Aplikacje → Serwery MCP): %1$d</string>
+    <string name="templates_catalog_seo_name">Zespół wzrostu SEO</string>
+    <string name="templates_catalog_seo_summary">Znajdź i ustal priorytety działań w wyszukiwarkach, które najpewniej zwiększą wartościowy ruch.</string>
+    <string name="templates_catalog_seo_outcome">Znajdź i ustal priorytety działań w wyszukiwarkach, które najpewniej zwiększą wartościowy ruch.</string>
+    <string name="templates_catalog_engineering_name">Zespół inżynierów</string>
+    <string name="templates_catalog_engineering_summary">Przeprowadź zmianę w oprogramowaniu od zamierzenia produktowego po zweryfikowaną decyzję o wydaniu.</string>
+    <string name="templates_catalog_engineering_outcome">Przeprowadź zmianę w oprogramowaniu od zamierzenia produktowego po zweryfikowaną decyzję o wydaniu.</string>
+    <string name="templates_catalog_marketing_name">Zespół marketingu 100x</string>
+    <string name="templates_catalog_marketing_summary">Uruchom jedną skupioną kampanię i podejmij opartą na dowodach decyzję o zatrzymaniu lub skalowaniu.</string>
+    <string name="templates_catalog_marketing_outcome">Uruchom jedną skupioną kampanię i podejmij opartą na dowodach decyzję o zatrzymaniu lub skalowaniu.</string>
+    <string name="templates_catalog_reddit_name">Łowca potencjalnych klientów z Reddit</string>
+    <string name="templates_catalog_reddit_summary">Co rano pokazuj wartościowych potencjalnych klientów z Reddit wraz z dowodami i przydatnym następnym krokiem.</string>
+    <string name="templates_catalog_reddit_outcome">Co rano pokazuj wartościowych potencjalnych klientów z Reddit wraz z dowodami i przydatnym następnym krokiem.</string>
+    <string name="templates_catalog_competitor_name">Obserwacja konkurencji</string>
+    <string name="templates_catalog_competitor_summary">Wiedz, na które ruchy konkurencji warto zareagować, a które pominąć.</string>
+    <string name="templates_catalog_competitor_outcome">Wiedz, na które ruchy konkurencji warto zareagować, a które pominąć.</string>
+    <string name="templates_catalog_inbox_name">Kontynuacja w skrzynce odbiorczej</string>
+    <string name="templates_catalog_inbox_summary">Odzyskaj rozmowy, w których twój zespół ma wykonać następny krok, bez automatycznego wysyłania.</string>
+    <string name="templates_catalog_inbox_outcome">Odzyskaj rozmowy, w których twój zespół ma wykonać następny krok, bez automatycznego wysyłania.</string>
+    <string name="templates_load_failed">Nie udało się wczytać szablonów.</string>
+</resources>

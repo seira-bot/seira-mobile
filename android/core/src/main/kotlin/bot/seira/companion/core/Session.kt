@@ -26,6 +26,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.serialization.json.JsonObject
 import okhttp3.OkHttpClient
 
 /**
@@ -2214,6 +2215,31 @@ class Session(
         perform { it.alwaysAllow(bot.id, key, bot.threadId) }
     }
 
+    /** The community templates; null when the read fails, with no action error. */
+    suspend fun loadTeamCatalog(): TeamCatalog? {
+        val (activeClient, binding) = bound() ?: return null
+        return try {
+            activeClient.teamCatalog().takeIf { binding.stillCurrent() }
+        } catch (error: Throwable) {
+            if (error is CancellationException) throw error
+            null
+        }
+    }
+
+    /** One template's file, for its preview and for [addTemplate]. Throws when the read fails. */
+    suspend fun loadLibraryTeam(slug: String): JsonObject {
+        val (activeClient, _) = bound() ?: throw IllegalStateException("Not connected.")
+        return activeClient.libraryTeam(slug)
+    }
+
+    /** Adds a template's bots and shows them at once. Throws when the computer refuses it. */
+    suspend fun addTemplate(manifest: JsonObject): TeamImportResult {
+        val (activeClient, binding) = bound() ?: throw IllegalStateException("Not connected.")
+        val result = activeClient.importTeam(manifest)
+        binding.commit { state -> result.bots.fold(state) { next, bot -> next.apply(Frame.Bot(bot)) } }
+        return result
+    }
+
     suspend fun createBot(spec: NewBot = NewBot()): Bot? {
         val (activeClient, binding) = bound() ?: return null
         return try {
@@ -3273,6 +3299,32 @@ class Session(
         }
     }
 
+    /**
+     * Deletes [threadIds] of [bot], one chunk at a time. A failed chunk stops
+     * the rest; earlier chunks stay deleted, as on desktop.
+     */
+    suspend fun deleteThreads(bot: Bot, threadIds: List<String>): BulkDeleteOutcome {
+        var deleted = 0
+        var busy = 0
+        var missing = 0
+        val (activeClient, binding) = bound() ?: return BulkDeleteOutcome(0, 0, 0, "Not connected.")
+        for (chunk in threadIds.chunked(CompanionClient.BULK_DELETE_CHUNK)) {
+            try {
+                val answer = activeClient.deleteTasks(bot.id, chunk)
+                currentCoroutineContext().ensureActive()
+                if (!binding.stillCurrent()) return BulkDeleteOutcome(deleted, busy, missing, "Not connected.")
+                answer.bot?.let { updated -> binding.commit { it.apply(Frame.Bot(updated)) } }
+                deleted += answer.deleted.size
+                busy += answer.refused.count { it.reason == "busy" }
+                missing += answer.refused.count { it.reason != "busy" }
+            } catch (error: Throwable) {
+                if (error is CancellationException) throw error
+                return BulkDeleteOutcome(deleted, busy, missing, error.message ?: "")
+            }
+        }
+        return BulkDeleteOutcome(deleted, busy, missing)
+    }
+
     /** Who is paused; null when the read fails, with no action error. */
     suspend fun loadPauseState(): PauseState? {
         val (activeClient, binding) = bound() ?: return null
@@ -3447,6 +3499,31 @@ class Session(
         }
     }
 
+    /** What the viewer's bots put online; null when the read fails, with no action error. */
+    suspend fun loadPublishedApps(): PublishedAppsList? {
+        val (activeClient, binding) = bound() ?: return null
+        return try {
+            val list = activeClient.publishedApps()
+            currentCoroutineContext().ensureActive()
+            list.takeIf { binding.stillCurrent() }
+        } catch (error: Throwable) {
+            if (error is CancellationException) throw error
+            null
+        }
+    }
+
+    /** A failed request reads as a refusal with no reason, so the screen says it couldn't delete. */
+    suspend fun deletePublishedApp(id: String): PublishedAppDeleteResult {
+        val failed = PublishedAppDeleteResult.Refused(PublishedAppDeleteRefusal.FAILED)
+        val (activeClient, binding) = bound() ?: return failed
+        return try {
+            activeClient.deletePublishedApp(id).takeIf { binding.stillCurrent() } ?: failed
+        } catch (error: Throwable) {
+            if (error is CancellationException) throw error
+            failed
+        }
+    }
+
     /**
      * The overview read. [quiet] suppresses the global action error for
      * supplementary callers — the profile sheet's grants fetch — where a
@@ -3461,6 +3538,19 @@ class Session(
         } catch (error: Throwable) {
             if (error is CancellationException) throw error
             if (!quiet) binding.reportError(error.message)
+            null
+        }
+    }
+
+    /** The prompt preview. A failed read returns null and raises no action error: the preview says so itself. */
+    suspend fun loadSystemPrompt(botId: String): SystemPromptPreview? {
+        val (activeClient, binding) = bound() ?: return null
+        return try {
+            val preview = activeClient.systemPrompt(botId)
+            currentCoroutineContext().ensureActive()
+            preview.takeIf { binding.stillCurrent() }
+        } catch (error: Throwable) {
+            if (error is CancellationException) throw error
             null
         }
     }
@@ -3535,7 +3625,10 @@ class Session(
         }
     }
 
-    /** Asks the computer to change one task suggestion. False when the ask failed; the card keeps its last state. */
+    /**
+     * Asks the computer to change one task suggestion. False when the ask failed; the card keeps its last state.
+     * A conflict is not a failure: the computer sends the card as it is now, for example started on another device.
+     */
     suspend fun taskSuggestion(
         botId: String,
         inThreadId: String,
@@ -3550,7 +3643,7 @@ class Session(
             true
         } catch (conflict: TaskSuggestionConflict) {
             binding.commit { it.apply(Frame.MessagePatch(inThreadId, conflict.current)) }
-            false
+            true
         } catch (error: Throwable) {
             if (error is kotlinx.coroutines.CancellationException) throw error
             false

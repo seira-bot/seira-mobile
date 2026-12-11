@@ -347,6 +347,7 @@ class NavigationTest {
             Destination.TeamMap,
             Destination.TeamMemory,
             Destination.Briefing,
+            Destination.Templates,
             Destination.BotProfile("bot:with:colons", "activity"),
         )
         assertEquals(stack, CompanionNavigator.decode(CompanionNavigator.encode(stack)))

@@ -47,4 +47,15 @@
     <string name="bot_action_done_resumed">Resumed</string>
     <string name="bot_action_done_paused_all">Every bot paused</string>
     <string name="bot_action_done_resumed_all">Every bot resumed</string>
+    <string name="bot_action_delete_all">Delete all threads…</string>
+    <string name="bot_action_delete_all_title">Delete all threads (%1$d)?</string>
+    <string name="bot_action_delete_all_confirm">Delete %1$d</string>
+    <string name="bot_action_delete_all_body">This permanently removes these conversations and their messages. Generated project files are kept.</string>
+    <string name="bot_action_delete_all_pinned">Pinned threads included: %1$d.</string>
+    <string name="bot_action_delete_all_fresh">Every thread is selected, so a new empty conversation will be started.</string>
+    <string name="bot_action_delete_all_result">Deleted: %1$d.</string>
+    <string name="bot_action_delete_all_busy">Kept because they are running: %1$d.</string>
+    <string name="bot_action_delete_all_missing">Already gone: %1$d.</string>
+    <string name="bot_action_delete_all_error">Stopped early: %1$s</string>
+    <string name="bot_action_cancel">Cancel</string>
 </resources>

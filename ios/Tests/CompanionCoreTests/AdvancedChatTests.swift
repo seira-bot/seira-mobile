@@ -200,6 +200,41 @@ final class AdvancedChatTests: XCTestCase {
         )
     }
 
+    // MARK: + sheet tools
+
+    func testThePlusSheetToolsFollowDesktopsOrder() {
+        let bot = Chat.bot(bot())
+        XCTAssertEqual(
+            ChatAdvanced.plusTools(bot, advanced: true, learnAllowed: true, goalRunning: false).map(\.tool),
+            [.goal, .teach, .approval]
+        )
+        XCTAssertEqual(ChatAdvanced.plusTools(bot, advanced: false, learnAllowed: true, goalRunning: false), [])
+    }
+
+    func testTeachWaitsForTheGateAndARunningGoalGreysOutTheGoalRow() {
+        let rows = ChatAdvanced.plusTools(.bot(bot()), advanced: true, learnAllowed: false, goalRunning: true)
+        XCTAssertEqual(rows, [PlusToolRow(tool: .goal, enabled: false), PlusToolRow(tool: .approval)])
+    }
+
+    func testAGroupGetsTheGoalButNoApprovalLevelAndADirectMessageGetsNeither() {
+        XCTAssertEqual(
+            ChatAdvanced.plusTools(.room(room()), advanced: true, learnAllowed: false, goalRunning: false).map(\.tool),
+            [.goal]
+        )
+        XCTAssertEqual(
+            ChatAdvanced.plusTools(.room(room(dm: true)), advanced: true, learnAllowed: false, goalRunning: false),
+            []
+        )
+    }
+
+    func testTeachEnginesAreTheBotsOwnOrEachKnownMembersOwn() {
+        let ada = bot()
+        var group = room()
+        group.memberIds = ["b", "gone"]
+        XCTAssertEqual(ChatAdvanced.teachEngines(.bot(ada), bots: []), ["i"])
+        XCTAssertEqual(ChatAdvanced.teachEngines(.room(group), bots: [ada]), ["i"])
+    }
+
     // MARK: Context meter
 
     func testTheMeterNeedsBothTokensAndAWindow() throws {

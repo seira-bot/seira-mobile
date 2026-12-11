@@ -123,8 +123,11 @@ fun BotOverviewScreen(botId: String, onBack: () -> Unit) {
     }
 }
 
+/** [extras] adds the Advanced-mode parts; null draws the plain overview. */
 @Composable
-internal fun OverviewBody(overview: BotOverview) {
+internal fun OverviewBody(overview: BotOverview, extras: OverviewExtras? = null) {
+    if (extras != null) SetupIdeasCard(overview.setup, extras)
+
     FormSection(header = OverviewRules.WHO) {
         Text(overview.who.name, fontWeight = FontWeight.SemiBold)
         if (overview.who.title.isNotBlank()) {
@@ -135,6 +138,7 @@ internal fun OverviewBody(overview: BotOverview) {
         }
         if (overview.who.soulLead.isNotBlank()) {
             Text(overview.who.soulLead, color = secondaryTint, fontSize = 13.sp)
+            if (extras != null) ReadAllButton(extras)
         }
     }
 
@@ -162,6 +166,8 @@ internal fun OverviewBody(overview: BotOverview) {
             IconNote(text = line, painter = R.drawable.ic_block)
         }
     }
+
+    if (extras != null) PromptPreviewSection(extras)
 
     FormSection(header = OverviewRules.RECENT) {
         if (overview.recent.isEmpty()) {

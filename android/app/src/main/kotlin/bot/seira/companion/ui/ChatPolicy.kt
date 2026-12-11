@@ -201,6 +201,9 @@ object SearchPolicy {
 enum class ChatActionId {
     PHOTOS, FILES, NEW_TASK, TASKS, WATCH_COMPUTER, SETTINGS, SHARE_MARKDOWN, SHARE_JSON, INTERRUPT,
     CAMERA, LIVE_CALL, SCHEDULE,
+
+    /** Advanced mode only, as in desktop's composer +: Work until done, Teach a task, Before <bot> acts. */
+    GOAL, TEACH, APPROVAL,
 }
 
 data class ChatAction(

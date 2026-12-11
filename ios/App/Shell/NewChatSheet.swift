@@ -7,11 +7,13 @@ struct NewChatSheet: View {
     let newChatWithChief: () -> Void
     let openGroup: (Room) -> Void
     let newSection: () -> Void
+    let templates: () -> Void
     let walkie: () -> Void
     let walkieDisabled: Bool
 
     @EnvironmentObject private var session: Session
     @Environment(\.dismiss) private var dismiss
+    @AppStorage(PrefKey.advancedMode) private var advancedMode = false
     @State private var showingNewGroup = false
     @State private var showingNewBot = false
 
@@ -35,6 +37,13 @@ struct NewChatSheet: View {
                                 dismiss()
                                 newSection()
                             }
+                        }
+                        if advancedMode {
+                            row("Templates", symbol: "doc") {
+                                dismiss()
+                                templates()
+                            }
+                            .accessibilityIdentifier("new-chat-templates")
                         }
                     }
                     if !walkieDisabled {

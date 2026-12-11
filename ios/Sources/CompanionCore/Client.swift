@@ -733,6 +733,25 @@ public struct CompanionClient: Sendable {
         return request
     }
 
+    /// The community templates. The computer fetches them from the public library.
+    public func teamCatalog() async throws -> TeamCatalog {
+        try await send(try makeRequest("GET", "/api/team-library/catalog"), as: TeamCatalog.self)
+    }
+
+    /// One community template, as the computer read and checked it.
+    public func libraryTeam(slug: String) async throws -> JSONValue {
+        guard Self.validRouteID(slug) else { throw APIError.badURL }
+        return try await send(try makeRequest("GET", "/api/team-library/teams/\(slug)"), as: JSONValue.self)
+    }
+
+    /// Adds a template's bots next to the ones already here; nothing existing changes.
+    public func importTeam(manifest: JSONValue) async throws -> TeamImportResult {
+        var request = try makeRequest("POST", "/api/teams/import", query: [URLQueryItem(name: "mode", value: "add")])
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = try JSONEncoder().encode(manifest)
+        return try await send(request, as: TeamImportResult.self)
+    }
+
     /// Encodable request bodies are used for contracts where omitted and null
     /// have different meanings. JSONSerialization cannot preserve that type
     /// distinction without rebuilding the object by hand at every call site.
@@ -1390,11 +1409,33 @@ public struct CompanionClient: Sendable {
         return (response.routines, response.runs)
     }
 
+    public func publishedApps() async throws -> PublishedAppsList {
+        try await send(try makeRequest("GET", "/api/published-apps"), as: PublishedAppsList.self)
+    }
+
+    /// Takes one published app down for good.
+    public func deletePublishedApp(id: String) async throws -> PublishedAppDeleteResult {
+        let (data, response) = try await perform(try makeRequest("POST", "/api/published-apps/delete", body: ["id": id]))
+        let status = (response as? HTTPURLResponse)?.statusCode ?? 200
+        if (200...299).contains(status) { return .deleted }
+        if status == 401 { try Self.check(response, data) }
+        let body = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
+        let code = body?["code"] as? String
+        if code == "gone" { return .deleted }
+        let known = ["forbidden", "no_token", "token_refused"]
+        return .refused(reason: code.flatMap { known.contains($0) ? $0 : nil } ?? "failed", manageUrl: body?["manageUrl"] as? String)
+    }
+
     /// A read-only summary of one bot: who it is, what it does and won't do,
     /// and its recent activity. No settings, no transcript.
     public func overview(botId: String) async throws -> BotOverview {
         guard Self.validRouteID(botId) else { throw APIError.badURL }
         return try await send(try makeRequest("GET", "/api/bots/\(botId)/overview"), as: BotOverview.self)
+    }
+
+    public func systemPrompt(botId: String) async throws -> SystemPromptPreview {
+        guard Self.validRouteID(botId) else { throw APIError.badURL }
+        return try await send(try makeRequest("GET", "/api/bots/\(botId)/system-prompt"), as: SystemPromptPreview.self)
     }
 
     /// What the bot did, newest first: every tool it used and every approval
@@ -1993,6 +2034,9 @@ public struct CompanionClient: Sendable {
     }
 
     /// Starts, hides or shows one entry of a task suggestions card. Returns the changed card line.
+    ///
+    /// A 409 carries the card line as the computer has it now, which `check` would drop, so it is read here first and
+    /// thrown as `TaskSuggestionConflict`.
     public func taskSuggestion(
         botId: String,
         threadId: String,
@@ -2000,19 +2044,28 @@ public struct CompanionClient: Sendable {
         suggestionId: String,
         action: TaskSuggestionAction
     ) async throws -> Message {
-        try await send(
-            try makeRequest(
-                "POST",
-                "/api/bots/\(botId)/task-suggestions",
-                body: [
-                    "threadId": threadId,
-                    "messageId": messageId,
-                    "suggestionId": suggestionId,
-                    "action": action.rawValue,
-                ]
-            ),
-            as: MessageResponse.self
-        ).message
+        guard Self.validRouteID(botId) else { throw APIError.badURL }
+        let request = try makeRequest(
+            "POST",
+            "/api/bots/\(botId)/task-suggestions",
+            body: [
+                "threadId": threadId,
+                "messageId": messageId,
+                "suggestionId": suggestionId,
+                "action": action.rawValue,
+            ]
+        )
+        let (data, response) = try await perform(request)
+        if let http = response as? HTTPURLResponse, http.statusCode == 409,
+           let current = try? JSONDecoder().decode(MessageResponse.self, from: data).message {
+            throw TaskSuggestionConflict(current: current)
+        }
+        try Self.check(response, data)
+        do {
+            return try JSONDecoder().decode(MessageResponse.self, from: data).message
+        } catch {
+            throw APIError.transport("The computer sent something this app couldn't read.")
+        }
     }
 
     /// Fork the conversation at a user message. Returns the computer's new
@@ -2045,6 +2098,15 @@ public struct CompanionClient: Sendable {
             try makeRequest("POST", "/api/bots/\(botId)/active-branch", body: body),
             as: ActiveBranchResponse.self
         ).activeLeafId
+    }
+
+    /// Deletes up to 200 of one bot's threads; the computer keeps a running one.
+    public func deleteTasks(botId: String, threadIds: [String]) async throws -> BulkDeleteResponse {
+        guard Self.validRouteID(botId) else { throw APIError.badURL }
+        return try await send(
+            try makeRequest("POST", "/api/bots/\(botId)/tasks/delete", body: ["threadIds": threadIds]),
+            as: BulkDeleteResponse.self
+        )
     }
 
     public func pauseState() async throws -> PauseState {

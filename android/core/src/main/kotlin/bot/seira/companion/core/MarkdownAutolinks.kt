@@ -13,6 +13,10 @@ import java.util.regex.Pattern
  * `<scheme:...>` autolinks are never searched, except a code span that is wholly
  * a path. [rewrite] writes each match back as an explicit `[label](destination)`
  * so the inline parser needs no new rule.
+ *
+ * Slack writes a link as `<https://example.com|label>`; the label links to the
+ * address, as on the desktop (seira `markdown-slack-links.ts`). Only http and
+ * https change.
  */
 object MarkdownAutolinks {
 
@@ -25,6 +29,8 @@ object MarkdownAutolinks {
         val kind: Kind,
         val target: String,
         val code: Boolean,
+        /** The label of a Slack link, trimmed, with each ASCII punctuation mark escaped so it shows as plain text. */
+        val label: String? = null,
     )
 
     fun scan(source: String): List<Match> {
@@ -64,8 +70,14 @@ object MarkdownAutolinks {
                     }
                 }
                 character == '<' -> {
-                    val end = angleAutolinkEnd(source, index)
-                    if (end > 0) {
+                    val slack = slackLink(source, index)
+                    val end = slack?.end ?: angleAutolinkEnd(source, index)
+                    if (slack != null) {
+                        scanStretch(source, stretchStart, index, out)
+                        out += slack
+                        index = end
+                        stretchStart = index
+                    } else if (end > 0) {
                         scanStretch(source, stretchStart, index, out)
                         index = end
                         stretchStart = index
@@ -96,7 +108,8 @@ object MarkdownAutolinks {
             if (destination == null) {
                 out.append(raw)
             } else {
-                out.append('[').append(label(match, raw)).append("](").append(destination).append(')')
+                val shown = match.label?.let { label(match, it) } ?: label(match, raw)
+                out.append('[').append(shown).append("](").append(destination).append(')')
             }
             cursor = match.end
         }
@@ -356,6 +369,35 @@ object MarkdownAutolinks {
             index += 1
         }
         return -1
+    }
+
+    /** `<https://address|label>`: an http or https address with no space, `|`, `<` or `>`, then a label on one line. */
+    private fun slackLink(source: String, from: Int): Match? {
+        val schemeEnd = when {
+            source.startsWith("https://", from + 1) -> from + 9
+            source.startsWith("http://", from + 1) -> from + 8
+            else -> return null
+        }
+        var index = schemeEnd
+        while (index < source.length && source[index] != '|') {
+            val current = source[index]
+            if (current == '<' || current == '>' || isSpace(current)) return null
+            index += 1
+        }
+        if (index == schemeEnd || index >= source.length) return null
+        val bar = index
+        index += 1
+        while (index < source.length && source[index] != '>') {
+            val current = source[index]
+            if (current == '<' || current == '\n' || current == '\r') return null
+            index += 1
+        }
+        if (index >= source.length) return null
+        val label = source.substring(bar + 1, index).trim()
+            .map { if (isAsciiPunctuation(it)) "\\$it" else it.toString() }
+            .joinToString("")
+        if (label.isEmpty()) return null
+        return Match(from, index + 1, Kind.WEB, source.substring(from + 1, bar), code = false, label = label)
     }
 
     /** `<scheme:...>` is an autolink that Markdown already links. */

@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="templates_title">テンプレート</string>
+    <string name="templates_subtitle">完成されたプレイブックから始めるか、ご自身のものを取り込みます。</string>
+    <string name="templates_search">テンプレートを検索</string>
+    <string name="templates_community">コミュニティのテンプレート</string>
+    <string name="templates_search_results">検索結果</string>
+    <string name="templates_none_found">テンプレートが見つかりません</string>
+    <string name="templates_try_different_search">別の検索語をお試しください。</string>
+    <string name="templates_bot_count">ボット%1$d体</string>
+    <string name="templates_playbook_count">プレイブック%1$d件</string>
+    <string name="templates_load">読み込む</string>
+    <string name="templates_loading_short">読み込み中</string>
+    <string name="templates_add_team">チームを追加</string>
+    <string name="templates_importing">取り込み中…</string>
+    <string name="templates_lead">チーフ・オブ・スタッフ</string>
+    <string name="templates_row_instructions">指示</string>
+    <string name="templates_row_skills">スキル</string>
+    <string name="templates_row_routines">ルーティン（一時停止中）</string>
+    <string name="templates_row_apps">接続するアプリ</string>
+    <string name="templates_row_group_chats">グループチャット</string>
+    <string name="templates_row_brief">部門ブリーフ</string>
+    <string name="templates_arrives">ルーティンは一時停止の状態で追加されます。アプリはあなた自身のアカウントで接続します。</string>
+    <string name="templates_added_one">ボット 1 件を追加しました · 既存のボットとチャットはそのままです</string>
+    <string name="templates_added_many">ボット %1$d 件を追加しました · 既存のボットとチャットはそのままです</string>
+    <string name="templates_presets_added">「新しいボット」に追加したプリセットボット：%1$d 件</string>
+    <string name="templates_connections_to_finish">「アプリ → MCP サーバー」で設定が必要な接続：%1$d 件</string>
+    <string name="templates_catalog_seo_name">SEOグロースチーム</string>
+    <string name="templates_catalog_seo_summary">見込み客のトラフィックを増やす可能性が最も高い検索施策を見つけ、優先順位を付けます。</string>
+    <string name="templates_catalog_seo_outcome">見込み度の高いトラフィックを伸ばせる可能性が最も高い検索関連の施策を見つけ、優先順位を付けます。</string>
+    <string name="templates_catalog_engineering_name">エンジニアリングチーム</string>
+    <string name="templates_catalog_engineering_summary">ソフトウェアの変更を、プロダクトの意図から、検証済みのリリース判断まで進めます。</string>
+    <string name="templates_catalog_engineering_outcome">ソフトウェアの変更を、プロダクトの意図から検証済みのリリース判断まで導きます。</string>
+    <string name="templates_catalog_marketing_name">100xマーケティングチーム</string>
+    <string name="templates_catalog_marketing_summary">焦点を絞ったキャンペーンを1つ実施し、根拠に基づいて中止か拡大かを判断します。</string>
+    <string name="templates_catalog_marketing_outcome">焦点を絞ったキャンペーンを1つ実施し、根拠に基づいて中止か拡大かを判断します。</string>
+    <string name="templates_catalog_reddit_name">Redditリードマイナー</string>
+    <string name="templates_catalog_reddit_summary">毎朝、根拠と有益な次のステップを添えて、質の高いRedditのリードを見つけ出します。</string>
+    <string name="templates_catalog_reddit_outcome">見込みのある Reddit のリードを、根拠と次の有効な一手とともに毎朝提示します。</string>
+    <string name="templates_catalog_competitor_name">競合ウォッチ</string>
+    <string name="templates_catalog_competitor_summary">対応すべき競合の動きと、無視してよい動きを見極めます。</string>
+    <string name="templates_catalog_competitor_outcome">競合のどの動きに対応すべきで、どれを無視してよいかを把握できます。</string>
+    <string name="templates_catalog_inbox_name">受信トレイのフォローアップ</string>
+    <string name="templates_catalog_inbox_summary">自動送信することなく、チームが次のアクションを負っている会話を洗い出します。</string>
+    <string name="templates_catalog_inbox_outcome">自動送信は行わずに、チームが次の対応を返すべき会話を洗い出して再開できるようにします。</string>
+    <string name="templates_load_failed">テンプレートを読み込めませんでした。</string>
+</resources>

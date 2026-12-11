@@ -254,30 +254,36 @@ internal fun AdvancedBotRow(
             }
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Row(
+                    modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(7.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(
-                        text = bot.name,
-                        fontSize = 15.5.sp,
-                        lineHeight = 20.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = colors.ink,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false),
-                    )
-                    if (chief) {
-                        Icon(
-                            painter = painterResource(R.drawable.ic_crown),
-                            contentDescription = null,
-                            tint = colors.accent,
-                            modifier = Modifier
-                                .size(14.dp)
-                                .testTag("chief-badge"),
+                    Row(
+                        modifier = Modifier.weight(1f),
+                        horizontalArrangement = Arrangement.spacedBy(7.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = bot.name,
+                            fontSize = 15.5.sp,
+                            lineHeight = 20.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = colors.ink,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false),
                         )
+                        if (chief) {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_crown),
+                                contentDescription = null,
+                                tint = colors.accent,
+                                modifier = Modifier
+                                    .size(14.dp)
+                                    .testTag("chief-badge"),
+                            )
+                        }
                     }
-                    Spacer(Modifier.weight(1f))
                     if (stamp.isNotEmpty()) {
                         Text(
                             text = stamp,
@@ -336,23 +342,29 @@ internal fun GroupChatRow(
         GroupFaces(members = members, advanced = advanced)
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Row(
+                modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(
-                    text = room.name,
-                    fontSize = if (advanced) 15.sp else 15.5.sp,
-                    lineHeight = 20.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = colors.ink,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false),
-                )
-                if (unread) {
-                    Box(Modifier.size(8.dp).background(colors.accent, CircleShape))
+                Row(
+                    modifier = Modifier.weight(1f),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = room.name,
+                        fontSize = if (advanced) 15.sp else 15.5.sp,
+                        lineHeight = 20.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = colors.ink,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                    if (unread) {
+                        Box(Modifier.size(8.dp).background(colors.accent, CircleShape))
+                    }
                 }
-                Spacer(Modifier.weight(1f))
                 if (stamp.isNotEmpty()) {
                     Text(
                         text = stamp,

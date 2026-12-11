@@ -40,7 +40,8 @@ import bot.seira.companion.ui.theme.SeiraType
 
 /**
  * What the "New chat" button opens: a new group, a new bot, organizing bots
- * into a section, and a new chat with any bot on the list below.
+ * into a section, the community templates (an admin in Advanced mode), and a
+ * new chat with any bot on the list below.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -48,10 +49,12 @@ internal fun NewChatSheet(
     bots: List<Bot>,
     canCreateBot: Boolean,
     canOrganize: Boolean,
+    showTemplates: Boolean = false,
     onBot: (Bot) -> Unit,
     onNewGroup: () -> Unit,
     onNewBot: () -> Unit,
     onOrganize: () -> Unit,
+    onTemplates: () -> Unit = {},
     onDismiss: () -> Unit,
 ) {
     val colors = Seira.colors
@@ -89,6 +92,11 @@ internal fun NewChatSheet(
                         enabled = true,
                         onClick = onOrganize,
                     )
+                }
+            }
+            if (showTemplates) {
+                item(key = "templates") {
+                    ActionRow(SeiraIcons.File, stringResource(R.string.templates_title), "new-chat-templates", enabled = true, onClick = onTemplates)
                 }
             }
             if (bots.isNotEmpty()) {

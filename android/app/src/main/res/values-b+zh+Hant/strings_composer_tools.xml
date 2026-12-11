@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="composer_tool_goal">做到完成</string>
+    <string name="composer_tool_goal_room">一起完成</string>
+    <string name="composer_tool_teach">教導一項工作</string>
+    <string name="composer_tool_before_acts">在 %1$s 採取行動之前</string>
+    <string name="composer_tool_goal_sub">讓這個機器人持續工作，直到目標完成</string>
+    <string name="composer_tool_goal_room_sub">讓團隊持續工作，直到目標完成</string>
+    <string name="composer_tool_teach_sub">從這段對話草擬一份可重複使用的技能</string>
+</resources>

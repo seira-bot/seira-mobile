@@ -627,10 +627,40 @@ class CompanionClient(
         )
     }
 
+    suspend fun publishedApps(): PublishedAppsList = send(makeRequest("GET", "/api/published-apps"))
+
+    /** Takes one published app down for good. The computer's "gone" means it is already deleted. */
+    suspend fun deletePublishedApp(id: String): PublishedAppDeleteResult {
+        val raw = perform(makeRequest("POST", "/api/published-apps/delete", body = buildJsonObject { put("id", id) }))
+        if (raw.code in 200..299) return PublishedAppDeleteResult.Deleted
+        if (raw.code == 401) check(raw)
+        val body = runCatching {
+            CompanionJson.parseToJsonElement(raw.data.toString(Charsets.UTF_8)).jsonObject
+        }.getOrNull()
+        val code = (body?.get("code") as? JsonPrimitive)?.takeIf { it.isString }?.content
+        if (code == "gone") return PublishedAppDeleteResult.Deleted
+        val manageUrl = (body?.get("manageUrl") as? JsonPrimitive)?.takeIf { it.isString }?.content
+        return PublishedAppDeleteResult.Refused(PublishedAppDeleteRefusal.fromWire(code), manageUrl)
+    }
+
     suspend fun overview(botId: String): BotOverview =
         send(makeRequest("GET", "/api/bots/${segment(botId)}/overview"))
 
+    suspend fun systemPrompt(botId: String): SystemPromptPreview =
+        send(makeRequest("GET", "/api/bots/${segment(botId)}/system-prompt"))
+
     suspend fun createBot(): Bot = createBot(NewBot())
+
+    /** The community templates. The computer fetches them from the public library. */
+    suspend fun teamCatalog(): TeamCatalog = send(makeRequest("GET", "/api/team-library/catalog"))
+
+    /** One community template, as the computer read and checked it. */
+    suspend fun libraryTeam(slug: String): JsonObject =
+        send(makeRequest("GET", "/api/team-library/teams/${segment(slug)}"))
+
+    /** Adds a template's bots next to the ones already here; nothing existing changes. */
+    suspend fun importTeam(manifest: JsonObject): TeamImportResult =
+        send(makeRequest("POST", "/api/teams/import", query = listOf("mode" to "add"), body = manifest))
 
     /** Say who a new bot is and how it looks. Anything left null is the computer's to choose. */
     suspend fun createBot(spec: NewBot): Bot {
@@ -1294,6 +1324,16 @@ class CompanionClient(
             body = jsonBody("messageId" to messageId, "threadId" to threadId),
         )).activeLeafId
 
+    /** Deletes up to [BULK_DELETE_CHUNK] of one bot's threads; the computer keeps a running one. */
+    suspend fun deleteTasks(botId: String, threadIds: List<String>): BulkDeleteResponse =
+        send(
+            makeRequest(
+                "POST",
+                "/api/bots/${segment(botId)}/tasks/delete",
+                body = buildJsonObject { put("threadIds", JsonArray(threadIds.map(::JsonPrimitive))) },
+            ),
+        )
+
     suspend fun pauseState(): PauseState = send(makeRequest("GET", "/api/paused"))
 
     /** Pauses or resumes one bot ([id]), or every bot when [id] is null. */
@@ -1674,6 +1714,9 @@ class CompanionClient(
          * Matched positively, never by status alone — see [cancelQueued].
          */
         const val ALREADY_DRAINED = "no such queued message"
+
+        /** The most thread ids one bulk delete takes, as on desktop. */
+        const val BULK_DELETE_CHUNK = 200
 
         private const val ACTION_TIMEOUT_SECONDS = 20L
         private const val LIVE_SESSION_TIMEOUT_SECONDS = 35L

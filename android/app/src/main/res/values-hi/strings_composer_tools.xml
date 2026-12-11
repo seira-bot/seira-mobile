@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="composer_tool_goal">पूरा होने तक काम करें</string>
+    <string name="composer_tool_goal_room">साथ मिलकर पूरा करें</string>
+    <string name="composer_tool_teach">एक काम सिखाएँ</string>
+    <string name="composer_tool_before_acts">%1$s के काम करने से पहले</string>
+    <string name="composer_tool_goal_sub">लक्ष्य पूरा होने तक इस बॉट को काम पर रखें</string>
+    <string name="composer_tool_goal_room_sub">लक्ष्य पूरा होने तक टीम को काम पर रखें</string>
+    <string name="composer_tool_teach_sub">इस बातचीत से दोबारा इस्तेमाल होने वाला स्किल बनाएँ</string>
+</resources>

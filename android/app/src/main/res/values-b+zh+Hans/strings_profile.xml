@@ -84,4 +84,21 @@
     <string name="team_memory_delete_body">机器人将不再读取“%1$s”。</string>
     <string name="team_memory_changed">这条笔记已更改，正在显示最新内容。</string>
     <string name="voice_engine_change_on_computer">请在你的电脑上更改语音引擎。</string>
+    <string name="overview_setup_ideas">设置灵感</string>
+    <string name="overview_setup_optional">自定义这个机器人的选用方式。你现在就可以开始对话。</string>
+    <string name="overview_setup_with_bot">与机器人一起设置</string>
+    <string name="overview_setup_help">它会问几个问题，并协助你完成设置。</string>
+    <string name="overview_read_all">阅读全文</string>
+    <string name="overview_prompt_preview">提示预览</string>
+    <string name="overview_prompt_preview_count">提示预览 · %1$s 字节 ≈ %2$s 个 token</string>
+    <string name="overview_prompt_bytes">%1$s 字节</string>
+    <string name="overview_prompt_loading">正在加载…</string>
+    <string name="overview_prompt_failed">无法加载提示预览。</string>
+    <string name="overview_setup_identity">给它一个名字和角色</string>
+    <string name="overview_setup_soul">编写它的长期指示</string>
+    <string name="overview_setup_folder">选择工作文件夹</string>
+    <string name="overview_setup_apps">连接它需要的应用</string>
+    <string name="overview_setup_schedule">添加计划或触发器</string>
+    <string name="overview_prompt_open">已展开</string>
+    <string name="overview_prompt_closed">已收起</string>
 </resources>

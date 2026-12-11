@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="published_apps_title">प्रकाशित ऐप्स</string>
+    <string name="published_apps_empty_title">अभी तक कुछ प्रकाशित नहीं हुआ</string>
+    <string name="published_apps_empty_body">आपके बॉट जो साइट और ऐप ऑनलाइन डालते हैं, वे यहाँ दिखते हैं। किसी बॉट से साइट या ऐप बनाकर प्रकाशित करने को कहें।</string>
+    <string name="published_apps_load_failed">आपके प्रकाशित ऐप्स लोड नहीं हो सके।</string>
+    <string name="published_apps_access_public">सार्वजनिक</string>
+    <string name="published_apps_access_netlify_team">सिर्फ़ आपकी Netlify टीम</string>
+    <string name="published_apps_access_link">लिंक वाला कोई भी</string>
+    <string name="published_apps_ask">%1$s से इसे बदलने को कहें</string>
+    <string name="published_apps_manage">Netlify पर प्रबंधित करें</string>
+    <string name="published_apps_delete_title">“%1$s” हटाएँ?</string>
+    <string name="published_apps_delete_body">इसका लिंक सभी के लिए काम करना बंद कर देगा। इसे वापस नहीं किया जा सकता।</string>
+    <string name="published_apps_delete_failed">यह ऐप हटाया नहीं जा सका। फिर से कोशिश करें।</string>
+    <string name="published_apps_delete_forbidden">यह ऐप हटाने का अधिकार आपके पास नहीं है।</string>
+    <string name="published_apps_delete_no_token">यह ऐप यहाँ से नहीं हटाया जा सकता: कोई Netlify टोकन सहेजा नहीं गया है। इसे Netlify पर हटाएँ।</string>
+    <string name="published_apps_delete_token_refused">यह ऐप यहाँ से नहीं हटाया जा सकता: Netlify ने सहेजा गया टोकन अस्वीकार कर दिया। इसे Netlify पर हटाएँ।</string>
+    <string name="published_apps_source_included">शामिल होस्टिंग</string>
+    <string name="published_apps_source_netlify">आपका Netlify</string>
+    <string name="published_apps_source_page">Seira पेज</string>
+    <string name="published_apps_status_taken_down">हटा दिया गया</string>
+    <string name="published_apps_status_not_live">अभी ऑनलाइन नहीं</string>
+    <string name="published_apps_included">आपके प्लान में शामिल %2$d में से %1$d ऐप्स</string>
+    <string name="published_apps_open">खोलें</string>
+    <string name="published_apps_copy_link">लिंक कॉपी करें</string>
+    <string name="published_apps_copied">कॉपी हो गया</string>
+    <string name="published_apps_delete">हटाएँ</string>
+    <string name="published_apps_cancel">रद्द करें</string>
+</resources>

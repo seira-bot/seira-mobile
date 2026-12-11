@@ -1,6 +1,5 @@
 package bot.seira.companion.ui.chat.composer
 
-import bot.seira.companion.ui.usage.PlanLimitWarning
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -39,6 +38,7 @@ import bot.seira.companion.ui.theme.Seira
 import bot.seira.companion.ui.theme.SeiraIcons
 import bot.seira.companion.ui.theme.SeiraMotion
 import bot.seira.companion.ui.theme.seiraTween
+import bot.seira.companion.ui.usage.PlanLimitWarning
 
 internal const val MODE_CHIP_TAG = "composer-mode-chip"
 internal const val GOAL_CHIP_TAG = "composer-goal-chip"

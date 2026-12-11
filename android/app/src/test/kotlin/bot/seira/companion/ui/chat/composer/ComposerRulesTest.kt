@@ -270,6 +270,33 @@ class ComposerPlusTest {
         ).map { it.title }
         assertTrue(titles.none { it.contains("until done", ignoreCase = true) })
     }
+
+    private fun advanced(chat: Chat, learnAllowed: Boolean = true, goalRunning: Boolean = false) =
+        ComposerPlus.actions(
+            chat, hasPendingApproval = false, canAddAttachment = true, hasCamera = false, offersSchedule = false,
+            advanced = true, learnAllowed = learnAllowed, goalRunning = goalRunning,
+        )
+
+    @Test
+    fun `Advanced mode adds desktop's tools in desktop's order`() {
+        val tools = advanced(Chat.BotChat(bot())).map { it.id }.filter { it in setOf(ChatActionId.GOAL, ChatActionId.TEACH, ChatActionId.APPROVAL) }
+        assertEquals(listOf(ChatActionId.GOAL, ChatActionId.TEACH, ChatActionId.APPROVAL), tools)
+        assertEquals(tools, bot.seira.companion.ui.ChatSheetLayout.tools(advanced(Chat.BotChat(bot()))).map { it.id })
+    }
+
+    @Test
+    fun `Teach waits for the learn gate and a running goal greys out Work until done`() {
+        val actions = advanced(Chat.BotChat(bot()), learnAllowed = false, goalRunning = true)
+        assertTrue(actions.none { it.id == ChatActionId.TEACH })
+        assertFalse(actions.first { it.id == ChatActionId.GOAL }.enabled)
+    }
+
+    @Test
+    fun `a room gets Finish together but no approval level`() {
+        val ids = advanced(Chat.RoomChat(room())).map { it.id }
+        assertTrue(ChatActionId.GOAL in ids)
+        assertFalse(ChatActionId.APPROVAL in ids)
+    }
 }
 
 class ComposerHintTest {

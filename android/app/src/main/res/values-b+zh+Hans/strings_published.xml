@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="published_apps_title">已发布的应用</string>
+    <string name="published_apps_empty_title">尚未发布任何内容</string>
+    <string name="published_apps_empty_body">你的机器人发布到网上的网站和应用会显示在这里。请让机器人创建网站或应用并发布。</string>
+    <string name="published_apps_load_failed">无法加载你已发布的应用。</string>
+    <string name="published_apps_access_public">公开</string>
+    <string name="published_apps_access_netlify_team">仅限你的 Netlify 团队</string>
+    <string name="published_apps_access_link">任何拥有链接的人</string>
+    <string name="published_apps_ask">请 %1$s 修改</string>
+    <string name="published_apps_manage">在 Netlify 上管理</string>
+    <string name="published_apps_delete_title">删除“%1$s”？</string>
+    <string name="published_apps_delete_body">它的链接将对所有人失效。此操作无法撤销。</string>
+    <string name="published_apps_delete_failed">无法删除此应用。请重试。</string>
+    <string name="published_apps_delete_forbidden">你无权删除此应用。</string>
+    <string name="published_apps_delete_no_token">无法在此删除此应用：没有已保存的 Netlify 令牌。请在 Netlify 上删除。</string>
+    <string name="published_apps_delete_token_refused">无法在此删除此应用：Netlify 拒绝了已保存的令牌。请在 Netlify 上删除。</string>
+    <string name="published_apps_source_included">附带托管</string>
+    <string name="published_apps_source_netlify">你的 Netlify</string>
+    <string name="published_apps_source_page">Seira 页面</string>
+    <string name="published_apps_status_taken_down">已下架</string>
+    <string name="published_apps_status_not_live">尚未上线</string>
+    <string name="published_apps_included">已使用套餐包含的 %2$d 个应用中的 %1$d 个</string>
+    <string name="published_apps_open">打开</string>
+    <string name="published_apps_copy_link">拷贝链接</string>
+    <string name="published_apps_copied">已拷贝</string>
+    <string name="published_apps_delete">删除</string>
+    <string name="published_apps_cancel">取消</string>
+</resources>

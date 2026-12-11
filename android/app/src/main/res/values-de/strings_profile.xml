@@ -86,4 +86,21 @@
     <string name="team_memory_delete_body">Bots lesen „%1$s“ nicht mehr.</string>
     <string name="team_memory_changed">Diese Notiz hat sich geändert. Die neueste Fassung wird angezeigt.</string>
     <string name="voice_engine_change_on_computer">Ändere die Sprach-Engine auf deinem Computer.</string>
+    <string name="overview_setup_ideas">Ideen zur Einrichtung</string>
+    <string name="overview_setup_optional">Optionale Möglichkeiten, diesen Bot anzupassen. Du kannst jetzt schon chatten.</string>
+    <string name="overview_setup_with_bot">Mit dem Bot einrichten</string>
+    <string name="overview_setup_help">Er stellt ein paar Fragen und hilft dir bei der Einrichtung.</string>
+    <string name="overview_read_all">Alles lesen</string>
+    <string name="overview_prompt_preview">Prompt-Vorschau</string>
+    <string name="overview_prompt_preview_count">Prompt-Vorschau · %1$s Byte ≈ %2$s Token</string>
+    <string name="overview_prompt_bytes">%1$s Byte</string>
+    <string name="overview_prompt_loading">Wird geladen…</string>
+    <string name="overview_prompt_failed">Die Prompt-Vorschau konnte nicht geladen werden.</string>
+    <string name="overview_setup_identity">Gib ihm einen Namen und eine Rolle</string>
+    <string name="overview_setup_soul">Schreib seine festen Anweisungen</string>
+    <string name="overview_setup_folder">Wähle einen Arbeitsordner</string>
+    <string name="overview_setup_apps">Verbinde die Apps, die er braucht</string>
+    <string name="overview_setup_schedule">Füge einen Zeitplan oder Auslöser hinzu</string>
+    <string name="overview_prompt_open">Geöffnet</string>
+    <string name="overview_prompt_closed">Geschlossen</string>
 </resources>

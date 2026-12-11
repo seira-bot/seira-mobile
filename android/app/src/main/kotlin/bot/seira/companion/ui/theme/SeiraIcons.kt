@@ -51,6 +51,8 @@ object SeiraIcons {
     val ChevronLeft = strokeIcon("ChevronLeft", "M15 5l-7 7 7 7")
     val ChevronRight = strokeIcon("ChevronRight", "M9 5l7 7-7 7")
     val ChevronDown = strokeIcon("ChevronDown", "M5 9l7 7 7-7")
+    val ChevronUp = strokeIcon("ChevronUp", "M5 15l7-7 7 7")
+    val Circle = strokeIcon("Circle", "M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18")
     val Phone = strokeIcon("Phone", PHONE)
     val PhoneOff = strokeIcon("PhoneOff", PHONE, SLASH)
     val Mic = strokeIcon("Mic", MIC)
@@ -99,6 +101,18 @@ object SeiraIcons {
         "M2 2l20 20",
     )
     val Play = strokeIcon("Play", "M7 4.5l12 7.5-12 7.5V4.5Z")
+    val Target = strokeIcon(
+        "Target",
+        "M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18Z",
+        "M12 7a5 5 0 1 0 0 10a5 5 0 1 0 0-10Z",
+        "M12 11a1 1 0 1 0 0 2a1 1 0 1 0 0-2Z",
+    )
+    val GraduationCap = strokeIcon(
+        "GraduationCap",
+        "M22 10L12 5 2 10l10 5 10-5Z",
+        "M6 12v5c3 3 9 3 12 0v-5",
+        "M22 10v6",
+    )
     val Lightbulb = strokeIcon(
         "Lightbulb",
         "M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5",
@@ -144,6 +158,12 @@ object SeiraIcons {
     val Plug = strokeIcon("Plug", "M9 3v5 M15 3v5 M6 8h12v3a6 6 0 0 1-12 0Z M12 17v4")
     val Warning = strokeIcon("Warning", "M12 4l9 16H3Z", "M12 10v4 M12 17v.01")
     val Gauge = strokeIcon("Gauge", "M4.5 17a8.5 8.5 0 1 1 15 0", "M12 15l4-5")
+    val Globe = strokeIcon(
+        "Globe",
+        "M12 2a10 10 0 1 0 0 20 10 10 0 1 0 0-20Z",
+        "M2 12h20",
+        "M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10Z",
+    )
     val MoreHorizontal = strokeIcon(
         "MoreHorizontal",
         "M6 11.2a.8.8 0 1 0 0 1.6.8.8 0 1 0 0-1.6Z",
@@ -157,7 +177,7 @@ object SeiraIcons {
             Phone, PhoneOff, Mic, MicOff, Volume2, Captions, Camera, Image, File, CalendarClock,
             Monitor, Flashlight, FlashlightOff, Check, Sun, Moon, Smartphone, User, LogOut,
             Bell, Shield, Download, Laptop, BarChart, Menu, MessageCircle, Inbox, Clock, Users, Network,
-            BookMarked, Calendar, Sliders, Plug, Gauge, MoreHorizontal, Warning,
+            BookMarked, Calendar, Sliders, Plug, Gauge, MoreHorizontal, Warning, Globe,
         )
     }
 }

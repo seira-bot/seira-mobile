@@ -10,6 +10,15 @@ public enum TaskSuggestionAction: String, Hashable, Sendable {
     case start, hide, show
 }
 
+/// The action no longer applies, such as Start on a started entry. `current` is the card line as the computer has it now.
+public struct TaskSuggestionConflict: Error, Sendable {
+    public var current: Message
+
+    public init(current: Message) {
+        self.current = current
+    }
+}
+
 /// One task a bot offers to do. `icon` is always a name from `TaskSuggestions.icons`.
 public struct TaskSuggestion: Hashable, Sendable {
     public var id: String
@@ -135,5 +144,42 @@ public enum TaskSuggestions {
             .trimmingCharacters(in: .whitespaces)
         guard !clean.isEmpty, clean.unicodeScalars.count <= max else { return nil }
         return clean
+    }
+}
+
+/// What the deck shows of a card (seira-bot/seira#602). The server owns each state; the phone only remembers which
+/// entries it is changing now and which ones it hid in this view, so it can offer Undo for those.
+public enum TaskSuggestionDeckRules {
+    /// The open entries, in card order; the first is on top.
+    public static func deck(_ card: TaskSuggestionsCard, busy: Set<String>) -> [TaskSuggestion] {
+        card.suggestions.filter { $0.state == .open && !busy.contains($0.id) }
+    }
+
+    /// The entries hidden in this view: each gets a "Hidden · Undo" row. An entry hidden elsewhere is not drawn.
+    public static func undoable(_ card: TaskSuggestionsCard, hiddenHere: Set<String>, busy: Set<String>) -> [TaskSuggestion] {
+        card.suggestions.filter { $0.state == .hidden && hiddenHere.contains($0.id) && !busy.contains($0.id) }
+    }
+
+    public static func started(_ card: TaskSuggestionsCard) -> [TaskSuggestion] {
+        card.suggestions.filter { $0.state == .started }
+    }
+
+    /// A swipe to the right starts the task; to the left hides it. Both use the same path as the buttons.
+    public static func action(swipedRight: Bool) -> TaskSuggestionAction {
+        swipedRight ? .start : .hide
+    }
+
+    /// Whether the line draws anything: a card with only entries hidden elsewhere draws nothing.
+    public static func drawsAnything(_ card: TaskSuggestionsCard, hiddenHere: Set<String>) -> Bool {
+        card.suggestions.contains { $0.state != .hidden || hiddenHere.contains($0.id) }
+    }
+
+    /// The entries hidden in this view after a change that the computer accepted.
+    public static func hiddenHere(_ hiddenHere: Set<String>, after action: TaskSuggestionAction, on id: String) -> Set<String> {
+        switch action {
+        case .hide: return hiddenHere.union([id])
+        case .show: return hiddenHere.subtracting([id])
+        case .start: return hiddenHere
+        }
     }
 }
