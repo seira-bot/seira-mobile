@@ -553,6 +553,59 @@ class SpeechDictationTest {
         assertNull(dictation.error.value)
     }
 
+    @Test
+    fun aHeldListenKeepsEveryPhraseUntilRelease() {
+        val fake = FakeEngineFactory()
+        val dictation = newDictation(fake, granted = true)
+        dictation.hold()
+        fake.engine!!.listener!!.onReady()
+        fake.engine!!.listener!!.onPartial("check the logs")
+        fake.engine!!.listener!!.onFinal("check the logs")
+        assertTrue(dictation.isListening.value)
+        assertEquals(2, fake.created)
+
+        // A phrase that repeats the first words is a new phrase, not a revision.
+        fake.engine!!.listener!!.onReady()
+        fake.engine!!.listener!!.onPartial("check the logs again")
+        assertEquals("check the logs check the logs again", dictation.transcript.value)
+
+        dictation.release()
+        assertEquals(1, fake.engine!!.finishes)
+        assertTrue(dictation.isListening.value)
+        fake.engine!!.listener!!.onFinal("check the logs again please")
+        assertFalse(dictation.isListening.value)
+        assertEquals("check the logs check the logs again please", dictation.transcript.value)
+    }
+
+    @Test
+    fun silenceDuringAHeldListenKeepsTheWords() {
+        val fake = FakeEngineFactory()
+        val dictation = newDictation(fake, granted = true)
+        dictation.hold()
+        fake.engine!!.listener!!.onReady()
+        fake.engine!!.listener!!.onPartial("one")
+        fake.engine!!.listener!!.onError(SpeechEngine.ErrorKind.SILENCE)
+        assertTrue(dictation.isListening.value)
+        assertEquals("one", dictation.transcript.value)
+
+        dictation.release()
+        fake.engine!!.listener!!.onError(SpeechEngine.ErrorKind.SILENCE)
+        assertFalse(dictation.isListening.value)
+        assertNull(dictation.error.value)
+        assertEquals("one", dictation.transcript.value)
+    }
+
+    @Test
+    fun silenceOutsideAHeldListenStillEndsWithAnError() {
+        val fake = FakeEngineFactory()
+        val dictation = newDictation(fake, granted = true)
+        dictation.toggle(capturing = "")
+        fake.engine!!.listener!!.onReady()
+        fake.engine!!.listener!!.onError(SpeechEngine.ErrorKind.SILENCE)
+        assertFalse(dictation.isListening.value)
+        assertEquals(SpeechDictation.TRANSCRIBE_FAILED_MESSAGE, dictation.error.value)
+    }
+
     private fun newDictation(
         fake: FakeEngineFactory,
         granted: Boolean,
@@ -616,6 +669,12 @@ class SpeechDictationTest {
             private set
         var destroys = 0
             private set
+        var finishes = 0
+            private set
+
+        override fun finish() {
+            finishes += 1
+        }
 
         override fun start(request: RecognitionRequest, listener: SpeechEngine.Listener) {
             if (failStart) error("start failed")

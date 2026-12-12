@@ -346,6 +346,7 @@ class NavigationTest {
             Destination.Computers,
             Destination.TeamMap,
             Destination.TeamMemory,
+            Destination.Walkie,
             Destination.Briefing,
             Destination.Templates,
             Destination.BotProfile("bot:with:colons", "activity"),

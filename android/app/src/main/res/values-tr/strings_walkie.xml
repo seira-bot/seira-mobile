@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="walkie_title">Walkie</string>
+    <string name="walkie_row_subtitle">Düğmeyi basılı tutun, konuşun ve yanıtı dinleyin</string>
+    <string name="walkie_needs_you">Size ihtiyacı var</string>
+    <string name="walkie_working">Çalışıyor</string>
+    <string name="walkie_done">Bitti</string>
+    <string name="walkie_idle">Boşta</string>
+    <string name="walkie_target">Konuştuğunuz bot: %1$s</string>
+    <string name="walkie_no_target">Önce bir bot seçin</string>
+    <string name="walkie_hint">Düğmeyi basılı tutun ve konuşun. Telefon göndermeden önce sözleri görürsünüz.</string>
+    <string name="walkie_listening">Dinliyor</string>
+    <string name="walkie_go_ahead">Konuşun…</string>
+    <string name="walkie_transcribing">Yazıya dökülüyor…</string>
+    <string name="walkie_check">Kontrol edin, sonra gönderin: %1$s</string>
+    <string name="walkie_sending">Gönderiliyor: %1$s</string>
+    <string name="walkie_waiting">%1$s bunun üzerinde çalışıyor</string>
+    <string name="walkie_attention">Dikkat</string>
+    <string name="walkie_draft_label">Gönderilecek metin</string>
+    <string name="walkie_send_to">Gönder: %1$s</string>
+    <string name="walkie_discard">Sil</string>
+    <string name="walkie_replay">Tekrar</string>
+    <string name="walkie_stop">Durdur</string>
+    <string name="walkie_voice_on">Ses açık</string>
+    <string name="walkie_voice_off">Ses kapalı</string>
+    <string name="walkie_open_chat">Sohbeti aç</string>
+    <string name="walkie_hold_to_talk">Konuşmak için basılı tutun: %1$s</string>
+    <string name="walkie_let_go">Bitirince bırakın</string>
+    <string name="walkie_start_listening">Dinlemeyi başlat</string>
+    <string name="walkie_stop_listening">Dinlemeyi durdur</string>
+    <string name="walkie_not_heard">Telefon söz duymadı. Konuşurken düğmeyi basılı tutun.</string>
+    <string name="walkie_pick_first">Önce konuşacağınız botu seçin.</string>
+    <string name="walkie_still_working">%1$s hâlâ çalışıyor. Yanıt sohbette olacak.</string>
+    <string name="walkie_stopped">Durduruldu: %1$s.</string>
+    <string name="walkie_cannot_speak">Telefon bunu sesli okuyamıyor. Android Ayarları’nda metin okumayı kontrol edin.</string>
+    <string name="walkie_mic_needed">Walkie mikrofona ihtiyaç duyar. Uygulama ayarlarından izin verin.</string>
+    <string name="walkie_live_call">Bir Live araması mikrofonu kullanıyor. Walkie için aramayı bitirin.</string>
+    <string name="walkie_empty">Henüz bot yok</string>
+    <string name="walkie_spoken_secret">Sizden bir kimlik bilgisi gerekiyor. Girmek için sohbeti açın.</string>
+    <string name="walkie_spoken_code">Kod atlandı.</string>
+    <string name="walkie_spoken_link">bir bağlantı</string>
+    <string name="walkie_spoken_rest">Gerisi sohbette.</string>
+</resources>
