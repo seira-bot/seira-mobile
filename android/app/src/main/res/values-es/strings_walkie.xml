@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="walkie_title">Walkie</string>
+    <string name="walkie_row_subtitle">Mantén un botón, habla y escucha la respuesta</string>
+    <string name="walkie_needs_you">Te necesita</string>
+    <string name="walkie_working">Trabajando</string>
+    <string name="walkie_done">Listo</string>
+    <string name="walkie_idle">Disponible</string>
+    <string name="walkie_target">Hablas con %1$s</string>
+    <string name="walkie_no_target">Elige primero un bot</string>
+    <string name="walkie_hint">Mantén el botón y habla. Ves las palabras antes de que el teléfono las envíe.</string>
+    <string name="walkie_listening">Escuchando</string>
+    <string name="walkie_go_ahead">Habla…</string>
+    <string name="walkie_transcribing">Escribiendo…</string>
+    <string name="walkie_check">Revísalo y envíalo a %1$s</string>
+    <string name="walkie_sending">Enviando a %1$s</string>
+    <string name="walkie_waiting">%1$s está en ello</string>
+    <string name="walkie_attention">Atención</string>
+    <string name="walkie_draft_label">Texto para enviar</string>
+    <string name="walkie_send_to">Enviar a %1$s</string>
+    <string name="walkie_discard">Descartar</string>
+    <string name="walkie_replay">Repetir</string>
+    <string name="walkie_stop">Parar</string>
+    <string name="walkie_voice_on">Voz sí</string>
+    <string name="walkie_voice_off">Voz no</string>
+    <string name="walkie_open_chat">Abrir chat</string>
+    <string name="walkie_hold_to_talk">Mantén para hablar con %1$s</string>
+    <string name="walkie_let_go">Suelta cuando termines</string>
+    <string name="walkie_start_listening">Empezar a escuchar</string>
+    <string name="walkie_stop_listening">Dejar de escuchar</string>
+    <string name="walkie_not_heard">El teléfono no oyó palabras. Mantén el botón mientras hablas.</string>
+    <string name="walkie_pick_first">Elige primero un bot con quien hablar.</string>
+    <string name="walkie_still_working">%1$s sigue en ello. La respuesta estará en el chat.</string>
+    <string name="walkie_stopped">Se detuvo a %1$s.</string>
+    <string name="walkie_cannot_speak">El teléfono no puede leerlo en voz alta. Revisa Texto a voz en los ajustes de Android.</string>
+    <string name="walkie_mic_needed">Walkie necesita el micrófono. Permítelo en los ajustes de la app.</string>
+    <string name="walkie_live_call">Una llamada Live usa el micrófono. Termínala para usar Walkie.</string>
+    <string name="walkie_empty">Aún no hay bots</string>
+    <string name="walkie_spoken_secret">Necesita una credencial tuya. Abre el chat para introducirla.</string>
+    <string name="walkie_spoken_code">Código omitido.</string>
+    <string name="walkie_spoken_link">un enlace</string>
+    <string name="walkie_spoken_rest">El resto está en el chat.</string>
+</resources>

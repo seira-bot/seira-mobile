@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="walkie_title">Walkie</string>
+    <string name="walkie_row_subtitle">Giữ nút, nói và nghe câu trả lời</string>
+    <string name="walkie_needs_you">Cần bạn</string>
+    <string name="walkie_working">Đang làm</string>
+    <string name="walkie_done">Xong</string>
+    <string name="walkie_idle">Đang rảnh</string>
+    <string name="walkie_target">Đang nói với %1$s</string>
+    <string name="walkie_no_target">Hãy chọn bot trước</string>
+    <string name="walkie_hint">Giữ nút và nói. Bạn xem lại nội dung trước khi điện thoại gửi.</string>
+    <string name="walkie_listening">Đang nghe</string>
+    <string name="walkie_go_ahead">Mời bạn nói…</string>
+    <string name="walkie_transcribing">Đang ghi lại…</string>
+    <string name="walkie_check">Kiểm tra rồi gửi cho %1$s</string>
+    <string name="walkie_sending">Đang gửi cho %1$s</string>
+    <string name="walkie_waiting">%1$s đang xử lý</string>
+    <string name="walkie_attention">Lưu ý</string>
+    <string name="walkie_draft_label">Nội dung sẽ gửi</string>
+    <string name="walkie_send_to">Gửi cho %1$s</string>
+    <string name="walkie_discard">Bỏ</string>
+    <string name="walkie_replay">Nghe lại</string>
+    <string name="walkie_stop">Dừng</string>
+    <string name="walkie_voice_on">Bật giọng</string>
+    <string name="walkie_voice_off">Tắt giọng</string>
+    <string name="walkie_open_chat">Mở chat</string>
+    <string name="walkie_hold_to_talk">Giữ để nói với %1$s</string>
+    <string name="walkie_let_go">Thả ra khi nói xong</string>
+    <string name="walkie_start_listening">Bắt đầu nghe</string>
+    <string name="walkie_stop_listening">Ngừng nghe</string>
+    <string name="walkie_not_heard">Điện thoại không nghe thấy lời nào. Hãy giữ nút khi nói.</string>
+    <string name="walkie_pick_first">Hãy chọn bot để nói chuyện trước.</string>
+    <string name="walkie_still_working">%1$s vẫn đang làm. Câu trả lời sẽ có trong chat.</string>
+    <string name="walkie_stopped">Đã dừng %1$s.</string>
+    <string name="walkie_cannot_speak">Điện thoại không đọc được nội dung này. Kiểm tra Chuyển văn bản thành giọng nói trong Cài đặt Android.</string>
+    <string name="walkie_mic_needed">Walkie cần micrô. Hãy cho phép trong cài đặt ứng dụng.</string>
+    <string name="walkie_live_call">Cuộc gọi Live đang dùng micrô. Hãy kết thúc cuộc gọi để dùng Walkie.</string>
+    <string name="walkie_empty">Chưa có bot nào</string>
+    <string name="walkie_spoken_secret">Bot cần thông tin đăng nhập của bạn. Mở chat để nhập.</string>
+    <string name="walkie_spoken_code">Đã bỏ qua mã.</string>
+    <string name="walkie_spoken_link">một liên kết</string>
+    <string name="walkie_spoken_rest">Phần còn lại ở trong chat.</string>
+</resources>

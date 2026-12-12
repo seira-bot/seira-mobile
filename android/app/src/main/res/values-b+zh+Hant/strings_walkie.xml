@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="walkie_title">Walkie</string>
+    <string name="walkie_row_subtitle">按住按鈕說話，然後聽回答</string>
+    <string name="walkie_needs_you">需要你</string>
+    <string name="walkie_working">工作中</string>
+    <string name="walkie_done">已完成</string>
+    <string name="walkie_idle">閒置</string>
+    <string name="walkie_target">對話對象：%1$s</string>
+    <string name="walkie_no_target">請先選擇一個機器人</string>
+    <string name="walkie_hint">按住按鈕說話。傳送之前你會先看到文字。</string>
+    <string name="walkie_listening">正在聽</string>
+    <string name="walkie_go_ahead">請說…</string>
+    <string name="walkie_transcribing">正在轉成文字…</string>
+    <string name="walkie_check">檢查後傳送給 %1$s</string>
+    <string name="walkie_sending">正在傳送給 %1$s</string>
+    <string name="walkie_waiting">%1$s 正在處理</string>
+    <string name="walkie_attention">請注意</string>
+    <string name="walkie_draft_label">要傳送的文字</string>
+    <string name="walkie_send_to">傳送給 %1$s</string>
+    <string name="walkie_discard">捨棄</string>
+    <string name="walkie_replay">重播</string>
+    <string name="walkie_stop">停止</string>
+    <string name="walkie_voice_on">語音開</string>
+    <string name="walkie_voice_off">語音關</string>
+    <string name="walkie_open_chat">開啟聊天</string>
+    <string name="walkie_hold_to_talk">按住與 %1$s 說話</string>
+    <string name="walkie_let_go">說完後放開</string>
+    <string name="walkie_start_listening">開始聆聽</string>
+    <string name="walkie_stop_listening">停止聆聽</string>
+    <string name="walkie_not_heard">手機沒有聽到內容。說話時請按住按鈕。</string>
+    <string name="walkie_pick_first">請先選擇要對話的機器人。</string>
+    <string name="walkie_still_working">%1$s 仍在處理。回答會出現在聊天中。</string>
+    <string name="walkie_stopped">已停止 %1$s。</string>
+    <string name="walkie_cannot_speak">手機無法朗讀。請在 Android 設定中檢查文字轉語音。</string>
+    <string name="walkie_mic_needed">Walkie 需要麥克風。請在應用程式設定中允許。</string>
+    <string name="walkie_live_call">Live 通話正在使用麥克風。結束通話後才能使用 Walkie。</string>
+    <string name="walkie_empty">還沒有機器人</string>
+    <string name="walkie_spoken_secret">它需要你提供憑證。請開啟聊天輸入。</string>
+    <string name="walkie_spoken_code">程式碼已省略。</string>
+    <string name="walkie_spoken_link">一個連結</string>
+    <string name="walkie_spoken_rest">其餘內容在聊天中。</string>
+</resources>
