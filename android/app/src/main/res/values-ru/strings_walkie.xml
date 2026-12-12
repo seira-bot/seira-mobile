@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="walkie_title">Walkie</string>
+    <string name="walkie_row_subtitle">Удерживайте кнопку, говорите и слушайте ответ</string>
+    <string name="walkie_needs_you">Нужны вы</string>
+    <string name="walkie_working">Работает</string>
+    <string name="walkie_done">Готово</string>
+    <string name="walkie_idle">Свободен</string>
+    <string name="walkie_target">Собеседник: %1$s</string>
+    <string name="walkie_no_target">Сначала выберите бота</string>
+    <string name="walkie_hint">Удерживайте кнопку и говорите. Вы увидите текст до отправки.</string>
+    <string name="walkie_listening">Слушаю</string>
+    <string name="walkie_go_ahead">Говорите…</string>
+    <string name="walkie_transcribing">Записываю…</string>
+    <string name="walkie_check">Проверьте и отправьте: %1$s</string>
+    <string name="walkie_sending">Отправка: %1$s</string>
+    <string name="walkie_waiting">%1$s работает над этим</string>
+    <string name="walkie_attention">Внимание</string>
+    <string name="walkie_draft_label">Текст для отправки</string>
+    <string name="walkie_send_to">Отправить: %1$s</string>
+    <string name="walkie_discard">Удалить</string>
+    <string name="walkie_replay">Повторить</string>
+    <string name="walkie_stop">Стоп</string>
+    <string name="walkie_voice_on">Голос вкл.</string>
+    <string name="walkie_voice_off">Голос выкл.</string>
+    <string name="walkie_open_chat">Открыть чат</string>
+    <string name="walkie_hold_to_talk">Удерживайте и говорите: %1$s</string>
+    <string name="walkie_let_go">Отпустите, когда закончите</string>
+    <string name="walkie_start_listening">Начать слушать</string>
+    <string name="walkie_stop_listening">Закончить слушать</string>
+    <string name="walkie_not_heard">Телефон не расслышал слов. Удерживайте кнопку, пока говорите.</string>
+    <string name="walkie_pick_first">Сначала выберите бота для разговора.</string>
+    <string name="walkie_still_working">%1$s ещё работает. Ответ появится в чате.</string>
+    <string name="walkie_stopped">Остановлено: %1$s.</string>
+    <string name="walkie_cannot_speak">Телефон не может это прочитать. Проверьте синтез речи в настройках Android.</string>
+    <string name="walkie_mic_needed">Walkie нужен микрофон. Разрешите его в настройках приложения.</string>
+    <string name="walkie_live_call">Звонок Live использует микрофон. Завершите его, чтобы использовать Walkie.</string>
+    <string name="walkie_empty">Ботов пока нет</string>
+    <string name="walkie_spoken_secret">Нужны ваши учётные данные. Откройте чат, чтобы ввести их.</string>
+    <string name="walkie_spoken_code">Код пропущен.</string>
+    <string name="walkie_spoken_link">ссылка</string>
+    <string name="walkie_spoken_rest">Остальное в чате.</string>
+</resources>

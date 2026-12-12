@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="assistant_title">默认助理</string>
+    <string name="assistant_on_body">助理手势会在当前应用上方打开 Seira。</string>
+    <string name="assistant_off_body">选择 Seira，即可用助理手势在任何应用上方打开它。</string>
+    <string name="assistant_panel_talk">说话</string>
+    <string name="assistant_panel_done">完成</string>
+    <string name="assistant_panel_close">关闭 Seira</string>
+    <string name="assistant_panel_hint">点按“说话”。发送之前你会先看到文字。</string>
+    <string name="assistant_panel_not_heard">手机没有听到内容。点按“说话”重试。</string>
+    <string name="assistant_panel_live_call">Live 通话正在使用麦克风。结束通话后才能在这里说话。</string>
+</resources>

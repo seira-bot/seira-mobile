@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="assistant_title">Standardassistent</string>
+    <string name="assistant_on_body">Die Assistenten-Geste öffnet Seira über der aktuellen App.</string>
+    <string name="assistant_off_body">Wähle Seira, um sie mit der Assistenten-Geste über jeder App zu öffnen.</string>
+    <string name="assistant_panel_talk">Sprechen</string>
+    <string name="assistant_panel_done">Fertig</string>
+    <string name="assistant_panel_close">Seira schließen</string>
+    <string name="assistant_panel_hint">Tippe auf „Sprechen“. Du siehst die Worte, bevor das Telefon sie sendet.</string>
+    <string name="assistant_panel_not_heard">Das Telefon hat nichts gehört. Tippe auf „Sprechen“, um es erneut zu versuchen.</string>
+    <string name="assistant_panel_live_call">Ein Live-Anruf nutzt das Mikrofon. Beende ihn, um hier zu sprechen.</string>
+</resources>

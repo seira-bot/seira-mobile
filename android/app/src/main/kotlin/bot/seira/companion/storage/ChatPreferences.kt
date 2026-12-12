@@ -66,6 +66,16 @@ class ChatPreferences(
     private val _liveCaptions = MutableStateFlow(prefs.getBoolean(LIVE_CAPTIONS, true))
     val liveCaptions: StateFlow<Boolean> = _liveCaptions.asStateFlow()
 
+    /** Whether Walkie reads the answers aloud. */
+    private val _walkieVoice = MutableStateFlow(prefs.getBoolean(WALKIE_VOICE, true))
+    val walkieVoice: StateFlow<Boolean> = _walkieVoice.asStateFlow()
+
+    fun setWalkieVoice(on: Boolean) {
+        if (_walkieVoice.value == on && prefs.contains(WALKIE_VOICE)) return
+        prefs.edit().putBoolean(WALKIE_VOICE, on).commit()
+        _walkieVoice.value = on
+    }
+
     /**
      * Whether the phone shows the extra menus and tools of the computer's
      * Advanced mode. Per phone and off by default, like the desktop switch.
@@ -187,6 +197,7 @@ class ChatPreferences(
         private const val QUICK_REPLIES = "companion.prefs.quickReplies"
         private const val THEME_MODE = "companion.prefs.themeMode"
         private const val ROSTER_DENSITY = "companion.prefs.rosterDensity"
+        private const val WALKIE_VOICE = "companion.prefs.walkieVoice"
         private const val VOICE_LANGUAGE = "companion.prefs.voiceLanguage"
         private const val LIVE_CAPTIONS = "companion.prefs.liveCaptions"
         private const val ADVANCED_MODE = "companion.prefs.advancedMode"

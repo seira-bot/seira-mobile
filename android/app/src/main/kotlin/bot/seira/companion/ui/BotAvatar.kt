@@ -25,6 +25,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import bot.seira.companion.avatar.AvatarImageStore
 import bot.seira.companion.avatar.AvatarImageRules
 import bot.seira.companion.core.AvatarCrop
 import bot.seira.companion.core.Bot
@@ -53,10 +54,10 @@ internal fun BotAvatar(
     /** Left null where the name is already beside the face. Set it where the face stands alone. */
     contentDescription: String? = null,
     modifier: Modifier = Modifier,
+    store: AvatarImageStore = LocalCompanion.current.avatars,
 ) {
     val crop = bot.avatarCrop ?: AvatarCrop.MASCOT
     val path = bot.avatarUrl
-    val store = LocalCompanion.current.avatars
 
     val identity = remember(path, crop) { BotAvatarRules.identity(path, crop) }
     var image by remember(identity) { mutableStateOf<Bitmap?>(null) }

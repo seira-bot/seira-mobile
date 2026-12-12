@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="assistant_title">Assistente predefinito</string>
+    <string name="assistant_on_body">Il gesto dell’assistente apre Seira sopra l’app attuale.</string>
+    <string name="assistant_off_body">Scegli Seira per aprirla sopra qualsiasi app con il gesto dell’assistente.</string>
+    <string name="assistant_panel_talk">Parla</string>
+    <string name="assistant_panel_done">Fatto</string>
+    <string name="assistant_panel_close">Chiudi Seira</string>
+    <string name="assistant_panel_hint">Tocca Parla. Vedi le parole prima che il telefono le invii.</string>
+    <string name="assistant_panel_not_heard">Il telefono non ha sentito parole. Tocca Parla per riprovare.</string>
+    <string name="assistant_panel_live_call">Una chiamata Live usa il microfono. Termina la chiamata per parlare qui.</string>
+</resources>

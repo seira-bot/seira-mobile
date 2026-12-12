@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="assistant_title">기본 어시스턴트</string>
+    <string name="assistant_on_body">어시스턴트 제스처로 현재 앱 위에 Seira를 엽니다.</string>
+    <string name="assistant_off_body">Seira를 선택하면 어시스턴트 제스처로 모든 앱 위에 열 수 있습니다.</string>
+    <string name="assistant_panel_talk">말하기</string>
+    <string name="assistant_panel_done">완료</string>
+    <string name="assistant_panel_close">Seira 닫기</string>
+    <string name="assistant_panel_hint">말하기를 탭하세요. 보내기 전에 내용을 확인할 수 있습니다.</string>
+    <string name="assistant_panel_not_heard">말을 듣지 못했습니다. 말하기를 탭해 다시 시도하세요.</string>
+    <string name="assistant_panel_live_call">Live 통화가 마이크를 사용 중입니다. 여기서 말하려면 통화를 끝내세요.</string>
+</resources>

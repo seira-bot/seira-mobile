@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="assistant_title">Assistant par défaut</string>
+    <string name="assistant_on_body">Le geste de l’assistant ouvre Seira par-dessus l’application en cours.</string>
+    <string name="assistant_off_body">Choisissez Seira pour l’ouvrir par-dessus toute application avec le geste de l’assistant.</string>
+    <string name="assistant_panel_talk">Parler</string>
+    <string name="assistant_panel_done">Terminé</string>
+    <string name="assistant_panel_close">Fermer Seira</string>
+    <string name="assistant_panel_hint">Touchez Parler. Vous voyez le texte avant que le téléphone l’envoie.</string>
+    <string name="assistant_panel_not_heard">Le téléphone n’a rien entendu. Touchez Parler pour réessayer.</string>
+    <string name="assistant_panel_live_call">Un appel Live utilise le micro. Terminez-le pour parler ici.</string>
+</resources>

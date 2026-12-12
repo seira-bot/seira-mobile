@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="assistant_title">Trợ lý mặc định</string>
+    <string name="assistant_on_body">Cử chỉ trợ lý mở Seira trên ứng dụng hiện tại.</string>
+    <string name="assistant_off_body">Chọn Seira để mở trên mọi ứng dụng bằng cử chỉ trợ lý.</string>
+    <string name="assistant_panel_talk">Nói</string>
+    <string name="assistant_panel_done">Xong</string>
+    <string name="assistant_panel_close">Đóng Seira</string>
+    <string name="assistant_panel_hint">Nhấn Nói. Bạn xem lại nội dung trước khi điện thoại gửi.</string>
+    <string name="assistant_panel_not_heard">Điện thoại không nghe thấy lời nào. Nhấn Nói để thử lại.</string>
+    <string name="assistant_panel_live_call">Cuộc gọi Live đang dùng micrô. Hãy kết thúc cuộc gọi để nói ở đây.</string>
+</resources>

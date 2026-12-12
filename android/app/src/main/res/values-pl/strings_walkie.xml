@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="walkie_title">Walkie</string>
+    <string name="walkie_row_subtitle">Przytrzymaj przycisk, mów i posłuchaj odpowiedzi</string>
+    <string name="walkie_needs_you">Potrzebuje Cię</string>
+    <string name="walkie_working">Pracuje</string>
+    <string name="walkie_done">Gotowe</string>
+    <string name="walkie_idle">Wolny</string>
+    <string name="walkie_target">Rozmówca: %1$s</string>
+    <string name="walkie_no_target">Najpierw wybierz bota</string>
+    <string name="walkie_hint">Przytrzymaj przycisk i mów. Zobaczysz słowa, zanim telefon je wyśle.</string>
+    <string name="walkie_listening">Słucham</string>
+    <string name="walkie_go_ahead">Mów…</string>
+    <string name="walkie_transcribing">Zapisuję…</string>
+    <string name="walkie_check">Sprawdź i wyślij do: %1$s</string>
+    <string name="walkie_sending">Wysyłanie do: %1$s</string>
+    <string name="walkie_waiting">%1$s nad tym pracuje</string>
+    <string name="walkie_attention">Uwaga</string>
+    <string name="walkie_draft_label">Tekst do wysłania</string>
+    <string name="walkie_send_to">Wyślij do: %1$s</string>
+    <string name="walkie_discard">Odrzuć</string>
+    <string name="walkie_replay">Powtórz</string>
+    <string name="walkie_stop">Zatrzymaj</string>
+    <string name="walkie_voice_on">Głos wł.</string>
+    <string name="walkie_voice_off">Głos wył.</string>
+    <string name="walkie_open_chat">Otwórz czat</string>
+    <string name="walkie_hold_to_talk">Przytrzymaj, by mówić do: %1$s</string>
+    <string name="walkie_let_go">Puść, gdy skończysz</string>
+    <string name="walkie_start_listening">Zacznij słuchać</string>
+    <string name="walkie_stop_listening">Przestań słuchać</string>
+    <string name="walkie_not_heard">Telefon nie usłyszał słów. Trzymaj przycisk, gdy mówisz.</string>
+    <string name="walkie_pick_first">Najpierw wybierz bota do rozmowy.</string>
+    <string name="walkie_still_working">%1$s wciąż pracuje. Odpowiedź pojawi się na czacie.</string>
+    <string name="walkie_stopped">Zatrzymano: %1$s.</string>
+    <string name="walkie_cannot_speak">Telefon nie może tego przeczytać. Sprawdź zamianę tekstu na mowę w ustawieniach Androida.</string>
+    <string name="walkie_mic_needed">Walkie potrzebuje mikrofonu. Zezwól na niego w ustawieniach aplikacji.</string>
+    <string name="walkie_live_call">Rozmowa Live używa mikrofonu. Zakończ ją, aby użyć Walkie.</string>
+    <string name="walkie_empty">Nie ma jeszcze botów</string>
+    <string name="walkie_spoken_secret">Potrzebuje od Ciebie danych logowania. Otwórz czat, aby je wpisać.</string>
+    <string name="walkie_spoken_code">Pominięto kod.</string>
+    <string name="walkie_spoken_link">link</string>
+    <string name="walkie_spoken_rest">Reszta jest na czacie.</string>
+</resources>

@@ -13,6 +13,7 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performClick
@@ -139,6 +140,17 @@ class HomeDrawerScopeTest {
         openComputers()
         assertEquals(1, count("Connected apps"))
         assertEquals(1, count("AI usage"))
+    }
+
+    @Test
+    fun newChatOpensWalkieAndBackReturnsHome() {
+        openDrawer(listOf("client"), wholeApp = true)
+        compose.onNodeWithTag("home-drawer-new").performClick()
+        compose.onNodeWithTag("new-chat-walkie").performClick()
+        compose.waitFor { compose.onAllNodes(hasTestTag("walkie-screen")).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("walkie-bot.${RosterFixture.CHIEF}").assertExists()
+        compose.onNodeWithContentDescription("Back").performClick()
+        compose.waitFor { compose.onAllNodes(hasTestTag("home-menu")).fetchSemanticsNodes().isNotEmpty() }
     }
 
     private fun openDrawer(scopes: List<String>, wholeApp: Boolean = false) {

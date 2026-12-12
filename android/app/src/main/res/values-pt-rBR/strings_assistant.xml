@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="assistant_title">Assistente padrão</string>
+    <string name="assistant_on_body">O gesto do assistente abre a Seira sobre o app atual.</string>
+    <string name="assistant_off_body">Escolha a Seira para abri-la sobre qualquer app com o gesto do assistente.</string>
+    <string name="assistant_panel_talk">Falar</string>
+    <string name="assistant_panel_done">Pronto</string>
+    <string name="assistant_panel_close">Fechar a Seira</string>
+    <string name="assistant_panel_hint">Toque em Falar. Você vê as palavras antes de o telefone enviá-las.</string>
+    <string name="assistant_panel_not_heard">O telefone não ouviu palavras. Toque em Falar para tentar de novo.</string>
+    <string name="assistant_panel_live_call">Uma chamada Live usa o microfone. Encerre-a para falar aqui.</string>
+</resources>

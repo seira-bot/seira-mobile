@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="assistant_title">デフォルトのアシスタント</string>
+    <string name="assistant_on_body">アシスタントの操作で、使用中のアプリの上にSeiraが開きます。</string>
+    <string name="assistant_off_body">Seiraを選ぶと、アシスタントの操作でどのアプリの上にも開けます。</string>
+    <string name="assistant_panel_talk">話す</string>
+    <string name="assistant_panel_done">完了</string>
+    <string name="assistant_panel_close">Seiraを閉じる</string>
+    <string name="assistant_panel_hint">「話す」をタップしてください。送信する前に内容を確認できます。</string>
+    <string name="assistant_panel_not_heard">言葉を聞き取れませんでした。「話す」をタップしてもう一度お試しください。</string>
+    <string name="assistant_panel_live_call">Live通話がマイクを使用中です。ここで話すには通話を終了してください。</string>
+</resources>

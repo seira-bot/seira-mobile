@@ -24,6 +24,7 @@ import bot.seira.companion.ui.theme.Seira
 import bot.seira.companion.ui.theme.SeiraMotion
 import bot.seira.companion.ui.theme.rememberReducedMotion
 import bot.seira.companion.ui.theme.seiraTween
+import bot.seira.companion.walkie.WalkieScreen
 import kotlin.coroutines.cancellation.CancellationException
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -487,6 +488,13 @@ internal fun PairedScreen(
                     onOpenChat = {
                         navigator.pop()
                         navigator.push(Destination.Chat(it))
+                    },
+                )
+                Destination.Walkie -> WalkieScreen(
+                    onBack = navigator::pop,
+                    onOpenChat = {
+                        navigator.pop()
+                        navigator.openWithThreads(it)
                     },
                 )
                 Destination.Briefing -> BriefingScreen(

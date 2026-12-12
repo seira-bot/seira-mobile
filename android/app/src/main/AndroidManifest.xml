@@ -94,6 +94,9 @@
         <intent>
             <action android:name="android.speech.RecognitionService" />
         </intent>
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
     </queries>
 
     <application
@@ -229,6 +232,30 @@
                 <data android:mimeType="application/vnd.oasis.opendocument.presentation" />
             </intent-filter>
         </activity>
+
+        <!--
+          The assistant gesture, when the person chose Seira as the digital
+          assistant app. Exported, because the system starts it and lists the
+          app by it. It ignores its Intent and shows a panel on top of the
+          current app; the microphone stays off until the person taps Talk,
+          nothing is sent before Send, and it never starts a call. configChanges: the spoken words are never saved,
+          so a rotation must not recreate it.
+        -->
+        <activity
+            android:name=".assistant.AssistActivity"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|uiMode|density"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:label="@string/app_name"
+            android:launchMode="singleInstance"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            <intent-filter>
+                <action android:name="android.intent.action.ASSIST" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+
         <service
             android:name=".pdf.PdfRenderService"
             android:exported="false"
