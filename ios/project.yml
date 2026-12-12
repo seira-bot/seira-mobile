@@ -111,6 +111,9 @@ targets:
         # Communication Notifications capability: the bot shows as the sender,
         # with its avatar. Enable it on the App ID in the developer portal.
         com.apple.developer.usernotifications.communication: true
+        # Side Button Access capability: Seira can open from the side button
+        # of an iPhone in Japan (iOS 26.2). Enable it on the App ID too.
+        com.apple.developer.side-button-access.allow: true
     info:
       path: App/Info.plist
       properties:
