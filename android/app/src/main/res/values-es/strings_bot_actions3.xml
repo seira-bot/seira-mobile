@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bot_action_make_chief">Nombrar jefe de gabinete</string>
+    <string name="bot_action_remove_chief">Quitar como jefe de gabinete</string>
+    <string name="bot_action_chief_needs_engine">Elige primero Claude o un proveedor de modelos ACP</string>
+    <string name="bot_action_duplicate">Duplicar</string>
+    <string name="bot_action_done_chief_made">%1$s ahora es Chief of Staff</string>
+    <string name="bot_action_done_chief_removed">%1$s ya no es Chief of Staff</string>
+    <string name="bot_action_done_duplicated">Se creó una copia de %1$s</string>
+</resources>

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bot_action_make_chief">チーフ・オブ・スタッフにする</string>
+    <string name="bot_action_remove_chief">チーフ・オブ・スタッフを解除</string>
+    <string name="bot_action_chief_needs_engine">先に Claude か ACP のモデルプロバイダーを選んでください</string>
+    <string name="bot_action_duplicate">複製</string>
+    <string name="bot_action_done_chief_made">%1$s がChief of Staffになりました</string>
+    <string name="bot_action_done_chief_removed">%1$s はChief of Staffではなくなりました</string>
+    <string name="bot_action_done_duplicated">%1$s のコピーを作成しました</string>
+</resources>

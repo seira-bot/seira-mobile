@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bot_action_make_chief">Призначити керівником штабу</string>
+    <string name="bot_action_remove_chief">Зняти з посади керівника штабу</string>
+    <string name="bot_action_chief_needs_engine">Спершу оберіть Claude або ACP-провайдера моделей</string>
+    <string name="bot_action_duplicate">Дублювати</string>
+    <string name="bot_action_done_chief_made">%1$s тепер Chief of Staff</string>
+    <string name="bot_action_done_chief_removed">%1$s більше не Chief of Staff</string>
+    <string name="bot_action_done_duplicated">Створено копію %1$s</string>
+</resources>

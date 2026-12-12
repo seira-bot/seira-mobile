@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bot_action_make_chief">Kurmay Başkanı yap</string>
+    <string name="bot_action_remove_chief">Kurmay Başkanı rolünü kaldır</string>
+    <string name="bot_action_chief_needs_engine">Önce Claude veya bir ACP model sağlayıcısı seçin</string>
+    <string name="bot_action_duplicate">Çoğalt</string>
+    <string name="bot_action_done_chief_made">%1$s artık Chief of Staff</string>
+    <string name="bot_action_done_chief_removed">%1$s artık Chief of Staff değil</string>
+    <string name="bot_action_done_duplicated">%1$s kopyası oluşturuldu</string>
+</resources>

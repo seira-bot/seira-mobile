@@ -906,6 +906,21 @@ class CompanionClient(
         return send<BotResponse>(request).bot
     }
 
+    /** Make or remove the Chief of Staff. Admin pairing only. */
+    suspend fun setChiefOfStaff(botId: String, on: Boolean): Bot {
+        val request = makeRequest("PATCH", "/api/bots/${segment(botId)}", body = buildJsonObject { put("chiefOfStaff", on) })
+            .newBuilder().header(PAIRED_DEVICE_HEADER, "1").build()
+        return send<BotResponse>(request).bot
+    }
+
+    /** Desktop's Duplicate: create with the source's restrictions, then patch its profile in. Admin pairing only. */
+    suspend fun duplicateBot(source: Bot): Bot {
+        val created = send<CreatedBot>(makeRequest("POST", "/api/bots", body = BotCopy.createRequest(source))).bot
+        val request = makeRequest("PATCH", "/api/bots/${segment(created.id)}", body = BotCopy.profile(source))
+            .newBuilder().header(PAIRED_DEVICE_HEADER, "1").build()
+        return send<BotResponse>(request).bot
+    }
+
     /**
      * Move one bot between no computer and its own server. Exactly one of two
      * bodies, never a server address or any other field.

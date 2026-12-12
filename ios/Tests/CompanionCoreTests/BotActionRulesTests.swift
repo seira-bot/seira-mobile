@@ -32,7 +32,7 @@ final class BotActionRulesTests: XCTestCase {
         XCTAssertFalse(BotActionRules.visible(for: bot(threadId: "t1"), canAdminister: true, pause: nil).contains(.pause))
         XCTAssertEqual(
             BotActionRules.visible(for: bot(threadId: "t1"), canAdminister: true, pause: known),
-            [.newThread, .pin, .markUnread, .markAllRead, .move, .pause, .pauseAll, .copyID]
+            [.newThread, .pin, .chief, .markUnread, .markAllRead, .move, .duplicate, .pause, .pauseAll, .copyID]
         )
     }
 
@@ -70,6 +70,24 @@ final class BotActionRulesTests: XCTestCase {
         outcome.add(answer)
         outcome.add(answer)
         XCTAssertEqual(outcome, BulkDeleteOutcome(deleted: 4, busy: 2, missing: 2))
+    }
+
+    func testChiefOfStaffAndDuplicateAreForAnAdminAndANewChiefNeedsAnEngineThatRunsAgents() {
+        let visible = BotActionRules.visible(for: bot(threadId: "t1"), canAdminister: false)
+        XCTAssertFalse(visible.contains(.chief))
+        XCTAssertFalse(visible.contains(.duplicate))
+        let engines = { (agents: Bool) -> [Instance] in
+            [Instance(
+                instanceId: "codex", driverKind: "codex", snapshot: ProviderSnapshot(state: "available"),
+                models: ModelCatalog(default: "m", options: []), capabilities: InstanceCapabilities(agentsMcp: agents)
+            )]
+        }
+        XCTAssertTrue(BotActionRules.canMakeChief(bot(threadId: "t1"), instances: engines(true)))
+        XCTAssertFalse(BotActionRules.canMakeChief(bot(threadId: "t1"), instances: engines(false)))
+        XCTAssertFalse(BotActionRules.canMakeChief(bot(threadId: "t1"), instances: nil))
+        var chief = bot(threadId: "t1")
+        chief.chiefOfStaff = true
+        XCTAssertTrue(BotActionRules.canMakeChief(chief, instances: nil))
     }
 
     func testPinReadsFromTheBot() {

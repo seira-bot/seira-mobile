@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bot_action_make_chief">Ustaw jako szefa sztabu</string>
+    <string name="bot_action_remove_chief">Usuń szefa sztabu</string>
+    <string name="bot_action_chief_needs_engine">Najpierw wybierz Claude lub dostawcę modeli ACP</string>
+    <string name="bot_action_duplicate">Duplikuj</string>
+    <string name="bot_action_done_chief_made">%1$s jest teraz Chief of Staff</string>
+    <string name="bot_action_done_chief_removed">%1$s nie jest już Chief of Staff</string>
+    <string name="bot_action_done_duplicated">Utworzono kopię %1$s</string>
+</resources>

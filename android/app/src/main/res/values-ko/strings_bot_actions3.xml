@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bot_action_make_chief">비서실장으로 지정</string>
+    <string name="bot_action_remove_chief">비서실장 해제</string>
+    <string name="bot_action_chief_needs_engine">먼저 Claude나 ACP 모델 제공자를 고르세요</string>
+    <string name="bot_action_duplicate">복제</string>
+    <string name="bot_action_done_chief_made">%1$s이(가) 이제 Chief of Staff입니다</string>
+    <string name="bot_action_done_chief_removed">%1$s은(는) 더 이상 Chief of Staff가 아닙니다</string>
+    <string name="bot_action_done_duplicated">%1$s의 사본을 만들었습니다</string>
+</resources>

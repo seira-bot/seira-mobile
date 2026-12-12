@@ -48,6 +48,7 @@ import bot.seira.companion.R
 import bot.seira.companion.core.Bot
 import bot.seira.companion.core.BotDepartments
 import bot.seira.companion.core.ChatTarget
+import bot.seira.companion.core.Instance
 import bot.seira.companion.core.PauseState
 import bot.seira.companion.ui.HapticCue
 import bot.seira.companion.ui.LocalCompanion
@@ -86,8 +87,12 @@ internal fun BotActionsGroup(bot: Bot, onOpenChat: (ChatTarget) -> Unit = {}) {
     var confirmingDeleteAll by remember { mutableStateOf(false) }
     val canAdminister = session.canAdminister
 
+    var instances by remember { mutableStateOf<List<Instance>?>(null) }
     LaunchedEffect(canAdminister) {
-        if (canAdminister) pause = session.loadPauseState()
+        if (canAdminister) {
+            pause = session.loadPauseState()
+            instances = session.modelInstances()
+        }
     }
 
     val failed = stringResource(R.string.auto2_failed)
@@ -101,6 +106,9 @@ internal fun BotActionsGroup(bot: Bot, onOpenChat: (ChatTarget) -> Unit = {}) {
     val resumedDone = stringResource(R.string.bot_action_done_resumed)
     val pausedAllDone = stringResource(R.string.bot_action_done_paused_all)
     val resumedAllDone = stringResource(R.string.bot_action_done_resumed_all)
+    val chiefMadeDone = stringResource(R.string.bot_action_done_chief_made, bot.name)
+    val chiefRemovedDone = stringResource(R.string.bot_action_done_chief_removed, bot.name)
+    val duplicatedDone = stringResource(R.string.bot_action_done_duplicated, bot.name)
 
     LaunchedEffect(answerTick) {
         if (answer == null) return@LaunchedEffect
@@ -151,6 +159,8 @@ internal fun BotActionsGroup(bot: Bot, onOpenChat: (ChatTarget) -> Unit = {}) {
     }
 
     val pinned = BotActionRules.isPinned(bot)
+    val chief = BotActionRules.isChief(bot)
+    val chiefBlocked = !BotActionRules.canMakeChief(bot, instances)
     val pausedHere = pause?.pausedHere(bot.id) == true
     val everyBotPaused = pause?.everyBotPaused == true
     val heldElsewhere = pause?.let { BotActionRules.pauseHeldElsewhere(bot, it) } == true
@@ -162,6 +172,8 @@ internal fun BotActionsGroup(bot: Bot, onOpenChat: (ChatTarget) -> Unit = {}) {
                 val title = when (action) {
                     BotAction.NEW_THREAD -> stringResource(R.string.bot_action_new_thread)
                     BotAction.PIN -> stringResource(if (pinned) R.string.auto2_unpin else R.string.auto2_pin)
+                    BotAction.CHIEF -> stringResource(if (chief) R.string.bot_action_remove_chief else R.string.bot_action_make_chief)
+                    BotAction.DUPLICATE -> stringResource(R.string.bot_action_duplicate)
                     BotAction.MARK_UNREAD -> stringResource(R.string.auto2_mark_unread)
                     BotAction.MARK_ALL_READ -> stringResource(R.string.auto2_mark_all_read)
                     BotAction.MOVE -> stringResource(R.string.auto2_move_department)
@@ -173,15 +185,16 @@ internal fun BotActionsGroup(bot: Bot, onOpenChat: (ChatTarget) -> Unit = {}) {
                     BotAction.DELETE_ALL -> stringResource(R.string.bot_action_delete_all)
                 }
                 val held = action == BotAction.PAUSE && heldElsewhere
+                val noChief = action == BotAction.CHIEF && chiefBlocked
                 ProfileRow(
                     title = title,
                     titleColor = if (action == BotAction.DELETE_ALL) colors.danger else colors.ink,
-                    subtitle = if (held) {
-                        stringResource(if (everyBotPaused) R.string.bot_action_held_all else R.string.bot_action_held_department)
-                    } else {
-                        null
+                    subtitle = when {
+                        held -> stringResource(if (everyBotPaused) R.string.bot_action_held_all else R.string.bot_action_held_department)
+                        noChief -> stringResource(R.string.bot_action_chief_needs_engine)
+                        else -> null
                     },
-                    enabled = !busy && !held,
+                    enabled = !busy && !held && !noChief,
                     modifier = Modifier.testTag("bot-action-${action.name}"),
                     onClick = {
                         when (action) {
@@ -213,6 +226,10 @@ internal fun BotActionsGroup(bot: Bot, onOpenChat: (ChatTarget) -> Unit = {}) {
                             BotAction.MARK_UNREAD -> change(unreadDone) { session.setBotFlags(bot.id, unread = true) }
                             BotAction.MARK_ALL_READ -> change(allReadDone) { session.markBotAllRead(bot.id) }
                             BotAction.MOVE -> moving = true
+                            BotAction.CHIEF -> change(if (chief) chiefRemovedDone else chiefMadeDone) {
+                                session.setChiefOfStaff(bot.id, !chief)
+                            }
+                            BotAction.DUPLICATE -> change(duplicatedDone) { session.duplicateBot(bot) != null }
                             BotAction.COPY_ID -> scope.launch {
                                 clipboard.setClipEntry(ClipEntry(ClipData.newPlainText("Conversation ID", bot.threadId)))
                                 haptics.play(HapticCue.SELECT)
