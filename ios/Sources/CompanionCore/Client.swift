@@ -714,6 +714,13 @@ public struct CompanionClient: Sendable {
         else { throw APIError.badURL }
         components.path = path
         components.queryItems = query.isEmpty ? nil : query
+        // URLComponents leaves "+" as it is, and the computer reads a query
+        // with form rules, where "+" means a space. A name such as "R+D"
+        // would arrive as "R D". Real spaces are already %20 here, so every
+        // "+" left in the encoded query came from a value.
+        if let encoded = components.percentEncodedQuery {
+            components.percentEncodedQuery = encoded.replacingOccurrences(of: "+", with: "%2B")
+        }
         guard let url = components.url else { throw APIError.badURL }
 
         var request = URLRequest(url: url)

@@ -113,6 +113,24 @@ final class SidebarSectionsClientTests: XCTestCase {
         XCTAssertEqual(left, ["Work"])
     }
 
+    func testDeleteSectionEncodesAPlusInTheNameAsPercentTwoB() async throws {
+        SidebarSectionRequestStub.response = #"{"sections":["Work"]}"#
+
+        _ = try await client.deleteSection(name: "R+D")
+
+        let request = try XCTUnwrap(SidebarSectionRequestStub.capturedRequest)
+        XCTAssertEqual(request.url?.query, "section=R%2BD")
+    }
+
+    func testDeleteSectionKeepsAPlusAndASpaceApart() async throws {
+        SidebarSectionRequestStub.response = #"{"sections":[]}"#
+
+        _ = try await client.deleteSection(name: "R+D & Ops 100%")
+
+        let request = try XCTUnwrap(SidebarSectionRequestStub.capturedRequest)
+        XCTAssertEqual(request.url?.query, "section=R%2BD%20%26%20Ops%20100%25")
+    }
+
     func testDeleteSectionShowsTheComputersRefusal() async throws {
         SidebarSectionRequestStub.statusCode = 409
         SidebarSectionRequestStub.response = #"{"error":"Move the bots out first"}"#

@@ -211,6 +211,15 @@ class ClientTest {
     }
 
     @Test
+    fun deleteSectionEncodesAPlusInTheNameAsPercentTwoB() = runBlocking {
+        server.enqueue(json("""{"sections":["Work"]}"""))
+
+        client.deleteSection("R+D")
+
+        assertEquals("/api/sidebar-sections?section=R%2BD", server.takeRequest().path)
+    }
+
+    @Test
     fun deleteSectionShowsTheServersRefusal() = runBlocking {
         server.enqueue(MockResponse().setResponseCode(409).setHeader("Content-Type", "application/json")
             .setBody("""{"error":"Move the bots out first"}"""))
