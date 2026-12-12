@@ -883,6 +883,18 @@ class CompanionClient(
             ),
         ).let { SectionAssignment(it.bots, it.sections) }
 
+    /**
+     * Delete one empty department. The name travels in the query, never a body.
+     * The paired-device header keeps the server's folder-access check on, so a
+     * department whose bots would lose a folder is refused with its own message.
+     * Returns the department names that remain.
+     */
+    suspend fun deleteSection(name: String): List<String> {
+        val request = makeRequest("DELETE", "/api/sidebar-sections", listOf("section" to name))
+            .newBuilder().header(PAIRED_DEVICE_HEADER, "1").build()
+        return send<SectionListResponse>(request).sections
+    }
+
     suspend fun updateProfile(botId: String, patch: BotProfilePatch): Bot {
         val body = CompanionJson.encodeToJsonElement(BotProfilePatch.serializer(), patch).jsonObject
         return send<BotResponse>(

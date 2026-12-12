@@ -5,6 +5,8 @@ import XCTest
 private final class SidebarSectionRequestStub: URLProtocol {
     static var capturedRequest: URLRequest?
     static var capturedBody: Data?
+    static var statusCode = 200
+    static var response = defaultResponse
 
     override class func canInit(with request: URLRequest) -> Bool { true }
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
@@ -13,7 +15,7 @@ private final class SidebarSectionRequestStub: URLProtocol {
         Self.capturedRequest = request
         Self.capturedBody = Self.readBody(from: request)
         let response = HTTPURLResponse(
-            url: request.url!, statusCode: 200, httpVersion: "HTTP/1.1",
+            url: request.url!, statusCode: Self.statusCode, httpVersion: "HTTP/1.1",
             headerFields: ["Content-Type": "application/json"]
         )!
         let body = Data(Self.response.utf8)
@@ -40,7 +42,7 @@ private final class SidebarSectionRequestStub: URLProtocol {
         return data
     }
 
-    private static let response = #"""
+    static let defaultResponse = #"""
     {
       "section":"Research",
       "bots":[{
@@ -60,6 +62,8 @@ final class SidebarSectionsClientTests: XCTestCase {
         super.setUp()
         SidebarSectionRequestStub.capturedRequest = nil
         SidebarSectionRequestStub.capturedBody = nil
+        SidebarSectionRequestStub.statusCode = 200
+        SidebarSectionRequestStub.response = SidebarSectionRequestStub.defaultResponse
         let configuration = URLSessionConfiguration.ephemeral
         configuration.protocolClasses = [SidebarSectionRequestStub.self]
         session = URLSession(configuration: configuration)
@@ -92,5 +96,52 @@ final class SidebarSectionsClientTests: XCTestCase {
         XCTAssertEqual(body["botIds"] as? [String], ["b2", "b1"], "gesture order reaches the server unchanged")
         XCTAssertEqual(bots.map(\.id), ["b1"])
         XCTAssertEqual(bots.first?.section, "Research")
+    }
+
+    func testDeleteSectionSendsTheNameInTheQueryWithoutABody() async throws {
+        SidebarSectionRequestStub.response = #"{"sections":["Work"]}"#
+
+        let left = try await client.deleteSection(name: "Re search")
+
+        let request = try XCTUnwrap(SidebarSectionRequestStub.capturedRequest)
+        XCTAssertEqual(request.httpMethod, "DELETE")
+        XCTAssertEqual(request.url?.path, "/api/sidebar-sections")
+        XCTAssertEqual(request.url?.query, "section=Re%20search")
+        XCTAssertEqual(request.value(forHTTPHeaderField: "Authorization"), "Bearer paired-token")
+        XCTAssertEqual(request.value(forHTTPHeaderField: "x-seira-companion"), "1")
+        XCTAssertNil(SidebarSectionRequestStub.capturedBody)
+        XCTAssertEqual(left, ["Work"])
+    }
+
+    func testDeleteSectionEncodesAPlusInTheNameAsPercentTwoB() async throws {
+        SidebarSectionRequestStub.response = #"{"sections":["Work"]}"#
+
+        _ = try await client.deleteSection(name: "R+D")
+
+        let request = try XCTUnwrap(SidebarSectionRequestStub.capturedRequest)
+        XCTAssertEqual(request.url?.query, "section=R%2BD")
+    }
+
+    func testDeleteSectionKeepsAPlusAndASpaceApart() async throws {
+        SidebarSectionRequestStub.response = #"{"sections":[]}"#
+
+        _ = try await client.deleteSection(name: "R+D & Ops 100%")
+
+        let request = try XCTUnwrap(SidebarSectionRequestStub.capturedRequest)
+        XCTAssertEqual(request.url?.query, "section=R%2BD%20%26%20Ops%20100%25")
+    }
+
+    func testDeleteSectionShowsTheComputersRefusal() async throws {
+        SidebarSectionRequestStub.statusCode = 409
+        SidebarSectionRequestStub.response = #"{"error":"Move the bots out first"}"#
+
+        do {
+            _ = try await client.deleteSection(name: "Work")
+            XCTFail("a refused delete must throw")
+        } catch let error as APIError {
+            guard case let .status(code, message) = error else { return XCTFail("unexpected \(error)") }
+            XCTAssertEqual(code, 409)
+            XCTAssertEqual(message, "Move the bots out first")
+        }
     }
 }
