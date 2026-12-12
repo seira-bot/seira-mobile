@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="assistant_title">Varsayılan asistan</string>
+    <string name="assistant_on_body">Asistan hareketi Seira’da yeni bir mesaj açar.</string>
+    <string name="assistant_off_body">Asistan hareketiyle yeni bir mesaj açmak için Seira’yı seç.</string>
+</resources>

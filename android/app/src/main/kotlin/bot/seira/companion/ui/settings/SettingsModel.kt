@@ -15,7 +15,7 @@ internal enum class SettingsGroup {
 
 internal enum class AppearanceRowKind { THEME, DISPLAY_LANGUAGE, BOT_COLOR_BUBBLES, TEXT_SIZE }
 
-internal enum class ChatRowKind { ACTIVITY, QUICK_REPLIES, DENSITY, VOICE_LANGUAGE, VOICE, CAPTIONS }
+internal enum class ChatRowKind { ACTIVITY, QUICK_REPLIES, DENSITY, VOICE_LANGUAGE, VOICE, CAPTIONS, ASSISTANT }
 
 internal object SettingsLayout {
     fun groups(
@@ -47,7 +47,7 @@ internal object SettingsLayout {
         }
     }
 
-    fun chatRows(paired: Boolean, callsEnabled: Boolean): List<ChatRowKind> = buildList {
+    fun chatRows(paired: Boolean, callsEnabled: Boolean, showsAssistant: Boolean = false): List<ChatRowKind> = buildList {
         add(ChatRowKind.ACTIVITY)
         add(ChatRowKind.QUICK_REPLIES)
         add(ChatRowKind.DENSITY)
@@ -56,6 +56,7 @@ internal object SettingsLayout {
             add(ChatRowKind.VOICE)
             add(ChatRowKind.CAPTIONS)
         }
+        if (showsAssistant) add(ChatRowKind.ASSISTANT)
     }
 
     /** With another computer saved, the sign-out row removes only the current one. */

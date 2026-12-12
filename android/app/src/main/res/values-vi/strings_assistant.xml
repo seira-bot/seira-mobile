@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="assistant_title">Trợ lý mặc định</string>
+    <string name="assistant_on_body">Cử chỉ trợ lý mở tin nhắn mới trong Seira.</string>
+    <string name="assistant_off_body">Chọn Seira để mở tin nhắn mới bằng cử chỉ trợ lý.</string>
+</resources>

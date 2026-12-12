@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="assistant_title">Domyślny asystent</string>
+    <string name="assistant_on_body">Gest asystenta otwiera nową wiadomość w Seira.</string>
+    <string name="assistant_off_body">Wybierz Seira, aby otwierać nową wiadomość gestem asystenta.</string>
+</resources>

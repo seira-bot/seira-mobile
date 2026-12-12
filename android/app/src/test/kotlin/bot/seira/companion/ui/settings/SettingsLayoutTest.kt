@@ -68,6 +68,10 @@ class SettingsLayoutTest {
         assertEquals(base + listOf(ChatRowKind.VOICE, ChatRowKind.CAPTIONS), SettingsLayout.chatRows(paired = true, callsEnabled = true))
         assertEquals(base, SettingsLayout.chatRows(paired = true, callsEnabled = false))
         assertEquals(base, SettingsLayout.chatRows(paired = false, callsEnabled = true))
+        assertEquals(
+            base + ChatRowKind.ASSISTANT,
+            SettingsLayout.chatRows(paired = false, callsEnabled = true, showsAssistant = true),
+        )
     }
 
     @Test

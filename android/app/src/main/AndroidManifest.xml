@@ -229,6 +229,28 @@
                 <data android:mimeType="application/vnd.oasis.opendocument.presentation" />
             </intent-filter>
         </activity>
+
+        <!--
+          The assistant gesture, when the person chose Seira as the digital
+          assistant app. Exported, because the system starts it and lists the
+          app by it. It ignores its Intent, opens the composer of the chief of
+          staff and finishes; it never turns on the microphone, sends a message
+          or starts a call.
+        -->
+        <activity
+            android:name=".assistant.AssistActivity"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:label="@string/app_name"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            <intent-filter>
+                <action android:name="android.intent.action.ASSIST" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+
         <service
             android:name=".pdf.PdfRenderService"
             android:exported="false"

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="assistant_title">डिफ़ॉल्ट असिस्टेंट</string>
+    <string name="assistant_on_body">असिस्टेंट जेस्चर Seira में नया मैसेज खोलता है।</string>
+    <string name="assistant_off_body">असिस्टेंट जेस्चर से नया मैसेज खोलने के लिए Seira चुनें।</string>
+</resources>

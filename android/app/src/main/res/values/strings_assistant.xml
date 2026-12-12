@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="assistant_title">Default assistant</string>
+    <string name="assistant_on_body">The assistant gesture opens a new message in Seira.</string>
+    <string name="assistant_off_body">Choose Seira to open a new message with the assistant gesture.</string>
+</resources>

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="assistant_title">預設助理</string>
+    <string name="assistant_on_body">助理手勢會在 Seira 中開啟新訊息。</string>
+    <string name="assistant_off_body">選擇 Seira，即可用助理手勢開啟新訊息。</string>
+</resources>

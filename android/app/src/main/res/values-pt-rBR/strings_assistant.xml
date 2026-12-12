@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="assistant_title">Assistente padrão</string>
+    <string name="assistant_on_body">O gesto do assistente abre uma nova mensagem na Seira.</string>
+    <string name="assistant_off_body">Escolha a Seira para abrir uma nova mensagem com o gesto do assistente.</string>
+</resources>

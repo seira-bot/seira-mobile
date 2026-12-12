@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="assistant_title">Ассистент по умолчанию</string>
+    <string name="assistant_on_body">Жест ассистента открывает новое сообщение в Seira.</string>
+    <string name="assistant_off_body">Выберите Seira, чтобы открывать новое сообщение жестом ассистента.</string>
+</resources>

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="assistant_title">デフォルトのアシスタント</string>
+    <string name="assistant_on_body">アシスタントのジェスチャーで Seira の新しいメッセージを開きます。</string>
+    <string name="assistant_off_body">Seira を選ぶと、アシスタントのジェスチャーで新しいメッセージを開けます。</string>
+</resources>
