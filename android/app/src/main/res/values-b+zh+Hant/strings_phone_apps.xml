@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="phone_apps_title">手機 App</string>
+    <string name="phone_apps_calendar">日曆</string>
+    <string name="phone_apps_calendar_body">機器人可以讀取和變更這支手機上的日曆。</string>
+    <string name="phone_apps_reminders">提醒和鬧鐘</string>
+    <string name="phone_apps_reminders_body">機器人可以設定在這支手機上響起的提醒和鬧鐘。</string>
+    <string name="phone_apps_exact">允許精確鬧鐘</string>
+    <string name="phone_apps_exact_body">未允許時，鬧鐘可能會晚幾分鐘響起。</string>
+    <string name="phone_apps_upcoming">由你的機器人設定</string>
+    <string name="phone_apps_note">在 Seira 已連線時有效。請在電腦上的機器人設定中選擇每個機器人可以做什麼。</string>
+    <string name="phone_apps_reminder">提醒</string>
+    <string name="phone_apps_alarm">鬧鐘</string>
+    <string name="phone_apps_done">完成</string>
+    <string name="phone_apps_snooze">10 分鐘後提醒</string>
+    <string name="phone_apps_delete">刪除 %1$s</string>
+    <string name="phone_apps_reminders_channel">機器人的提醒</string>
+    <string name="phone_apps_alarms_channel">機器人的鬧鐘</string>
+</resources>

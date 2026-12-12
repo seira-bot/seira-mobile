@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="phone_apps_title">App del telefono</string>
+    <string name="phone_apps_calendar">Calendario</string>
+    <string name="phone_apps_calendar_body">I bot possono leggere e modificare il calendario di questo telefono.</string>
+    <string name="phone_apps_reminders">Promemoria e sveglie</string>
+    <string name="phone_apps_reminders_body">I bot possono impostare promemoria e sveglie che suonano su questo telefono.</string>
+    <string name="phone_apps_exact">Consenti sveglie esatte</string>
+    <string name="phone_apps_exact_body">Senza questo, una sveglia può suonare con qualche minuto di ritardo.</string>
+    <string name="phone_apps_upcoming">Impostati dai tuoi bot</string>
+    <string name="phone_apps_note">Funziona mentre Seira è connessa. Scegli cosa può fare ogni bot nelle sue impostazioni sul computer.</string>
+    <string name="phone_apps_reminder">Promemoria</string>
+    <string name="phone_apps_alarm">Sveglia</string>
+    <string name="phone_apps_done">Fatto</string>
+    <string name="phone_apps_snooze">Posticipa 10 min</string>
+    <string name="phone_apps_delete">Elimina %1$s</string>
+    <string name="phone_apps_reminders_channel">Promemoria dei bot</string>
+    <string name="phone_apps_alarms_channel">Sveglie dei bot</string>
+</resources>

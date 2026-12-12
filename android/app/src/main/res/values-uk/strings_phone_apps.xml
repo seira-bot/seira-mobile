@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="phone_apps_title">Застосунки телефону</string>
+    <string name="phone_apps_calendar">Календар</string>
+    <string name="phone_apps_calendar_body">Боти можуть читати й змінювати календар на цьому телефоні.</string>
+    <string name="phone_apps_reminders">Нагадування й будильники</string>
+    <string name="phone_apps_reminders_body">Боти можуть ставити нагадування й будильники, які дзвонять на цьому телефоні.</string>
+    <string name="phone_apps_exact">Дозволити точні будильники</string>
+    <string name="phone_apps_exact_body">Без цього будильник може задзвонити на кілька хвилин пізніше.</string>
+    <string name="phone_apps_upcoming">Поставили ваші боти</string>
+    <string name="phone_apps_note">Працює, поки Seira підключена. Що може кожен бот, виберіть у його налаштуваннях на комп’ютері.</string>
+    <string name="phone_apps_reminder">Нагадування</string>
+    <string name="phone_apps_alarm">Будильник</string>
+    <string name="phone_apps_done">Готово</string>
+    <string name="phone_apps_snooze">Відкласти на 10 хв</string>
+    <string name="phone_apps_delete">Видалити: %1$s</string>
+    <string name="phone_apps_reminders_channel">Нагадування від ботів</string>
+    <string name="phone_apps_alarms_channel">Будильники від ботів</string>
+</resources>

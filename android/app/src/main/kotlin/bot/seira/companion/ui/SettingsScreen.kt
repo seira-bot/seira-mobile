@@ -60,6 +60,7 @@ import bot.seira.companion.ui.settings.GroupCard
 import bot.seira.companion.ui.settings.GroupNote
 import bot.seira.companion.ui.settings.GroupTitle
 import bot.seira.companion.ui.settings.LanguageSheet
+import bot.seira.companion.ui.settings.PhoneAppsSection
 import bot.seira.companion.ui.settings.RowDivider
 import bot.seira.companion.ui.settings.SettingsGroup
 import bot.seira.companion.ui.settings.SettingsLayout
@@ -197,6 +198,7 @@ internal fun SettingsScreen(
                 showsWorkspace = onOpenRoutines != null || showsAiUsage,
                 showsPrivacy = showsApps,
                 updatesAvailable = updatesAvailable,
+                showsPhoneApps = bound != null && environment.phoneApps != null,
             )
             groups.forEach { group ->
                 when (group) {
@@ -333,6 +335,8 @@ internal fun SettingsScreen(
                             }
                         }
                     }
+
+                    SettingsGroup.PHONE_APPS -> environment.phoneApps?.let { PhoneAppsSection(it, environment) }
 
                     SettingsGroup.CHAT -> {
                         GroupTitle(stringResource(R.string.mobile_settings_chat_section))

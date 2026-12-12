@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="phone_apps_title">Telefon uygulamaları</string>
+    <string name="phone_apps_calendar">Takvim</string>
+    <string name="phone_apps_calendar_body">Botlar bu telefondaki takvimi okuyabilir ve değiştirebilir.</string>
+    <string name="phone_apps_reminders">Anımsatıcılar ve alarmlar</string>
+    <string name="phone_apps_reminders_body">Botlar bu telefonda çalan anımsatıcılar ve alarmlar kurabilir.</string>
+    <string name="phone_apps_exact">Tam zamanlı alarmlara izin ver</string>
+    <string name="phone_apps_exact_body">Bu izin olmadan bir alarm birkaç dakika geç çalabilir.</string>
+    <string name="phone_apps_upcoming">Botlarının kurdukları</string>
+    <string name="phone_apps_note">Seira bağlıyken çalışır. Her botun ne yapabileceğini bilgisayarındaki bot ayarlarından seç.</string>
+    <string name="phone_apps_reminder">Anımsatıcı</string>
+    <string name="phone_apps_alarm">Alarm</string>
+    <string name="phone_apps_done">Bitti</string>
+    <string name="phone_apps_snooze">10 dk ertele</string>
+    <string name="phone_apps_delete">%1$s öğesini sil</string>
+    <string name="phone_apps_reminders_channel">Botların anımsatıcıları</string>
+    <string name="phone_apps_alarms_channel">Botların alarmları</string>
+</resources>

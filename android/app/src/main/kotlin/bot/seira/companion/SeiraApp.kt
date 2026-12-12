@@ -28,6 +28,7 @@ import bot.seira.companion.routine.RoutineCountdownObserver
 import bot.seira.companion.glance.GlanceNotifier
 import bot.seira.companion.notifications.LocalNotificationPoster
 import bot.seira.companion.notifications.NotificationActionHandler
+import bot.seira.companion.phoneapps.PhoneApps
 import bot.seira.companion.push.PushDelivery
 import bot.seira.companion.push.RemotePush
 import bot.seira.companion.storage.PrefsPushRegistrationStore
@@ -77,6 +78,8 @@ class SeiraApp : Application() {
     lateinit var routineCountdown: RoutineCountdownObserver
         private set
     lateinit var briefing: BriefingObserver
+        private set
+    lateinit var phoneApps: PhoneApps
         private set
     lateinit var shortcuts: BotShortcuts
         private set
@@ -145,12 +148,7 @@ class SeiraApp : Application() {
             connectionStore = DataStoreConnectionStore(this),
             tokenStore = KeystoreTokenStore(this),
             onboardingStore = onboarding,
-            deviceNameProvider = {
-                // User-visible device name; Settings.Global.DEVICE_NAME on API 25+.
-                android.provider.Settings.Global.getString(contentResolver, "device_name")
-                    ?.takeIf { it.isNotBlank() }
-                    ?: android.os.Build.MODEL
-            },
+            deviceNameProvider = ::deviceName,
             notificationSink = notifications,
             pushStore = PrefsPushRegistrationStore(this),
         )
@@ -173,6 +171,8 @@ class SeiraApp : Application() {
         routineCountdown.start(appScope)
         briefing = BriefingObserver(session, MorningAlarms(this))
         briefing.start(appScope, session)
+        phoneApps = PhoneApps(this, ::deviceName, BuildConfig.VERSION_NAME)
+        phoneApps.start(appScope, session)
         pushDelivery = PushDelivery(session, notifications)
         RemotePush(this, session, appScope).start()
         appScope.launch {
@@ -279,4 +279,10 @@ class SeiraApp : Application() {
             AlwaysOnConnectionService.start(this)
         }
     }
+
+    /** User-visible device name; Settings.Global.DEVICE_NAME on API 25+. */
+    private fun deviceName(): String =
+        android.provider.Settings.Global.getString(contentResolver, "device_name")
+            ?.takeIf { it.isNotBlank() }
+            ?: Build.MODEL
 }

@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="phone_apps_title">Приложения телефона</string>
+    <string name="phone_apps_calendar">Календарь</string>
+    <string name="phone_apps_calendar_body">Боты могут читать и менять календарь на этом телефоне.</string>
+    <string name="phone_apps_reminders">Напоминания и будильники</string>
+    <string name="phone_apps_reminders_body">Боты могут ставить напоминания и будильники, которые звонят на этом телефоне.</string>
+    <string name="phone_apps_exact">Разрешить точные будильники</string>
+    <string name="phone_apps_exact_body">Без этого будильник может прозвонить на несколько минут позже.</string>
+    <string name="phone_apps_upcoming">Поставили ваши боты</string>
+    <string name="phone_apps_note">Работает, пока Seira подключена. Что может каждый бот, выберите в его настройках на компьютере.</string>
+    <string name="phone_apps_reminder">Напоминание</string>
+    <string name="phone_apps_alarm">Будильник</string>
+    <string name="phone_apps_done">Готово</string>
+    <string name="phone_apps_snooze">Отложить на 10 мин</string>
+    <string name="phone_apps_delete">Удалить: %1$s</string>
+    <string name="phone_apps_reminders_channel">Напоминания от ботов</string>
+    <string name="phone_apps_alarms_channel">Будильники от ботов</string>
+</resources>

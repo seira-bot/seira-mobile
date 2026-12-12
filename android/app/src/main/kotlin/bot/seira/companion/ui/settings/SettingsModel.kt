@@ -4,6 +4,7 @@ internal enum class SettingsGroup {
     COMPUTER,
     APPEARANCE,
     NOTIFICATIONS,
+    PHONE_APPS,
     CHAT,
     WORKSPACE,
     PRIVACY,
@@ -24,10 +25,12 @@ internal object SettingsLayout {
         showsWorkspace: Boolean,
         showsPrivacy: Boolean,
         updatesAvailable: Boolean,
+        showsPhoneApps: Boolean = false,
     ): List<SettingsGroup> = buildList {
         if (showsComputer) add(SettingsGroup.COMPUTER)
         add(SettingsGroup.APPEARANCE)
         add(SettingsGroup.NOTIFICATIONS)
+        if (showsPhoneApps) add(SettingsGroup.PHONE_APPS)
         add(SettingsGroup.CHAT)
         if (showsWorkspace) add(SettingsGroup.WORKSPACE)
         if (showsPrivacy) add(SettingsGroup.PRIVACY)

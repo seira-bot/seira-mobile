@@ -3481,6 +3481,29 @@ class Session(
         }
     }
 
+    /** The phone-job routes of [binding]. Every call fails once the phone serves another runtime. */
+    fun phoneJobs(binding: AccessBinding): PhoneJobApi = object : PhoneJobApi {
+        override suspend fun register(registration: PhoneRegistration) = call { it.registerPhone(registration) }
+
+        override suspend fun unregister() = call { it.unregisterPhone() }
+
+        override suspend fun next(): PhoneJob? = call { it.nextPhoneJob() }
+
+        override suspend fun lease(jobId: String): Boolean = call { it.leasePhoneJob(jobId) }
+
+        override suspend fun complete(jobId: String, outcome: PhoneJobOutcome) = call { it.completePhoneJob(jobId, outcome) }
+
+        private suspend fun <T> call(body: suspend (CompanionClient) -> T): T {
+            val activeClient = clientFor(binding) ?: throw APIError.Transport(OFFLINE_MESSAGE)
+            return try {
+                body(activeClient)
+            } catch (error: APIError) {
+                if (error.isUnauthorized) binding.runtime.markUnauthorized()
+                throw error
+            }
+        }
+    }
+
     /** Sends one ping to [binding] only while it is served and live. */
     suspend fun sendPresence(state: PresenceState, binding: AccessBinding) {
         val activeClient = clientFor(binding) ?: return

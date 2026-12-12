@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="phone_apps_title">スマートフォンのアプリ</string>
+    <string name="phone_apps_calendar">カレンダー</string>
+    <string name="phone_apps_calendar_body">ボットがこのスマートフォンのカレンダーを読み取り、変更できます。</string>
+    <string name="phone_apps_reminders">リマインダーとアラーム</string>
+    <string name="phone_apps_reminders_body">ボットが、このスマートフォンで鳴るリマインダーとアラームを設定できます。</string>
+    <string name="phone_apps_exact">正確なアラームを許可</string>
+    <string name="phone_apps_exact_body">許可しないと、アラームが数分遅れて鳴ることがあります。</string>
+    <string name="phone_apps_upcoming">ボットが設定したもの</string>
+    <string name="phone_apps_note">Seira の接続中に使えます。各ボットに許可する操作は、パソコンのボット設定で選びます。</string>
+    <string name="phone_apps_reminder">リマインダー</string>
+    <string name="phone_apps_alarm">アラーム</string>
+    <string name="phone_apps_done">完了</string>
+    <string name="phone_apps_snooze">10分後に再通知</string>
+    <string name="phone_apps_delete">%1$s を削除</string>
+    <string name="phone_apps_reminders_channel">ボットのリマインダー</string>
+    <string name="phone_apps_alarms_channel">ボットのアラーム</string>
+</resources>

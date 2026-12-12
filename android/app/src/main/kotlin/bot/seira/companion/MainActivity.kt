@@ -284,6 +284,7 @@ class MainActivity : ComponentActivity() {
             onToggleAlwaysOn = ::toggleAlwaysOn,
             appUpdates = appUpdates,
             briefing = app.briefing,
+            phoneApps = app.phoneApps,
         )
 
         handleIntent(intent, talk = savedInstanceState == null)

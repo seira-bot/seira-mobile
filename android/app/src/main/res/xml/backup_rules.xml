@@ -30,4 +30,7 @@
     <exclude
         domain="sharedpref"
         path="openmaus.push.xml" />
+    <exclude
+        domain="sharedpref"
+        path="seira.phone_apps.xml" />
 </full-backup-content>

@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="phone_apps_title">फ़ोन के ऐप्स</string>
+    <string name="phone_apps_calendar">कैलेंडर</string>
+    <string name="phone_apps_calendar_body">बॉट इस फ़ोन का कैलेंडर पढ़ और बदल सकते हैं।</string>
+    <string name="phone_apps_reminders">रिमाइंडर और अलार्म</string>
+    <string name="phone_apps_reminders_body">बॉट ऐसे रिमाइंडर और अलार्म सेट कर सकते हैं जो इस फ़ोन पर बजते हैं।</string>
+    <string name="phone_apps_exact">सटीक अलार्म की अनुमति दें</string>
+    <string name="phone_apps_exact_body">इसके बिना अलार्म कुछ मिनट देर से बज सकता है।</string>
+    <string name="phone_apps_upcoming">आपके बॉट ने सेट किए</string>
+    <string name="phone_apps_note">यह तब काम करता है जब Seira कनेक्ट हो। हर बॉट क्या कर सकता है, यह अपने कंप्यूटर पर उसकी सेटिंग में चुनें।</string>
+    <string name="phone_apps_reminder">रिमाइंडर</string>
+    <string name="phone_apps_alarm">अलार्म</string>
+    <string name="phone_apps_done">हो गया</string>
+    <string name="phone_apps_snooze">10 मिनट बाद</string>
+    <string name="phone_apps_delete">%1$s मिटाएँ</string>
+    <string name="phone_apps_reminders_channel">बॉट के रिमाइंडर</string>
+    <string name="phone_apps_alarms_channel">बॉट के अलार्म</string>
+</resources>

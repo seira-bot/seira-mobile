@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="phone_apps_title">Telefon-Apps</string>
+    <string name="phone_apps_calendar">Kalender</string>
+    <string name="phone_apps_calendar_body">Bots können den Kalender auf diesem Telefon lesen und ändern.</string>
+    <string name="phone_apps_reminders">Erinnerungen und Wecker</string>
+    <string name="phone_apps_reminders_body">Bots können Erinnerungen und Wecker stellen, die auf diesem Telefon klingeln.</string>
+    <string name="phone_apps_exact">Exakte Wecker erlauben</string>
+    <string name="phone_apps_exact_body">Ohne diese Erlaubnis kann ein Wecker einige Minuten zu spät klingeln.</string>
+    <string name="phone_apps_upcoming">Von deinen Bots gestellt</string>
+    <string name="phone_apps_note">Funktioniert, solange Seira verbunden ist. Was jeder Bot darf, legst du in seinen Einstellungen auf deinem Computer fest.</string>
+    <string name="phone_apps_reminder">Erinnerung</string>
+    <string name="phone_apps_alarm">Wecker</string>
+    <string name="phone_apps_done">Erledigt</string>
+    <string name="phone_apps_snooze">10 Min. später</string>
+    <string name="phone_apps_delete">%1$s löschen</string>
+    <string name="phone_apps_reminders_channel">Erinnerungen von Bots</string>
+    <string name="phone_apps_alarms_channel">Wecker von Bots</string>
+</resources>

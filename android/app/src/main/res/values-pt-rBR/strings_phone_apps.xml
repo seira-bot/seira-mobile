@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="phone_apps_title">Apps do celular</string>
+    <string name="phone_apps_calendar">Calendário</string>
+    <string name="phone_apps_calendar_body">Os bots podem ler e alterar o calendário deste celular.</string>
+    <string name="phone_apps_reminders">Lembretes e alarmes</string>
+    <string name="phone_apps_reminders_body">Os bots podem criar lembretes e alarmes que tocam neste celular.</string>
+    <string name="phone_apps_exact">Permitir alarmes exatos</string>
+    <string name="phone_apps_exact_body">Sem isso, um alarme pode tocar alguns minutos atrasado.</string>
+    <string name="phone_apps_upcoming">Criados pelos seus bots</string>
+    <string name="phone_apps_note">Funciona enquanto a Seira está conectada. Escolha o que cada bot pode fazer nas configurações dele no computador.</string>
+    <string name="phone_apps_reminder">Lembrete</string>
+    <string name="phone_apps_alarm">Alarme</string>
+    <string name="phone_apps_done">Concluir</string>
+    <string name="phone_apps_snooze">Adiar 10 min</string>
+    <string name="phone_apps_delete">Excluir %1$s</string>
+    <string name="phone_apps_reminders_channel">Lembretes dos bots</string>
+    <string name="phone_apps_alarms_channel">Alarmes dos bots</string>
+</resources>

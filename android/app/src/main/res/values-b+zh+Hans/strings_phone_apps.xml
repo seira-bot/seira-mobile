@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="phone_apps_title">手机应用</string>
+    <string name="phone_apps_calendar">日历</string>
+    <string name="phone_apps_calendar_body">机器人可以读取和更改这部手机上的日历。</string>
+    <string name="phone_apps_reminders">提醒和闹钟</string>
+    <string name="phone_apps_reminders_body">机器人可以设置在这部手机上响起的提醒和闹钟。</string>
+    <string name="phone_apps_exact">允许精确闹钟</string>
+    <string name="phone_apps_exact_body">未允许时，闹钟可能会晚几分钟响起。</string>
+    <string name="phone_apps_upcoming">由你的机器人设置</string>
+    <string name="phone_apps_note">在 Seira 已连接时有效。请在电脑上的机器人设置中选择每个机器人可以做什么。</string>
+    <string name="phone_apps_reminder">提醒</string>
+    <string name="phone_apps_alarm">闹钟</string>
+    <string name="phone_apps_done">完成</string>
+    <string name="phone_apps_snooze">10 分钟后提醒</string>
+    <string name="phone_apps_delete">删除 %1$s</string>
+    <string name="phone_apps_reminders_channel">机器人的提醒</string>
+    <string name="phone_apps_alarms_channel">机器人的闹钟</string>
+</resources>
