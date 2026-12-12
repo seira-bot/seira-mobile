@@ -55,6 +55,8 @@ internal fun NewChatSheet(
     onNewBot: () -> Unit,
     onOrganize: () -> Unit,
     onTemplates: () -> Unit = {},
+    /** Null hides the row: a Live call holds the microphone. */
+    onWalkie: (() -> Unit)? = null,
     onDismiss: () -> Unit,
 ) {
     val colors = Seira.colors
@@ -82,6 +84,11 @@ internal fun NewChatSheet(
             }
             item(key = "new-bot") {
                 ActionRow(SeiraIcons.PenSquare, stringResource(R.string.mobile_new_bot_66d3c052), "new-chat-bot", enabled = canCreateBot, onClick = onNewBot, subtitle = stringResource(R.string.newbot_row_subtitle))
+            }
+            if (onWalkie != null) {
+                item(key = "walkie") {
+                    ActionRow(SeiraIcons.AudioLines, stringResource(R.string.walkie_title), "new-chat-walkie", enabled = true, onClick = onWalkie, subtitle = stringResource(R.string.walkie_row_subtitle))
+                }
             }
             if (canOrganize) {
                 item(key = "organize") {

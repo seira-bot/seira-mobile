@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="walkie_title">Walkie</string>
+    <string name="walkie_row_subtitle">ボタンを押したまま話すと、返事が聞けます</string>
+    <string name="walkie_needs_you">あなたの対応待ち</string>
+    <string name="walkie_working">作業中</string>
+    <string name="walkie_done">完了</string>
+    <string name="walkie_idle">待機中</string>
+    <string name="walkie_target">話し相手: %1$s</string>
+    <string name="walkie_no_target">先にボットを選んでください</string>
+    <string name="walkie_hint">ボタンを押したまま話してください。送信する前に内容を確認できます。</string>
+    <string name="walkie_listening">聞いています</string>
+    <string name="walkie_go_ahead">どうぞ…</string>
+    <string name="walkie_transcribing">文字にしています…</string>
+    <string name="walkie_check">確認して%1$sに送信</string>
+    <string name="walkie_sending">%1$sに送信中</string>
+    <string name="walkie_waiting">%1$sが対応中です</string>
+    <string name="walkie_attention">お知らせ</string>
+    <string name="walkie_draft_label">送信する内容</string>
+    <string name="walkie_send_to">%1$sに送信</string>
+    <string name="walkie_discard">破棄</string>
+    <string name="walkie_replay">もう一度</string>
+    <string name="walkie_stop">停止</string>
+    <string name="walkie_voice_on">音声オン</string>
+    <string name="walkie_voice_off">音声オフ</string>
+    <string name="walkie_open_chat">チャットを開く</string>
+    <string name="walkie_hold_to_talk">押したまま%1$sに話す</string>
+    <string name="walkie_let_go">話し終わったら離してください</string>
+    <string name="walkie_start_listening">聞き取りを開始</string>
+    <string name="walkie_stop_listening">聞き取りを停止</string>
+    <string name="walkie_not_heard">言葉を聞き取れませんでした。話している間はボタンを押し続けてください。</string>
+    <string name="walkie_pick_first">先に話すボットを選んでください。</string>
+    <string name="walkie_still_working">%1$sはまだ作業中です。返事はチャットに届きます。</string>
+    <string name="walkie_stopped">%1$sを停止しました。</string>
+    <string name="walkie_cannot_speak">読み上げできません。Androidの設定でテキスト読み上げを確認してください。</string>
+    <string name="walkie_mic_needed">Walkieにはマイクが必要です。アプリの設定で許可してください。</string>
+    <string name="walkie_live_call">Live通話がマイクを使用中です。Walkieを使うには通話を終了してください。</string>
+    <string name="walkie_empty">ボットはまだいません</string>
+    <string name="walkie_spoken_secret">認証情報が必要です。チャットを開いて入力してください。</string>
+    <string name="walkie_spoken_code">コードは省略します。</string>
+    <string name="walkie_spoken_link">リンク</string>
+    <string name="walkie_spoken_rest">続きはチャットにあります。</string>
+</resources>
