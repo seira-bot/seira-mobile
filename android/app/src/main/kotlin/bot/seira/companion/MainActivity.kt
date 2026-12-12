@@ -46,6 +46,8 @@ import bot.seira.companion.locale.AppLanguage
 import bot.seira.companion.notifications.NotificationIntents
 import bot.seira.companion.notifications.notificationTarget
 import bot.seira.companion.tile.TalkIntents
+import bot.seira.companion.phoneapps.IncomingCallAnswer
+import bot.seira.companion.phoneapps.openAnsweredCall
 import bot.seira.companion.tile.TalkRequestHandler
 import bot.seira.companion.ui.LiveCallUi
 import bot.seira.companion.sharing.TranscriptSharing
@@ -284,9 +286,19 @@ class MainActivity : ComponentActivity() {
             onToggleAlwaysOn = ::toggleAlwaysOn,
             appUpdates = appUpdates,
             briefing = app.briefing,
+            phoneApps = app.phoneApps,
         )
 
         handleIntent(intent, talk = savedInstanceState == null)
+        if (BuildConfig.LIVE_CALLS) {
+            lifecycleScope.launch {
+                IncomingCallAnswer.requests.collect { request ->
+                    if (IncomingCallAnswer.take(request)) {
+                        launch { openAnsweredCall(app.session, notificationNavigation, callUi) }
+                    }
+                }
+            }
+        }
 
         setContent {
             val pendingTarget by notificationNavigation.pending.collectAsState()

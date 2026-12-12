@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="phone_call_incoming">Вхідний дзвінок</string>
+    <string name="phone_call_answer">Відповісти</string>
+    <string name="phone_call_decline">Відхилити</string>
+    <string name="phone_call_missed">Пропущений дзвінок: %1$s</string>
+    <string name="phone_call_kind">Дзвінок</string>
+    <string name="phone_call_channel">Дзвінки від ботів</string>
+    <string name="phone_call_full_screen">Дозволити дзвінки на весь екран</string>
+    <string name="phone_call_full_screen_body">Без цього заблокований телефон показує дзвінок лише як сповіщення.</string>
+</resources>

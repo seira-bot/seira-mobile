@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="phone_call_incoming">Incoming call</string>
+    <string name="phone_call_answer">Answer</string>
+    <string name="phone_call_decline">Decline</string>
+    <string name="phone_call_missed">Missed call from %1$s</string>
+    <string name="phone_call_kind">Call</string>
+    <string name="phone_call_channel">Calls from bots</string>
+    <string name="phone_call_full_screen">Allow full-screen calls</string>
+    <string name="phone_call_full_screen_body">Without this, a locked phone shows a call only as a notification.</string>
+</resources>

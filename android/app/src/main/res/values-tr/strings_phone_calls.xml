@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="phone_call_incoming">Gelen arama</string>
+    <string name="phone_call_answer">Yanıtla</string>
+    <string name="phone_call_decline">Reddet</string>
+    <string name="phone_call_missed">Cevapsız arama: %1$s</string>
+    <string name="phone_call_kind">Arama</string>
+    <string name="phone_call_channel">Botlardan gelen aramalar</string>
+    <string name="phone_call_full_screen">Tam ekran aramalara izin ver</string>
+    <string name="phone_call_full_screen_body">Bu izin olmadan kilitli telefon aramayı yalnızca bildirim olarak gösterir.</string>
+</resources>

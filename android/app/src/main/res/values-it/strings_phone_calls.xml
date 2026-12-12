@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="phone_call_incoming">Chiamata in arrivo</string>
+    <string name="phone_call_answer">Rispondi</string>
+    <string name="phone_call_decline">Rifiuta</string>
+    <string name="phone_call_missed">Chiamata persa da %1$s</string>
+    <string name="phone_call_kind">Chiamata</string>
+    <string name="phone_call_channel">Chiamate dei bot</string>
+    <string name="phone_call_full_screen">Consenti chiamate a schermo intero</string>
+    <string name="phone_call_full_screen_body">Senza questo, un telefono bloccato mostra la chiamata solo come notifica.</string>
+</resources>

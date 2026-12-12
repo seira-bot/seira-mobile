@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="phone_call_incoming">Appel entrant</string>
+    <string name="phone_call_answer">Répondre</string>
+    <string name="phone_call_decline">Refuser</string>
+    <string name="phone_call_missed">Appel manqué de %1$s</string>
+    <string name="phone_call_kind">Appel</string>
+    <string name="phone_call_channel">Appels des bots</string>
+    <string name="phone_call_full_screen">Autoriser les appels en plein écran</string>
+    <string name="phone_call_full_screen_body">Sans cela, un téléphone verrouillé n’affiche l’appel que sous forme de notification.</string>
+</resources>

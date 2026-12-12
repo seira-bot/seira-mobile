@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="phone_call_incoming">इनकमिंग कॉल</string>
+    <string name="phone_call_answer">जवाब दें</string>
+    <string name="phone_call_decline">अस्वीकार करें</string>
+    <string name="phone_call_missed">%1$s का मिस्ड कॉल</string>
+    <string name="phone_call_kind">कॉल</string>
+    <string name="phone_call_channel">बॉट के कॉल</string>
+    <string name="phone_call_full_screen">फ़ुल-स्क्रीन कॉल की अनुमति दें</string>
+    <string name="phone_call_full_screen_body">इसके बिना लॉक किया हुआ फ़ोन कॉल को केवल सूचना के रूप में दिखाता है।</string>
+</resources>

@@ -85,6 +85,19 @@
         android:minSdkVersion="37" />
 
     <!--
+      Phone apps as bot tools: the calendar permission is asked for only when the
+      person turns Calendar on in Settings. An alarm that a bot set must ring at
+      its minute; Android 12+ lets the person decide, and without the access the
+      app falls back to an inexact alarm.
+    -->
+    <uses-permission android:name="android.permission.READ_CALENDAR" />
+    <uses-permission android:name="android.permission.WRITE_CALENDAR" />
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+    <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- A call that a bot set must show over the lock screen. Android 14+ lets the person decide. -->
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
+
+    <!--
       Package visibility (API 30+): without this, SpeechRecognizer cannot see
       RecognitionService providers and isRecognitionAvailable() can falsely
       report none — dictation would never start on modern devices.
@@ -296,6 +309,35 @@
         <receiver
             android:name=".routine.RoutineActionReceiver"
             android:exported="false" />
+
+        <!--
+          The ring screen of a call that a bot set. Not exported: no other app
+          may answer, because Answer starts a Live call.
+        -->
+        <activity
+            android:name=".phoneapps.IncomingCallActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:launchMode="singleInstance"
+            android:showWhenLocked="true"
+            android:taskAffinity=""
+            android:theme="@style/Theme.SeiraMobile"
+            android:turnScreenOn="true" />
+
+        <!--
+          Reminders that bots set: the alarm, the buttons, and the system events
+          that drop or move alarms. Not exported: the system reaches it anyway.
+        -->
+        <receiver
+            android:name=".phoneapps.ReminderReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" />
+            </intent-filter>
+        </receiver>
 
         <!-- The morning notification: the alarm that posts it. Not exported. -->
         <receiver

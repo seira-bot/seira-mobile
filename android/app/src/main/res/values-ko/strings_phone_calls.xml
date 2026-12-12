@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="phone_call_incoming">수신 전화</string>
+    <string name="phone_call_answer">받기</string>
+    <string name="phone_call_decline">거절</string>
+    <string name="phone_call_missed">%1$s의 부재중 전화</string>
+    <string name="phone_call_kind">전화</string>
+    <string name="phone_call_channel">봇의 전화</string>
+    <string name="phone_call_full_screen">전체 화면 전화 허용</string>
+    <string name="phone_call_full_screen_body">허용하지 않으면 잠긴 휴대폰에서 전화가 알림으로만 표시됩니다.</string>
+</resources>

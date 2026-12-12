@@ -13,6 +13,7 @@ class SettingsLayoutTest {
                 SettingsGroup.COMPUTER,
                 SettingsGroup.APPEARANCE,
                 SettingsGroup.NOTIFICATIONS,
+                SettingsGroup.PHONE_APPS,
                 SettingsGroup.CHAT,
                 SettingsGroup.WORKSPACE,
                 SettingsGroup.PRIVACY,
@@ -27,6 +28,7 @@ class SettingsLayoutTest {
                 showsWorkspace = true,
                 showsPrivacy = true,
                 updatesAvailable = true,
+                showsPhoneApps = true,
             ),
         )
     }

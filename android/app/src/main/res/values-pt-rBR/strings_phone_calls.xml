@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="phone_call_incoming">Chamada recebida</string>
+    <string name="phone_call_answer">Atender</string>
+    <string name="phone_call_decline">Recusar</string>
+    <string name="phone_call_missed">Chamada perdida de %1$s</string>
+    <string name="phone_call_kind">Chamada</string>
+    <string name="phone_call_channel">Chamadas dos bots</string>
+    <string name="phone_call_full_screen">Permitir chamadas em tela cheia</string>
+    <string name="phone_call_full_screen_body">Sem isso, um celular bloqueado mostra a chamada só como notificação.</string>
+</resources>

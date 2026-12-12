@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="phone_call_incoming">Eingehender Anruf</string>
+    <string name="phone_call_answer">Annehmen</string>
+    <string name="phone_call_decline">Ablehnen</string>
+    <string name="phone_call_missed">Verpasster Anruf von %1$s</string>
+    <string name="phone_call_kind">Anruf</string>
+    <string name="phone_call_channel">Anrufe von Bots</string>
+    <string name="phone_call_full_screen">Anrufe im Vollbild erlauben</string>
+    <string name="phone_call_full_screen_body">Ohne diese Erlaubnis zeigt ein gesperrtes Telefon einen Anruf nur als Benachrichtigung.</string>
+</resources>

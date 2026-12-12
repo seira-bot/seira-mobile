@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="phone_call_incoming">Połączenie przychodzące</string>
+    <string name="phone_call_answer">Odbierz</string>
+    <string name="phone_call_decline">Odrzuć</string>
+    <string name="phone_call_missed">Nieodebrane połączenie: %1$s</string>
+    <string name="phone_call_kind">Połączenie</string>
+    <string name="phone_call_channel">Połączenia od botów</string>
+    <string name="phone_call_full_screen">Zezwól na połączenia pełnoekranowe</string>
+    <string name="phone_call_full_screen_body">Bez tego zablokowany telefon pokazuje połączenie tylko jako powiadomienie.</string>
+</resources>

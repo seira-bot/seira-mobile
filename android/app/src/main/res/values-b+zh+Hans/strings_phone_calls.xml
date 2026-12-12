@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="phone_call_incoming">来电</string>
+    <string name="phone_call_answer">接听</string>
+    <string name="phone_call_decline">拒绝</string>
+    <string name="phone_call_missed">%1$s 的未接来电</string>
+    <string name="phone_call_kind">来电</string>
+    <string name="phone_call_channel">机器人的来电</string>
+    <string name="phone_call_full_screen">允许全屏来电</string>
+    <string name="phone_call_full_screen_body">未允许时，锁定的手机只会以通知形式显示来电。</string>
+</resources>

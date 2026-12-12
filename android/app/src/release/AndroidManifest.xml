@@ -5,13 +5,12 @@
       Release keeps live calls: LiveCallService, TalkTileService, the Talk
       shortcut, FOREGROUND_SERVICE and FOREGROUND_SERVICE_MICROPHONE stay from
       the main manifest. Release leaves always-on out, and removes the items
-      below that only always-on uses.
+      below that only always-on uses. RECEIVE_BOOT_COMPLETED stays: the system
+      forgets every alarm when the phone restarts, and the reminders that bots
+      set must still ring.
     -->
     <uses-permission
         android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE"
-        tools:node="remove" />
-    <uses-permission
-        android:name="android.permission.RECEIVE_BOOT_COMPLETED"
         tools:node="remove" />
     <uses-permission
         android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"

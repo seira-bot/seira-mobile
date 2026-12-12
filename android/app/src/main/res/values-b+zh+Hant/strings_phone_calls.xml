@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="phone_call_incoming">來電</string>
+    <string name="phone_call_answer">接聽</string>
+    <string name="phone_call_decline">拒絕</string>
+    <string name="phone_call_missed">%1$s 的未接來電</string>
+    <string name="phone_call_kind">來電</string>
+    <string name="phone_call_channel">機器人的來電</string>
+    <string name="phone_call_full_screen">允許全螢幕來電</string>
+    <string name="phone_call_full_screen_body">未允許時，鎖定的手機只會以通知顯示來電。</string>
+</resources>

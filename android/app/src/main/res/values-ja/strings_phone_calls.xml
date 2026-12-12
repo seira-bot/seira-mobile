@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="phone_call_incoming">着信中</string>
+    <string name="phone_call_answer">応答</string>
+    <string name="phone_call_decline">拒否</string>
+    <string name="phone_call_missed">%1$s からの不在着信</string>
+    <string name="phone_call_kind">通話</string>
+    <string name="phone_call_channel">ボットからの通話</string>
+    <string name="phone_call_full_screen">全画面の着信を許可</string>
+    <string name="phone_call_full_screen_body">許可しないと、ロック中のスマートフォンでは着信が通知だけで表示されます。</string>
+</resources>

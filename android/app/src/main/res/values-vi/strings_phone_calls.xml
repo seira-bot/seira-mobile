@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="phone_call_incoming">Cuộc gọi đến</string>
+    <string name="phone_call_answer">Trả lời</string>
+    <string name="phone_call_decline">Từ chối</string>
+    <string name="phone_call_missed">Cuộc gọi nhỡ từ %1$s</string>
+    <string name="phone_call_kind">Cuộc gọi</string>
+    <string name="phone_call_channel">Cuộc gọi từ bot</string>
+    <string name="phone_call_full_screen">Cho phép cuộc gọi toàn màn hình</string>
+    <string name="phone_call_full_screen_body">Nếu không có quyền này, điện thoại đang khóa chỉ hiện cuộc gọi dưới dạng thông báo.</string>
+</resources>
