@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="archive_action">Archiwizuj</string>
+    <string name="archive_blocked_chief">Najpierw wybierz innego szefa sztabu</string>
+    <string name="archive_blocked_last">Zostaw co najmniej jednego aktywnego bota</string>
+    <string name="archive_done">Zarchiwizowano: %1$s</string>
+    <string name="archive_confirm_title">Zarchiwizować bota %1$s?</string>
+    <string name="archive_confirm_body">%1$s zniknie z panelu bocznego, ale wszystkie rozmowy zostaną zachowane. Możesz przywrócić go w dowolnym momencie z listy Zarchiwizowane boty.</string>
+    <string name="archived_title">Zarchiwizowane boty</string>
+    <string name="archived_subtitle">Rozmowy są zachowywane, dopóki nie zdecydujesz się usunąć bota.</string>
+    <string name="archived_restore">Przywróć</string>
+    <string name="archived_restore_all">Przywróć wszystkie</string>
+    <string name="archived_restored">Przywrócono: %1$s</string>
+    <string name="archived_restored_many">Przywrócone boty: %1$d</string>
+    <string name="archived_count">Zarchiwizowane: %1$d</string>
+    <string name="archive_cancel">Anuluj</string>
+</resources>

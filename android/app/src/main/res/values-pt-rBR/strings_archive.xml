@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="archive_action">Arquivar</string>
+    <string name="archive_blocked_chief">Escolha outro chefe de gabinete primeiro</string>
+    <string name="archive_blocked_last">Mantenha pelo menos um bot ativo</string>
+    <string name="archive_done">Bot %1$s arquivado</string>
+    <string name="archive_confirm_title">Arquivar %1$s?</string>
+    <string name="archive_confirm_body">%1$s sai da barra lateral, mas todas as conversas ficam salvas. Você pode restaurar o bot a qualquer momento em “Bots arquivados”.</string>
+    <string name="archived_title">Bots arquivados</string>
+    <string name="archived_subtitle">As conversas ficam salvas até você decidir excluir um bot.</string>
+    <string name="archived_restore">Restaurar</string>
+    <string name="archived_restore_all">Restaurar todos</string>
+    <string name="archived_restored">Bot %1$s restaurado</string>
+    <string name="archived_restored_many">%1$d bots restaurados</string>
+    <string name="archived_count">Bots arquivados: %1$d</string>
+    <string name="archive_cancel">Cancelar</string>
+</resources>

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="archive_action">アーカイブ</string>
+    <string name="archive_blocked_chief">先に別のチーフ・オブ・スタッフを選んでください</string>
+    <string name="archive_blocked_last">アクティブなボットを少なくとも 1 つ残してください</string>
+    <string name="archive_done">%1$s をアーカイブしました</string>
+    <string name="archive_confirm_title">%1$s をアーカイブしますか？</string>
+    <string name="archive_confirm_body">%1$s はサイドバーから消えますが、会話はすべて残ります。「アーカイブ済みのボット」からいつでも戻せます。</string>
+    <string name="archived_title">アーカイブ済みのボット</string>
+    <string name="archived_subtitle">ボットを削除するまで、会話は保持されます。</string>
+    <string name="archived_restore">戻す</string>
+    <string name="archived_restore_all">すべて戻す</string>
+    <string name="archived_restored">%1$s を戻しました</string>
+    <string name="archived_restored_many">ボット %1$d 件を戻しました</string>
+    <string name="archived_count">アーカイブ済み %1$d</string>
+    <string name="archive_cancel">キャンセル</string>
+</resources>

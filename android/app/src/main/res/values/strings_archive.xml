@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="archive_action">Archive</string>
+    <string name="archive_blocked_chief">Choose another Chief of Staff first</string>
+    <string name="archive_blocked_last">Keep at least one active bot</string>
+    <string name="archive_done">%1$s archived</string>
+    <string name="archive_confirm_title">Archive %1$s?</string>
+    <string name="archive_confirm_body">%1$s leaves the sidebar, but every conversation is kept. You can restore it any time from Archived bots.</string>
+    <string name="archived_title">Archived bots</string>
+    <string name="archived_subtitle">Conversations are kept until you choose to delete a bot.</string>
+    <string name="archived_restore">Restore</string>
+    <string name="archived_restore_all">Restore all</string>
+    <string name="archived_restored">%1$s restored</string>
+    <string name="archived_restored_many">%1$d bots restored</string>
+    <string name="archived_count">%1$d archived</string>
+    <string name="archive_cancel">Cancel</string>
+</resources>

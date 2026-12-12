@@ -1520,6 +1520,14 @@ public struct CompanionClient: Sendable {
         return try await send(request, as: BotResponse.self).bot
     }
 
+    /// Archive (hidden) or restore one bot. Its conversations are kept. Admin pairing only.
+    public func setArchived(botId: String, archived: Bool) async throws -> Bot {
+        guard Self.validRouteID(botId) else { throw APIError.badURL }
+        var request = try makeRequest("PATCH", "/api/bots/\(botId)", body: ["hidden": archived])
+        request.setValue("1", forHTTPHeaderField: "x-seira-companion")
+        return try await send(request, as: BotResponse.self).bot
+    }
+
     /// Make or remove the Chief of Staff. Admin pairing only.
     public func setChiefOfStaff(botId: String, on: Bool) async throws -> Bot {
         guard Self.validRouteID(botId) else { throw APIError.badURL }

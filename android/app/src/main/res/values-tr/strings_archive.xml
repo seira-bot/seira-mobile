@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="archive_action">Arşivle</string>
+    <string name="archive_blocked_chief">Önce başka bir Kurmay Başkanı seçin</string>
+    <string name="archive_blocked_last">En az bir aktif bot bulundurun</string>
+    <string name="archive_done">%1$s arşivlendi</string>
+    <string name="archive_confirm_title">%1$s arşivlensin mi?</string>
+    <string name="archive_confirm_body">%1$s kenar çubuğundan ayrılır, ancak tüm sohbetler saklanır. Arşivlenen botlar bölümünden istediğiniz zaman geri yükleyebilirsiniz.</string>
+    <string name="archived_title">Arşivlenen botlar</string>
+    <string name="archived_subtitle">Siz bir botu silmeyi seçene kadar sohbetler saklanır.</string>
+    <string name="archived_restore">Geri Yükle</string>
+    <string name="archived_restore_all">Tümünü geri yükle</string>
+    <string name="archived_restored">%1$s geri yüklendi</string>
+    <string name="archived_restored_many">%1$d bot geri yüklendi</string>
+    <string name="archived_count">%1$d arşivlendi</string>
+    <string name="archive_cancel">İptal</string>
+</resources>

@@ -513,6 +513,7 @@ internal fun PairedScreen(
                 )
                 Destination.ConnectedApps -> ConnectedAppsScreen(onBack = navigator::pop)
                 Destination.AiUsage -> AiUsageScreen(onBack = navigator::pop)
+                Destination.ArchivedBots -> ArchivedBotsScreen(onBack = navigator::pop)
                 // One branch for both shapes of chat address, so a notification's thread
                 // becoming an addressed chat re-reads the same screen instead of
                 // rebuilding it.

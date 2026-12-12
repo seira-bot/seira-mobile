@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="archive_action">보관</string>
+    <string name="archive_blocked_chief">먼저 다른 비서실장을 고르세요</string>
+    <string name="archive_blocked_last">활성 봇이 최소 1개는 있어야 해요</string>
+    <string name="archive_done">%1$s 보관됨</string>
+    <string name="archive_confirm_title">%1$s을(를) 보관할까요?</string>
+    <string name="archive_confirm_body">%1$s이(가) 사이드바에서 사라지지만 모든 대화는 보관돼요. 보관된 봇에서 언제든 복원할 수 있어요.</string>
+    <string name="archived_title">보관된 봇</string>
+    <string name="archived_subtitle">봇을 삭제하기 전까지 대화는 보관돼요.</string>
+    <string name="archived_restore">복원</string>
+    <string name="archived_restore_all">모두 복원</string>
+    <string name="archived_restored">%1$s 복원됨</string>
+    <string name="archived_restored_many">봇 %1$d개 복원됨</string>
+    <string name="archived_count">%1$d개 보관됨</string>
+    <string name="archive_cancel">취소</string>
+</resources>

@@ -40,6 +40,7 @@ enum HomeRoute: Hashable {
     case connectedApps
     case usage
     case templates
+    case archivedBots
     case botProfile(String)
 }
 
@@ -60,7 +61,14 @@ struct HomeTopBar: View {
     var openPlanUsage: () -> Void = {}
     @ObservedObject private var planUsage = PlanUsageStore.shared
 
+    @AppStorage(PrefKey.advancedMode) private var advancedMode = false
+
     private var live: Bool { session.status == .live }
+
+    /// Archived bots, counted only when the menu offers them: Advanced mode, admin pairing.
+    private var archivedCount: Int {
+        advancedMode && session.canAdminister ? ArchivedBots.of(session.state.bots).count : 0
+    }
 
     private var workspaceName: String? {
         guard workspaces.state.visible, let current = workspaces.state.current else { return nil }
@@ -111,6 +119,12 @@ struct HomeTopBar: View {
                     if planRings.isEmpty {
                         Button { route(.usage) } label: { Label { Text("AI usage") } icon: { SeiraIcon.gauge.menuImage() } }
                     }
+                }
+                if archivedCount > 0 {
+                    Button { route(.archivedBots) } label: {
+                        Label { Text("Archived bots") + Text(verbatim: " · \(archivedCount)") } icon: { SeiraIcon.inbox.menuImage() }
+                    }
+                    .accessibilityIdentifier("menu-archived-bots")
                 }
             }
             planUsageSection

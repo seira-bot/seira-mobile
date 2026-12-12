@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="archive_action">归档</string>
+    <string name="archive_blocked_chief">请先选择另一个总协调机器人</string>
+    <string name="archive_blocked_last">至少保留一个活跃的机器人</string>
+    <string name="archive_done">已归档 %1$s</string>
+    <string name="archive_confirm_title">归档 %1$s？</string>
+    <string name="archive_confirm_body">%1$s 会从侧栏消失，但所有对话都会保留。你随时可以在「已归档的机器人」中恢复它。</string>
+    <string name="archived_title">已归档的机器人</string>
+    <string name="archived_subtitle">在你选择删除机器人之前，对话都会保留。</string>
+    <string name="archived_restore">恢复</string>
+    <string name="archived_restore_all">全部恢复</string>
+    <string name="archived_restored">已恢复 %1$s</string>
+    <string name="archived_restored_many">已恢复 %1$d 个机器人</string>
+    <string name="archived_count">已归档 %1$d</string>
+    <string name="archive_cancel">取消</string>
+</resources>

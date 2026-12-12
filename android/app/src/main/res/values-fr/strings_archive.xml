@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="archive_action">Archiver</string>
+    <string name="archive_blocked_chief">Choisissez d\'abord un autre chef de cabinet</string>
+    <string name="archive_blocked_last">Gardez au moins un bot actif</string>
+    <string name="archive_done">%1$s archivé</string>
+    <string name="archive_confirm_title">Archiver %1$s ?</string>
+    <string name="archive_confirm_body">%1$s quitte la barre latérale, mais toutes les conversations sont conservées. Vous pouvez le restaurer à tout moment depuis Bots archivés.</string>
+    <string name="archived_title">Bots archivés</string>
+    <string name="archived_subtitle">Les conversations sont conservées jusqu\'à ce que vous supprimiez un bot.</string>
+    <string name="archived_restore">Restaurer</string>
+    <string name="archived_restore_all">Tout restaurer</string>
+    <string name="archived_restored">%1$s restauré</string>
+    <string name="archived_restored_many">%1$d bots restaurés</string>
+    <string name="archived_count">%1$d archivés</string>
+    <string name="archive_cancel">Annuler</string>
+</resources>

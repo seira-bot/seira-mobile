@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="archive_action">संग्रहित करें</string>
+    <string name="archive_blocked_chief">पहले कोई दूसरा चीफ़ ऑफ़ स्टाफ़ चुनें</string>
+    <string name="archive_blocked_last">कम से कम एक बॉट सक्रिय रखें</string>
+    <string name="archive_done">%1$s संग्रहित</string>
+    <string name="archive_confirm_title">%1$s को संग्रहित करें?</string>
+    <string name="archive_confirm_body">%1$s साइडबार से हट जाएगा, लेकिन हर बातचीत सुरक्षित रहेगी। आप इसे कभी भी संग्रहित बॉट से वापस ला सकते हैं।</string>
+    <string name="archived_title">संग्रहित बॉट</string>
+    <string name="archived_subtitle">जब तक आप कोई बॉट हटाना न चुनें, बातचीत सुरक्षित रहती है।</string>
+    <string name="archived_restore">वापस लाएँ</string>
+    <string name="archived_restore_all">सभी वापस लाएँ</string>
+    <string name="archived_restored">%1$s वापस आ गया</string>
+    <string name="archived_restored_many">%1$d बॉट वापस आए</string>
+    <string name="archived_count">%1$d संग्रहित</string>
+    <string name="archive_cancel">रद्द करें</string>
+</resources>
