@@ -11,6 +11,7 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -170,7 +171,9 @@ class WalkieScreenTest {
         compose.onNodeWithTag("walkie-send").performClick()
         compose.waitFor { sent.isNotEmpty() }
         assertTrue("\"check the logs\"" in sent.first().body.readUtf8())
-        compose.onNodeWithText("Scout is working on it").assertExists()
+        compose.waitFor {
+            compose.onAllNodes(hasText("Scout is working on it")).fetchSemanticsNodes().size == 1
+        }
 
         frame(Frame.Bot(scout.copy(busy = true, messages = null)))
         frame(Frame.Message(scout.threadId, Message("m2", Message.Role.BOT, Message.Kind.TEXT, 2.0, text = "**Two** errors")))
@@ -221,7 +224,9 @@ class WalkieScreenTest {
         say("hello")
         compose.onNodeWithTag("walkie-send").performClick()
         compose.waitFor { sent.isNotEmpty() }
-        compose.onNodeWithText("Scout is working on it").assertExists()
+        compose.waitFor {
+            compose.onAllNodes(hasText("Scout is working on it")).fetchSemanticsNodes().size == 1
+        }
         frame(Frame.Message(scout.threadId, Message("m2", Message.Role.BOT, Message.Kind.TEXT, 2.0, text = "Hi.")))
         compose.waitFor { runCatching { compose.onNodeWithTag("walkie-text").assertTextEquals("Hi.") }.isSuccess }
         assertTrue(voice.spoken.isEmpty())
