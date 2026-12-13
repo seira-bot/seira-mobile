@@ -714,6 +714,13 @@ public struct CompanionClient: Sendable {
         else { throw APIError.badURL }
         components.path = path
         components.queryItems = query.isEmpty ? nil : query
+        // URLComponents leaves "+" as it is, and the computer reads a query
+        // with form rules, where "+" means a space. A name such as "R+D"
+        // would arrive as "R D". Real spaces are already %20 here, so every
+        // "+" left in the encoded query came from a value.
+        if let encoded = components.percentEncodedQuery {
+            components.percentEncodedQuery = encoded.replacingOccurrences(of: "+", with: "%2B")
+        }
         guard let url = components.url else { throw APIError.badURL }
 
         var request = URLRequest(url: url)
@@ -1749,6 +1756,16 @@ public struct CompanionClient: Sendable {
             as: SidebarSectionResponse.self
         )
         return SectionAssignment(bots: response.bots, sections: response.sections)
+    }
+
+    /// Delete one empty department. The name travels in the query, never a body.
+    /// The paired-device header keeps the computer's folder-access check on, so a
+    /// department whose bots would lose a folder is refused with its own message.
+    /// Returns the department names that remain.
+    public func deleteSection(name: String) async throws -> [String] {
+        var request = try makeRequest("DELETE", "/api/sidebar-sections", query: [URLQueryItem(name: "section", value: name)])
+        request.setValue("1", forHTTPHeaderField: "x-seira-companion")
+        return try await send(request, as: SectionListResponse.self).sections
     }
 
     @discardableResult

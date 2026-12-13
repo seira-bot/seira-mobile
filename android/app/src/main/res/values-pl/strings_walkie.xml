@@ -30,6 +30,12 @@
     <string name="walkie_stop_listening">Przestań słuchać</string>
     <string name="walkie_not_heard">Telefon nie usłyszał słów. Trzymaj przycisk, gdy mówisz.</string>
     <string name="walkie_pick_first">Najpierw wybierz bota do rozmowy.</string>
+    <string name="walkie_target_gone">%1$s jest teraz niedostępny. Wybierz, kto dostanie te słowa.</string>
+    <string name="walkie_choose">Wybierz: %1$s</string>
+    <string name="walkie_network_ask">Ten telefon nie może sam rozpoznać mowy. Może to zrobić usługa mowy, która może wysyłać Twój głos przez sieć.</string>
+    <string name="walkie_network_allow">Zezwól</string>
+    <string name="settings_network_speech_title">Usługa mowy dla Walkie</string>
+    <string name="settings_network_speech_body">Usługa mowy może wysyłać Twój głos przez sieć. Walkie i panel asystenta używają jej tylko wtedy, gdy telefon nie może sam rozpoznać mowy.</string>
     <string name="walkie_still_working">%1$s wciąż pracuje. Odpowiedź pojawi się na czacie.</string>
     <string name="walkie_stopped">Zatrzymano: %1$s.</string>
     <string name="walkie_cannot_speak">Telefon nie może tego przeczytać. Sprawdź zamianę tekstu na mowę w ustawieniach Androida.</string>

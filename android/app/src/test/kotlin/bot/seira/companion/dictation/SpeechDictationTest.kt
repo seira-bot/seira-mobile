@@ -557,7 +557,7 @@ class SpeechDictationTest {
     fun aHeldListenKeepsEveryPhraseUntilRelease() {
         val fake = FakeEngineFactory()
         val dictation = newDictation(fake, granted = true)
-        dictation.hold()
+        dictation.hold(network = true)
         fake.engine!!.listener!!.onReady()
         fake.engine!!.listener!!.onPartial("check the logs")
         fake.engine!!.listener!!.onFinal("check the logs")
@@ -581,7 +581,7 @@ class SpeechDictationTest {
     fun silenceDuringAHeldListenKeepsTheWords() {
         val fake = FakeEngineFactory()
         val dictation = newDictation(fake, granted = true)
-        dictation.hold()
+        dictation.hold(network = true)
         fake.engine!!.listener!!.onReady()
         fake.engine!!.listener!!.onPartial("one")
         fake.engine!!.listener!!.onError(SpeechEngine.ErrorKind.SILENCE)
@@ -593,6 +593,51 @@ class SpeechDictationTest {
         assertFalse(dictation.isListening.value)
         assertNull(dictation.error.value)
         assertEquals("one", dictation.transcript.value)
+    }
+
+    @Test
+    fun aListenUntilPauseEndsWithTheFirstPhraseOrWithSilence() {
+        val fake = FakeEngineFactory()
+        val dictation = newDictation(fake, granted = true)
+        dictation.hold(untilPause = true, network = true)
+        fake.engine!!.listener!!.onReady()
+        fake.engine!!.listener!!.onFinal("check the logs")
+        assertFalse(dictation.isListening.value)
+        assertEquals("check the logs", dictation.transcript.value)
+
+        dictation.hold(untilPause = true, network = true)
+        fake.engine!!.listener!!.onReady()
+        fake.engine!!.listener!!.onError(SpeechEngine.ErrorKind.SILENCE)
+        assertFalse(dictation.isListening.value || dictation.isStarting.value)
+        assertNull(dictation.error.value)
+        assertEquals("", dictation.transcript.value)
+    }
+
+    @Test
+    fun withoutTheNetworkOnlyTheRecognizerOfThePhoneHears() {
+        val none = FakeEngineFactory()
+        newDictation(none, granted = true).let {
+            it.hold()
+            assertEquals(0, none.created)
+            assertFalse(it.isListening.value || it.isStarting.value)
+            assertEquals(SpeechDictation.NETWORK_NEEDED_MESSAGE, it.error.value)
+        }
+
+        val both = FakeEngineFactory(
+            FakeEngineFactory.OpenerSpec(isOnDevice = true),
+            FakeEngineFactory.OpenerSpec(isOnDevice = false),
+        )
+        val dictation = newDictation(both, granted = true)
+        dictation.hold()
+        both.engine!!.listener!!.onReady()
+        both.engine!!.listener!!.onError(SpeechEngine.ErrorKind.FAILED)
+        assertEquals(1, both.created, "the network recognizer never opens")
+        assertEquals(SpeechDictation.NETWORK_NEEDED_MESSAGE, dictation.error.value)
+
+        dictation.hold(network = true)
+        both.engine!!.listener!!.onError(SpeechEngine.ErrorKind.FAILED)
+        assertEquals(3, both.created)
+        assertTrue(dictation.isListening.value)
     }
 
     @Test

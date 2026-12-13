@@ -6,6 +6,7 @@ import android.os.Handler
 import android.os.Looper
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
+import android.speech.tts.Voice
 import bot.seira.companion.audio.PreviewAudioFocus
 import java.util.Locale
 
@@ -18,7 +19,7 @@ internal interface WalkieSpeaker {
     fun release()
 }
 
-/** The text-to-speech engine that the person chose in Android Settings. Main thread only. */
+/** The offline voices of the text-to-speech engine that the person chose in Android Settings. Main thread only. */
 internal class DeviceSpeaker(
     context: Context,
     private val focus: PreviewAudioFocus,
@@ -88,9 +89,27 @@ internal class DeviceSpeaker(
                 .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
                 .build(),
         )
-        language()?.takeIf { tts.isLanguageAvailable(it) >= TextToSpeech.LANG_AVAILABLE }?.let { tts.language = it }
+        val voice = offlineVoice(tts)
+        if (voice == null || tts.setVoice(voice) != TextToSpeech.SUCCESS) return end(next.id, ok = false)
         if (tts.speak(next.text, TextToSpeech.QUEUE_FLUSH, null, next.id) != TextToSpeech.SUCCESS) end(next.id, ok = false)
     }
+
+    /** A voice that works without the network. An engine that does not say how its voices work gets no text. */
+    private fun offlineVoice(tts: TextToSpeech): Voice? {
+        val current = runCatching { tts.voice }.getOrNull()
+        val wanted = language() ?: current?.locale ?: Locale.getDefault()
+        val voices = runCatching { tts.voices }.getOrNull().orEmpty().filter {
+            !it.isNetworkConnectionRequired &&
+                TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED !in it.features.orEmpty() &&
+                sameLanguage(it.locale, wanted)
+        }
+        return voices.firstOrNull { it.name == current?.name }
+            ?: voices.maxWithOrNull(compareBy({ it.locale.country == wanted.country }, { it.quality }))
+    }
+
+    /** Some engines name a language with three letters. */
+    private fun sameLanguage(a: Locale, b: Locale): Boolean =
+        a.language == b.language || runCatching { a.isO3Language == b.isO3Language }.getOrDefault(false)
 
     private fun interrupted() {
         val id = reading?.id

@@ -1,6 +1,7 @@
 package bot.seira.companion.walkie
 
 import android.content.res.Configuration
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -36,7 +37,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -48,7 +48,6 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -67,9 +66,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import bot.seira.companion.R
-import bot.seira.companion.audio.AudioFocusGate
 import bot.seira.companion.core.Chat
-import bot.seira.companion.core.Dictation
 import bot.seira.companion.core.Walkie
 import bot.seira.companion.ui.CharacterMood
 import bot.seira.companion.ui.HapticCue
@@ -94,42 +91,17 @@ internal fun WalkieScreen(
 ) {
     val environment = LocalCompanion.current
     val session = environment.session
-    val context = LocalContext.current
     val owner = LocalLifecycleOwner.current
-    val scope = rememberCoroutineScope()
     val haptics = rememberHaptics()
-    val copy by rememberUpdatedState(
-        Walkie.Copy(
-            secret = stringResource(R.string.walkie_spoken_secret),
-            code = stringResource(R.string.walkie_spoken_code),
-            link = stringResource(R.string.walkie_spoken_link),
-            rest = stringResource(R.string.walkie_spoken_rest),
-        ),
+    val copy = walkieCopy()
+    val controller = rememberWalkieController(
+        session, environment.dictation, environment.liveCalls.state, environment.chatPreferences, copy, speaker,
     )
-    val controller = remember {
-        WalkieController(
-            scope = scope,
-            dictation = environment.dictation,
-            speaker = speaker ?: DeviceSpeaker(
-                context = context,
-                focus = AudioFocusGate(context.applicationContext) { environment.liveCalls.state.value.holdsMedia },
-                language = { environment.chatPreferences.voiceLanguage.value?.let(Dictation::localeFromTag) },
-            ),
-            copy = { copy },
-            fleet = { session.state.value },
-            deliver = { words, bot ->
-                val sent = session.send(words, emptyList(), Chat.BotChat(bot))
-                val error = session.actionError
-                // This screen shows the error itself.
-                if (!sent) session.actionError = null
-                if (sent) null else error.orEmpty()
-            },
-            interrupt = session::interrupt,
-            speaks = { environment.chatPreferences.walkieVoice.value },
-        )
-    }
 
     val fleet by session.state.collectAsState()
+    val connection by session.connection.collectAsState()
+    val epoch by session.runtimeEpoch.collectAsState()
+    val runtime = remember(connection, epoch, fleet) { session.runtimeBinding() }
     val state by controller.state.collectAsState()
     val detail by environment.chatPreferences.activityDetail.collectAsState()
     val voice by environment.chatPreferences.walkieVoice.collectAsState()
@@ -138,38 +110,30 @@ internal fun WalkieScreen(
     val roster = remember(fleet, detail) { fleet.walkieRoster(detail) }
     var targetId by rememberSaveable { mutableStateOf<String?>(null) }
     var micDenied by remember { mutableStateOf(false) }
-    val target = roster.firstOrNull { it.bot.id == targetId }?.bot
+    // Words that the person speaks or checks keep their bot, also when the list changes.
+    val addressed = state.phase in WalkieController.ADDRESSED || state.phase == WalkiePhase.SENDING
+    val picked = roster.firstOrNull { it.bot.id == targetId }?.bot
+    val target = if (addressed) state.target?.on(runtime, fleet) else picked
 
-    LaunchedEffect(roster, target == null) {
-        if (target == null) targetId = roster.firstOrNull()?.bot?.id
+    LaunchedEffect(roster, picked == null, addressed) {
+        if (picked == null && !addressed) targetId = roster.firstOrNull()?.bot?.id
     }
-    LaunchedEffect(fleet) { controller.observe(fleet) }
-    LaunchedEffect(inCall) { if (inCall) controller.suspend() else if (owner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) controller.resume() }
     DisposableEffect(owner) {
-        environment.dictation.bind(owner)
         val observer = LifecycleEventObserver { _, event ->
-            when (event) {
-                Lifecycle.Event.ON_START -> if (!environment.liveCalls.state.value.holdsMedia) controller.resume()
-                Lifecycle.Event.ON_RESUME -> if (environment.permissions.recordAudioGranted()) micDenied = false
-                Lifecycle.Event.ON_STOP -> controller.suspend()
-                else -> Unit
-            }
+            if (event == Lifecycle.Event.ON_RESUME && environment.permissions.recordAudioGranted()) micDenied = false
         }
         owner.lifecycle.addObserver(observer)
-        onDispose {
-            owner.lifecycle.removeObserver(observer)
-            controller.close()
-            environment.dictation.unbind(owner)
-        }
+        onDispose { owner.lifecycle.removeObserver(observer) }
     }
     LaunchedEffect(Unit) { if (!inCall) environment.mic.ensure { granted -> micDenied = !granted } }
 
     val colors = Seira.colors
     val wide = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     val bots: @Composable (Modifier) -> Unit = { modifier ->
-        BotList(roster, targetId, enabled = state.phase != WalkiePhase.SENDING, modifier) {
+        BotList(roster, target?.id, enabled = state.phase != WalkiePhase.SENDING, modifier) { id ->
             haptics.play(HapticCue.SELECT)
-            targetId = it
+            targetId = id
+            controller.choose(WalkieTarget.of(runtime, fleet.bot(id)))
         }
     }
     val panel: @Composable (Modifier) -> Unit = { modifier ->
@@ -178,22 +142,29 @@ internal fun WalkieScreen(
                 state = state,
                 targetName = target?.name,
                 blocked = when {
+                    addressed && target == null -> targetGone(state.target)
                     inCall -> stringResource(R.string.walkie_live_call)
                     micDenied -> stringResource(R.string.walkie_mic_needed)
                     else -> null
                 },
                 copy = copy,
                 onEdit = controller::edit,
+                onAllowNetwork = {
+                    environment.chatPreferences.setNetworkSpeech(true)
+                    controller.clearNote()
+                },
                 modifier = if (wide) Modifier.weight(1f) else Modifier,
             )
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Key(SeiraIcons.Play, R.string.walkie_replay, state.reply.isNotEmpty() && !inCall && state.phase in RESTING, Modifier.weight(1f), controller::replay)
+                // The card names the bot that has the message, so Stop stops that one and not the selected one.
+                val running = if (state.phase == WalkiePhase.WAITING) state.waitingFor?.on(runtime, fleet) else target
                 Key(
                     SeiraIcons.X,
                     R.string.walkie_stop,
-                    state.phase == WalkiePhase.SPEAKING || (state.phase in RESTING && target != null && WalkieController.isBusy(target)),
+                    state.phase == WalkiePhase.SPEAKING || (state.phase in RESTING && running != null && WalkieController.isBusy(running)),
                     Modifier.weight(1f),
-                ) { controller.stop(target) }
+                ) { controller.stop(running, runtime) }
                 Key(SeiraIcons.Volume2, if (voice) R.string.walkie_voice_on else R.string.walkie_voice_off, true, Modifier.weight(1f), dim = !voice) {
                     environment.chatPreferences.setWalkieVoice(!voice)
                     if (voice) controller.silence()
@@ -203,33 +174,14 @@ internal fun WalkieScreen(
                 }
             }
             if (state.phase == WalkiePhase.REVIEW || state.phase == WalkiePhase.SENDING) {
-                val sending = state.phase == WalkiePhase.SENDING
-                Row(
-                    Modifier.fillMaxWidth().heightIn(min = 72.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    ControlCircleButton(
-                        icon = SeiraIcons.X,
-                        contentDescription = stringResource(R.string.walkie_discard),
-                        onClick = controller::discard,
-                        size = 56.dp,
-                        enabled = !sending,
-                        modifier = Modifier.testTag("walkie-discard"),
-                    )
-                    SendBar(
-                        text = target?.let { stringResource(R.string.walkie_send_to, it.name) } ?: stringResource(R.string.walkie_no_target),
-                        enabled = !sending && target != null && state.draft.isNotBlank(),
-                        modifier = Modifier.weight(1f).testTag("walkie-send"),
-                    ) {
-                        haptics.play(HapticCue.SEND)
-                        controller.send(target)
-                    }
+                ReviewBar(state, target?.name, canSend = target != null, onDiscard = controller::discard) {
+                    haptics.play(HapticCue.SEND)
+                    controller.send()
                 }
             } else {
                 TalkBar(
                     listening = state.phase == WalkiePhase.LISTENING,
-                    enabled = target != null && !inCall && state.phase != WalkiePhase.TRANSCRIBING,
+                    enabled = (target != null || state.phase == WalkiePhase.LISTENING) && !inCall && state.phase != WalkiePhase.TRANSCRIBING,
                     label = when {
                         state.phase == WalkiePhase.LISTENING -> stringResource(R.string.walkie_let_go)
                         state.phase == WalkiePhase.TRANSCRIBING -> stringResource(R.string.walkie_transcribing)
@@ -238,7 +190,7 @@ internal fun WalkieScreen(
                     },
                     onPress = {
                         haptics.play(HapticCue.SELECT)
-                        controller.pressBegan()
+                        controller.pressBegan(WalkieTarget.of(runtime, target))
                     },
                     onRelease = controller::pressEnded,
                 )
@@ -261,6 +213,11 @@ internal fun WalkieScreen(
         }
     }
 }
+
+/** Why the words cannot go out: their bot is not there, or they have none yet. */
+@Composable
+internal fun targetGone(target: WalkieTarget?): String =
+    target?.let { stringResource(R.string.walkie_target_gone, it.name) } ?: stringResource(R.string.walkie_pick_first)
 
 private val RESTING = setOf(WalkiePhase.IDLE, WalkiePhase.WAITING)
 
@@ -329,20 +286,25 @@ private fun BotList(roster: List<WalkieBot>, selectedId: String?, enabled: Boole
     }
 }
 
+/** What the person says and hears. [hint] and [notHeard] tell how the buttons of the screen work. */
 @Composable
-private fun LiveCard(
+internal fun LiveCard(
     state: WalkieState,
     targetName: String?,
     blocked: String?,
     copy: Walkie.Copy,
     onEdit: (String) -> Unit,
+    onAllowNetwork: () -> Unit,
     modifier: Modifier,
+    @StringRes hint: Int = R.string.walkie_hint,
+    @StringRes notHeard: Int = R.string.walkie_not_heard,
 ) {
     val colors = Seira.colors
     val name = targetName.orEmpty()
     val note = state.note?.let { note ->
         when {
             note.id == null -> localizedMobileCopy(note.error.orEmpty()).ifEmpty { null }
+            note.id == R.string.walkie_not_heard -> stringResource(notHeard)
             note.name == null -> stringResource(note.id)
             else -> stringResource(note.id, note.name)
         }
@@ -350,12 +312,13 @@ private fun LiveCard(
     val reviewing = state.phase == WalkiePhase.REVIEW || state.phase == WalkiePhase.SENDING
     val quiet = state.phase == WalkiePhase.IDLE || state.phase == WalkiePhase.WAITING
     val title = when {
+        state.phase == WalkiePhase.REVIEW && targetName == null -> stringResource(R.string.walkie_attention)
         state.phase == WalkiePhase.REVIEW -> stringResource(R.string.walkie_check, name)
         state.phase == WalkiePhase.SENDING -> stringResource(R.string.walkie_sending, name)
         quiet && note != null -> stringResource(R.string.walkie_attention)
         state.phase == WalkiePhase.LISTENING -> stringResource(R.string.walkie_listening)
         state.phase == WalkiePhase.TRANSCRIBING -> stringResource(R.string.walkie_transcribing)
-        state.phase == WalkiePhase.WAITING -> stringResource(R.string.walkie_waiting, name)
+        state.phase == WalkiePhase.WAITING -> stringResource(R.string.walkie_waiting, state.waitingFor?.name ?: name)
         state.reply.isNotEmpty() -> state.replyFrom
         targetName == null -> stringResource(R.string.walkie_no_target)
         else -> stringResource(R.string.walkie_target, name)
@@ -394,12 +357,25 @@ private fun LiveCard(
                         state.heard.ifEmpty { stringResource(R.string.walkie_go_ahead) }
                     state.phase == WalkiePhase.WAITING -> state.heard
                     state.reply.isNotEmpty() -> remember(state.reply, copy) { Walkie.speakable(state.reply, copy = copy) }
-                    else -> stringResource(R.string.walkie_hint)
+                    else -> stringResource(hint)
                 },
                 style = SeiraType.body,
                 color = if (quiet && note != null) colors.warningText else colors.ink,
                 modifier = Modifier.testTag("walkie-text"),
             )
+            if (quiet && state.note?.id == R.string.walkie_network_ask) {
+                Text(
+                    stringResource(R.string.walkie_network_allow),
+                    style = SeiraType.headline,
+                    color = colors.onPrimary,
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .background(colors.primary)
+                        .clickable(role = Role.Button, onClick = onAllowNetwork)
+                        .testTag("walkie-allow-network")
+                        .padding(horizontal = 20.dp, vertical = 12.dp),
+                )
+            }
         }
     }
 }
@@ -424,6 +400,49 @@ private fun Key(icon: ImageVector, label: Int, enabled: Boolean, modifier: Modif
     ) {
         Icon(icon, contentDescription = null, tint = if (dim) colors.ink3 else colors.ink, modifier = Modifier.size(20.dp))
         Text(stringResource(label), style = SeiraType.micro, color = colors.ink2, maxLines = 2, textAlign = TextAlign.Center, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+/** Discard the words, or send them to [targetName]. With [other] the person must first choose that bot for them. */
+@Composable
+internal fun ReviewBar(
+    state: WalkieState,
+    targetName: String?,
+    canSend: Boolean,
+    onDiscard: () -> Unit,
+    other: WalkieTarget? = null,
+    onChoose: (WalkieTarget) -> Unit = {},
+    onSend: () -> Unit,
+) {
+    val sending = state.phase == WalkiePhase.SENDING
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 72.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        ControlCircleButton(
+            icon = SeiraIcons.X,
+            contentDescription = stringResource(R.string.walkie_discard),
+            onClick = onDiscard,
+            size = 56.dp,
+            enabled = !sending,
+            modifier = Modifier.testTag("walkie-discard"),
+        )
+        if (other != null) {
+            SendBar(
+                text = stringResource(R.string.walkie_choose, other.name),
+                enabled = true,
+                modifier = Modifier.weight(1f).testTag("walkie-choose"),
+                onClick = { onChoose(other) },
+            )
+            return@Row
+        }
+        SendBar(
+            text = targetName?.let { stringResource(R.string.walkie_send_to, it) } ?: stringResource(R.string.walkie_no_target),
+            enabled = !sending && canSend && state.draft.isNotBlank(),
+            modifier = Modifier.weight(1f).testTag("walkie-send"),
+            onClick = onSend,
+        )
     }
 }
 

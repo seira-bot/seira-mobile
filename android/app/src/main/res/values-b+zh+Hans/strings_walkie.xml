@@ -30,6 +30,12 @@
     <string name="walkie_stop_listening">停止聆听</string>
     <string name="walkie_not_heard">手机没有听到内容。说话时请按住按钮。</string>
     <string name="walkie_pick_first">请先选择要对话的机器人。</string>
+    <string name="walkie_target_gone">%1$s 现在不可用。请选择由谁接收这些话。</string>
+    <string name="walkie_choose">选择 %1$s</string>
+    <string name="walkie_network_ask">这部手机无法自行识别你的语音。语音服务可以识别，但可能会通过网络发送你的声音。</string>
+    <string name="walkie_network_allow">允许</string>
+    <string name="settings_network_speech_title">Walkie 的语音服务</string>
+    <string name="settings_network_speech_body">语音服务可能会通过网络发送你的声音。仅当手机无法自行识别语音时，Walkie 和助手面板才会使用它。</string>
     <string name="walkie_still_working">%1$s 仍在处理。回答会出现在聊天中。</string>
     <string name="walkie_stopped">已停止 %1$s。</string>
     <string name="walkie_cannot_speak">手机无法朗读。请在 Android 设置中检查文字转语音。</string>

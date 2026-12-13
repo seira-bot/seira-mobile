@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="assistant_title">Domyślny asystent</string>
+    <string name="assistant_on_body">Gest asystenta otwiera Seirę nad bieżącą aplikacją.</string>
+    <string name="assistant_off_body">Wybierz Seirę, aby otwierać ją nad każdą aplikacją gestem asystenta.</string>
+    <string name="assistant_panel_talk">Mów</string>
+    <string name="assistant_panel_done">Gotowe</string>
+    <string name="assistant_panel_close">Zamknij Seirę</string>
+    <string name="assistant_panel_hint">Stuknij „Mów”. Zobaczysz słowa, zanim telefon je wyśle.</string>
+    <string name="assistant_panel_not_heard">Telefon nie usłyszał słów. Stuknij „Mów”, aby spróbować ponownie.</string>
+    <string name="assistant_panel_live_call">Rozmowa Live używa mikrofonu. Zakończ ją, aby mówić tutaj.</string>
+</resources>

@@ -30,6 +30,12 @@
     <string name="walkie_stop_listening">सुनना बंद करें</string>
     <string name="walkie_not_heard">फ़ोन ने कोई शब्द नहीं सुना। बोलते समय बटन दबाए रखें।</string>
     <string name="walkie_pick_first">पहले बात करने के लिए एक बॉट चुनें।</string>
+    <string name="walkie_target_gone">%1$s अभी उपलब्ध नहीं है। चुनें कि ये शब्द किसे मिलें।</string>
+    <string name="walkie_choose">%1$s को चुनें</string>
+    <string name="walkie_network_ask">यह फ़ोन खुद आपकी आवाज़ नहीं पहचान सकता। एक स्पीच सेवा यह कर सकती है और आपकी आवाज़ नेटवर्क पर भेज सकती है।</string>
+    <string name="walkie_network_allow">अनुमति दें</string>
+    <string name="settings_network_speech_title">Walkie के लिए स्पीच सेवा</string>
+    <string name="settings_network_speech_body">स्पीच सेवा आपकी आवाज़ नेटवर्क पर भेज सकती है। Walkie और असिस्टेंट पैनल इसका उपयोग केवल तब करते हैं जब फ़ोन खुद आवाज़ नहीं पहचान सकता।</string>
     <string name="walkie_still_working">%1$s अभी काम कर रहा है। जवाब चैट में मिलेगा।</string>
     <string name="walkie_stopped">%1$s को रोका गया।</string>
     <string name="walkie_cannot_speak">फ़ोन इसे पढ़कर नहीं सुना सकता। Android सेटिंग में टेक्स्ट-टू-स्पीच जाँचें।</string>

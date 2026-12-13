@@ -1,6 +1,8 @@
 package bot.seira.companion.core
 
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonPrimitive
@@ -29,7 +31,12 @@ sealed interface SendReceipt {
      * In the transcript now. [steered] means it went into a turn that was
      * already running rather than starting one.
      */
-    data class Sent(val threadId: String?, val steered: Boolean) : SendReceipt
+    data class Sent(
+        val threadId: String?,
+        val steered: Boolean,
+        /** The line as the computer stored it. Null from a computer that does not say. */
+        val messageId: String? = null,
+    ) : SendReceipt
 
     /** Held in the harness's steer queue until the current turn settles. */
     data class Queued(val queueId: String, val threadId: String) : SendReceipt
@@ -46,12 +53,17 @@ data class SendReceiptBody(
     val queued: Boolean? = null,
     val queueId: String? = null,
     val steered: Boolean? = null,
+    val message: JsonElement? = null,
 ) {
     fun receipt(): SendReceipt =
         if (queued == true && queueId != null && threadId != null) {
             SendReceipt.Queued(queueId, threadId)
         } else {
-            SendReceipt.Sent(threadId, steered == true)
+            SendReceipt.Sent(
+                threadId,
+                steered == true,
+                messageId = ((message as? JsonObject)?.get("id") as? JsonPrimitive)?.contentOrNull,
+            )
         }
 }
 

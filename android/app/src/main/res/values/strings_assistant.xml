@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="assistant_title">Default assistant</string>
+    <string name="assistant_on_body">The assistant gesture opens Seira on top of the current app.</string>
+    <string name="assistant_off_body">Choose Seira to open it on top of any app with the assistant gesture.</string>
+    <string name="assistant_panel_talk">Talk</string>
+    <string name="assistant_panel_done">Done</string>
+    <string name="assistant_panel_close">Close Seira</string>
+    <string name="assistant_panel_hint">Tap Talk. You see the words before the phone sends them.</string>
+    <string name="assistant_panel_not_heard">The phone did not hear words. Tap Talk to try again.</string>
+    <string name="assistant_panel_live_call">A Live call uses the microphone. End the call to talk here.</string>
+</resources>

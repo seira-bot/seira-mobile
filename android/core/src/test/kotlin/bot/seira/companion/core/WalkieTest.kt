@@ -2,6 +2,7 @@ package bot.seira.companion.core
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -15,8 +16,14 @@ class WalkieTest {
         card = OptionCard("Ship it?", "The build is green.", listOf("Yes", "No"), answered = answered, requestId = requestId),
     )
 
+    private fun mine(id: String, queueId: String? = null, steered: Boolean? = null) =
+        text(id, "Mine", Message.Role.USER).copy(queueId = queueId, steered = steered)
+
+    private val line = Walkie.Sent.Line("me")
+    private val held = Walkie.Sent.Held("q1")
+
     private fun reply(busy: Boolean, vararg fresh: Message) =
-        Walkie.settledReply(listOf(text("a", "Old")) + fresh, baseline = setOf("a"), busy = busy)
+        Walkie.settledReply(listOf(text("a", "Old"), mine("me")) + fresh, line, busy = busy)
 
     @Test
     fun `nothing new means no reply`() = assertNull(reply(busy = false))
@@ -36,16 +43,48 @@ class WalkieTest {
     @Test
     fun `the words of the person and receipts are never read`() {
         val digest = Message("d", Message.Role.BOT, Message.Kind.DIGEST, 0.0, text = "[digest] tools")
-        assertNull(reply(false, text("b", "Mine", Message.Role.USER), digest))
+        assertNull(reply(false, digest, mine("b")))
     }
 
     @Test
-    fun `older history that loads later is not an answer`() {
-        val transcript = listOf(text("z", "Very old"), text("a", "Old"), text("b", "New"))
-        assertEquals("New", Walkie.settledReply(transcript, baseline = setOf("a"), busy = false))
+    fun `without the line of the person there is no answer`() {
+        assertNull(Walkie.settledReply(listOf(text("a", "Old"), text("b", "New")), line, busy = false))
+        assertNull(Walkie.settledReply(listOf(mine("other"), text("b", "New")), line, busy = false))
+        assertNull(Walkie.settledReply(listOf(mine("me", queueId = "q2"), text("b", "New")), held, busy = false))
+    }
 
-        val unloaded = listOf(text("a", "Old"), text("m", "Mine", Message.Role.USER), text("b", "New"))
-        assertEquals("New", Walkie.settledReply(unloaded, baseline = emptySet(), busy = false))
+    @Test
+    fun `the answer ends where the next turn starts`() {
+        assertEquals("One", reply(false, text("b", "One"), mine("next"), text("c", "Two")))
+        assertEquals("One", reply(true, text("b", "One"), mine("next"), text("c", "Two")))
+        assertNull(reply(false, mine("next"), text("c", "Two")))
+        assertEquals("One\n\nTwo", reply(false, text("b", "One"), mine("more", steered = true), text("c", "Two")))
+    }
+
+    @Test
+    fun `a queued message waits for its own turn`() {
+        val before = listOf(mine("first"), text("b", "First answer"))
+        assertNull(Walkie.settledReply(before, held, busy = false))
+        val joined = before + mine("me", queueId = "q1") + mine("also", queueId = "q2")
+        assertNull(Walkie.settledReply(joined, held, busy = false))
+        assertEquals("Both", Walkie.settledReply(joined + text("c", "Both"), held, busy = false))
+    }
+
+    @Test
+    fun `only a receipt that names the message can match an answer`() {
+        assertEquals(line, Walkie.sent(SendReceipt.Sent("t1", steered = false, messageId = "me")))
+        assertEquals(held, Walkie.sent(SendReceipt.Queued("q1", "t1")))
+        assertNull(Walkie.sent(SendReceipt.Sent("t1", steered = false)))
+        assertNull(Walkie.sent(SendReceipt.Sent("t1", steered = true, messageId = "me")))
+    }
+
+    @Test
+    fun `a message that joined a running turn gets no reply of its own`() {
+        val joined = listOf(mine("first"), mine("me", queueId = "q1", steered = true), text("b", "For the first"))
+        assertTrue(Walkie.joinedRunningTurn(joined, held))
+        assertNull(Walkie.settledReply(joined, held, busy = false))
+        assertFalse(Walkie.joinedRunningTurn(listOf(mine("me", queueId = "q1")), held))
+        assertFalse(Walkie.joinedRunningTurn(emptyList(), held))
     }
 
     @Test

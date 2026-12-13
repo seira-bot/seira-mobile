@@ -30,6 +30,12 @@
     <string name="walkie_stop_listening">듣기 중지</string>
     <string name="walkie_not_heard">말을 듣지 못했습니다. 말하는 동안 버튼을 누르고 계세요.</string>
     <string name="walkie_pick_first">먼저 대화할 봇을 선택하세요.</string>
+    <string name="walkie_target_gone">지금은 %1$s을(를) 사용할 수 없습니다. 이 말을 받을 봇을 선택하세요.</string>
+    <string name="walkie_choose">%1$s 선택</string>
+    <string name="walkie_network_ask">이 휴대전화는 스스로 음성을 인식할 수 없습니다. 음성 서비스는 인식할 수 있지만 음성을 네트워크로 보낼 수 있습니다.</string>
+    <string name="walkie_network_allow">허용</string>
+    <string name="settings_network_speech_title">Walkie용 음성 서비스</string>
+    <string name="settings_network_speech_body">음성 서비스는 음성을 네트워크로 보낼 수 있습니다. Walkie와 어시스턴트 패널은 휴대전화가 스스로 음성을 인식할 수 없을 때만 사용합니다.</string>
     <string name="walkie_still_working">%1$s이(가) 아직 작업 중입니다. 답은 채팅에 표시됩니다.</string>
     <string name="walkie_stopped">%1$s을(를) 중지했습니다.</string>
     <string name="walkie_cannot_speak">소리 내어 읽을 수 없습니다. Android 설정에서 텍스트 음성 변환을 확인하세요.</string>

@@ -30,6 +30,12 @@
     <string name="walkie_stop_listening">Ngừng nghe</string>
     <string name="walkie_not_heard">Điện thoại không nghe thấy lời nào. Hãy giữ nút khi nói.</string>
     <string name="walkie_pick_first">Hãy chọn bot để nói chuyện trước.</string>
+    <string name="walkie_target_gone">%1$s hiện không có. Hãy chọn ai nhận những lời này.</string>
+    <string name="walkie_choose">Chọn %1$s</string>
+    <string name="walkie_network_ask">Điện thoại này không thể tự nhận dạng giọng nói của bạn. Một dịch vụ giọng nói có thể làm việc đó và có thể gửi giọng nói của bạn qua mạng.</string>
+    <string name="walkie_network_allow">Cho phép</string>
+    <string name="settings_network_speech_title">Dịch vụ giọng nói cho Walkie</string>
+    <string name="settings_network_speech_body">Dịch vụ giọng nói có thể gửi giọng nói của bạn qua mạng. Walkie và bảng trợ lý chỉ dùng dịch vụ này khi điện thoại không thể tự nhận dạng giọng nói.</string>
     <string name="walkie_still_working">%1$s vẫn đang làm. Câu trả lời sẽ có trong chat.</string>
     <string name="walkie_stopped">Đã dừng %1$s.</string>
     <string name="walkie_cannot_speak">Điện thoại không đọc được nội dung này. Kiểm tra Chuyển văn bản thành giọng nói trong Cài đặt Android.</string>

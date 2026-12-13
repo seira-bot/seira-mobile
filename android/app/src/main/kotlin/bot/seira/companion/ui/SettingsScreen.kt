@@ -39,6 +39,7 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import bot.seira.companion.BuildConfig
 import bot.seira.companion.R
+import bot.seira.companion.assistant.DefaultAssistant
 import bot.seira.companion.character.SeiraCharacter
 import bot.seira.companion.core.ActivityDetail
 import bot.seira.companion.core.AppLanguages
@@ -99,6 +100,7 @@ internal fun SettingsScreen(
     val themeMode by environment.chatPreferences.themeMode.collectAsState()
     val rosterDensity by environment.chatPreferences.rosterDensity.collectAsState()
     val voiceLanguage by environment.chatPreferences.voiceLanguage.collectAsState()
+    val networkSpeech by environment.chatPreferences.networkSpeech.collectAsState()
     val liveCaptions by environment.chatPreferences.liveCaptions.collectAsState()
     val advancedMode by environment.chatPreferences.advancedMode.collectAsState()
     val botColorBubbles by environment.chatPreferences.botColorBubbles.collectAsState()
@@ -124,10 +126,13 @@ internal fun SettingsScreen(
     }
 
     var channelStates by remember { mutableStateOf(readChannelStates(context)) }
+    val assistantAvailable = remember { DefaultAssistant.available(context) }
+    var seiraIsAssistant by remember { mutableStateOf(DefaultAssistant.isSeira(context)) }
     LifecycleResumeEffect(Unit) {
         environment.notifications.refresh()
         channelStates = readChannelStates(context)
         displayLanguage = appLanguage.current()
+        seiraIsAssistant = DefaultAssistant.isSeira(context)
         onPauseOrDispose {}
     }
 
@@ -337,7 +342,7 @@ internal fun SettingsScreen(
                     SettingsGroup.CHAT -> {
                         GroupTitle(stringResource(R.string.mobile_settings_chat_section))
                         GroupCard {
-                            SettingsLayout.chatRows(paired = bound != null, callsEnabled = callsEnabled)
+                            SettingsLayout.chatRows(paired = bound != null, callsEnabled = callsEnabled, showsAssistant = assistantAvailable)
                                 .forEachIndexed { index, row ->
                                     if (index > 0) RowDivider()
                                     when (row) {
@@ -372,10 +377,30 @@ internal fun SettingsScreen(
                                             },
                                         )
 
+                                        ChatRowKind.NETWORK_SPEECH -> SwitchRow(
+                                            title = stringResource(R.string.settings_network_speech_title),
+                                            subtitle = stringResource(R.string.settings_network_speech_body),
+                                            icon = null,
+                                            checked = networkSpeech,
+                                            onToggle = { environment.chatPreferences.setNetworkSpeech(!networkSpeech) },
+                                        )
+
                                         ChatRowKind.VOICE -> DesignRow(
                                             title = stringResource(R.string.mobile_voice_3091c844),
                                             onClick = { showingLiveSettings = true },
                                             trailing = { liveVoice?.let { ValueWithChevron(it) } ?: Chevron() },
+                                        )
+
+                                        ChatRowKind.ASSISTANT -> DesignRow(
+                                            title = stringResource(R.string.assistant_title),
+                                            subtitle = stringResource(
+                                                if (seiraIsAssistant) R.string.assistant_on_body else R.string.assistant_off_body,
+                                            ),
+                                            minHeight = 64.dp,
+                                            onClick = { DefaultAssistant.openSystemPage(context) },
+                                            trailing = {
+                                                if (seiraIsAssistant) ValueWithChevron(stringResource(R.string.app_name)) else Chevron()
+                                            },
                                         )
 
                                         ChatRowKind.CAPTIONS -> SwitchRow(

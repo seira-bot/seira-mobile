@@ -1718,6 +1718,10 @@ internal data class SidebarSectionResponse(
     val sections: List<String>? = null,
 )
 
+/** A department delete answers with every department name that is left. */
+@Serializable
+internal data class SectionListResponse(val sections: List<String>)
+
 /** What the organizer route answered: the changed bots and, when sent, every department name. */
 data class SectionAssignment(val bots: List<Bot>, val sections: List<String>?)
 

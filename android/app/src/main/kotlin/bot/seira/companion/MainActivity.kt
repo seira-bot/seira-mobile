@@ -25,7 +25,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.core.app.LocaleManagerCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
@@ -41,6 +40,7 @@ import bot.seira.companion.ui.theme.resolvesDark
 import bot.seira.companion.ui.theme.themeRevealSurface
 import kotlinx.coroutines.launch
 import bot.seira.companion.dictation.SpeechDictation
+import bot.seira.companion.dictation.preferredLanguageTags
 import bot.seira.companion.lifecycle.AlwaysOnConnectionService
 import bot.seira.companion.locale.AppLanguage
 import bot.seira.companion.notifications.NotificationIntents
@@ -232,7 +232,7 @@ class MainActivity : ComponentActivity() {
             context = this,
             hasRecordAudio = { app.permissions.recordAudioGranted() },
             requestRecordAudio = { onResult -> mic.ensure(onResult) },
-            preferredLanguages = ::preferredLanguageTags,
+            preferredLanguages = { preferredLanguageTags(this) },
             chosenLanguage = { app.chatPreferences.voiceLanguage.value },
         )
         // Process memory only — outlives ChatScreen when Computer is on top,
@@ -456,15 +456,6 @@ class MainActivity : ComponentActivity() {
 
     // The phone's own languages, not the app language: a person who reads the
     // app in one language can still dictate in another.
-    private fun preferredLanguageTags(): List<String> {
-        val list = LocaleManagerCompat.getSystemLocales(this)
-        return buildList(list.size()) {
-            for (i in 0 until list.size()) {
-                list[i]?.let { add(it.toLanguageTag()) }
-            }
-        }
-    }
-
     private companion object {
         const val STATE_CONSUMED_NOTIFICATION = "openmaus.consumedNotification"
 

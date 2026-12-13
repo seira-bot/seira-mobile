@@ -62,6 +62,7 @@ object SeiraIcons {
         "M4 9v6h4l5 4V5L8 9Z",
         "M16.5 8.5a5 5 0 0 1 0 7 M19 6a8.5 8.5 0 0 1 0 12",
     )
+    val VolumeOff = strokeIcon("VolumeOff", "M4 9v6h4l5 4V5L8 9Z", SLASH)
     val Captions = strokeIcon(
         "Captions",
         "M5 5h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Z",
@@ -174,7 +175,7 @@ object SeiraIcons {
     val all: List<ImageVector> by lazy {
         listOf(
             AudioLines, PenSquare, Search, Plus, X, ChevronLeft, ChevronRight, ChevronDown,
-            Phone, PhoneOff, Mic, MicOff, Volume2, Captions, Camera, Image, File, CalendarClock,
+            Phone, PhoneOff, Mic, MicOff, Volume2, VolumeOff, Captions, Camera, Image, File, CalendarClock,
             Monitor, Flashlight, FlashlightOff, Check, Sun, Moon, Smartphone, User, LogOut,
             Bell, Shield, Download, Laptop, BarChart, Menu, MessageCircle, Inbox, Clock, Users, Network,
             BookMarked, Calendar, Sliders, Plug, Gauge, MoreHorizontal, Warning, Globe,

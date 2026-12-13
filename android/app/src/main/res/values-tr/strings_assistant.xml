@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="assistant_title">Varsayılan asistan</string>
+    <string name="assistant_on_body">Asistan hareketi, Seira’yı geçerli uygulamanın üzerinde açar.</string>
+    <string name="assistant_off_body">Asistan hareketiyle her uygulamanın üzerinde açmak için Seira’yı seçin.</string>
+    <string name="assistant_panel_talk">Konuş</string>
+    <string name="assistant_panel_done">Bitti</string>
+    <string name="assistant_panel_close">Seira’yı kapat</string>
+    <string name="assistant_panel_hint">Konuş’a dokunun. Telefon göndermeden önce sözleri görürsünüz.</string>
+    <string name="assistant_panel_not_heard">Telefon söz duymadı. Yeniden denemek için Konuş’a dokunun.</string>
+    <string name="assistant_panel_live_call">Bir Live araması mikrofonu kullanıyor. Burada konuşmak için aramayı bitirin.</string>
+</resources>

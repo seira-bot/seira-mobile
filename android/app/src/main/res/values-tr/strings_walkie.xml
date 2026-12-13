@@ -30,6 +30,12 @@
     <string name="walkie_stop_listening">Dinlemeyi durdur</string>
     <string name="walkie_not_heard">Telefon söz duymadı. Konuşurken düğmeyi basılı tutun.</string>
     <string name="walkie_pick_first">Önce konuşacağınız botu seçin.</string>
+    <string name="walkie_target_gone">%1$s şu anda kullanılamıyor. Bu sözleri kimin alacağını seçin.</string>
+    <string name="walkie_choose">%1$s botunu seç</string>
+    <string name="walkie_network_ask">Bu telefon konuşmanızı kendi başına tanıyamıyor. Bir konuşma hizmeti bunu yapabilir ve sesinizi ağ üzerinden gönderebilir.</string>
+    <string name="walkie_network_allow">İzin ver</string>
+    <string name="settings_network_speech_title">Walkie için konuşma hizmeti</string>
+    <string name="settings_network_speech_body">Konuşma hizmeti sesinizi ağ üzerinden gönderebilir. Walkie ve asistan paneli bunu yalnızca telefon konuşmayı kendi başına tanıyamadığında kullanır.</string>
     <string name="walkie_still_working">%1$s hâlâ çalışıyor. Yanıt sohbette olacak.</string>
     <string name="walkie_stopped">Durduruldu: %1$s.</string>
     <string name="walkie_cannot_speak">Telefon bunu sesli okuyamıyor. Android Ayarları’nda metin okumayı kontrol edin.</string>

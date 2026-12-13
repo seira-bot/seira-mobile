@@ -30,6 +30,12 @@
     <string name="walkie_stop_listening">Parar de ouvir</string>
     <string name="walkie_not_heard">O telefone não ouviu palavras. Segure o botão enquanto fala.</string>
     <string name="walkie_pick_first">Escolha primeiro um bot para conversar.</string>
+    <string name="walkie_target_gone">%1$s não está disponível agora. Escolha quem recebe estas palavras.</string>
+    <string name="walkie_choose">Escolher %1$s</string>
+    <string name="walkie_network_ask">Este telefone não consegue reconhecer sua fala sozinho. Um serviço de voz consegue e pode enviar sua voz pela rede.</string>
+    <string name="walkie_network_allow">Permitir</string>
+    <string name="settings_network_speech_title">Serviço de voz para o Walkie</string>
+    <string name="settings_network_speech_body">Um serviço de voz pode enviar sua voz pela rede. O Walkie e o painel do assistente só o usam quando o telefone não consegue reconhecer a fala sozinho.</string>
     <string name="walkie_still_working">%1$s ainda está trabalhando. A resposta estará no chat.</string>
     <string name="walkie_stopped">%1$s foi interrompido.</string>
     <string name="walkie_cannot_speak">O telefone não consegue ler em voz alta. Verifique a conversão de texto em voz nas configurações do Android.</string>

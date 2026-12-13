@@ -30,6 +30,12 @@
     <string name="walkie_stop_listening">聞き取りを停止</string>
     <string name="walkie_not_heard">言葉を聞き取れませんでした。話している間はボタンを押し続けてください。</string>
     <string name="walkie_pick_first">先に話すボットを選んでください。</string>
+    <string name="walkie_target_gone">%1$sは今利用できません。この言葉を送る相手を選んでください。</string>
+    <string name="walkie_choose">%1$sを選ぶ</string>
+    <string name="walkie_network_ask">このスマートフォンだけでは音声を認識できません。音声サービスなら認識できますが、音声がネットワークで送信されることがあります。</string>
+    <string name="walkie_network_allow">許可</string>
+    <string name="settings_network_speech_title">Walkieの音声サービス</string>
+    <string name="settings_network_speech_body">音声サービスは音声をネットワークで送信することがあります。Walkieとアシスタントパネルは、スマートフォンだけで音声を認識できない場合にのみ使います。</string>
     <string name="walkie_still_working">%1$sはまだ作業中です。返事はチャットに届きます。</string>
     <string name="walkie_stopped">%1$sを停止しました。</string>
     <string name="walkie_cannot_speak">読み上げできません。Androidの設定でテキスト読み上げを確認してください。</string>

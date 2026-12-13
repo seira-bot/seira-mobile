@@ -10,20 +10,44 @@ object Walkie {
         val rest: String = "The rest is in the chat.",
     )
 
+    /** How the computer names the person's message: the line itself, or the queue entry that becomes the line. */
+    sealed interface Sent {
+        data class Line(val messageId: String) : Sent
+        data class Held(val queueId: String) : Sent
+    }
+
     /**
-     * The answer to a message, or null while there is none. [baseline] holds the message ids that the thread had
-     * when the person spoke. While the bot is busy only an open question counts, because the bot waits for it.
+     * Null when no reply can be matched: the computer did not say which message it stored, or it added the message to
+     * a turn that was already running. The text of that turn can answer the request before it.
      */
-    fun settledReply(transcript: List<Message>, baseline: Set<String>, busy: Boolean, copy: Copy = Copy()): String? {
-        // A history page can load older messages after the baseline was taken. A thread that was not loaded at all has
-        // no baseline, and then the person's own message marks the start.
-        val start = 1 + if (baseline.isEmpty()) {
-            transcript.indexOfLast { it.role == Message.Role.USER }
-        } else {
-            transcript.indexOfLast { it.id in baseline }
-        }
-        val fresh = transcript.drop(start).filter { it.role == Message.Role.BOT }
-        if (busy) {
+    fun sent(receipt: SendReceipt): Sent? = when (receipt) {
+        is SendReceipt.Queued -> Sent.Held(receipt.queueId)
+        is SendReceipt.Sent -> if (receipt.steered) null else receipt.messageId?.let(Sent::Line)
+    }
+
+    /** True when a message that waited went into a running turn after all, so it gets no reply of its own. */
+    fun joinedRunningTurn(transcript: List<Message>, sent: Sent): Boolean =
+        transcript.firstOrNull { it.isLineOf(sent) }?.steered == true
+
+    private fun Message.isLineOf(sent: Sent): Boolean = role == Message.Role.USER && when (sent) {
+        is Sent.Line -> id == sent.messageId
+        is Sent.Held -> queueId == sent.queueId
+    }
+
+    /**
+     * The answer to [sent], or null while there is none. It counts only from the person's own line up to the next
+     * turn, so an answer to another message is never taken for this one. While the bot is busy only an open question
+     * counts, because the bot waits for it.
+     */
+    fun settledReply(transcript: List<Message>, sent: Sent, busy: Boolean, copy: Copy = Copy()): String? {
+        val own = transcript.indexOfFirst { it.isLineOf(sent) }
+        if (own < 0 || transcript[own].steered == true) return null
+        // Messages that waited together start one turn together.
+        val after = transcript.drop(own + 1)
+            .let { rest -> if (sent is Sent.Held) rest.dropWhile { it.role == Message.Role.USER && it.queueId != null } else rest }
+        val turn = after.takeWhile { it.role != Message.Role.USER || it.steered == true }
+        val fresh = turn.filter { it.role == Message.Role.BOT }
+        if (busy && turn.size == after.size) {
             return fresh.lastOrNull { it.kind == Message.Kind.OPTIONS && it.card?.isPending == true }?.let { spoken(it, copy) }
         }
         return fresh.mapNotNull { spoken(it, copy) }.joinToString("\n\n").ifEmpty { null }

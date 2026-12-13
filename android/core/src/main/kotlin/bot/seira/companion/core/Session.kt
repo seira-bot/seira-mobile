@@ -1870,18 +1870,31 @@ class Session(
      * delay can move the message elsewhere. Callers only clear their draft when
      * this returns true.
      */
-    suspend fun send(text: String, attachments: List<PendingMessageAttachment>, to: Chat): Boolean {
+    suspend fun send(text: String, attachments: List<PendingMessageAttachment>, to: Chat): Boolean =
+        sendForReceipt(text, attachments, to) != null
+
+    /**
+     * [send], with what the computer did with the message. Null when it did not arrive. With [expected], nothing leaves the
+     * phone unless that runtime is still the one that supplies the client. Ask [isCurrent] why a null came back.
+     */
+    suspend fun sendForReceipt(
+        text: String,
+        attachments: List<PendingMessageAttachment>,
+        to: Chat,
+        expected: RuntimeBinding? = null,
+    ): SendReceipt? {
         val (activeClient, binding) = bound() ?: run {
             _actionError.value = "This computer is offline."
-            return false
+            return null
         }
+        if (expected != null && expected != binding) return null
         val connectionId = binding.connectionId
         binding.reportError(null)
         return try {
             AttachmentPolicy.validate(attachments)
             if (text.isBlank() && attachments.isEmpty()) {
                 binding.reportError("Write a message or attach a file first.")
-                return false
+                return null
             }
             if (attachments.any { it.kind == PendingMessageAttachment.Kind.IMAGE }) {
                 val capable = try {
@@ -1889,11 +1902,11 @@ class Session(
                 } catch (error: APIError.Status) {
                     if (error.code != 404) throw error
                     binding.reportError("Update Seira on this computer before sending images.")
-                    return false
+                    return null
                 }
                 if (capable != null && !imageSupported(to, capable)) {
                     binding.reportError(imageCompatibilityMessage(to))
-                    return false
+                    return null
                 }
             }
             val destination = when (to) {
@@ -1933,7 +1946,7 @@ class Session(
             binding.record(receipt, text.trim().ifEmpty { message }, to.threadId)
             attachmentSendIds.remove(key)
             binding.reportError(null)
-            true
+            receipt
         } catch (error: CancellationException) {
             throw error
         } catch (error: APIError) {
@@ -1941,10 +1954,10 @@ class Session(
                 binding.markUnauthorized()
             }
             binding.reportError(error.message)
-            false
+            null
         } catch (error: Throwable) {
             binding.reportError(error.message)
-            false
+            null
         }
     }
 
@@ -2321,8 +2334,8 @@ class Session(
         }
     }
 
-    suspend fun interrupt(bot: Bot) {
-        perform { it.interrupt(bot.id, bot.threadId) }
+    suspend fun interrupt(bot: Bot, expected: RuntimeBinding? = null) {
+        perform { if (expected == null || expected == this) it.interrupt(bot.id, bot.threadId) }
     }
 
     /** Stop the turn running in this conversation: a bot's thread or a room. */

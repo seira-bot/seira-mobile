@@ -30,6 +30,12 @@
     <string name="walkie_stop_listening">Закончить слушать</string>
     <string name="walkie_not_heard">Телефон не расслышал слов. Удерживайте кнопку, пока говорите.</string>
     <string name="walkie_pick_first">Сначала выберите бота для разговора.</string>
+    <string name="walkie_target_gone">%1$s сейчас недоступен. Выберите, кто получит эти слова.</string>
+    <string name="walkie_choose">Выбрать: %1$s</string>
+    <string name="walkie_network_ask">Этот телефон не может сам распознать речь. Это может сделать служба речи, которая может отправлять ваш голос по сети.</string>
+    <string name="walkie_network_allow">Разрешить</string>
+    <string name="settings_network_speech_title">Служба речи для Walkie</string>
+    <string name="settings_network_speech_body">Служба речи может отправлять ваш голос по сети. Walkie и панель ассистента используют её, только когда телефон не может сам распознать речь.</string>
     <string name="walkie_still_working">%1$s ещё работает. Ответ появится в чате.</string>
     <string name="walkie_stopped">Остановлено: %1$s.</string>
     <string name="walkie_cannot_speak">Телефон не может это прочитать. Проверьте синтез речи в настройках Android.</string>

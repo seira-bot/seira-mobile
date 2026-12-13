@@ -1,6 +1,8 @@
 package bot.seira.companion.walkie
 
 import android.os.Looper
+import android.speech.tts.TextToSpeech
+import android.speech.tts.Voice
 import androidx.test.core.app.ApplicationProvider
 import android.app.Application
 import bot.seira.companion.audio.PreviewAudioFocus
@@ -36,7 +38,8 @@ class DeviceSpeakerTest {
 
     @Test
     fun `it waits for the engine, reads, and gives the audio back`() {
-        ShadowTextToSpeech.addLanguageAvailability(Locale.forLanguageTag("id-ID"))
+        voice("id-net", Locale.forLanguageTag("id-ID"), network = true)
+        voice("id-local", Locale.forLanguageTag("id-ID"))
         val focus = Focus()
         val ends = mutableListOf<Boolean>()
         speaker(focus).speak("Halo.") { ends += it }
@@ -45,9 +48,30 @@ class DeviceSpeakerTest {
         engine.onInitListener.onInit(android.speech.tts.TextToSpeech.SUCCESS)
         idle()
         assertEquals(listOf("Halo."), engine.spokenTextList)
-        assertEquals(Locale.forLanguageTag("id-ID"), engine.currentLanguage)
+        assertEquals("id-local", engine.currentVoice.name)
         assertEquals(listOf(true), ends)
         assertEquals(1, focus.abandons)
+    }
+
+    private fun voice(name: String, locale: Locale, network: Boolean = false, missing: Boolean = false) = ShadowTextToSpeech.addVoice(
+        Voice(
+            name, locale, Voice.QUALITY_NORMAL, Voice.LATENCY_NORMAL, network,
+            if (missing) setOf(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED) else emptySet(),
+        ),
+    )
+
+    @Test
+    fun `the text never goes to a network voice`() {
+        voice("id-net", Locale.forLanguageTag("id-ID"), network = true)
+        voice("id-missing", Locale.forLanguageTag("id-ID"), missing = true)
+        voice("en-local", Locale.US)
+        val ends = mutableListOf<Boolean>()
+        speaker(Focus()).speak("Halo.") { ends += it }
+        val engine = shadowOf(ShadowTextToSpeech.getLastTextToSpeechInstance())
+        engine.onInitListener.onInit(TextToSpeech.SUCCESS)
+        idle()
+        assertTrue(engine.spokenTextList.isEmpty())
+        assertEquals(listOf(false), ends)
     }
 
     @Test

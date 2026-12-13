@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="assistant_title">Ассистент по умолчанию</string>
+    <string name="assistant_on_body">Жест ассистента открывает Seira поверх текущего приложения.</string>
+    <string name="assistant_off_body">Выберите Seira, чтобы открывать её поверх любого приложения жестом ассистента.</string>
+    <string name="assistant_panel_talk">Говорить</string>
+    <string name="assistant_panel_done">Готово</string>
+    <string name="assistant_panel_close">Закрыть Seira</string>
+    <string name="assistant_panel_hint">Нажмите «Говорить». Вы увидите текст до отправки.</string>
+    <string name="assistant_panel_not_heard">Телефон не расслышал слов. Нажмите «Говорить», чтобы повторить.</string>
+    <string name="assistant_panel_live_call">Звонок Live использует микрофон. Завершите его, чтобы говорить здесь.</string>
+</resources>

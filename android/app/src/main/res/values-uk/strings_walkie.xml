@@ -30,6 +30,12 @@
     <string name="walkie_stop_listening">Закінчити слухати</string>
     <string name="walkie_not_heard">Телефон не почув слів. Утримуйте кнопку, поки говорите.</string>
     <string name="walkie_pick_first">Спершу виберіть бота для розмови.</string>
+    <string name="walkie_target_gone">%1$s зараз недоступний. Виберіть, хто отримає ці слова.</string>
+    <string name="walkie_choose">Вибрати: %1$s</string>
+    <string name="walkie_network_ask">Цей телефон не може сам розпізнати мовлення. Це може зробити служба мовлення, яка може надсилати ваш голос мережею.</string>
+    <string name="walkie_network_allow">Дозволити</string>
+    <string name="settings_network_speech_title">Служба мовлення для Walkie</string>
+    <string name="settings_network_speech_body">Служба мовлення може надсилати ваш голос мережею. Walkie і панель асистента використовують її, лише коли телефон не може сам розпізнати мовлення.</string>
     <string name="walkie_still_working">%1$s ще працює. Відповідь з’явиться в чаті.</string>
     <string name="walkie_stopped">Зупинено: %1$s.</string>
     <string name="walkie_cannot_speak">Телефон не може це прочитати. Перевірте синтез мовлення в налаштуваннях Android.</string>

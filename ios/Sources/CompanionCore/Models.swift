@@ -2193,6 +2193,10 @@ public struct SectionAssignment: Sendable {
         self.sections = sections
     }
 }
+/// A department delete answers with every department name that is left.
+struct SectionListResponse: Decodable, Sendable {
+    var sections: [String]
+}
 struct SidebarSectionResponse: Decodable, Sendable {
     var section: String
     var bots: [Bot]

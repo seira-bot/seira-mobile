@@ -7,6 +7,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
@@ -48,6 +49,7 @@ import okhttp3.mockwebserver.Dispatcher
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 import okhttp3.mockwebserver.RecordedRequest
+import org.json.JSONObject
 import org.junit.After
 import org.junit.Before
 import org.junit.Rule
@@ -70,12 +72,16 @@ class WalkieScreenTest {
 
     private val server = MockWebServer()
     private val sent = ConcurrentLinkedQueue<RecordedRequest>()
+    private val stopped = ConcurrentLinkedQueue<String>()
+    private val stopBodies = ConcurrentLinkedQueue<String>()
     private val frames = MutableSharedFlow<StreamFrame>(extraBufferCapacity = 16)
     private val engine = FakeEngine()
     private val voice = FakeVoice()
     private val opened = mutableListOf<Chat>()
     private lateinit var scene: WiringScene
+    private var onDevice = true
     @Volatile private var sendCode = 200
+    @Volatile private var sendBody = """{"ok":true,"message":{"id":"u1"}}"""
 
     private val scout = bot().copy(messages = listOf(Message("m1", Message.Role.BOT, Message.Kind.TEXT, 1.0, text = "Old")))
     private val nova = bot(id = "bot-2", name = "Nova", title = "", busy = true)
@@ -86,7 +92,12 @@ class WalkieScreenTest {
             override fun dispatch(request: RecordedRequest): MockResponse {
                 if (request.method == "POST" && request.path == "/api/bots/bot-1/messages") {
                     sent += request
-                    return MockResponse().setResponseCode(sendCode).setHeader("Content-Type", "application/json").setBody("{}")
+                    return MockResponse().setResponseCode(sendCode).setHeader("Content-Type", "application/json").setBody(sendBody)
+                }
+                if (request.method == "POST" && request.path.orEmpty().endsWith("/interrupt")) {
+                    stopped += request.path.orEmpty()
+                    stopBodies += request.body.readUtf8()
+                    return MockResponse().setHeader("Content-Type", "application/json").setBody("{}")
                 }
                 return MockResponse().setResponseCode(404)
             }
@@ -96,7 +107,7 @@ class WalkieScreenTest {
             connection = Connection(id = "walkie", name = "Desk", host = "127.0.0.1", port = server.port),
             fleet = Fleet(listOf(scout, nova), emptyList()),
             dictation = SpeechDictation(
-                engineFactory = { listOf(EngineOpener(isOnDevice = false) { engine }) },
+                engineFactory = { listOf(EngineOpener(isOnDevice = onDevice) { engine }) },
                 hasRecordAudio = { true },
                 requestRecordAudio = { it(true) },
                 focus = object : DictationAudioFocus {
@@ -147,6 +158,16 @@ class WalkieScreenTest {
         compose.waitForIdle()
     }
 
+    /** The line of the person as the computer stored it, and the turn that it starts. */
+    private fun accepted(id: String = "u1", queueId: String? = null) =
+        frame(Frame.Message(scout.threadId, Message(id, Message.Role.USER, Message.Kind.TEXT, 2.0, text = "Mine", queueId = queueId)))
+
+    private fun answer(id: String, text: String) =
+        frame(Frame.Message(scout.threadId, Message(id, Message.Role.BOT, Message.Kind.TEXT, 3.0, text = text)))
+
+    private fun waitForText(text: String) =
+        compose.waitFor { compose.onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty() }
+
     private fun shot(name: String) {
         val folder = System.getenv("WALKIE_SHOTS") ?: return
         compose.waitForIdle()
@@ -176,7 +197,8 @@ class WalkieScreenTest {
         }
 
         frame(Frame.Bot(scout.copy(busy = true, messages = null)))
-        frame(Frame.Message(scout.threadId, Message("m2", Message.Role.BOT, Message.Kind.TEXT, 2.0, text = "**Two** errors")))
+        accepted()
+        answer("m2", "**Two** errors")
         assertTrue(voice.spoken.isEmpty(), "the turn still runs")
         frame(Frame.Bot(scout.copy(busy = false, messages = null)))
         compose.waitFor { compose.runOnIdle { voice.spoken.isNotEmpty() } }
@@ -196,12 +218,14 @@ class WalkieScreenTest {
     @Test
     fun `a failed send keeps the words`() {
         sendCode = 500
+        sendBody = """{"error":"The test computer could not send the message."}"""
         compose.onNodeWithTag("walkie-bot.bot-1").performClick()
         say("hello")
         compose.onNodeWithTag("walkie-send").performClick()
         compose.waitFor { sent.isNotEmpty() }
-        compose.waitForIdle()
-        compose.waitFor { runCatching { compose.onNodeWithTag("walkie-draft").assertTextContains("hello") }.isSuccess }
+        compose.waitFor { runCatching { compose.onNodeWithTag("walkie-send").assertIsEnabled() }.isSuccess }
+        compose.onNodeWithTag("walkie-draft").assertIsEnabled().assertTextContains("hello")
+        waitForText("The test computer could not send the message.")
         assertEquals(null, compose.runOnIdle { scene.session.actionError })
     }
 
@@ -221,15 +245,154 @@ class WalkieScreenTest {
     fun `voice off shows the answer and stays quiet`() {
         compose.onNodeWithTag("walkie-bot.bot-1").performClick()
         compose.onNodeWithText("Voice on").performClick()
+        compose.onNodeWithText("Voice off").assertExists()
         say("hello")
         compose.onNodeWithTag("walkie-send").performClick()
         compose.waitFor { sent.isNotEmpty() }
         compose.waitFor {
             compose.onAllNodes(hasText("Scout is working on it")).fetchSemanticsNodes().size == 1
         }
-        frame(Frame.Message(scout.threadId, Message("m2", Message.Role.BOT, Message.Kind.TEXT, 2.0, text = "Hi.")))
+        accepted()
+        answer("m2", "Hi.")
         compose.waitFor { runCatching { compose.onNodeWithTag("walkie-text").assertTextEquals("Hi.") }.isSuccess }
         assertTrue(voice.spoken.isEmpty())
+    }
+
+    private fun send(words: String) {
+        say(words)
+        compose.onNodeWithTag("walkie-send").performClick()
+        compose.waitFor { sent.isNotEmpty() }
+    }
+
+    @Test
+    fun `a draft keeps its bot when that bot leaves the list`() {
+        compose.onNodeWithTag("walkie-bot.bot-1").performClick()
+        say("hello")
+        frame(Frame.BotDeleted("bot-1"))
+        waitForText("Scout is not available now. Choose who gets these words.")
+        compose.onNodeWithTag("walkie-send").assertIsNotEnabled()
+
+        compose.onNodeWithTag("walkie-bot.bot-2").performClick()
+        compose.onNodeWithText("Send to Nova").assertIsEnabled()
+        compose.onNodeWithTag("walkie-draft").assertTextContains("hello")
+        assertTrue(sent.isEmpty())
+    }
+
+    @Test
+    fun `a draft keeps its conversation when the bot moves to another one`() {
+        compose.onNodeWithTag("walkie-bot.bot-1").performClick()
+        say("hello")
+        frame(Frame.Bot(scout.copy(threadId = "thread-new", messages = null)))
+        waitForText("Scout is not available now. Choose who gets these words.")
+        compose.onNodeWithTag("walkie-send").assertIsNotEnabled()
+        compose.onNodeWithTag("walkie-bot.bot-1").performClick()
+        compose.onNodeWithTag("walkie-send").performClick()
+        compose.waitFor { sent.isNotEmpty() }
+        assertTrue("\"thread-new\"" in sent.first().body.readUtf8())
+    }
+
+    @Test
+    fun `a transcript without the line of the person is not an answer`() {
+        compose.onNodeWithTag("walkie-bot.bot-1").performClick()
+        send("hello")
+        waitForText("Scout is working on it")
+        answer("m2", "About something else.")
+        compose.onNodeWithText("Scout is working on it").assertExists()
+        assertTrue(voice.spoken.isEmpty())
+
+        accepted()
+        answer("m3", "About your message.")
+        compose.waitFor { compose.runOnIdle { voice.spoken.isNotEmpty() } }
+        assertEquals(listOf("About your message."), voice.spoken)
+    }
+
+    @Test
+    fun `a queued message stays quiet while the turn before it ends`() {
+        sendBody = """{"ok":true,"queued":true,"queueId":"q1","threadId":"${scout.threadId}"}"""
+        compose.onNodeWithTag("walkie-bot.bot-1").performClick()
+        frame(Frame.Bot(scout.copy(busy = true, messages = null)))
+        send("hello")
+        waitForText("Scout is working on it")
+        answer("m2", "The turn before.")
+        frame(Frame.Bot(scout.copy(busy = false, messages = null)))
+        assertTrue(voice.spoken.isEmpty())
+
+        accepted(queueId = "q1")
+        answer("m3", "Your turn.")
+        compose.waitFor { compose.runOnIdle { voice.spoken.isNotEmpty() } }
+        assertEquals(listOf("Your turn."), voice.spoken)
+    }
+
+    @Test
+    fun `a computer that does not name the message gets no spoken answer`() {
+        sendBody = """{"ok":true}"""
+        compose.onNodeWithTag("walkie-bot.bot-1").performClick()
+        send("hello")
+        waitForText("Scout still works on it. The answer will be in the chat.")
+        accepted()
+        answer("m2", "Hi.")
+        assertTrue(voice.spoken.isEmpty())
+    }
+
+    @Test
+    fun `a message that joins a running turn gets no spoken answer`() {
+        sendBody = """{"ok":true,"steered":true,"message":{"id":"u1"}}"""
+        compose.onNodeWithTag("walkie-bot.bot-1").performClick()
+        frame(Frame.Bot(scout.copy(busy = true, messages = null)))
+        send("hello")
+        waitForText("Scout still works on it. The answer will be in the chat.")
+        accepted()
+        answer("m2", "The end of the turn before.")
+        frame(Frame.Bot(scout.copy(busy = false, messages = null)))
+        assertTrue(voice.spoken.isEmpty())
+        compose.onNodeWithText("The end of the turn before.").assertDoesNotExist()
+    }
+
+    @Test
+    fun `a queued message that joins the running turn stops the wait`() {
+        sendBody = """{"ok":true,"queued":true,"queueId":"q1","threadId":"${scout.threadId}"}"""
+        compose.onNodeWithTag("walkie-bot.bot-1").performClick()
+        frame(Frame.Bot(scout.copy(busy = true, messages = null)))
+        send("hello")
+        waitForText("Scout is working on it")
+        frame(
+            Frame.Message(
+                scout.threadId,
+                Message("u1", Message.Role.USER, Message.Kind.TEXT, 2.0, text = "Mine", queueId = "q1", steered = true),
+            ),
+        )
+        waitForText("Scout still works on it. The answer will be in the chat.")
+        answer("m2", "The end of the turn before.")
+        frame(Frame.Bot(scout.copy(busy = false, messages = null)))
+        assertTrue(voice.spoken.isEmpty())
+    }
+
+    @Test
+    fun `Stop stops the bot that has the message, not the selected one`() {
+        compose.onNodeWithTag("walkie-bot.bot-1").performClick()
+        send("hello")
+        waitForText("Scout is working on it")
+        frame(Frame.Bot(scout.copy(busy = true, messages = null)))
+        compose.onNodeWithTag("walkie-bot.bot-2").performClick()
+        compose.onNodeWithText("Scout is working on it").assertExists()
+        compose.onNodeWithText("Stop").performClick()
+        compose.waitFor { stopped.isNotEmpty() }
+        assertEquals(listOf("/api/bots/bot-1/interrupt"), stopped.toList())
+        assertEquals(scout.threadId, JSONObject(stopBodies.single()).getString("threadId"))
+    }
+
+    @Test
+    fun `the network recognizer needs a yes`() {
+        onDevice = false
+        compose.onNodeWithTag("walkie-talk").performTouchInput { down(center) }
+        compose.onNodeWithTag("walkie-talk").performTouchInput { up() }
+        compose.waitForIdle()
+        compose.runOnIdle { assertEquals(null, engine.listener) }
+        shot("8-network-question")
+        compose.onNodeWithTag("walkie-allow-network").performClick()
+        assertTrue(scene.environment.chatPreferences.networkSpeech.value)
+        say("hello")
+        compose.onNodeWithTag("walkie-draft").assertTextContains("hello")
     }
 
     @Test
