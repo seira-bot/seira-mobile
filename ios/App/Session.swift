@@ -1130,12 +1130,16 @@ final class Session: ObservableObject {
 #if DEBUG
     /// Test seam. Serve `saved` through `testClient` with no Keychain, saved registry or live stream,
     /// as a switch of the paired computer does: the runtime generation moves and the state starts empty.
-    func adoptRuntimeForTesting(connection saved: Connection, client testClient: CompanionClient) {
+    func adoptRuntimeForTesting(
+        connection saved: Connection,
+        client testClient: CompanionClient,
+        state initialState: CompanionState = CompanionState()
+    ) {
         runtimeGeneration += 1
         restorePending = false
         connection = saved
         client = testClient
-        state = CompanionState()
+        state = initialState
         status = .live
     }
 #endif
@@ -2983,13 +2987,16 @@ final class Session: ObservableObject {
     }
 
     /// True once the computer archived or restored the bot; the lists change only then.
-    func setArchived(botId: String, archived: Bool) async -> Bool {
-        guard let client else { return false }
-        let binding = bindRuntime()
+    func setArchived(botId: String, archived: Bool, expected: RuntimeBinding) async -> Bool {
+        guard canAdminister, status != .unauthorized, isCurrent(expected), let client else { return false }
+        if archived {
+            guard let bot = state.bot(botId), bot.hidden != true, !BotActionRules.isDefault(bot),
+                  BotActionRules.archiveBlock(bot, bots: state.bots) == nil else { return false }
+        }
         do {
             let updated = try await client.setArchived(botId: botId, archived: archived)
             guard !Task.isCancelled else { return false }
-            return commit(.bot(updated), for: binding)
+            return commit(.bot(updated), for: expected)
         } catch {
             return false
         }

@@ -2254,8 +2254,12 @@ class Session(
     }
 
     /** True once the computer archived or restored the bot; the lists change only then. */
-    suspend fun setArchived(botId: String, archived: Boolean): Boolean {
-        val (activeClient, binding) = bound() ?: return false
+    suspend fun setArchived(botId: String, archived: Boolean, expected: AccessBinding): Boolean {
+        val activeClient = synchronized(runtimeLock) {
+            if (!canAdminister) return false
+            clientFor(expected) ?: return false
+        }
+        val binding = expected.runtime
         return try {
             val updated = activeClient.setArchived(botId, archived)
             currentCoroutineContext().ensureActive()

@@ -50,6 +50,7 @@ import bot.seira.companion.core.BotDepartments
 import bot.seira.companion.core.ChatTarget
 import bot.seira.companion.core.Instance
 import bot.seira.companion.core.PauseState
+import bot.seira.companion.core.Session
 import bot.seira.companion.ui.HapticCue
 import bot.seira.companion.ui.LocalCompanion
 import bot.seira.companion.ui.rememberHaptics
@@ -85,7 +86,7 @@ internal fun BotActionsGroup(bot: Bot, onOpenChat: (ChatTarget) -> Unit = {}) {
     var moving by rememberSaveable { mutableStateOf(false) }
     var pause by remember { mutableStateOf<PauseState?>(null) }
     var confirmingDeleteAll by remember { mutableStateOf(false) }
-    var confirmingArchive by remember { mutableStateOf(false) }
+    var archiveAccess by remember(bot.id) { mutableStateOf<Session.AccessBinding?>(null) }
     val canAdminister = session.canAdminister
 
     var instances by remember { mutableStateOf<List<Instance>?>(null) }
@@ -242,7 +243,7 @@ internal fun BotActionsGroup(bot: Bot, onOpenChat: (ChatTarget) -> Unit = {}) {
                                 haptics.play(HapticCue.SELECT)
                                 say(copiedDone)
                             }
-                            BotAction.ARCHIVE -> confirmingArchive = true
+                            BotAction.ARCHIVE -> archiveAccess = session.accessBinding()
                             BotAction.DELETE_ALL -> confirmingDeleteAll = true
                         }
                     },
@@ -261,23 +262,31 @@ internal fun BotActionsGroup(bot: Bot, onOpenChat: (ChatTarget) -> Unit = {}) {
         )
     }
 
-    if (confirmingArchive) {
+    val confirmedAccess = archiveAccess
+    if (confirmedAccess != null) {
         AlertDialog(
-            onDismissRequest = { confirmingArchive = false },
+            onDismissRequest = { archiveAccess = null },
             modifier = Modifier.testTag("bot-action-archive-dialog"),
             title = { Text(stringResource(R.string.archive_confirm_title, bot.name)) },
             text = { Text(stringResource(R.string.archive_confirm_body, bot.name)) },
             confirmButton = {
                 TextButton(
                     onClick = {
-                        confirmingArchive = false
-                        change(archivedDone) { session.setArchived(bot.id, true) }
+                        archiveAccess = null
+                        change(archivedDone) {
+                            val latest = session.state.value
+                            val current = latest.bot(bot.id)
+                            environment.chatPreferences.advancedMode.value &&
+                                current != null && current.hidden != true && !BotActionRules.isDefault(current) &&
+                                BotActionRules.archiveBlock(current, latest.bots) == null &&
+                                session.setArchived(bot.id, archived = true, expected = confirmedAccess)
+                        }
                     },
                     modifier = Modifier.testTag("bot-action-archive-confirm"),
                 ) { Text(stringResource(R.string.archive_action)) }
             },
             dismissButton = {
-                TextButton(onClick = { confirmingArchive = false }) { Text(stringResource(R.string.archive_cancel)) }
+                TextButton(onClick = { archiveAccess = null }) { Text(stringResource(R.string.archive_cancel)) }
             },
         )
     }

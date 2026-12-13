@@ -23,6 +23,7 @@ struct BotActionsSection: View {
     @State private var pause: PauseState?
     @State private var confirmingDeleteAll = false
     @State private var confirmingArchive = false
+    @State private var archiveRuntime: RuntimeBinding?
     @State private var instances: [Instance]?
 
     private var pausedHere: Bool { pause?.pausedHere(bot.id) == true }
@@ -96,7 +97,11 @@ struct BotActionsSection: View {
         row(.archive)
             .confirmationDialog("Archive \(bot.name)?", isPresented: $confirmingArchive, titleVisibility: .visible) {
                 Button("Archive") {
-                    change("\(bot.name) archived") { await session.setArchived(botId: bot.id, archived: true) }
+                    guard let expected = archiveRuntime else { return }
+                    change("\(bot.name) archived") {
+                        guard UserDefaults.standard.bool(forKey: PrefKey.advancedMode) else { return false }
+                        return await session.setArchived(botId: bot.id, archived: true, expected: expected)
+                    }
                 }
                 Button("Cancel", role: .cancel) {}
             } message: {
@@ -180,6 +185,7 @@ struct BotActionsSection: View {
             Haptics.selection()
             say("Copied", failed: false)
         case .archive:
+            archiveRuntime = session.currentRuntimeBinding()
             confirmingArchive = true
         case .deleteAll:
             confirmingDeleteAll = true

@@ -228,6 +228,53 @@ final class SessionRuntimeIsolationTests: XCTestCase {
         XCTAssertNil(run.session.state.bot("bot-1"))
     }
 
+    func testRestoreWithAStaleRuntimeSendsNoPatch() async {
+        let session = Session()
+        session.adoptRuntimeForTesting(connection: air, client: client(for: air))
+        let expected = session.currentRuntimeBinding()
+        session.adoptRuntimeForTesting(connection: pro, client: client(for: pro))
+        GateProtocol.configure(status: 500, body: "{}", holdsRequests: false)
+
+        let restored = await session.setArchived(botId: scout.id, archived: false, expected: expected)
+
+        XCTAssertFalse(restored)
+        XCTAssertTrue(GateProtocol.paths.isEmpty)
+    }
+
+    func testRestoreWithClientScopeSendsNoPatch() async {
+        var clientOnly = air
+        clientOnly.serverEnvironmentId = "fixture"
+        clientOnly.serverScopes = ["client"]
+        let session = Session()
+        session.adoptRuntimeForTesting(connection: clientOnly, client: client(for: clientOnly))
+        GateProtocol.configure(status: 500, body: "{}", holdsRequests: false)
+
+        let restored = await session.setArchived(
+            botId: scout.id, archived: false, expected: session.currentRuntimeBinding()
+        )
+
+        XCTAssertFalse(restored)
+        XCTAssertTrue(GateProtocol.paths.isEmpty)
+    }
+
+    func testArchiveOfTheLastActiveBotSendsNoPatch() async {
+        var latest = CompanionState()
+        var other = scout
+        other.id = "bot-2"
+        other.hidden = true
+        latest.bots = [scout, other]
+        let session = Session()
+        session.adoptRuntimeForTesting(connection: air, client: client(for: air), state: latest)
+        GateProtocol.configure(status: 500, body: "{}", holdsRequests: false)
+
+        let archived = await session.setArchived(
+            botId: scout.id, archived: true, expected: session.currentRuntimeBinding()
+        )
+
+        XCTAssertFalse(archived)
+        XCTAssertTrue(GateProtocol.paths.isEmpty)
+    }
+
     // MARK: - Harness
 
     /// Pairs a new `Session` with the air computer, parks the call's request,
@@ -268,6 +315,7 @@ final class SessionRuntimeIsolationTests: XCTestCase {
 private final class GateProtocol: URLProtocol {
     private static let lock = NSLock()
     private static var parked: [GateProtocol] = []
+    private static var holdsRequests = true
     private static var status = 200
     private static var body = Data()
     private static var seenPaths: [String] = []
@@ -280,13 +328,15 @@ private final class GateProtocol: URLProtocol {
     static func reset() {
         lock.lock(); defer { lock.unlock() }
         parked = []
+        holdsRequests = true
         status = 200
         body = Data()
         seenPaths = []
     }
 
-    static func configure(status newStatus: Int, body newBody: String) {
+    static func configure(status newStatus: Int, body newBody: String, holdsRequests hold: Bool = true) {
         lock.lock(); defer { lock.unlock() }
+        holdsRequests = hold
         status = newStatus
         body = Data(newBody.utf8)
     }
@@ -320,8 +370,15 @@ private final class GateProtocol: URLProtocol {
     override func startLoading() {
         Self.lock.lock()
         Self.seenPaths.append(request.url?.path ?? "")
-        Self.parked.append(self)
-        Self.lock.unlock()
+        if Self.holdsRequests {
+            Self.parked.append(self)
+            Self.lock.unlock()
+        } else {
+            let status = Self.status
+            let body = Self.body
+            Self.lock.unlock()
+            answer(status: status, body: body)
+        }
     }
 
     override func stopLoading() {}

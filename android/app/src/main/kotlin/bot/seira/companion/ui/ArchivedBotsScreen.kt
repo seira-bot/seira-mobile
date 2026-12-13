@@ -29,6 +29,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import bot.seira.companion.R
 import bot.seira.companion.core.Bot
+import bot.seira.companion.core.Session
 import bot.seira.companion.ui.home.PageTopBar
 import bot.seira.companion.ui.settings.GroupCard
 import bot.seira.companion.ui.settings.PageActionPill
@@ -45,24 +46,42 @@ internal object ArchivedBots {
 /** Advanced mode, admin pairing only: restoring patches `hidden`, which the computer takes from an admin only. */
 @Composable
 internal fun ArchivedBotsScreen(onBack: () -> Unit) {
-    val session = LocalCompanion.current.session
+    val environment = LocalCompanion.current
+    val session = environment.session
     val state by session.state.collectAsState()
+    val advanced by environment.chatPreferences.advancedMode.collectAsState()
+    val connection by session.connection.collectAsState()
+    val runtimeEpoch by session.runtimeEpoch.collectAsState()
+    val status by session.status.collectAsState()
+    val access = remember(session) { session.accessBinding() }
+    if (!advanced || connection?.canAdminister != true ||
+        status == Session.Status.Unauthorized ||
+        access == null || access.runtime.epoch != runtimeEpoch || !session.isServing(access)
+    ) {
+        LaunchedEffect(Unit) { onBack() }
+        return
+    }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val archived = ArchivedBots.of(state.bots)
     var busy by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
 
-    LaunchedEffect(archived.isEmpty()) { if (archived.isEmpty() && !busy) onBack() }
+    LaunchedEffect(archived.isEmpty(), busy) { if (archived.isEmpty() && !busy) onBack() }
 
     fun restore(bots: List<Bot>) {
-        if (busy || bots.isEmpty()) return
+        if (busy || bots.isEmpty() || !environment.chatPreferences.advancedMode.value || !session.isServing(access)) return
         busy = true
         failed = false
         scope.launch {
             var restored = 0
             try {
-                for (bot in bots) if (session.setArchived(bot.id, false)) restored++ else break
+                for (bot in bots) {
+                    if (!environment.chatPreferences.advancedMode.value ||
+                        !session.setArchived(bot.id, archived = false, expected = access)
+                    ) break
+                    restored++
+                }
             } finally {
                 busy = false
             }

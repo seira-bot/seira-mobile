@@ -221,13 +221,34 @@ struct BotProfilesPage: View {
 struct ArchivedBotsPage: View {
     @EnvironmentObject private var session: Session
     @Environment(\.dismiss) private var dismiss
+    @AppStorage(PrefKey.advancedMode) private var advancedMode = false
+    @State private var runtime: RuntimeBinding
     @State private var busy = false
     @State private var failed = false
     @State private var answer: String?
 
+    init(runtime: RuntimeBinding) {
+        _runtime = State(initialValue: runtime)
+    }
+
+    private var canRestore: Bool {
+        advancedMode && session.canAdminister && session.status != .unauthorized && session.isCurrent(runtime)
+    }
+
     private var archived: [Bot] { ArchivedBots.of(session.state.bots) }
 
     var body: some View {
+        Group {
+            if canRestore {
+                archiveList
+            }
+        }
+        .onValueChange(of: canRestore, initial: true) { allowed in
+            if !allowed { dismiss() }
+        }
+    }
+
+    private var archiveList: some View {
         List {
             Section {
                 ForEach(archived) { bot in row(bot) }
@@ -284,13 +305,15 @@ struct ArchivedBotsPage: View {
     }
 
     private func restore(_ bots: [Bot]) {
-        guard !busy, let first = bots.first else { return }
+        guard canRestore, !busy, let first = bots.first else { return }
+        let expected = runtime
         busy = true
         failed = false
         Task {
             var restored = 0
             for bot in bots {
-                guard await session.setArchived(botId: bot.id, archived: false) else { break }
+                guard UserDefaults.standard.bool(forKey: PrefKey.advancedMode),
+                      await session.setArchived(botId: bot.id, archived: false, expected: expected) else { break }
                 restored += 1
             }
             busy = false
