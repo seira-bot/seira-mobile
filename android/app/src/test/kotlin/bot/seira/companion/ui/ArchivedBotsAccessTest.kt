@@ -54,7 +54,13 @@ class ArchivedBotsAccessTest {
         server.dispatcher = object : Dispatcher() {
             override fun dispatch(request: RecordedRequest): MockResponse {
                 if (request.method == "PATCH") patches.add(request.path.orEmpty())
-                return MockResponse().setResponseCode(404)
+                // The session checks the workspace before it opens the stream.
+                return when (request.requestUrl?.encodedPath.orEmpty()) {
+                    "/.well-known/seira/environment", "/.well-known/openmausbot/environment" -> MockResponse()
+                        .setHeader("Content-Type", "application/json")
+                        .setBody("""{"environmentId":"fixture","label":"Fixture"}""")
+                    else -> MockResponse().setResponseCode(404)
+                }
             }
         }
         server.start()
