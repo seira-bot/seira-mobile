@@ -1,7 +1,7 @@
 import Foundation
 
 public enum BotAction: Hashable, Sendable {
-    case newThread, pin, chief, markUnread, markAllRead, move, duplicate, pause, pauseAll, copyID, archive, deleteAll
+    case newThread, pin, markUnread, markAllRead, move, pause, pauseAll, copyID, archive, deleteAll
 }
 
 /// Why Archive is off, in desktop's words.
@@ -18,16 +18,11 @@ public enum ArchivedBots {
 
 /// What the "Bot actions" group offers for one bot.
 public enum BotActionRules {
-    /// Every action, in order. Copy needs a conversation to name. Chief of
-    /// Staff and Duplicate are for an admin. Pausing is for an admin, and only
-    /// once the phone knows who is paused. Delete all is for an admin, when
-    /// the bot has two threads or more to delete.
+    /// Every action, in order. Copy needs a conversation to name. Pausing is
+    /// for an admin, and only once the phone knows who is paused. Delete all
+    /// is for an admin, when the bot has two threads or more to delete.
     public static func visible(for bot: Bot, canAdminister: Bool = false, pause: PauseState? = nil) -> [BotAction] {
-        var actions: [BotAction] = [.newThread, .pin]
-        // The computer takes these from an admin pairing only.
-        if canAdminister { actions.append(.chief) }
-        actions += [.markUnread, .markAllRead, .move]
-        if canAdminister { actions.append(.duplicate) }
+        var actions: [BotAction] = [.newThread, .pin, .markUnread, .markAllRead, .move]
         if canAdminister, pause != nil { actions += [.pause, .pauseAll] }
         if !bot.threadId.isEmpty { actions.append(.copyID) }
         // The built-in bot is hidden from the sidebar on desktop, never archived.
@@ -48,12 +43,6 @@ public enum BotActionRules {
         if isChief(bot) { return .chief }
         if bots.filter({ $0.hidden != true }).count <= 1 { return .last }
         return nil
-    }
-
-    /// As on desktop, only an engine that can run other bots may become Chief of Staff. Removing is always allowed.
-    public static func canMakeChief(_ bot: Bot, instances: [Instance]?) -> Bool {
-        isChief(bot)
-            || instances?.first(where: { $0.instanceId == bot.modelSelection.instanceId })?.capabilities?.agentsMcp == true
     }
 
     /// The threads "Delete all threads" removes: every one but a routine's own runs.

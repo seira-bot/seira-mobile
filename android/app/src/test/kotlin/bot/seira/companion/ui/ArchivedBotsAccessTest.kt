@@ -1,5 +1,6 @@
 package bot.seira.companion.ui
 
+import android.os.Looper
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.mutableStateOf
@@ -10,11 +11,13 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import bot.seira.companion.R
 import bot.seira.companion.core.Connection
+import bot.seira.companion.core.FRAME_BATCH_WINDOW_MILLIS
 import bot.seira.companion.core.Fleet
 import bot.seira.companion.core.Frame
 import bot.seira.companion.core.StreamFrame
 import bot.seira.companion.ui.profile.BotActionsGroup
 import bot.seira.companion.waitFor
+import java.time.Duration
 import java.util.concurrent.ConcurrentLinkedQueue
 import kotlin.test.assertTrue
 import kotlinx.coroutines.channels.Channel
@@ -32,6 +35,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
@@ -129,7 +133,10 @@ class ArchivedBotsAccessTest {
         compose.onNodeWithTag("bot-action-ARCHIVE").performClick()
         compose.onNodeWithTag("bot-action-archive-confirm").assertExists()
         assertTrue(updates.trySend(StreamFrame(Frame.Bot(other.copy(hidden = true)), seq = 2)).isSuccess)
-        compose.waitFor { scene.session.state.value.bot(other.id)?.hidden == true }
+        compose.waitFor {
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(FRAME_BATCH_WINDOW_MILLIS))
+            scene.session.state.value.bot(other.id)?.hidden == true
+        }
         compose.onNodeWithTag("bot-action-archive-confirm").performClick()
         val failed = RuntimeEnvironment.getApplication().getString(R.string.auto2_failed)
         compose.waitFor {

@@ -24,7 +24,6 @@ struct BotActionsSection: View {
     @State private var confirmingDeleteAll = false
     @State private var confirmingArchive = false
     @State private var archiveRuntime: RuntimeBinding?
-    @State private var instances: [Instance]?
 
     private var pausedHere: Bool { pause?.pausedHere(bot.id) == true }
     private var everyBotPaused: Bool { pause?.everyBotPaused == true }
@@ -49,9 +48,7 @@ struct BotActionsSection: View {
                     .accessibilityIdentifier("bot-action-answer")
             }
             .task(id: session.canAdminister) {
-                guard session.canAdminister else { return }
-                pause = await session.loadPauseState()
-                instances = await session.modelInstances()
+                if session.canAdminister { pause = await session.loadPauseState() }
             }
             .onValueChange(of: pickedDepartment) { name in
                 guard let name else { return }
@@ -122,9 +119,6 @@ struct BotActionsSection: View {
     /// Why a row is off, or nil when it is on.
     private func note(for action: BotAction) -> LocalizedStringKey? {
         if action == .pause, heldElsewhere { return heldNote }
-        if action == .chief, !BotActionRules.canMakeChief(bot, instances: instances) {
-            return "Choose Claude or an ACP model provider first"
-        }
         if action == .archive {
             switch BotActionRules.archiveBlock(bot, bots: session.state.bots) {
             case .chief: return "Choose another Chief of Staff first"
@@ -145,8 +139,6 @@ struct BotActionsSection: View {
         case .pause: return pausedHere ? "Resume bot" : "Pause bot"
         case .pauseAll: return everyBotPaused ? "Resume every bot" : "Pause every bot"
         case .pin: return BotActionRules.isPinned(bot) ? "Unpin" : "Pin"
-        case .chief: return BotActionRules.isChief(bot) ? "Remove Chief of Staff" : "Make Chief of Staff"
-        case .duplicate: return "Duplicate"
         case .markUnread: return "Mark as unread"
         case .markAllRead: return "Mark all conversations as read"
         case .move: return "Move to department"
@@ -167,13 +159,6 @@ struct BotActionsSection: View {
         case .pin:
             let pin = !BotActionRules.isPinned(bot)
             change(pin ? "Pinned" : "Unpinned") { await session.setBotFlags(botId: bot.id, pinned: pin) }
-        case .chief:
-            let chief = !BotActionRules.isChief(bot)
-            change(chief ? "\(bot.name) is now Chief of Staff" : "\(bot.name) is no longer Chief of Staff") {
-                await session.setChiefOfStaff(botId: bot.id, on: chief)
-            }
-        case .duplicate:
-            change("Made a copy of \(bot.name)") { await session.duplicateBot(bot) != nil }
         case .markUnread:
             change("Marked as unread") { await session.setBotFlags(botId: bot.id, unread: true) }
         case .markAllRead:

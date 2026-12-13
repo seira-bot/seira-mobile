@@ -2,7 +2,6 @@ package bot.seira.companion.ui.profile
 
 import bot.seira.companion.core.Bot
 import bot.seira.companion.core.CompanionJson
-import bot.seira.companion.core.Instance
 import bot.seira.companion.core.PauseState
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -46,24 +45,6 @@ class BotActionRulesTest {
     }
 
     @Test
-    fun `Chief of Staff and Duplicate are for an admin, and a new Chief needs an engine that runs agents`() {
-        val visible = BotActionRules.visible(bot("t1"), canAdminister = false)
-        assertFalse(BotAction.CHIEF in visible)
-        assertFalse(BotAction.DUPLICATE in visible)
-        val engines = { agents: Boolean ->
-            listOf(
-                CompanionJson.decodeFromString<Instance>(
-                    """{"instanceId":"codex","driverKind":"codex","snapshot":{"state":"available","authenticated":true},
-                    "models":{"default":"m","options":[]},"capabilities":{"agentsMcp":$agents}}""",
-                ),
-            )
-        }
-        assertTrue(BotActionRules.canMakeChief(bot("t1"), engines(true)))
-        assertFalse(BotActionRules.canMakeChief(bot("t1"), engines(false)))
-        assertFalse(BotActionRules.canMakeChief(bot("t1"), null))
-    }
-
-    @Test
     fun `archive is for an admin, never the built-in bot, and keeps a Chief and the last active bot`() {
         val plain = bot("t1")
         assertFalse(BotAction.ARCHIVE in BotActionRules.visible(plain, canAdminister = false))
@@ -82,14 +63,26 @@ class BotActionRulesTest {
     }
 
     @Test
+    fun `an admin sees only the supported bot actions`() {
+        val bot = bot("t1", tasks = listOf(task("t1"), task("t2")).joinToString(","))
+        assertEquals(
+            listOf(
+                BotAction.NEW_THREAD, BotAction.PIN, BotAction.MARK_UNREAD, BotAction.MARK_ALL_READ,
+                BotAction.MOVE, BotAction.PAUSE, BotAction.PAUSE_ALL, BotAction.COPY_ID, BotAction.ARCHIVE, BotAction.DELETE_ALL,
+            ),
+            BotActionRules.visible(bot, canAdminister = true, pause = PauseState()),
+        )
+    }
+
+    @Test
     fun `pausing shows for an admin once the pause state is known`() {
         val known = PauseState()
         assertFalse(BotAction.PAUSE in BotActionRules.visible(bot("t1"), canAdminister = false, pause = known))
         assertFalse(BotAction.PAUSE in BotActionRules.visible(bot("t1"), canAdminister = true, pause = null))
         assertEquals(
             listOf(
-                BotAction.NEW_THREAD, BotAction.PIN, BotAction.CHIEF, BotAction.MARK_UNREAD, BotAction.MARK_ALL_READ,
-                BotAction.MOVE, BotAction.DUPLICATE, BotAction.PAUSE, BotAction.PAUSE_ALL, BotAction.COPY_ID, BotAction.ARCHIVE,
+                BotAction.NEW_THREAD, BotAction.PIN, BotAction.MARK_UNREAD, BotAction.MARK_ALL_READ,
+                BotAction.MOVE, BotAction.PAUSE, BotAction.PAUSE_ALL, BotAction.COPY_ID, BotAction.ARCHIVE,
             ),
             BotActionRules.visible(bot("t1"), canAdminister = true, pause = known),
         )

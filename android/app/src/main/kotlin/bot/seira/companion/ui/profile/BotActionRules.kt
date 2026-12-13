@@ -2,11 +2,10 @@ package bot.seira.companion.ui.profile
 
 import bot.seira.companion.core.Bot
 import bot.seira.companion.core.BotTask
-import bot.seira.companion.core.Instance
 import bot.seira.companion.core.PauseState
 import kotlinx.serialization.json.JsonNull
 
-internal enum class BotAction { NEW_THREAD, PIN, CHIEF, MARK_UNREAD, MARK_ALL_READ, MOVE, DUPLICATE, PAUSE, PAUSE_ALL, COPY_ID, ARCHIVE, DELETE_ALL }
+internal enum class BotAction { NEW_THREAD, PIN, MARK_UNREAD, MARK_ALL_READ, MOVE, PAUSE, PAUSE_ALL, COPY_ID, ARCHIVE, DELETE_ALL }
 
 /** Why Archive is off, in desktop's words. */
 internal enum class ArchiveBlock { CHIEF, LAST }
@@ -20,12 +19,9 @@ internal object BotActionRules {
     fun visible(bot: Bot, canAdminister: Boolean = false, pause: PauseState? = null): List<BotAction> = buildList {
         add(BotAction.NEW_THREAD)
         add(BotAction.PIN)
-        // The computer takes these from an admin pairing only.
-        if (canAdminister) add(BotAction.CHIEF)
         add(BotAction.MARK_UNREAD)
         add(BotAction.MARK_ALL_READ)
         add(BotAction.MOVE)
-        if (canAdminister) add(BotAction.DUPLICATE)
         if (canAdminister && pause != null) {
             add(BotAction.PAUSE)
             add(BotAction.PAUSE_ALL)
@@ -53,10 +49,6 @@ internal object BotActionRules {
         bots.count { it.hidden != true } <= 1 -> ArchiveBlock.LAST
         else -> null
     }
-
-    /** As on desktop, only an engine that can run other bots may become Chief of Staff. Removing is always allowed. */
-    fun canMakeChief(bot: Bot, instances: List<Instance>?): Boolean =
-        isChief(bot) || instances?.firstOrNull { it.instanceId == bot.modelSelection.instanceId }?.capabilities?.agentsMcp == true
 
     /** The first row reads Unpin once the bot is pinned. */
     fun isPinned(bot: Bot): Boolean = bot.pinned == true
