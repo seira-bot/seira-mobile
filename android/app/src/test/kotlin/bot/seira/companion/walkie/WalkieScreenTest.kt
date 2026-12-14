@@ -72,8 +72,7 @@ class WalkieScreenTest {
 
     private val server = MockWebServer()
     private val sent = ConcurrentLinkedQueue<RecordedRequest>()
-    private val stopped = ConcurrentLinkedQueue<String>()
-    private val stopBodies = ConcurrentLinkedQueue<String>()
+    private val stopped = ConcurrentLinkedQueue<RecordedRequest>()
     private val frames = MutableSharedFlow<StreamFrame>(extraBufferCapacity = 16)
     private val engine = FakeEngine()
     private val voice = FakeVoice()
@@ -95,8 +94,7 @@ class WalkieScreenTest {
                     return MockResponse().setResponseCode(sendCode).setHeader("Content-Type", "application/json").setBody(sendBody)
                 }
                 if (request.method == "POST" && request.path.orEmpty().endsWith("/interrupt")) {
-                    stopped += request.path.orEmpty()
-                    stopBodies += request.body.readUtf8()
+                    stopped += request
                     return MockResponse().setHeader("Content-Type", "application/json").setBody("{}")
                 }
                 return MockResponse().setResponseCode(404)
@@ -377,8 +375,9 @@ class WalkieScreenTest {
         compose.onNodeWithText("Scout is working on it").assertExists()
         compose.onNodeWithText("Stop").performClick()
         compose.waitFor { stopped.isNotEmpty() }
-        assertEquals(listOf("/api/bots/bot-1/interrupt"), stopped.toList())
-        assertEquals(scout.threadId, JSONObject(stopBodies.single()).getString("threadId"))
+        val stop = stopped.single()
+        assertEquals("/api/bots/bot-1/interrupt", stop.path)
+        assertEquals(scout.threadId, JSONObject(stop.body.readUtf8()).getString("threadId"))
     }
 
     @Test
