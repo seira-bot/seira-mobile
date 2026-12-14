@@ -4,7 +4,7 @@
     <string name="phone_apps_calendar">Takvim</string>
     <string name="phone_apps_calendar_body">Botlar bu telefondaki takvimi okuyabilir ve değiştirebilir.</string>
     <string name="phone_apps_reminders">Anımsatıcılar ve alarmlar</string>
-    <string name="phone_apps_reminders_body">Botlar bu telefonda çalan anımsatıcılar ve alarmlar kurabilir.</string>
+    <string name="phone_apps_reminders_body">Botlar bu telefonda çalan anımsatıcılar, alarmlar ve aramalar kurabilir.</string>
     <string name="phone_apps_calendar_access">Takvim erişimine izin ver</string>
     <string name="phone_apps_notifications_access">Bildirimlere izin ver</string>
     <string name="phone_apps_access_body">Android\'de izin verene kadar botlar bunu kullanamaz.</string>

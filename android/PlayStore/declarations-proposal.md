@@ -196,6 +196,7 @@ ini.
 | `POST_NOTIFICATIONS` | Tidak ada form | Memberi tahu saat bot butuh jawaban |
 | `READ_CALENDAR`, `WRITE_CALENDAR` | Data safety (Calendar events) | Alat kalender untuk bot. Diminta hanya saat pengguna menyalakannya |
 | `SCHEDULE_EXACT_ALARM`, `RECEIVE_BOOT_COMPLETED`, `VIBRATE` | Tidak ada form | Alarm yang dipasang bot. Pengguna memberi akses alarm tepat waktu di Settings |
+| `USE_FULL_SCREEN_INTENT` | Full-screen intent permission | Layar panggilan masuk yang dipasang bot. Pemilik rilis mengisi form ini sebelum rilis. Tanpa persetujuan Play, pengguna memberi akses sendiri di Settings |
 | `NEARBY_WIFI_DEVICES` (`neverForLocation`), `ACCESS_LOCAL_NETWORK` | Tidak ada form | Menemukan komputer di Wi-Fi yang sama |
 
 Build rilis punya satu foreground service: `LiveCallService`, tipe

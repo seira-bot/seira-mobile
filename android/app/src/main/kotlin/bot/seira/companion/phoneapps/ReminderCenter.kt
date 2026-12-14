@@ -2,23 +2,36 @@ package bot.seira.companion.phoneapps
 
 import bot.seira.companion.core.PhoneJobException
 import bot.seira.companion.core.PhoneReminder
+import bot.seira.companion.core.ReminderAlert
 import bot.seira.companion.core.ReminderRules
 import java.io.IOException
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 
 /** Keeps the system alarm and the notifications in step with the saved reminders. */
 internal class ReminderCenter(
     val store: PhoneReminderStore,
     private val alarms: ReminderAlarms,
     private val notifications: ReminderNotifications,
+    private val callsEnabled: Boolean = true,
+    /** A Live call is running, so a second one must not ring over it. */
+    private val inCall: () -> Boolean = { false },
     private val clock: () -> Long = System::currentTimeMillis,
 ) {
     /** The computers that this phone still knows, or null before the session has read them. */
     @Volatile private var computers: Set<String>? = null
 
+    private val _ringing = MutableStateFlow<PhoneReminder?>(null)
+
+    /** The call that rings now. */
+    val ringing: StateFlow<PhoneReminder?> = _ringing.asStateFlow()
+
     val reminders: StateFlow<List<PhoneReminder>> get() = store.reminders
 
     fun exactAllowed(): Boolean = alarms.exactAllowed()
+
+    fun fullScreenAllowed(): Boolean = notifications.fullScreenAllowed()
 
     fun schedule() = alarms.schedule(ReminderRules.next(reminders.value))
 
@@ -27,9 +40,51 @@ internal class ReminderCenter(
         val now = clock()
         var due = emptyList<PhoneReminder>()
         val remembered = save { all -> ReminderRules.takeDue(all, now).let { (taken, rest) -> due = taken; rest } }
-        due.forEach { notifications.show(it, late = now - (it.due ?: now) > ReminderRules.LATE_MS) }
+        due.forEach { alert(it, late = now - (it.due ?: now) > ReminderRules.LATE_MS) }
         // With a full disk the alert stays due. A new system alarm for it would ring again at once, without end.
         if (remembered) schedule()
+    }
+
+    private fun alert(reminder: PhoneReminder, late: Boolean) {
+        when {
+            reminder.alert != ReminderAlert.CALL || !callsEnabled -> notifications.show(reminder, late)
+            late || inCall() || _ringing.value != null -> notifications.missedCall(reminder)
+            else -> {
+                _ringing.value = reminder
+                notifications.ring(reminder)
+                alarms.scheduleRingEnd(reminder.id, clock() + RING_MS)
+            }
+        }
+    }
+
+    /** Nobody answered. The call stays open, so the person can snooze it. A call that was moved still has to ring. */
+    fun missed(id: String) {
+        stopRinging(id)
+        reminders.value.firstOrNull { it.id == id && it.open && it.pendingAlert == null }?.let(notifications::missedCall)
+    }
+
+    /**
+     * Completes the call that rang at [due] and returns it. Null when it was completed, deleted or moved since then, for
+     * example while the person unlocked the phone: then nothing may start.
+     */
+    fun answer(id: String, due: Long): PhoneReminder? {
+        var call: PhoneReminder? = null
+        try {
+            update { all ->
+                call = all.firstOrNull { it.id == id && it.open && it.due == due }
+                if (call != null) ReminderRules.complete(all, id, clock()) else all
+            }
+        } catch (_: IOException) {
+            // The person answered this call. A full disk must not refuse it.
+        }
+        if (call != null) stopRinging(id)
+        return call
+    }
+
+    fun stopRinging(id: String) {
+        _ringing.value?.takeIf { it.id == id }?.let { _ringing.compareAndSet(it, null) }
+        alarms.cancelRingEnd(id)
+        notifications.dismiss(id)
     }
 
     fun done(id: String) = change(id) { ReminderRules.complete(it, id, clock()) }
@@ -63,7 +118,7 @@ internal class ReminderCenter(
         }
         val after = reminders.value.associateBy { it.id }
         before.filter { old -> old.open && after[old.id].let { it == null || !it.open || it.due != old.due } }
-            .forEach { notifications.dismiss(it.id) }
+            .forEach { stopRinging(it.id) }
         schedule()
     }
 
@@ -75,7 +130,7 @@ internal class ReminderCenter(
         } catch (_: IOException) {
             // The reminder stays as it was. Its button must still close the notification.
         }
-        notifications.dismiss(id)
+        stopRinging(id)
         schedule()
     }
 
@@ -84,5 +139,9 @@ internal class ReminderCenter(
         true
     } catch (_: IOException) {
         false
+    }
+
+    companion object {
+        const val RING_MS = 45_000L
     }
 }

@@ -102,6 +102,9 @@ class LiveCallManager internal constructor(
     /** Our `oai-events` data channel is open. */
     private var channelOpen = false
 
+    /** The computer that the person called, kept for Try again; null means the one in use. */
+    private var runtime: Session.RuntimeBinding? = null
+
     /** Bumped by every [start]: the generation guard for a microphone answer that outlives its attempt. */
     private var attempts = 0
 
@@ -146,9 +149,23 @@ class LiveCallManager internal constructor(
         preferences.disclosureShown = true
     }
 
-    /** Start a call on [threadId]. Ignored while one is starting, running or hanging up. */
-    fun start(botId: String, threadId: String, botName: String, microphone: MicrophoneAccess) {
+    /**
+     * Start a call on [threadId]. Ignored while one is starting, running or hanging up.
+     *
+     * The call is for [runtime] only. The microphone sheet and the offer take
+     * time, so each step checks it again: after a switch of computers nothing
+     * starts, and the new computer gets no request.
+     */
+    fun start(
+        botId: String,
+        threadId: String,
+        botName: String,
+        microphone: MicrophoneAccess,
+        runtime: Session.RuntimeBinding? = null,
+    ) {
         if (!callsEnabled || _state.value.active) return
+        if (runtime != null && !api.isCurrent(runtime)) return
+        this.runtime = runtime
         val attempt = ++attempts
         _state.value = LiveCallSnapshot(
             phase = LiveCallPhase.STARTING,
@@ -162,6 +179,10 @@ class LiveCallManager internal constructor(
             // it ends the call, and a late answer must not start it again
             // (Try again asks anew) nor connect a later attempt a second time.
             if (attempt != attempts || _state.value.phase != LiveCallPhase.STARTING) return@ensure
+            if (computerChanged()) {
+                leaveComputer()
+                return@ensure
+            }
             if (!granted) {
                 // Settings has to change first: no Try again.
                 settle(LiveCallRules.MIC_DENIED_MESSAGE, canRetry = false)
@@ -178,7 +199,7 @@ class LiveCallManager internal constructor(
         val botId = last.botId ?: return
         val threadId = last.threadId ?: return
         _state.value = LiveCallSnapshot(speaker = preferences.speaker)
-        start(botId, threadId, last.botName, microphone)
+        start(botId, threadId, last.botName, microphone, runtime)
     }
 
     /**
@@ -292,12 +313,17 @@ class LiveCallManager internal constructor(
         }
         // Hung up while the offer was being built: nothing reached the computer.
         if (transport !== media) return
+        if (computerChanged()) {
+            leaveComputer()
+            return
+        }
         val started = try {
-            api.start(botId, threadId, offer)
+            api.start(botId, threadId, offer, runtime)
         } catch (error: CancellationException) {
             throw error
         } catch (error: Exception) {
-            if (transport === media) settle(error.message?.takeIf { it.isNotBlank() } ?: LiveCallRules.START_FAILED_MESSAGE)
+            if (transport !== media) return
+            if (computerChanged()) leaveComputer() else settle(error.message?.takeIf { it.isNotBlank() } ?: LiveCallRules.START_FAILED_MESSAGE)
             return
         }
         if (started is LiveCallStart.Started) lastCallId = started.call.callId
@@ -498,6 +524,9 @@ class LiveCallManager internal constructor(
             next.computerId != null && next.computerId != previous.computerId -> leaveComputer()
         }
     }
+
+    /** [onLink] can report a switch late, or miss a short one. */
+    private fun computerChanged(): Boolean = runtime?.let { !api.isCurrent(it) } ?: false
 
     /** Quietly, as a deliberate switch should: OpenAI is told, the new computer is not asked about the old one's call. */
     private fun leaveComputer() {

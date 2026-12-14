@@ -36,6 +36,33 @@ internal open class ReminderAlarms(private val context: Context) {
         }
     }
 
+    /** Ends the ring of a call also when the process is gone by then. */
+    open fun scheduleRingEnd(id: String, at: Long) {
+        val manager = manager ?: return
+        try {
+            if (exactAllowed()) {
+                manager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, ringEnd(id))
+            } else {
+                manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, ringEnd(id))
+            }
+        } catch (_: SecurityException) {
+            manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, ringEnd(id))
+        }
+    }
+
+    open fun cancelRingEnd(id: String) {
+        manager?.cancel(ringEnd(id))
+    }
+
+    private fun ringEnd(id: String): PendingIntent = PendingIntent.getBroadcast(
+        context,
+        0,
+        Intent(context, ReminderReceiver::class.java)
+            .setAction(ReminderReceiver.ACTION_MISSED)
+            .setData(Uri.parse("seira://reminder/${Uri.encode(id)}")),
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+    )
+
     private fun fire(): PendingIntent = PendingIntent.getBroadcast(
         context,
         0,

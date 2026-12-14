@@ -4,7 +4,7 @@
     <string name="phone_apps_calendar">कैलेंडर</string>
     <string name="phone_apps_calendar_body">बॉट इस फ़ोन का कैलेंडर पढ़ और बदल सकते हैं।</string>
     <string name="phone_apps_reminders">रिमाइंडर और अलार्म</string>
-    <string name="phone_apps_reminders_body">बॉट ऐसे रिमाइंडर और अलार्म सेट कर सकते हैं जो इस फ़ोन पर बजते हैं।</string>
+    <string name="phone_apps_reminders_body">बॉट ऐसे रिमाइंडर, अलार्म और कॉल सेट कर सकते हैं जो इस फ़ोन पर बजते हैं।</string>
     <string name="phone_apps_calendar_access">कैलेंडर की अनुमति दें</string>
     <string name="phone_apps_notifications_access">सूचनाओं की अनुमति दें</string>
     <string name="phone_apps_access_body">जब तक आप Android में अनुमति नहीं देते, बॉट इसका उपयोग नहीं कर सकते।</string>

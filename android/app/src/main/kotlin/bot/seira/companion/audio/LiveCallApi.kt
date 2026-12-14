@@ -10,7 +10,11 @@ import kotlinx.coroutines.flow.map
 
 /** The two calls and the reports a Live call needs from the computer. [Session] in production, a fake in tests. */
 interface LiveCallApi {
-    suspend fun start(botId: String, threadId: String, sdp: String): LiveCallStart
+    /** Sends nothing when the phone does not serve [runtime] any more; null is the computer in use. */
+    suspend fun start(botId: String, threadId: String, sdp: String, runtime: Session.RuntimeBinding?): LiveCallStart
+
+    /** True while the phone serves [runtime]. */
+    fun isCurrent(runtime: Session.RuntimeBinding): Boolean
 
     suspend fun end(callId: String)
 
@@ -33,8 +37,10 @@ interface LiveCallApi {
 data class LiveCallLink(val computerId: String?, val signedIn: Boolean)
 
 internal class SessionLiveCallApi(private val session: Session) : LiveCallApi {
-    override suspend fun start(botId: String, threadId: String, sdp: String): LiveCallStart =
-        session.startLiveCall(botId, threadId, sdp)
+    override suspend fun start(botId: String, threadId: String, sdp: String, runtime: Session.RuntimeBinding?): LiveCallStart =
+        session.startLiveCall(botId, threadId, sdp, runtime)
+
+    override fun isCurrent(runtime: Session.RuntimeBinding): Boolean = session.isCurrent(runtime)
 
     override suspend fun end(callId: String) {
         session.endLiveCall(callId)

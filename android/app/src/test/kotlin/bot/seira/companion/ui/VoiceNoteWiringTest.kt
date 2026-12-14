@@ -37,6 +37,7 @@ import bot.seira.companion.core.LiveCallState
 import bot.seira.companion.core.LiveCallStatus
 import bot.seira.companion.core.Message
 import bot.seira.companion.core.MessageImageAttachment
+import bot.seira.companion.core.Session
 import bot.seira.companion.core.StreamFrame
 import bot.seira.companion.waitFor
 import java.util.concurrent.ConcurrentLinkedQueue
@@ -452,7 +453,9 @@ class VoiceNoteWiringTest {
         override val serverCall = MutableStateFlow<LiveCallState?>(null)
         override val link = MutableStateFlow(LiveCallLink(computerId = "voice-fixture", signedIn = true))
 
-        override suspend fun start(botId: String, threadId: String, sdp: String): LiveCallStart = LiveCallStart.Started(
+        override fun isCurrent(runtime: Session.RuntimeBinding): Boolean = true
+
+        override suspend fun start(botId: String, threadId: String, sdp: String, runtime: Session.RuntimeBinding?): LiveCallStart = LiveCallStart.Started(
             LiveCallState("c1", botId, threadId, "android", "marin", 1.0, LiveCallStatus.CONNECTING),
             answerSdp = "v=0\r\nanswer\r\n",
         )

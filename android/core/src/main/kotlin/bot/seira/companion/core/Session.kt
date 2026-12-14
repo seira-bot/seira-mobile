@@ -2385,13 +2385,16 @@ class Session(
      * `perform {}` helper is deliberately not used here or below: it writes
      * `actionError`, which raises the global "Something went wrong" dialog
      * over a bar that has its own place for errors.
+     *
+     * [runtime] is the computer that the person called. When the phone serves
+     * another one by now, no request is sent.
      */
-    suspend fun startLiveCall(botId: String, threadId: String, sdp: String): LiveCallStart =
-        liveCallRequest { source ->
+    suspend fun startLiveCall(botId: String, threadId: String, sdp: String, runtime: RuntimeBinding? = null): LiveCallStart =
+        liveCallRequest(runtime) { source ->
             val answer = source.startLiveCall(botId, threadId, sdp)
             if (_connection.value?.id != source.connection.id) {
                 if (answer is LiveCallStart.Started) runCatching { source.endLiveCall(answer.call.callId) }
-                throw APIError.Transport("The computer changed while the call was starting.")
+                throw APIError.Transport(CALL_COMPUTER_CHANGED)
             }
             answer
         }
@@ -2450,8 +2453,10 @@ class Session(
     suspend fun updateLiveSettings(patch: LiveSettingsPatch): LiveSettings =
         liveCallRequest { it.updateLiveSettings(patch) }
 
-    private suspend fun <T> liveCallRequest(body: suspend (CompanionClient) -> T): T {
+    private suspend fun <T> liveCallRequest(expected: RuntimeBinding? = null, body: suspend (CompanionClient) -> T): T {
         val (activeClient, binding) = bound() ?: throw APIError.Transport(OFFLINE_MESSAGE)
+        // The client and its binding come from one step, so a switch after this check cannot change the receiver.
+        if (expected != null && binding != expected) throw APIError.Transport(CALL_COMPUTER_CHANGED)
         return try {
             body(activeClient)
         } catch (error: APIError) {
@@ -3785,6 +3790,7 @@ class Session(
         const val INVALID_PAIRING_LINK_MESSAGE =
             "That pairing invitation is not valid. Start pairing again on your computer."
         const val THREAD_GONE_MESSAGE = "That thread is no longer on your computer."
+        private const val CALL_COMPUTER_CHANGED = "The computer changed while the call was starting."
         const val OFFLINE_MESSAGE = "This computer is offline."
         const val RELOAD_MEMORY_MESSAGE = "Reload this memory and try again."
         const val QUEUED_STEER_UNSUPPORTED_MESSAGE =

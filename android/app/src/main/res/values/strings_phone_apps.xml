@@ -4,7 +4,7 @@
     <string name="phone_apps_calendar">Calendar</string>
     <string name="phone_apps_calendar_body">Bots can read and change the calendar on this phone.</string>
     <string name="phone_apps_reminders">Reminders and alarms</string>
-    <string name="phone_apps_reminders_body">Bots can set reminders and alarms that ring on this phone.</string>
+    <string name="phone_apps_reminders_body">Bots can set reminders, alarms and calls that ring on this phone.</string>
     <string name="phone_apps_calendar_access">Allow calendar access</string>
     <string name="phone_apps_notifications_access">Allow notifications</string>
     <string name="phone_apps_access_body">Bots cannot use this until you allow it in Android.</string>

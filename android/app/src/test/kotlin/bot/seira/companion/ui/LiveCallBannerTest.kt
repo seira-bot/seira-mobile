@@ -17,6 +17,7 @@ import bot.seira.companion.core.ChatTarget
 import bot.seira.companion.core.LiveCallStart
 import bot.seira.companion.core.LiveCallState
 import bot.seira.companion.core.LiveCallStatus
+import bot.seira.companion.core.Session
 import bot.seira.companion.waitFor
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -124,7 +125,9 @@ class LiveCallBannerTest {
 
         fun call(status: LiveCallStatus) = LiveCallState("c1", "b1", "t1", "android", "marin", 1.0, status)
 
-        override suspend fun start(botId: String, threadId: String, sdp: String): LiveCallStart =
+        override fun isCurrent(runtime: Session.RuntimeBinding): Boolean = true
+
+        override suspend fun start(botId: String, threadId: String, sdp: String, runtime: Session.RuntimeBinding?): LiveCallStart =
             LiveCallStart.Started(call(LiveCallStatus.CONNECTING), answerSdp = "v=0\r\nanswer\r\n")
 
         override suspend fun end(callId: String) {

@@ -4,7 +4,7 @@
     <string name="phone_apps_calendar">Kalendarz</string>
     <string name="phone_apps_calendar_body">Boty mogą odczytywać i zmieniać kalendarz na tym telefonie.</string>
     <string name="phone_apps_reminders">Przypomnienia i alarmy</string>
-    <string name="phone_apps_reminders_body">Boty mogą ustawiać przypomnienia i alarmy, które dzwonią na tym telefonie.</string>
+    <string name="phone_apps_reminders_body">Boty mogą ustawiać przypomnienia, alarmy i połączenia, które dzwonią na tym telefonie.</string>
     <string name="phone_apps_calendar_access">Zezwól na dostęp do kalendarza</string>
     <string name="phone_apps_notifications_access">Zezwól na powiadomienia</string>
     <string name="phone_apps_access_body">Boty nie mogą z tego korzystać, dopóki nie zezwolisz na to w Androidzie.</string>

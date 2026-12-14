@@ -18,6 +18,7 @@ class ReminderReceiver : BroadcastReceiver() {
         when (intent.action) {
             ACTION_DONE -> id?.let(reminders::done)
             ACTION_SNOOZE -> id?.let(reminders::snooze)
+            ACTION_MISSED -> id?.let(reminders::missed)
             ACTION_DUE,
             Intent.ACTION_BOOT_COMPLETED,
             Intent.ACTION_MY_PACKAGE_REPLACED,
@@ -31,5 +32,6 @@ class ReminderReceiver : BroadcastReceiver() {
         const val ACTION_DUE = "bot.seira.companion.reminder.DUE"
         const val ACTION_DONE = "bot.seira.companion.reminder.DONE"
         const val ACTION_SNOOZE = "bot.seira.companion.reminder.SNOOZE"
+        const val ACTION_MISSED = "bot.seira.companion.reminder.MISSED"
     }
 }

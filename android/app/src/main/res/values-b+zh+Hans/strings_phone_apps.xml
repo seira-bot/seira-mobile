@@ -4,7 +4,7 @@
     <string name="phone_apps_calendar">日历</string>
     <string name="phone_apps_calendar_body">机器人可以读取和更改这部手机上的日历。</string>
     <string name="phone_apps_reminders">提醒和闹钟</string>
-    <string name="phone_apps_reminders_body">机器人可以设置在这部手机上响起的提醒和闹钟。</string>
+    <string name="phone_apps_reminders_body">机器人可以设置在这部手机上响起的提醒、闹钟和来电。</string>
     <string name="phone_apps_calendar_access">允许访问日历</string>
     <string name="phone_apps_notifications_access">允许通知</string>
     <string name="phone_apps_access_body">在 Android 中允许之前，机器人无法使用此功能。</string>

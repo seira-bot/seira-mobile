@@ -171,7 +171,9 @@ class SeiraApp : Application() {
         routineCountdown.start(appScope)
         briefing = BriefingObserver(session, MorningAlarms(this))
         briefing.start(appScope, session)
-        phoneApps = PhoneApps(this, ::deviceName, BuildConfig.VERSION_NAME)
+        phoneApps = PhoneApps(this, ::deviceName, BuildConfig.VERSION_NAME) {
+            ::liveCalls.isInitialized && liveCalls.state.value.active
+        }
         phoneApps.start(appScope, session)
         pushDelivery = PushDelivery(session, notifications)
         RemotePush(this, session, appScope).start()

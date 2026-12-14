@@ -33,6 +33,14 @@ class PhoneAppsManifestTest {
         assertEquals("false", receiver.getAttributeNS(android, "exported"))
     }
 
+    /** Answer starts a Live call, so only the notification of this app may open the ring screen. */
+    @Test
+    fun noOtherAppAnswersACall() {
+        val screen = elements("main", "activity").single { it.getAttributeNS(android, "name") == ".phoneapps.IncomingCallActivity" }
+        assertEquals("false", screen.getAttributeNS(android, "exported"))
+        assertEquals(0, screen.getElementsByTagName("intent-filter").length)
+    }
+
     private fun elements(sourceSet: String, tag: String): List<Element> {
         val file = generateSequence(File(".").absoluteFile) { it.parentFile }
             .flatMap { sequenceOf(File(it, "src/$sourceSet/AndroidManifest.xml"), File(it, "app/src/$sourceSet/AndroidManifest.xml")) }

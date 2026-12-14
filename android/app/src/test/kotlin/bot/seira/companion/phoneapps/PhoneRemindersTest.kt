@@ -50,8 +50,15 @@ class PhoneRemindersTest {
         assertEquals("Alarms", reminder.text("list"))
         assertEquals("alarm", reminder.text("alert"))
         assertEquals("2026-12-15T05:00:00+07:00", reminder.text("due"))
-        assertEquals(listOf("Reminders", "Alarms"), answer.getValue("lists").jsonArray.map { it.jsonObject.text("name") })
+        assertEquals(listOf("Reminders", "Alarms", "Calls"), answer.getValue("lists").jsonArray.map { it.jsonObject.text("name") })
         assertNull(answer["note"])
+    }
+
+    @Test
+    fun aBuildWithoutLiveCallsDoesNotOfferCalls() {
+        val quiet = PhoneReminders(store, "air", calls = false)
+        val lists = quiet.run("PHONE_LIST_REMINDERS", ToolArguments(JsonObject(emptyMap()))).jsonObject.getValue("lists").jsonArray
+        assertEquals(listOf("Reminders", "Alarms"), lists.map { it.jsonObject.text("name") })
     }
 
     @Test

@@ -6,12 +6,14 @@ import kotlinx.serialization.Serializable
 enum class ReminderAlert(val wire: String, val meaning: String) {
     NOTIFICATION("notification", "shows a notification at the due time"),
     ALARM("alarm", "rings like an alarm clock at the due time until the person stops it"),
+    CALL("call", "rings like a phone call from Seira at the due time, and Answer starts a Live call; the title is the reason"),
 }
 
 /** The lists that exist without being made. Their names are part of what a bot reads, so they are not translated. */
 enum class ReminderList(val title: String, val alert: ReminderAlert) {
     REMINDERS("Reminders", ReminderAlert.NOTIFICATION),
     ALARMS("Alarms", ReminderAlert.ALARM),
+    CALLS("Calls", ReminderAlert.CALL),
     ;
 
     companion object {

@@ -276,7 +276,9 @@ private fun LoadedChat(
     // The call that waits on this phone's first-call disclosure.
     var pendingLiveCall by remember { mutableStateOf<PendingLiveCall?>(null) }
     fun startLiveCall(call: PendingLiveCall) =
-        liveCalls.start(call.botId, call.threadId, call.botName, MicrophoneAccess { environment.mic.ensure(it) })
+        liveCalls.start(call.botId, call.threadId, call.botName, MicrophoneAccess { environment.mic.ensure(it) }, call.runtime)
+    val callEpoch by session.runtimeEpoch.collectAsState()
+    LaunchedEffect(callEpoch) { pendingLiveCall = pendingLiveCall?.takeIf { call -> call.runtime?.let(session::isCurrent) != false } }
     // A call holds the microphone in every chat, not only its own: the manager
     // is app-scoped and the call runs on while the person reads another chat,
     // where dictation's audio focus would end it as "another app took the audio".
@@ -864,24 +866,27 @@ private fun LoadedChat(
     // The one way a call starts: the header, the composer's ink circle, the
     // sheet, and a tap on Home all come through here. An intent from outside
     // the app never starts a call: it only opens this chat.
-    fun beginCall() {
+    fun beginCall(runtime: Session.RuntimeBinding?) {
         val target = bot ?: return
         // MicPermissionController holds one pending callback:
         // dictation must be off before the call asks.
         dictation.stop()
         focusManager.clearFocus()
-        val call = PendingLiveCall(target.id, threadId, target.name)
+        val call = PendingLiveCall(target.id, threadId, target.name, runtime)
         // A phone's first Live call says first what a call sends to OpenAI.
         if (liveCalls.disclosureDue) pendingLiveCall = call else startLiveCall(call)
     }
-    fun callOrOpen() {
+    fun callOrOpen(runtime: Session.RuntimeBinding? = session.runtimeBinding()) {
         if (!callsEnabled) return
-        if (callAction == ChatCallAction.OPEN) environment.callUi.expand() else beginCall()
+        if (callAction == ChatCallAction.OPEN) environment.callUi.expand() else beginCall(runtime)
     }
-    val requestedCall by environment.callUi.requestedBotId.collectAsState()
+    val requestedCall by environment.callUi.requested.collectAsState()
     LaunchedEffect(requestedCall, bot?.id) {
         val target = bot ?: return@LaunchedEffect
-        if (requestedCall == target.id && environment.callUi.consume(target.id)) callOrOpen()
+        val request = requestedCall?.takeIf { it.botId == target.id } ?: return@LaunchedEffect
+        if (!environment.callUi.consume(request)) return@LaunchedEffect
+        val runtime = request.runtime ?: session.runtimeBinding()
+        if (runtime == null || session.isCurrent(runtime)) callOrOpen(runtime)
     }
 
     val onAction: (ChatActionId) -> Unit = { action ->
@@ -1501,7 +1506,7 @@ private fun LoadedChat(
                     }
                 },
                 callAction = callAction,
-                onCall = ::callOrOpen,
+                onCall = { callOrOpen() },
                 reply = replyTarget,
                 onClearReply = { replyTarget = null },
             )
@@ -1799,7 +1804,13 @@ private fun androidx.compose.foundation.lazy.LazyListScope.itemsIndexedKeyed(
 }
 
 /** A Live call the phone button asked for, while the first-call disclosure is up. */
-private data class PendingLiveCall(val botId: String, val threadId: String, val botName: String)
+private data class PendingLiveCall(
+    val botId: String,
+    val threadId: String,
+    val botName: String,
+    /** The computer that the person called. */
+    val runtime: Session.RuntimeBinding?,
+)
 
 /**
  * How much of the list's end — its last item and the padding after it — lies

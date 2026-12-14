@@ -4,7 +4,7 @@
     <string name="phone_apps_calendar">Календар</string>
     <string name="phone_apps_calendar_body">Боти можуть читати й змінювати календар на цьому телефоні.</string>
     <string name="phone_apps_reminders">Нагадування й будильники</string>
-    <string name="phone_apps_reminders_body">Боти можуть ставити нагадування й будильники, які дзвонять на цьому телефоні.</string>
+    <string name="phone_apps_reminders_body">Боти можуть ставити нагадування, будильники й дзвінки, які дзвонять на цьому телефоні.</string>
     <string name="phone_apps_calendar_access">Дозволити доступ до календаря</string>
     <string name="phone_apps_notifications_access">Дозволити сповіщення</string>
     <string name="phone_apps_access_body">Боти не зможуть цим користуватися, доки ви не надасте дозвіл в Android.</string>

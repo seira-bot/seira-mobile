@@ -1,5 +1,6 @@
 package bot.seira.companion.ui
 
+import bot.seira.companion.core.Session
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -8,7 +9,7 @@ import kotlinx.coroutines.flow.asStateFlow
  * How a live call is presented, shared by every screen.
  *
  * [expanded] is the full call screen; when false, a running call shows as the
- * chat's call bar or the banner. [requestedBotId] is a call that a tap inside
+ * chat's call bar or the banner. [requested] is a call that a tap inside
  * the app (Home) asked for: the chat of that bot starts it through its normal
  * path, then [consume] clears it. A shortcut, widget or the Quick Settings tile
  * never sets it: their intents can come from another app, so they only open the chat.
@@ -25,12 +26,16 @@ class LiveCallUi {
         _expanded.value = false
     }
 
-    private val _requestedBotId = MutableStateFlow<String?>(null)
-    val requestedBotId: StateFlow<String?> = _requestedBotId.asStateFlow()
+    /** [runtime] is the computer that the call is for; null means the one in use. */
+    data class Request(val botId: String, val runtime: Session.RuntimeBinding?)
 
-    fun request(botId: String) {
-        _requestedBotId.value = botId
+    private val _requested = MutableStateFlow<Request?>(null)
+    val requested: StateFlow<Request?> = _requested.asStateFlow()
+
+    fun request(botId: String, runtime: Session.RuntimeBinding? = null) {
+        _requested.value = Request(botId, runtime)
     }
 
-    fun consume(botId: String): Boolean = _requestedBotId.compareAndSet(botId, null)
+    /** True once for [request]. The chat then starts the call only on the computer of the request. */
+    fun consume(request: Request): Boolean = _requested.compareAndSet(request, null)
 }

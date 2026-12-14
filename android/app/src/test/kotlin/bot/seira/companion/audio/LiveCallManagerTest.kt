@@ -7,6 +7,7 @@ import bot.seira.companion.core.APIError
 import bot.seira.companion.core.LiveCallStart
 import bot.seira.companion.core.LiveCallState
 import bot.seira.companion.core.LiveCallStatus
+import bot.seira.companion.core.Session
 import bot.seira.companion.ui.LiveCallRules
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -984,6 +985,45 @@ class LiveCallManagerTest {
         assertEquals(0, f.transport.closes)
     }
 
+    /** The link has not reported the switch yet: the call itself must see it. */
+    @Test
+    fun `a switch while the microphone sheet is up starts nothing`() = runTest {
+        val f = Fixture(this)
+        val answers = mutableListOf<(Boolean) -> Unit>()
+        f.manager.start("b1", "t1", "Ada", MicrophoneAccess { answers += it }, f.api.served)
+        f.api.served = Session.RuntimeBinding("computer-2", 2)
+        answers.single()(true)
+        runCurrent()
+        assertEquals(LiveCallPhase.IDLE, f.manager.state.value.phase)
+        assertEquals(0, f.transport.offers)
+        assertTrue(f.api.starts.isEmpty())
+    }
+
+    @Test
+    fun `a switch while the offer is built sends nothing`() = runTest {
+        val f = Fixture(this)
+        val offer = CompletableDeferred<Unit>()
+        f.transport.offerGate = offer
+        f.manager.start("b1", "t1", "Ada", grant, f.api.served)
+        runCurrent()
+        assertEquals(1, f.transport.offers)
+        f.api.served = Session.RuntimeBinding("computer-2", 2)
+        offer.complete(Unit)
+        runCurrent()
+        assertEquals(LiveCallPhase.IDLE, f.manager.state.value.phase)
+        assertEquals(1, f.audio.ends, "the microphone and the audio focus are released")
+        assertTrue(f.api.starts.isEmpty())
+    }
+
+    @Test
+    fun `a call for a computer that the phone left does not start`() = runTest {
+        val f = Fixture(this)
+        f.manager.start("b1", "t1", "Ada", grant, Session.RuntimeBinding("computer-2", 0))
+        runCurrent()
+        assertEquals(LiveCallPhase.IDLE, f.manager.state.value.phase)
+        assertEquals(0, f.transport.offers)
+    }
+
     // ------------------------------------------------------------ background
 
     @Test
@@ -1204,7 +1244,12 @@ class LiveCallManagerTest {
         override val serverCall = MutableStateFlow<LiveCallState?>(null)
         override val link = MutableStateFlow(LiveCallLink(computerId = "computer-1", signedIn = true))
 
-        override suspend fun start(botId: String, threadId: String, sdp: String): LiveCallStart {
+        /** The computer that the phone serves. */
+        var served = Session.RuntimeBinding("computer-1", 1)
+
+        override fun isCurrent(runtime: Session.RuntimeBinding): Boolean = runtime == served
+
+        override suspend fun start(botId: String, threadId: String, sdp: String, runtime: Session.RuntimeBinding?): LiveCallStart {
             starts += Triple(botId, threadId, sdp)
             gate?.await()
             return answer()

@@ -153,7 +153,7 @@ class HomeScreenTest {
     fun `Talk asks for a call and opens the chat`() {
         val navigator = mount()
         compose.onNodeWithTag("home-talk").assert(hasContentDescription("Talk to Atlas")).performClick()
-        assertEquals(RosterFixture.CHIEF, scene.environment.callUi.requestedBotId.value)
+        assertEquals(RosterFixture.CHIEF, scene.environment.callUi.requested.value?.botId)
         assertEquals(RosterFixture.CHIEF, ((navigator.current as Destination.Chat).target as ChatTarget.Bot).botId)
     }
 

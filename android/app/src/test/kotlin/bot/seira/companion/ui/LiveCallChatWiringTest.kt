@@ -36,8 +36,10 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
@@ -164,6 +166,53 @@ class LiveCallChatWiringTest {
         compose.runOnIdle { scene.environment.callUi.request(fixture.id) }
         compose.waitFor { requests.any { it.path == "/api/live/session" } }
         compose.onNodeWithText("Connecting…").assertIsDisplayed()
+    }
+
+    @Test
+    fun `an answered call sends nothing when the person switches computers while the offer is built`() {
+        val offer = CompletableDeferred<Unit>().also { transport.offerGate = it }
+        mount(otherComputer = true) { chatScreen() }
+        compose.runOnIdle { scene.environment.callUi.request(fixture.id, assertNotNull(scene.session.runtimeBinding())) }
+        compose.waitFor { transport.offers == 1 }
+        switchToTheOtherComputer()
+        offer.complete(Unit)
+        compose.waitForIdle()
+        assertStartedNothing()
+    }
+
+    @Test
+    fun `an answered call sends nothing when the person switches computers at the first-call notice`() {
+        mount(disclosureShown = false, otherComputer = true) { chatScreen() }
+        compose.runOnIdle { scene.environment.callUi.request(fixture.id, assertNotNull(scene.session.runtimeBinding())) }
+        compose.waitFor { compose.onAllNodesWithText(LiveCallRules.DISCLOSURE).fetchSemanticsNodes().isNotEmpty() }
+        switchToTheOtherComputer()
+        compose.onAllNodesWithText(LiveCallRules.DISCLOSURE).assertCountEquals(0)
+        assertStartedNothing()
+        assertEquals(0, transport.offers)
+    }
+
+    @Test
+    fun `an answered call for a computer that the phone left starts nothing in the chat`() {
+        mount(otherComputer = true) { chatScreen() }
+        val called = assertNotNull(scene.session.runtimeBinding())
+        switchToTheOtherComputer()
+        compose.runOnIdle { scene.environment.callUi.request(fixture.id, called) }
+        compose.waitFor { scene.environment.callUi.requested.value == null }
+        assertStartedNothing()
+        assertEquals(0, transport.offers)
+    }
+
+    /** Both computers answer from [server], so a start request to either one is in [requests]. */
+    private fun assertStartedNothing() {
+        compose.waitForIdle()
+        assertEquals(LiveCallPhase.IDLE, scene.environment.liveCalls.state.value.phase)
+        assertTrue(requests.none { it.path == "/api/live/session" }, "no computer gets a start request")
+    }
+
+    private fun switchToTheOtherComputer() {
+        compose.runOnIdle { scene.session.switchComputer("other") }
+        compose.waitFor { scene.session.connection.value?.id == "other" && scene.session.state.value.bot(fixture.id) != null }
+        compose.waitForIdle()
     }
 
     /**
@@ -341,12 +390,22 @@ class LiveCallChatWiringTest {
     }
 
     /** [disclosureShown]: this phone made a Live call before (the first-call disclosure is behind it). */
-    private fun mount(bots: List<Bot> = listOf(fixture), disclosureShown: Boolean = true, content: @Composable () -> Unit) {
+    private fun mount(
+        bots: List<Bot> = listOf(fixture),
+        disclosureShown: Boolean = true,
+        otherComputer: Boolean = false,
+        content: @Composable () -> Unit,
+    ) {
         scene = WiringScene(
             connection = Connection(id = "live-fixture", name = "Fixture", host = "127.0.0.1", port = server.port),
             fleet = Fleet(bots, emptyList()),
             liveTransports = { transport },
             liveDisclosureShown = disclosureShown,
+            otherComputers = if (!otherComputer) {
+                emptyList()
+            } else {
+                listOf(Connection(id = "other", name = "Other", host = "127.0.0.1", port = server.port) to "other-token")
+            },
             events = {
                 flow {
                     emit(StreamFrame(Frame.Hello(cursor = "fixture:1", resumed = false), seq = 1))
@@ -384,11 +443,13 @@ class LiveCallChatWiringTest {
         var accepted: String? = null
         var offers = 0
         var closeSent = 0
+        var offerGate: CompletableDeferred<Unit>? = null
         private var listener: LiveCallTransport.Listener? = null
 
         override suspend fun offer(listener: LiveCallTransport.Listener): String {
             offers += 1
             this.listener = listener
+            offerGate?.await()
             return OFFER
         }
 

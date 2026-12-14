@@ -4,7 +4,7 @@
     <string name="phone_apps_calendar">Calendario</string>
     <string name="phone_apps_calendar_body">I bot possono leggere e modificare il calendario di questo telefono.</string>
     <string name="phone_apps_reminders">Promemoria e sveglie</string>
-    <string name="phone_apps_reminders_body">I bot possono impostare promemoria e sveglie che suonano su questo telefono.</string>
+    <string name="phone_apps_reminders_body">I bot possono impostare promemoria, sveglie e chiamate che suonano su questo telefono.</string>
     <string name="phone_apps_calendar_access">Consenti accesso al calendario</string>
     <string name="phone_apps_notifications_access">Consenti notifiche</string>
     <string name="phone_apps_access_body">I bot non possono usarlo finché non lo consenti in Android.</string>

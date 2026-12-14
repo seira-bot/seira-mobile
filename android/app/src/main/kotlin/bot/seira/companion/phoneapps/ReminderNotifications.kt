@@ -10,22 +10,41 @@ import android.content.Intent
 import android.media.AudioAttributes
 import android.media.RingtoneManager
 import android.net.Uri
+import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
+import androidx.core.app.Person
+import androidx.core.graphics.drawable.IconCompat
 import bot.seira.companion.MainActivity
 import bot.seira.companion.R
 import bot.seira.companion.core.PhoneReminder
 import bot.seira.companion.core.ReminderAlert
 import bot.seira.companion.notifications.NotificationText
+import bot.seira.companion.shortcuts.BotIcons
 
 /** Shows a due reminder. An alarm repeats its sound until the person acts on it. */
 internal open class ReminderNotifications(private val context: Context) {
     open fun enabled(): Boolean = NotificationManagerCompat.from(context).areNotificationsEnabled()
 
+    /** Android 14 and later let the person decide. Without it a locked phone shows the call only as a notification. */
+    open fun fullScreenAllowed(): Boolean =
+        Build.VERSION.SDK_INT < 34 || context.getSystemService(NotificationManager::class.java)?.canUseFullScreenIntent() == true
+
+    open fun show(reminder: PhoneReminder, late: Boolean) = post(reminder.id, build(reminder, late))
+
+    open fun ring(call: PhoneReminder) = post(call.id, buildRing(call, callerName(context, call)))
+
+    open fun missedCall(call: PhoneReminder) = post(
+        call.id,
+        build(
+            call.copy(title = context.getString(R.string.phone_call_missed, callerName(context, call)), notes = call.title),
+            late = true,
+        ),
+    )
+
     @SuppressLint("MissingPermission")
-    open fun show(reminder: PhoneReminder, late: Boolean) {
-        if (!enabled()) return
-        NotificationManagerCompat.from(context).notify(reminder.id, NOTIFICATION_ID, build(reminder, late))
+    private fun post(id: String, notification: Notification) {
+        if (enabled()) NotificationManagerCompat.from(context).notify(id, NOTIFICATION_ID, notification)
     }
 
     open fun dismiss(id: String) = NotificationManagerCompat.from(context).cancel(id, NOTIFICATION_ID)
@@ -56,6 +75,49 @@ internal open class ReminderNotifications(private val context: Context) {
         if (rings) builder.setTimeoutAfter(RING_MS)
         return builder.build().apply { if (rings) flags = flags or Notification.FLAG_INSISTENT }
     }
+
+    /** The incoming call of Android, with Answer and Decline. A locked phone opens the ring screen. */
+    internal fun buildRing(call: PhoneReminder, caller: String): Notification {
+        val person = Person.Builder()
+            .setName(caller)
+            .setIcon(IconCompat.createWithBitmap(BotIcons.circle(null, caller, null)))
+            .setImportant(true)
+            .build()
+        val channel = callChannel()
+        val incoming = context.getString(R.string.phone_call_incoming)
+        val publicVersion = NotificationCompat.Builder(context, channel)
+            .setSmallIcon(R.drawable.ic_seira_mark)
+            .setContentTitle(NotificationText.anchored(caller))
+            .setContentText(incoming)
+            .build()
+        return NotificationCompat.Builder(context, channel)
+            .setSmallIcon(R.drawable.ic_seira_mark)
+            .setContentText(NotificationText.anchored(call.title))
+            .setStyle(
+                NotificationCompat.CallStyle.forIncomingCall(
+                    person,
+                    action(ReminderReceiver.ACTION_DONE, call.id),
+                    callScreen(IncomingCallActivity.ACTION_ANSWER, call),
+                ),
+            )
+            .setFullScreenIntent(callScreen(IncomingCallActivity.ACTION_RING, call), true)
+            .setContentIntent(callScreen(IncomingCallActivity.ACTION_RING, call))
+            .setCategory(NotificationCompat.CATEGORY_CALL)
+            .setPriority(NotificationCompat.PRIORITY_MAX)
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            .setPublicVersion(publicVersion)
+            .setOngoing(true)
+            .setTimeoutAfter(ReminderCenter.RING_MS)
+            .build()
+            .apply { flags = flags or Notification.FLAG_INSISTENT }
+    }
+
+    private fun callScreen(action: String, call: PhoneReminder): PendingIntent = PendingIntent.getActivity(
+        context,
+        0,
+        IncomingCallActivity.intent(context, action, call),
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+    )
 
     private fun action(name: String, id: String): PendingIntent = PendingIntent.getBroadcast(
         context,
@@ -95,6 +157,23 @@ internal open class ReminderNotifications(private val context: Context) {
         return ALARMS
     }
 
+    private fun callChannel(): String {
+        create(
+            NotificationChannel(CALLS, context.getString(R.string.phone_call_channel), NotificationManager.IMPORTANCE_HIGH).apply {
+                setSound(
+                    RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE),
+                    AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_NOTIFICATION_RINGTONE)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                        .build(),
+                )
+                enableVibration(true)
+                vibrationPattern = longArrayOf(0, 1_000, 1_000)
+            },
+        )
+        return CALLS
+    }
+
     private fun create(channel: NotificationChannel) {
         context.getSystemService(NotificationManager::class.java)?.createNotificationChannel(channel)
     }
@@ -102,6 +181,7 @@ internal open class ReminderNotifications(private val context: Context) {
     companion object {
         const val REMINDERS = "phone_reminders"
         const val ALARMS = "phone_alarms"
+        const val CALLS = "phone_calls"
         const val NOTIFICATION_ID = 41
         private const val RING_MS = 10 * 60_000L
     }

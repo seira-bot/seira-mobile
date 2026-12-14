@@ -94,6 +94,8 @@
     <uses-permission android:name="android.permission.WRITE_CALENDAR" />
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- A call that a bot set must show over the lock screen. Android 14+ lets the person decide. -->
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
 
     <!--
       Package visibility (API 30+): without this, SpeechRecognizer cannot see
@@ -334,6 +336,20 @@
         <receiver
             android:name=".routine.RoutineActionReceiver"
             android:exported="false" />
+
+        <!--
+          The ring screen of a call that a bot set. Not exported: no other app
+          may answer, because Answer starts a Live call.
+        -->
+        <activity
+            android:name=".phoneapps.IncomingCallActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:launchMode="singleInstance"
+            android:showWhenLocked="true"
+            android:taskAffinity=""
+            android:theme="@style/Theme.SeiraMobile"
+            android:turnScreenOn="true" />
 
         <!--
           Reminders that bots set: the alarm, the buttons, and the system events

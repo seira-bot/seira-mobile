@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="phone_call_incoming">Входящий звонок</string>
+    <string name="phone_call_answer">Ответить</string>
+    <string name="phone_call_decline">Отклонить</string>
+    <string name="phone_call_missed">Пропущенный звонок: %1$s</string>
+    <string name="phone_call_kind">Звонок</string>
+    <string name="phone_call_channel">Звонки от ботов</string>
+    <string name="phone_call_full_screen">Разрешить звонки на весь экран</string>
+    <string name="phone_call_full_screen_body">Без этого заблокированный телефон показывает звонок только как уведомление.</string>
+    <string name="phone_call_switch">Переключить и позвонить</string>
+    <string name="phone_call_switch_body">Это звонок от бота на %1$s. Переключиться на этот компьютер и начать живой звонок?</string>
+</resources>

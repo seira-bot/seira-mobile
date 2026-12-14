@@ -30,6 +30,7 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 
 /**
@@ -223,6 +224,36 @@ class SessionLiveCallTest {
             assertEquals(0, otherRequests.count { it.path == "/api/live/call/end" })
         } finally {
             gate.countDown()
+            session.disconnect()
+            other.shutdown()
+        }
+    }
+
+    @Test
+    fun aCallForAComputerThatThePhoneLeftReachesNoComputer() = runBlocking<Unit> {
+        val other = MockWebServer()
+        val otherRequests = ConcurrentLinkedQueue<RecordedRequest>()
+        other.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse {
+                otherRequests.add(request)
+                return json(200, """{"call":null}""")
+            }
+        }
+        other.start()
+        val session = session(otherConnection = Connection("other", "Other", "127.0.0.1", other.port))
+        try {
+            session.connect()
+            withTimeout(TestWaits.ASYNC_MS) { session.status.first { it is Session.Status.Live } }
+            val called = assertNotNull(session.runtimeBinding())
+            session.switchComputer("other")
+            withTimeout(TestWaits.ASYNC_MS) { session.connection.first { it?.id == "other" } }
+            withTimeout(TestWaits.ASYNC_MS) { session.status.first { it is Session.Status.Live } }
+
+            assertFailsWith<APIError.Transport> { session.startLiveCall("b1", "t1", "offer", called) }
+
+            assertEquals(0, otherRequests.count { it.path == "/api/live/session" })
+            assertEquals(0, requests.count { it.path == "/api/live/session" })
+        } finally {
             session.disconnect()
             other.shutdown()
         }

@@ -88,7 +88,17 @@ internal fun PhoneAppsSection(apps: PhoneApps, environment: CompanionEnvironment
                 title = stringResource(R.string.phone_apps_exact),
                 subtitle = stringResource(R.string.phone_apps_exact_body),
                 minHeight = 64.dp,
-                onClick = { openExactAlarmSettings(context) },
+                onClick = { openSpecialAccess(context, Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM) },
+                trailing = { Chevron() },
+            )
+        }
+        if (state.reminders && !state.fullScreenCalls) {
+            RowDivider()
+            DesignRow(
+                title = stringResource(R.string.phone_call_full_screen),
+                subtitle = stringResource(R.string.phone_call_full_screen_body),
+                minHeight = 64.dp,
+                onClick = { openSpecialAccess(context, Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT) },
                 trailing = { Chevron() },
             )
         }
@@ -129,7 +139,11 @@ private fun SavedRemindersSheet(reminders: List<PhoneReminder>, onDelete: (Phone
         Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
             reminders.forEach { reminder ->
                 val kind = stringResource(
-                    if (reminder.alert == ReminderAlert.ALARM) R.string.phone_apps_alarm else R.string.phone_apps_reminder,
+                    when (reminder.alert) {
+                        ReminderAlert.ALARM -> R.string.phone_apps_alarm
+                        ReminderAlert.CALL -> R.string.phone_call_kind
+                        ReminderAlert.NOTIFICATION -> R.string.phone_apps_reminder
+                    },
                 )
                 DesignRow(
                     title = reminder.title,
@@ -157,8 +171,8 @@ private fun askForCalendar(context: Context, apps: PhoneApps, environment: Compa
     if (systemStillAsks) environment.requestPermissions(PhoneApps.CALENDAR_PERMISSIONS) else environment.openAppSettings()
 }
 
-private fun openExactAlarmSettings(context: Context) {
-    val intent = Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.fromParts("package", context.packageName, null))
+private fun openSpecialAccess(context: Context, action: String) {
+    val intent = Intent(action, Uri.fromParts("package", context.packageName, null))
     if (context !is Activity) intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     try {
         context.startActivity(intent)

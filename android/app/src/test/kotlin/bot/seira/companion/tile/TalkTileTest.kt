@@ -157,6 +157,6 @@ class TalkTileTest {
 
         shadowOf(Looper.getMainLooper()).idle()
 
-        assertNull(activity.callUi.requestedBotId.value)
+        assertNull(activity.callUi.requested.value?.botId)
     }
 }
