@@ -4,6 +4,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.unit.IntSize
 import bot.seira.companion.core.AttachmentPolicy
 import bot.seira.companion.core.PendingMessageAttachment
+import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -71,6 +72,26 @@ class AttachmentRulesTest {
         assertEquals(FilePreviewKind.OTHER, FilePreviewRules.kind("application/zip", "report.zip"))
         assertEquals("report.pdf", FilePreviewRules.nameForOpening("/Users/x/report.pdf"))
         assertEquals("report.pdf", FilePreviewRules.nameForOpening("""C:\Users\x\report.pdf"""))
+    }
+
+    @Test
+    fun `video uses the MIME type or a supported file extension`() {
+        assertEquals("VIDEO", FilePreviewRules.kind("VIDEO/mp4; codecs=avc1", "clip").name)
+        assertEquals("VIDEO", FilePreviewRules.kind("video/quicktime", "download.bin").name)
+        for (suffix in listOf("mP4", "MOV", "m4v", "WebM")) {
+            assertEquals("VIDEO", FilePreviewRules.kind("application/octet-stream", "clip.$suffix").name)
+        }
+        assertEquals(FilePreviewKind.OTHER, FilePreviewRules.kind("audio/mp4", "clip.m4a"))
+        assertEquals(FilePreviewKind.OTHER, FilePreviewRules.kind("application/octet-stream", "clip.mp4.zip"))
+    }
+
+    @Test
+    fun `video drops the download bytes after storage and text keeps them`() {
+        val data = "preview".toByteArray()
+        val video = FilePreviewItem(File("clip.mp4"), "clip.mp4", "video/mp4", data)
+        val text = FilePreviewItem(File("note.txt"), "note.txt", "text/plain", data)
+        assertTrue(video.data.isEmpty())
+        assertTrue(text.data === data)
     }
 
     @Test

@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -45,7 +46,7 @@ class GlanceNotifier(
 
     /** [token] is a request id, or a [failureToken] for a button that has no request. */
     fun markFailed(token: String) {
-        failedRequests.value = failedRequests.value + token
+        failedRequests.update { it + token }
     }
 
     fun start(scope: CoroutineScope) {
@@ -72,7 +73,7 @@ class GlanceNotifier(
         val bots = Glance.bots(current)
         val waiting = bots.mapNotNull { it.ask?.requestId }.toSet() +
             bots.map { failureToken(it.botId, it.threadId, it.state) }
-        if (failed.any { it !in waiting }) failedRequests.value = failed.intersect(waiting)
+        if (failed.any { it !in waiting }) failedRequests.compareAndSet(failed, failed.intersect(waiting))
         val (nextMemory, view) = Glance.step(memory, bots, now(), Glance.digests(current))
         memory = nextMemory
         val focus = view.focus

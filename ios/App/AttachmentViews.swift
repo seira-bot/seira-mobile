@@ -134,6 +134,18 @@ struct PendingAttachmentChip: View {
     }
 }
 
+enum TranscriptAttachmentInk {
+    case userBubble, standard
+
+    init(kind: DisplayedMessageAttachment.Kind, mine: Bool, webhook: Bool, tinted: @autoclosure () -> Bool) {
+        self = mine && !webhook && (kind == .file || tinted()) ? .userBubble : .standard
+    }
+
+    var foreground: Color { self == .userBubble ? .white : .seiraInk }
+    var fileHint: Color { self == .userBubble ? .white : foreground.opacity(0.68) }
+    var fileSurface: Color { self == .userBubble ? .black.opacity(0.20) : foreground.opacity(0.10) }
+}
+
 /// One attachment already present in a user message. Its desktop path is
 /// transport metadata only: every byte still comes through the authenticated
 /// route for the message that introduced it.
@@ -143,7 +155,8 @@ struct TranscriptAttachmentView: View {
     /// Fetches the bytes, for this chat's thread. Not the session itself:
     /// observing it redrew every attachment card on every publish.
     let actions: TranscriptActions
-    var foreground: Color = BubbleColor.mineText
+    let ink: TranscriptAttachmentInk
+    private var foreground: Color { ink.foreground }
 
     @State private var thumbnail: UIImage?
     @State private var thumbnailLoading = false
@@ -324,7 +337,7 @@ struct TranscriptAttachmentView: View {
                         .lineLimit(1)
                     Text(previewLoading ? "Opening…" : attachment.fileFamily == .document ? "Tap to preview" : "Tap to play")
                         .font(.system(size: 11))
-                        .foregroundStyle(foreground.opacity(0.68))
+                        .foregroundStyle(ink.fileHint)
                 }
 
                 Spacer(minLength: 8)
@@ -343,7 +356,7 @@ struct TranscriptAttachmentView: View {
             .foregroundStyle(foreground)
             .padding(8)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(foreground.opacity(0.10), in: RoundedRectangle(cornerRadius: 13))
+            .background(ink.fileSurface, in: RoundedRectangle(cornerRadius: 13))
             .overlay {
                 RoundedRectangle(cornerRadius: 13)
                     .strokeBorder(foreground.opacity(0.12))

@@ -533,7 +533,7 @@ private fun LoadedChat(
         message,
         downloaded,
         preferredName = attachment.name,
-        cacheResult = true,
+        cacheResult = attachment.fileFamily != DisplayedMessageAttachment.FileFamily.VIDEO,
     )
 
     // A chip that opened a thread on this bot switches this screen in place,

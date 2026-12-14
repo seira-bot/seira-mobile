@@ -8,6 +8,7 @@ import bot.seira.companion.ui.RoutineRules
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -28,6 +29,7 @@ class WidgetSync(
     private val session: Session,
     private val store: WidgetSnapshotStore,
     private val detail: StateFlow<ActivityDetail>,
+    private val installed: Flow<WidgetDemand>,
     private val faces: (List<WidgetSnapshot.Row>) -> Unit,
     private val refresh: suspend () -> Unit,
     private val freshness: WidgetFreshnessScheduler,
@@ -39,8 +41,15 @@ class WidgetSync(
     private val scheduleText: (RoutineSchedule) -> String = { RoutineRules.scheduleSummary(it) },
 ) {
     private var lastWritten: WidgetSnapshot? = null
-    private var sinceClock = WidgetSinceClock(store.read())
-    private var knownConnectionId: String? = store.read()?.connectionId
+    private var lastDemand: WidgetDemand? = null
+    private var sinceClock: WidgetSinceClock
+    private var knownConnectionId: String?
+
+    init {
+        val saved = store.read()
+        sinceClock = WidgetSinceClock(saved)
+        knownConnectionId = saved?.connectionId
+    }
 
     @OptIn(FlowPreview::class)
     suspend fun run() = coroutineScope {
@@ -52,24 +61,41 @@ class WidgetSync(
         }
         launch {
             combine(
-                session.connection.map { it?.id }.distinctUntilChanged(),
+                combine(session.connection, session.restoreState, session.status) { connection, restore, status ->
+                    connection?.id?.takeIf { restore is Session.RestoreState.Ready } to (status is Session.Status.Live)
+                }.distinctUntilChanged(),
                 session.state,
                 detail,
                 routines,
                 prompts,
-            ) { id, state, detail, routines, prompts -> Input(id, state, detail, routines, prompts) }
+            ) { (id, live), state, detail, routines, prompts -> Input(id, live, state, detail, routines, prompts) }
+                .combine(installed) { input, demand -> input to demand }
                 .sample(windowMs)
-                .collect { input ->
+                .collect { (input, demand) ->
                     val id = input.connectionId ?: return@collect
+                    if (!current(id)) return@collect
+                    if (!input.live && knownConnectionId == id && input.state.bots.isEmpty()) return@collect
                     val changed = knownConnectionId?.let { it != id } == true
-                    if (changed) clearPrompts()
+                    if (changed) {
+                        clearPrompts()
+                        sinceClock = WidgetSinceClock()
+                    }
                     knownConnectionId = id
+                    if (demand == WidgetDemand.TILE) {
+                        val chief = input.state.widgetChief()
+                        if (lastDemand != demand || lastWritten?.connectionId != id || lastWritten?.chief != chief) {
+                            publish(WidgetSnapshot(clock(), id, chief = chief), demand)
+                        }
+                        return@collect
+                    }
                     publish(
                         input.state.widgetSnapshot(
                             id, input.detail, clock(), sinceClock,
                             routines = input.routines, prompts = if (changed) emptyList() else input.prompts,
                             scheduleText = scheduleText,
+                            includeRows = demand == WidgetDemand.UPDATES,
                         ),
+                        demand,
                     )
                 }
         }
@@ -77,21 +103,31 @@ class WidgetSync(
 
     private data class Input(
         val connectionId: String?,
+        val live: Boolean,
         val state: bot.seira.companion.core.CompanionState,
         val detail: ActivityDetail,
         val routines: List<Routine>,
         val prompts: List<WidgetSnapshot.Prompt>,
     )
 
-    internal suspend fun publish(snapshot: WidgetSnapshot) {
-        if (!snapshot.shouldReplace(lastWritten)) return
+    private fun current(id: String) = session.connection.value?.id == id &&
+        session.restoreState.value is Session.RestoreState.Ready
+
+    private suspend fun publish(snapshot: WidgetSnapshot, demand: WidgetDemand) {
+        if (lastDemand == demand && !snapshot.shouldReplace(lastWritten)) return
         try {
-            faces(snapshot.rows)
+            if (demand == WidgetDemand.UPDATES) faces(snapshot.rows)
+            if (!current(snapshot.connectionId)) return
             store.write(snapshot)
         } catch (_: Exception) {
             return
         }
         lastWritten = snapshot
+        lastDemand = demand
+        if (demand == WidgetDemand.TILE) {
+            sinceClock = WidgetSinceClock()
+            return
+        }
         try {
             freshness.schedule(snapshot.writtenAt, clock())
             snapshot.routines.firstOrNull()?.let { freshness.scheduleAt(it.nextRunAt + ROUTINE_REDRAW_DELAY_MS, clock()) }
@@ -102,6 +138,7 @@ class WidgetSync(
 
     private suspend fun clear() {
         lastWritten = null
+        lastDemand = null
         knownConnectionId = null
         sinceClock = WidgetSinceClock()
         clearPrompts()
