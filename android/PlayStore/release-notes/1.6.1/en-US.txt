@@ -1,2 +1,3 @@
 Seira now updates widgets and notifications in the background to keep chat responsive.
 When you have no widgets, Seira skips their chat summaries. The New task tile still works.
+If a chat misses a completion update, Seira checks for the reply and clears the working notification.
