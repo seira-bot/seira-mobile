@@ -1,7 +1,1 @@
-Lihat pemakaian paket AI, dengan penanda di chat saat dekat limit.
-
-Salin blok kode dari balasan bot dengan sekali ketuk. Tautan gaya Slack di balasan bot kini tampil sebagai tautan.
-
-Geser saran tugas ke kanan untuk memulai, atau ke kiri untuk menyembunyikannya.
-
-Mode Advanced: mulai thread baru, jeda satu bot atau semua bot, dan hapus semua thread bot dari Bot actions. Batalkan perubahan instruksi dari riwayat bot. Warnai pesanmu dengan warna bot. Tambah tim dari Templates. Lihat ide setup dan pratinjau prompt di ringkasan bot. Lembar + memuat alat composer desktop.
+Nama berkas dan petunjuk pratinjau lebih mudah dibaca di pesan yang kamu kirim, baik dengan warna bot maupun warna bawaan.

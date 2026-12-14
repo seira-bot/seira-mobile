@@ -1,7 +1,1 @@
-See your AI plan usage, with a chip in chat when you near a limit.
-
-Copy a code block from a bot reply with one tap. Slack-style links in bot replies now show as links.
-
-Swipe a task suggestion right to start it, or left to hide it.
-
-Advanced mode: start a new thread, pause a bot or every bot, and delete all threads of a bot from Bot actions. Undo an instructions change from the bot history. Color your messages with the bot's color. Add a team from Templates. See setup ideas and the prompt preview in the bot overview. The + sheet has the desktop composer tools.
+File names and preview hints are easier to read in messages you send, with or without bot colors.
