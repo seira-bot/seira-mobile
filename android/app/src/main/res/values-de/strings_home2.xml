@@ -16,6 +16,9 @@
     <string name="home2_working">In Arbeit</string>
     <string name="home2_menu_add_bots">Bots hinzufügen</string>
     <string name="home2_menu_new_bot">Neuer Bot hier</string>
+    <string name="home2_department_delete">Abteilung löschen</string>
+    <string name="home2_department_delete_confirm">Abteilung %1$s löschen?</string>
+    <string name="home2_department_delete_info">Die Abteilung und ihre gemeinsamen Anweisungen werden gelöscht. Das lässt sich nicht rückgängig machen.</string>
     <string name="home2_add_bots_title">Bots zu %1$s hinzufügen</string>
     <string name="home2_add_bots_save">Speichern</string>
     <string name="home2_add_bots_saving">Wird gespeichert</string>

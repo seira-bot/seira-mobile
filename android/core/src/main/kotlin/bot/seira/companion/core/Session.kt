@@ -2309,6 +2309,26 @@ class Session(
         }
     }
 
+    suspend fun deleteSection(name: String, expected: AccessBinding): Boolean {
+        val activeClient = synchronized(runtimeLock) {
+            if (!canAdminister) return false
+            clientFor(expected)
+        } ?: return false
+        return try {
+            val sections = activeClient.deleteSection(name)
+            synchronized(runtimeLock) {
+                isServing(expected) && expected.runtime.commit { it.withDeclaredSections(sections) }
+            }
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            synchronized(runtimeLock) {
+                if (isServing(expected)) expected.runtime.reportError(error.message)
+            }
+            false
+        }
+    }
+
     /**
      * Press a button on a widget card. A widget in a room is view-only, so a
      * press there is refused without a request. A refusal carries the computer's

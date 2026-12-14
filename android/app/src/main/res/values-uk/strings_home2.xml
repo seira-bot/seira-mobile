@@ -16,6 +16,9 @@
     <string name="home2_working">Працює</string>
     <string name="home2_menu_add_bots">Додати ботів</string>
     <string name="home2_menu_new_bot">Новий бот тут</string>
+    <string name="home2_department_delete">Видалити відділ</string>
+    <string name="home2_department_delete_confirm">Видалити відділ %1$s?</string>
+    <string name="home2_department_delete_info">Відділ і його спільні інструкції буде видалено. Це не можна скасувати.</string>
     <string name="home2_add_bots_title">Додати ботів до відділу «%1$s»</string>
     <string name="home2_add_bots_save">Зберегти</string>
     <string name="home2_add_bots_saving">Збереження</string>

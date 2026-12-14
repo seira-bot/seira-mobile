@@ -103,6 +103,7 @@ internal fun ChatsScreen(
     val state by session.state.collectAsState()
     val connection by session.connection.collectAsState()
     val status by session.status.collectAsState()
+    val runtimeEpoch by session.runtimeEpoch.collectAsState()
     val activityDetail by environment.chatPreferences.activityDetail.collectAsState()
     val advanced by environment.chatPreferences.advancedMode.collectAsState()
     val reduced = rememberReducedMotion()
@@ -119,6 +120,9 @@ internal fun ChatsScreen(
     var showingNewGroup by remember { mutableStateOf(false) }
     var showingWorkspaces by remember { mutableStateOf(false) }
     var menuFor by rememberSaveable { mutableStateOf<String?>(null) }
+    var menuAccess by remember(runtimeEpoch) { mutableStateOf<Session.AccessBinding?>(null) }
+    var deletingDepartment by remember(runtimeEpoch) { mutableStateOf<String?>(null) }
+    var deletionInProgress by remember(runtimeEpoch) { mutableStateOf(false) }
     var addBotsFor by rememberSaveable { mutableStateOf<String?>(null) }
     var newBotFor by rememberSaveable { mutableStateOf<String?>(null) }
     var creatingBot by remember { mutableStateOf(false) }
@@ -219,6 +223,7 @@ internal fun ChatsScreen(
     }
     val openDepartmentMenu: (String) -> Unit = { name ->
         haptics.play(HapticCue.SELECT)
+        menuAccess = session.accessBinding()
         menuFor = name
     }
     val openAddBots: (String) -> Unit = { name ->
@@ -491,6 +496,8 @@ internal fun ChatsScreen(
         )
     }
 
+    val canDeleteDepartment = connection?.canAdminister == true && status == Session.Status.Live &&
+        menuAccess?.let(session::isServing) == true
     menuFor?.let { department ->
         DepartmentMenuSheet(
             department = department,
@@ -503,7 +510,54 @@ internal fun ChatsScreen(
                 botFailed = false
                 newBotFor = department
             },
+            onDelete = if (canDeleteDepartment) {
+                {
+                    menuFor = null
+                    deletingDepartment = department
+                }
+            } else null,
             onDismiss = { menuFor = null },
+        )
+    }
+
+    deletingDepartment?.let { department ->
+        val access = menuAccess
+        AlertDialog(
+            onDismissRequest = { if (!deletionInProgress) deletingDepartment = null },
+            title = { Text(stringResource(R.string.home2_department_delete_confirm, department)) },
+            text = { Text(stringResource(R.string.home2_department_delete_info)) },
+            confirmButton = {
+                TextButton(
+                    enabled = canDeleteDepartment && !deletionInProgress,
+                    onClick = {
+                        if (access != null && !deletionInProgress) {
+                            deletionInProgress = true
+                            scope.launch {
+                                try {
+                                    if (session.deleteSection(department, access)) {
+                                        haptics.play(HapticCue.SUCCESS)
+                                    }
+                                } finally {
+                                    if (menuAccess == access) {
+                                        deletingDepartment = null
+                                        deletionInProgress = false
+                                    }
+                                }
+                            }
+                        }
+                    },
+                ) {
+                    Text(
+                        stringResource(R.string.home2_department_delete),
+                        color = if (canDeleteDepartment && !deletionInProgress) Seira.colors.danger else Seira.colors.ink3,
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(enabled = !deletionInProgress, onClick = { deletingDepartment = null }) {
+                    Text(stringResource(R.string.home2_cancel))
+                }
+            },
         )
     }
 

@@ -16,6 +16,9 @@
     <string name="home2_working">Đang làm việc</string>
     <string name="home2_menu_add_bots">Thêm bot</string>
     <string name="home2_menu_new_bot">Bot mới tại đây</string>
+    <string name="home2_department_delete">Xóa phòng ban</string>
+    <string name="home2_department_delete_confirm">Xóa phòng ban %1$s?</string>
+    <string name="home2_department_delete_info">Phòng ban và các hướng dẫn chia sẻ của phòng ban sẽ bị xóa. Hành động này không thể hoàn tác.</string>
     <string name="home2_add_bots_title">Thêm bot vào %1$s</string>
     <string name="home2_add_bots_save">Lưu</string>
     <string name="home2_add_bots_saving">Đang lưu</string>

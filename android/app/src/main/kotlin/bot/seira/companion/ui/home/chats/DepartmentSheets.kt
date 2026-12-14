@@ -33,6 +33,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -74,6 +75,7 @@ internal fun DepartmentMenuSheet(
     department: String,
     onAddBots: () -> Unit,
     onNewBot: () -> Unit,
+    onDelete: (() -> Unit)?,
     onDismiss: () -> Unit,
 ) {
     val colors = Seira.colors
@@ -103,12 +105,25 @@ internal fun DepartmentMenuSheet(
             )
             MenuRow(stringResource(R.string.home2_menu_add_bots), "department-menu-add-bots", onAddBots)
             MenuRow(stringResource(R.string.home2_menu_new_bot), "department-menu-new-bot", onNewBot)
+            if (onDelete != null) {
+                MenuRow(
+                    stringResource(R.string.home2_department_delete),
+                    "department-menu-delete",
+                    onDelete,
+                    color = colors.danger,
+                )
+            }
         }
     }
 }
 
 @Composable
-private fun MenuRow(label: String, tag: String, onClick: () -> Unit) {
+private fun MenuRow(
+    label: String,
+    tag: String,
+    onClick: () -> Unit,
+    color: Color = Seira.colors.ink,
+) {
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -119,7 +134,7 @@ private fun MenuRow(label: String, tag: String, onClick: () -> Unit) {
             .padding(horizontal = 8.dp),
         contentAlignment = Alignment.CenterStart,
     ) {
-        Text(text = label, fontSize = 16.sp, color = Seira.colors.ink)
+        Text(text = label, fontSize = 16.sp, color = color)
     }
 }
 

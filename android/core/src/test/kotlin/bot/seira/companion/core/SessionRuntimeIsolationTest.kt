@@ -432,6 +432,47 @@ class SessionRuntimeIsolationTest {
     }
 
     @Test
+    fun aDepartmentDeleteConfirmedAfterSwitchDoesNotReachEitherComputer() = runTest {
+        val gate = Gate(status = 200, body = """{"sections":[]}""")
+        val session = session(gate)
+        val access = session.accessBinding()!!
+        switchToPro(session)
+        gate.release()
+
+        assertEquals(false, session.deleteSection("Ops", access))
+        assertEquals(0, gate.requests.get())
+    }
+
+    @Test
+    fun aDepartmentDeleteReplyFromTheOldComputerDoesNotReplaceTheNewList() = runTest {
+        val gate = Gate(status = 200, body = """{"sections":["Old computer only"]}""")
+        val session = session(gate)
+        val access = session.accessBinding()!!
+
+        val result = async { session.deleteSection("Ops", access) }
+        gate.awaitParked()
+        switchToPro(session)
+        gate.release()
+
+        assertEquals(false, result.await())
+        assertTrue(session.state.value.declaredSections.isEmpty())
+    }
+
+    @Test
+    fun aDepartmentDeleteRefusalKeepsTheListAndShowsTheServerMessage() = runTest {
+        val gate = Gate(status = 403, body = """{"error":"Only the computer can delete this department."}""")
+        val session = session(gate, Fleet(listOf(scout), emptyList(), sections = listOf("Ops")))
+        session.openNotification(requireNotNull(NotificationTarget.from(scout.id, scout.threadId)))
+        assertEquals(listOf("Ops"), session.state.value.declaredSections)
+        val access = session.accessBinding()!!
+        gate.release()
+
+        assertEquals(false, session.deleteSection("Ops", access))
+        assertEquals(listOf("Ops"), session.state.value.declaredSections)
+        assertEquals("Only the computer can delete this department.", session.actionError)
+    }
+
+    @Test
     fun aCompactAnsweredByTheOldComputerGivesTheOfflineValue() = runTest {
         val gate = Gate(status = 202, body = "{}")
         val session = session(gate)

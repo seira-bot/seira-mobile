@@ -16,6 +16,9 @@
     <string name="home2_working">Pracuje</string>
     <string name="home2_menu_add_bots">Dodaj boty</string>
     <string name="home2_menu_new_bot">Nowy bot tutaj</string>
+    <string name="home2_department_delete">Usuń dział</string>
+    <string name="home2_department_delete_confirm">Usunąć dział %1$s?</string>
+    <string name="home2_department_delete_info">Dział i jego wspólne instrukcje zostaną usunięte. Tej operacji nie można cofnąć.</string>
     <string name="home2_add_bots_title">Dodaj boty do działu %1$s</string>
     <string name="home2_add_bots_save">Zapisz</string>
     <string name="home2_add_bots_saving">Zapisywanie</string>

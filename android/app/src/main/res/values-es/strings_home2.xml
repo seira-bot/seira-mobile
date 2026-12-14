@@ -16,6 +16,9 @@
     <string name="home2_working">Trabajando</string>
     <string name="home2_menu_add_bots">Añadir bots</string>
     <string name="home2_menu_new_bot">Nuevo bot aquí</string>
+    <string name="home2_department_delete">Eliminar departamento</string>
+    <string name="home2_department_delete_confirm">¿Eliminar el departamento %1$s?</string>
+    <string name="home2_department_delete_info">Se eliminan el departamento y sus instrucciones compartidas. No se puede deshacer.</string>
     <string name="home2_add_bots_title">Añadir bots a %1$s</string>
     <string name="home2_add_bots_save">Guardar</string>
     <string name="home2_add_bots_saving">Guardando</string>

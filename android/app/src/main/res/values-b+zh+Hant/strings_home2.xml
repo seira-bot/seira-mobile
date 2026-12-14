@@ -16,6 +16,9 @@
     <string name="home2_working">工作中</string>
     <string name="home2_menu_add_bots">新增機器人</string>
     <string name="home2_menu_new_bot">在此新增機器人</string>
+    <string name="home2_department_delete">刪除部門</string>
+    <string name="home2_department_delete_confirm">要刪除 %1$s 部門嗎？</string>
+    <string name="home2_department_delete_info">部門及其共用指示會被刪除，且無法復原。</string>
     <string name="home2_add_bots_title">新增機器人到%1$s</string>
     <string name="home2_add_bots_save">儲存</string>
     <string name="home2_add_bots_saving">正在儲存</string>
