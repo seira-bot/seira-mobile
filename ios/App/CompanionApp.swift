@@ -113,6 +113,7 @@ struct CompanionApp: App {
 }
 
 struct RootView: View {
+    @Environment(\.scenePhase) private var scenePhase
     @EnvironmentObject private var session: Session
     @EnvironmentObject private var liveCall: LiveCallController
     @ObservedObject private var router = AppRouter.shared
@@ -194,7 +195,15 @@ struct RootView: View {
         .onAppear { reconcileNotificationOnboarding() }
         .modifier(TalkConfirmation(bot: $talkConfirmation, start: startTalk))
         .onValueChange(of: router.pending, initial: true) { _ in handlePendingRoute() }
-        .onValueChange(of: session.status) { _ in handlePendingRoute() }
+        .onReceive(session.leavingComputer) { _ in cancelTalkRequest() }
+        .onValueChange(of: scenePhase) { phase in
+            if phase == .background { cancelTalkRequest() }
+            if phase == .active { handlePendingRoute() }
+        }
+        .onValueChange(of: session.status) { status in
+            if status == .unauthorized || status == .unpaired { cancelTalkRequest() }
+            handlePendingRoute()
+        }
         .onValueChange(of: session.connection?.id) { _ in handlePendingRoute() }
         .onValueChange(of: session.notificationAuthorizationResolved) { _ in
             reconcileNotificationOnboarding()
@@ -262,10 +271,23 @@ struct RootView: View {
         session.beginPairing()
     }
 
+    private func cancelTalkRequest() {
+        router.cancelPendingTalk()
+        talkConfirmation = nil
+    }
+
     /// A route waits until the chat list is ready: the computer is paired and
     /// its stream has delivered the bots. An app that is not paired drops it.
     private func handlePendingRoute() {
         guard let pending = router.pending else { return }
+        if case .talk = pending {
+            if let request = router.takePendingTalk(
+                status: session.status, access: session.accessBinding(), active: scenePhase == .active
+            ) {
+                run(request)
+            }
+            return
+        }
         guard session.connection != nil else {
             router.pending = nil
             return
@@ -313,7 +335,7 @@ struct RootView: View {
     }
 
     private func startTalk(_ bot: Bot) {
-        guard !liveCall.machine.isActive else { return }
+        guard scenePhase == .active, session.status == .live, !liveCall.machine.isActive else { return }
         liveCall.start(bot: bot)
         liveCall.presentScreen()
     }

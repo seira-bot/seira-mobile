@@ -1,1 +1,2 @@
 File names and preview hints are easier to read in messages you send, with or without bot colors.
+Seira asks you to confirm a delayed call after a connection loss. Switching computers cancels the pending call.

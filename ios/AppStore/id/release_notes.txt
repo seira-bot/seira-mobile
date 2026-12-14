@@ -1,1 +1,2 @@
 Nama berkas dan petunjuk pratinjau lebih mudah dibaca di pesan yang kamu kirim, baik dengan warna bot maupun warna bawaan.
+Seira meminta konfirmasi ulang jika panggilan tertunda karena koneksi terputus. Berpindah komputer membatalkan permintaan panggilan itu.
