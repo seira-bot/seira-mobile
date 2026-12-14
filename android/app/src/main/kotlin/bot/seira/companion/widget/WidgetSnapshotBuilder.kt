@@ -44,9 +44,12 @@ internal fun CompanionState.widgetSnapshot(
     prompts: List<WidgetSnapshot.Prompt> = emptyList(),
     scheduleText: (RoutineSchedule) -> String = { RoutineRules.scheduleSummary(it) },
     zone: ZoneId = ZoneId.systemDefault(),
+    includeRows: Boolean = true,
 ): WidgetSnapshot {
-    val glance = Glance.bots(this).associateBy { it.botId to it.threadId }
-    val rows = updates(detail).map { update -> update.toRow(clock, now, glance[update.chat.id to update.chat.threadId]) }
+    val rows = if (includeRows) {
+        val glance = Glance.bots(this).associateBy { it.botId to it.threadId }
+        updates(detail).map { update -> update.toRow(clock, now, glance[update.chat.id to update.chat.threadId]) }
+    } else emptyList()
     clock.forgetAbsentFrom(rows.map { it.botId to it.threadId })
     return WidgetSnapshot(
         writtenAt = now,

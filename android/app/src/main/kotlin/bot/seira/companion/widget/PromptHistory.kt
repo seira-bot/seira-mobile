@@ -28,18 +28,19 @@ class PromptHistory(
     fun record(text: String, botId: String, botName: String) {
         val clean = clip(text.trim())
         if (clean.isEmpty() || clean.startsWith("/") || botId.isBlank()) return
-        val next = synchronized(lock) {
+        synchronized(lock) {
             val prompt = WidgetSnapshot.Prompt(clean, botId, botName)
             val list = (listOf(prompt) + held.value.filterNot { it.text == clean && it.botId == botId }).take(MAX)
             held.value = list
-            list
+            executor.execute { save(list) }
         }
-        executor.execute { save(next) }
     }
 
     fun clear() {
-        synchronized(lock) { held.value = emptyList() }
-        executor.execute { file.delete() }
+        synchronized(lock) {
+            held.value = emptyList()
+            executor.execute { file.delete() }
+        }
     }
 
     private fun load(): List<WidgetSnapshot.Prompt> = try {
