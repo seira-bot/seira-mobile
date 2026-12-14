@@ -224,7 +224,7 @@ struct ArchivedBotsPage: View {
     @AppStorage(PrefKey.advancedMode) private var advancedMode = false
     @State private var runtime: RuntimeBinding
     @State private var busy = false
-    @State private var failed = false
+    @State private var failure: LocalizedStringKey?
     @State private var answer: String?
 
     init(runtime: RuntimeBinding) {
@@ -277,8 +277,8 @@ struct ArchivedBotsPage: View {
 
     @ViewBuilder
     private var status: some View {
-        if failed {
-            Text("Could not save. Try again.")
+        if let failure {
+            Text(failure)
                 .foregroundStyle(Color.seiraBad)
                 .accessibilityIdentifier("archived-failed")
         } else if let answer {
@@ -308,16 +308,20 @@ struct ArchivedBotsPage: View {
         guard canRestore, !busy, let first = bots.first else { return }
         let expected = runtime
         busy = true
-        failed = false
+        failure = nil
         Task {
             var restored = 0
             for bot in bots {
-                guard UserDefaults.standard.bool(forKey: PrefKey.advancedMode),
-                      await session.setArchived(botId: bot.id, archived: false, expected: expected) else { break }
+                guard UserDefaults.standard.bool(forKey: PrefKey.advancedMode), canRestore else { break }
+                let result = await session.setArchived(botId: bot.id, archived: false, expected: expected)
+                guard canRestore else { break }
+                guard result == .saved else {
+                    failure = result == .forbidden ? "Change this on the computer." : "Could not save. Try again."
+                    break
+                }
                 restored += 1
             }
             busy = false
-            failed = restored < bots.count
             if restored == 1, bots.count == 1 {
                 announce(String(localized: "\(first.name) restored"))
             } else if restored > 0 {

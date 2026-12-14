@@ -95,15 +95,31 @@ struct BotActionsSection: View {
             .confirmationDialog("Archive \(bot.name)?", isPresented: $confirmingArchive, titleVisibility: .visible) {
                 Button("Archive") {
                     guard let expected = archiveRuntime else { return }
-                    change("\(bot.name) archived") {
-                        guard UserDefaults.standard.bool(forKey: PrefKey.advancedMode) else { return false }
-                        return await session.setArchived(botId: bot.id, archived: true, expected: expected)
-                    }
+                    archive(expected: expected)
                 }
                 Button("Cancel", role: .cancel) {}
             } message: {
                 Text("\(bot.name) leaves the sidebar, but every conversation is kept. You can restore it any time from Archived bots.")
             }
+    }
+
+    private func archive(expected: RuntimeBinding) {
+        guard !busy, UserDefaults.standard.bool(forKey: PrefKey.advancedMode) else { return }
+        busy = true
+        Task {
+            let result = await session.setArchived(botId: bot.id, archived: true, expected: expected)
+            busy = false
+            guard session.isCurrent(expected) else { return }
+            switch result {
+            case .saved:
+                Haptics.success()
+                say("\(bot.name) archived", failed: false)
+            case .forbidden:
+                say("Change this on the computer.", failed: true)
+            case .failed:
+                say("Could not save. Try again.", failed: true)
+            }
+        }
     }
 
     private func deleteAllMessage(_ threads: [BotTask]) -> String {

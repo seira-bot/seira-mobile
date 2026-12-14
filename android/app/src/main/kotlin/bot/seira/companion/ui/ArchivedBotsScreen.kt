@@ -65,27 +65,33 @@ internal fun ArchivedBotsScreen(onBack: () -> Unit) {
     val context = LocalContext.current
     val archived = ArchivedBots.of(state.bots)
     var busy by remember { mutableStateOf(false) }
-    var failed by remember { mutableStateOf(false) }
+    var failure by remember { mutableStateOf<Int?>(null) }
 
     LaunchedEffect(archived.isEmpty(), busy) { if (archived.isEmpty() && !busy) onBack() }
 
     fun restore(bots: List<Bot>) {
         if (busy || bots.isEmpty() || !environment.chatPreferences.advancedMode.value || !session.isServing(access)) return
         busy = true
-        failed = false
+        failure = null
         scope.launch {
             var restored = 0
             try {
                 for (bot in bots) {
-                    if (!environment.chatPreferences.advancedMode.value ||
-                        !session.setArchived(bot.id, archived = false, expected = access)
-                    ) break
+                    if (!environment.chatPreferences.advancedMode.value || !session.isServing(access)) break
+                    val result = session.setArchived(bot.id, archived = false, expected = access)
+                    if (result != Session.ArchiveResult.SAVED) {
+                        failure = if (result == Session.ArchiveResult.FORBIDDEN) {
+                            R.string.chat_works_on_forbidden
+                        } else {
+                            R.string.auto2_failed
+                        }
+                        break
+                    }
                     restored++
                 }
             } finally {
                 busy = false
             }
-            failed = restored < bots.size
             if (restored == 1 && bots.size == 1) {
                 Toast.makeText(context, context.getString(R.string.archived_restored, bots.first().name), Toast.LENGTH_SHORT).show()
             } else if (restored > 0) {
@@ -119,9 +125,9 @@ internal fun ArchivedBotsScreen(onBack: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text(stringResource(R.string.archived_subtitle), style = SeiraType.callout, color = Seira.colors.ink2)
-            if (failed) {
+            failure?.let { message ->
                 Text(
-                    stringResource(R.string.auto2_failed),
+                    stringResource(message),
                     style = SeiraType.callout,
                     color = Seira.colors.danger,
                     modifier = Modifier.testTag("archived-failed"),

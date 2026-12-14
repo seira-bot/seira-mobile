@@ -2973,19 +2973,24 @@ final class Session: ObservableObject {
         await assignSection(name: name, botIds: [botId], reportsError: false) != nil
     }
 
-    /// True once the computer archived or restored the bot; the lists change only then.
-    func setArchived(botId: String, archived: Bool, expected: RuntimeBinding) async -> Bool {
-        guard canAdminister, status != .unauthorized, isCurrent(expected), let client else { return false }
+    enum ArchiveResult: Equatable {
+        case saved, forbidden, failed
+    }
+
+    func setArchived(botId: String, archived: Bool, expected: RuntimeBinding) async -> ArchiveResult {
+        guard canAdminister, status != .unauthorized, isCurrent(expected), let client else { return .failed }
         if archived {
             guard let bot = state.bot(botId), bot.hidden != true, !BotActionRules.isDefault(bot),
-                  BotActionRules.archiveBlock(bot, bots: state.bots) == nil else { return false }
+                  BotActionRules.archiveBlock(bot, bots: state.bots) == nil else { return .failed }
         }
         do {
             let updated = try await client.setArchived(botId: botId, archived: archived)
-            guard !Task.isCancelled else { return false }
-            return commit(.bot(updated), for: expected)
+            guard !Task.isCancelled, commit(.bot(updated), for: expected) else { return .failed }
+            return .saved
+        } catch APIError.status(code: 403, message: _) {
+            return !Task.isCancelled && isCurrent(expected) && status != .unauthorized ? .forbidden : .failed
         } catch {
-            return false
+            return .failed
         }
     }
 

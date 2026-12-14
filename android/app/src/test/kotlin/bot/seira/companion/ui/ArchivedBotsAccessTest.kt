@@ -19,6 +19,7 @@ import bot.seira.companion.ui.profile.BotActionsGroup
 import bot.seira.companion.waitFor
 import java.time.Duration
 import java.util.concurrent.ConcurrentLinkedQueue
+import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.emitAll
@@ -57,7 +58,10 @@ class ArchivedBotsAccessTest {
     fun start() {
         server.dispatcher = object : Dispatcher() {
             override fun dispatch(request: RecordedRequest): MockResponse {
-                if (request.method == "PATCH") patches.add(request.path.orEmpty())
+                if (request.method == "PATCH") {
+                    patches.add(request.path.orEmpty())
+                    return MockResponse().setResponseCode(403)
+                }
                 // The session checks the workspace before it opens the stream.
                 return when (request.requestUrl?.encodedPath.orEmpty()) {
                     "/.well-known/seira/environment", "/.well-known/openmausbot/environment" -> MockResponse()
@@ -119,6 +123,29 @@ class ArchivedBotsAccessTest {
         compose.waitFor { closed.value }
         compose.onNodeWithTag("archived-restore-all").assertDoesNotExist()
         assertTrue(patches.isEmpty())
+    }
+
+    @Test
+    fun restoreAllStopsAtTheFirstRefusalAndShowsTheComputerFallback() {
+        pairing(admin = true, archived = true)
+        compose.setContent {
+            CompositionLocalProvider(LocalCompanion provides scene.environment) {
+                CompanionTheme(darkTheme = false) {
+                    if (scene.session.state.collectAsState().value.bots.isNotEmpty()) {
+                        ArchivedBotsScreen(onBack = {})
+                    }
+                }
+            }
+        }
+        connect()
+        compose.onNodeWithTag("archived-restore-all").performClick()
+        val fallback = RuntimeEnvironment.getApplication().getString(R.string.chat_works_on_forbidden)
+        compose.waitFor {
+            compose.onAllNodes(hasTestTag("archived-failed") and hasText(fallback))
+                .fetchSemanticsNodes().isNotEmpty()
+        }
+        assertEquals(1, patches.size)
+        assertTrue(scene.session.state.value.bots.all { it.hidden == true })
     }
 
     @Test

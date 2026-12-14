@@ -237,7 +237,7 @@ final class SessionRuntimeIsolationTests: XCTestCase {
 
         let restored = await session.setArchived(botId: scout.id, archived: false, expected: expected)
 
-        XCTAssertFalse(restored)
+        XCTAssertEqual(restored, .failed)
         XCTAssertTrue(GateProtocol.paths.isEmpty)
     }
 
@@ -253,7 +253,7 @@ final class SessionRuntimeIsolationTests: XCTestCase {
             botId: scout.id, archived: false, expected: session.currentRuntimeBinding()
         )
 
-        XCTAssertFalse(restored)
+        XCTAssertEqual(restored, .failed)
         XCTAssertTrue(GateProtocol.paths.isEmpty)
     }
 
@@ -271,8 +271,26 @@ final class SessionRuntimeIsolationTests: XCTestCase {
             botId: scout.id, archived: true, expected: session.currentRuntimeBinding()
         )
 
-        XCTAssertFalse(archived)
+        XCTAssertEqual(archived, .failed)
         XCTAssertTrue(GateProtocol.paths.isEmpty)
+    }
+
+    func testRestoreForbiddenKeepsTheBotArchived() async {
+        var state = CompanionState()
+        var archived = scout
+        archived.hidden = true
+        state.bots = [archived]
+        let session = Session()
+        session.adoptRuntimeForTesting(connection: air, client: client(for: air), state: state)
+        GateProtocol.configure(status: 403, body: oldComputerError, holdsRequests: false)
+
+        let restored = await session.setArchived(
+            botId: scout.id, archived: false, expected: session.currentRuntimeBinding()
+        )
+
+        XCTAssertEqual(restored, .forbidden)
+        XCTAssertEqual(GateProtocol.paths, ["/api/bots/\(scout.id)"])
+        XCTAssertEqual(session.state.bot(scout.id)?.hidden, true)
     }
 
     // MARK: - Harness

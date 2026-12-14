@@ -93,6 +93,7 @@ internal fun BotActionsGroup(bot: Bot, onOpenChat: (ChatTarget) -> Unit = {}) {
     }
 
     val failed = stringResource(R.string.auto2_failed)
+    val changeOnComputer = stringResource(R.string.chat_works_on_forbidden)
     val pinnedDone = stringResource(R.string.auto2_done_pinned)
     val unpinnedDone = stringResource(R.string.auto2_done_unpinned)
     val unreadDone = stringResource(R.string.auto2_done_unread)
@@ -235,7 +236,7 @@ internal fun BotActionsGroup(bot: Bot, onOpenChat: (ChatTarget) -> Unit = {}) {
         Text(
             text = answer.orEmpty(),
             style = SeiraType.callout,
-            color = if (answer == failed) colors.danger else colors.ink2,
+            color = if (answer == failed || answer == changeOnComputer) colors.danger else colors.ink2,
             modifier = Modifier
                 .padding(horizontal = 4.dp)
                 .heightIn(min = 20.dp)
@@ -255,13 +256,31 @@ internal fun BotActionsGroup(bot: Bot, onOpenChat: (ChatTarget) -> Unit = {}) {
                 TextButton(
                     onClick = {
                         archiveAccess = null
-                        change(archivedDone) {
+                        if (busy) return@TextButton
+                        busy = true
+                        scope.launch {
                             val latest = session.state.value
                             val current = latest.bot(bot.id)
-                            environment.chatPreferences.advancedMode.value &&
-                                current != null && current.hidden != true && !BotActionRules.isDefault(current) &&
-                                BotActionRules.archiveBlock(current, latest.bots) == null &&
-                                session.setArchived(bot.id, archived = true, expected = confirmedAccess)
+                            val result = try {
+                                if (environment.chatPreferences.advancedMode.value &&
+                                    current != null && current.hidden != true && !BotActionRules.isDefault(current) &&
+                                    BotActionRules.archiveBlock(current, latest.bots) == null
+                                ) {
+                                    session.setArchived(bot.id, archived = true, expected = confirmedAccess)
+                                } else {
+                                    Session.ArchiveResult.FAILED
+                                }
+                            } finally {
+                                busy = false
+                            }
+                            when (result) {
+                                Session.ArchiveResult.SAVED -> {
+                                    haptics.play(HapticCue.SUCCESS)
+                                    say(archivedDone)
+                                }
+                                Session.ArchiveResult.FORBIDDEN -> say(changeOnComputer)
+                                Session.ArchiveResult.FAILED -> say(failed)
+                            }
                         }
                     },
                     modifier = Modifier.testTag("bot-action-archive-confirm"),

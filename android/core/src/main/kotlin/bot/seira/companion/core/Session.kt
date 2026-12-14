@@ -2253,20 +2253,24 @@ class Session(
         }
     }
 
-    /** True once the computer archived or restored the bot; the lists change only then. */
-    suspend fun setArchived(botId: String, archived: Boolean, expected: AccessBinding): Boolean {
+    enum class ArchiveResult { SAVED, FORBIDDEN, FAILED }
+
+    suspend fun setArchived(botId: String, archived: Boolean, expected: AccessBinding): ArchiveResult {
         val activeClient = synchronized(runtimeLock) {
-            if (!canAdminister) return false
-            clientFor(expected) ?: return false
+            if (!canAdminister) return ArchiveResult.FAILED
+            clientFor(expected) ?: return ArchiveResult.FAILED
         }
-        val binding = expected.runtime
         return try {
             val updated = activeClient.setArchived(botId, archived)
             currentCoroutineContext().ensureActive()
-            binding.commit { it.apply(Frame.Bot(updated)) }
+            if (expected.runtime.commit { it.apply(Frame.Bot(updated)) }) ArchiveResult.SAVED else ArchiveResult.FAILED
         } catch (error: Throwable) {
             if (error is CancellationException) throw error
-            false
+            if (error is APIError.Status && error.code == 403 && isServing(expected)) {
+                ArchiveResult.FORBIDDEN
+            } else {
+                ArchiveResult.FAILED
+            }
         }
     }
 
