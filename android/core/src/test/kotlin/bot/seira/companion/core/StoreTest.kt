@@ -361,6 +361,22 @@ class StoreTest {
     }
 
     @Test
+    fun pendingApprovalsSkipUnloadedThreadsWithoutSearchingTheRosterForEachOne() {
+        val base = fleet().bots.first()
+        var reads = 0
+        val bots = object : AbstractList<Bot>() {
+            override val size = 64
+            override fun get(index: Int): Bot {
+                reads++
+                return base.copy(id = "bot-$index", threadId = "thread-$index", tasks = emptyList())
+            }
+        }
+        val state = CompanionState(bots = bots)
+        assertTrue(state.pendingApprovals.isEmpty())
+        assertTrue(reads <= 2 * bots.size, "Read the roster $reads times for ${bots.size} bots")
+    }
+
+    @Test
     fun pendingApprovalsAreUnansweredOnesNewestFirst() {
         val hydrated = hydrated()
         val firstThread = hydrated.bots.first().threadId
@@ -390,6 +406,8 @@ class StoreTest {
         ))
         assertEquals(listOf("new", "old"), state.pendingApprovals.map { it.message.id })
         assertEquals(secondThread, state.pendingApprovals.first().threadId)
+        kotlin.test.assertSame(state.pendingApprovals, state.pendingApprovals)
+        assertTrue(state.copy(messages = emptyMap()).pendingApprovals.isEmpty())
     }
 
     @Test
