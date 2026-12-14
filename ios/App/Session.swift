@@ -61,7 +61,7 @@ final class Session: ObservableObject {
     var canAdminister: Bool { connection?.canAdminister ?? false }
     @Published private var archiveAccess: AccessBinding?
     var canArchiveBots: Bool {
-        canAdminister && pairedWithServer && archiveAccess.map(isServing) == true
+        status == .live && canAdminister && pairedWithServer && archiveAccess.map(isServing) == true
     }
     var canChangeVoiceEngine: Bool { connection?.canChangeVoiceEngine ?? false }
     /// Paired with a server directly rather than through the companion
@@ -1267,6 +1267,7 @@ final class Session: ObservableObject {
     /// anyway; dropping it deliberately means the cursor is written down at
     /// a known point instead of wherever the socket happened to die.
     func disconnect() {
+        archiveAccess = nil
         resetCredentialEntry()
         streamTask?.cancel()
         streamTask = nil

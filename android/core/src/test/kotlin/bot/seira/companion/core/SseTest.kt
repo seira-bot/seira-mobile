@@ -95,6 +95,7 @@ class SseTest {
         val hello = assertIs<Frame.Hello>(frames[0].frame)
         assertEquals("abc12345:0", hello.cursor)
         assertFalse(hello.resumed)
+        assertFalse(hello.botArchiveRestore)
         assertIs<Frame.Message>(frames[1].frame)
         assertEquals(1, frames[1].seq)
     }

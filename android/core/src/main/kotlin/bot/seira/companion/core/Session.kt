@@ -1313,6 +1313,7 @@ class Session(
 
     /** Called when the app leaves the screen — deliberate disconnect so the cursor is known. */
     fun disconnect() {
+        synchronized(runtimeLock) { _archiveAccess.value = null }
         stopCredentialSends { true }
         _credentialResetGeneration.update { it + 1 }
         streamJob?.cancel()
@@ -1359,17 +1360,17 @@ class Session(
                         val hello = first.frame as? Frame.Hello
                         if (hello != null) {
                             receivedHello = true
-                            synchronized(runtimeLock) {
-                                if (generation == streamGeneration && activeClient === client) {
-                                    val directAdmin = _connection.value?.let { it.pairedWithServer && it.canAdminister } == true
-                                    _archiveAccess.value = if (hello.botArchiveRestore && directAdmin) accessBinding() else null
-                                }
-                            }
                             if (!hello.resumed) {
                                 hydrate(generation)
                                 _state.update { it.resetCursor(hello.cursor) }
                             }
-                            _status.value = Status.Live
+                            currentCoroutineContext().ensureActive()
+                            synchronized(runtimeLock) {
+                                if (generation != streamGeneration || activeClient !== client) return@collect
+                                _status.value = Status.Live
+                                val directAdmin = _connection.value?.let { it.pairedWithServer && it.canAdminister } == true
+                                _archiveAccess.value = if (hello.botArchiveRestore && directAdmin) accessBinding() else null
+                            }
                             _routeAdvice.value = null
                             promoteWorkingRoute()
                             refreshConnectionMetadata(activeClient)
@@ -1409,6 +1410,10 @@ class Session(
                 if (_status.value == Status.Unauthorized) return
                 val message = failureMessage(error)
                 _status.value = Status.Offline(_routeAdvice.value?.text ?: message)
+            } finally {
+                synchronized(runtimeLock) {
+                    if (generation == streamGeneration) _archiveAccess.value = null
+                }
             }
 
             if (!currentCoroutineContext().isActive) return
@@ -2284,7 +2289,7 @@ class Session(
 
     suspend fun setArchived(botId: String, archived: Boolean, expected: AccessBinding): ArchiveResult {
         val activeClient = synchronized(runtimeLock) {
-            if (!canAdminister || _archiveAccess.value != expected) return ArchiveResult.FAILED
+            if (_status.value != Status.Live || !canAdminister || _archiveAccess.value != expected) return ArchiveResult.FAILED
             clientFor(expected) ?: return ArchiveResult.FAILED
         }
         return try {

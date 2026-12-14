@@ -14,6 +14,7 @@ import bot.seira.companion.core.Connection
 import bot.seira.companion.core.FRAME_BATCH_WINDOW_MILLIS
 import bot.seira.companion.core.Fleet
 import bot.seira.companion.core.Frame
+import bot.seira.companion.core.Session
 import bot.seira.companion.core.StreamFrame
 import bot.seira.companion.ui.profile.BotActionsGroup
 import bot.seira.companion.waitFor
@@ -208,6 +209,8 @@ class ArchivedBotsAccessTest {
 
     private fun connect() {
         compose.runOnIdle { scene.session.connect() }
-        compose.waitFor { scene.session.state.value.bots.size == 2 }
+        compose.waitFor {
+            scene.session.status.value == Session.Status.Live && scene.session.state.value.bots.size == 2
+        }
     }
 }
