@@ -116,6 +116,32 @@ class IncomingCallTest {
     }
 
     @Test
+    fun aMissedCallCannotStartFromAnOldAnswerAction() {
+        val center = center().apply { set("a") }
+        now += 1
+        center.alertDue()
+        center.missed("a", now)
+        assertFalse(center.silenceCall("a", now))
+        assertNull(center.answer("a", now))
+        assertTrue("Missed call" in assertNotNull(shown("a")).title())
+    }
+
+    @Test
+    fun anUnlockAfterTheRingDeadlineCannotStartACall() {
+        val center = center().apply { set("a") }
+        now += 1
+        center.alertDue()
+        val due = now
+        assertTrue(center.silenceCall("a", due))
+        assertFalse(center.silenceCall("a", due))
+        assertEquals(listOf(due + ReminderCenter.RING_MS), ringEnds())
+        now += ReminderCenter.RING_MS
+        assertNull(center.answer("a", due))
+        assertTrue("Missed call" in assertNotNull(shown("a")).title())
+        assertTrue(center.reminders.value.single().open)
+    }
+
+    @Test
     fun declineEndsTheCall() {
         val center = center().apply { set("a") }
         now += 1
@@ -234,6 +260,8 @@ class IncomingCallTest {
         assertFalse(IncomingCallAnswer.take(request, now = 200))
         IncomingCallAnswer.request("air", now = 100)
         assertFalse(IncomingCallAnswer.take(request, now = 100_000))
+        IncomingCallAnswer.request("air", now = 100)
+        assertFalse(IncomingCallAnswer.take(request, now = 99))
     }
 
     private fun ringInApp(): ReminderCenter {

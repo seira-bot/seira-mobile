@@ -169,6 +169,21 @@ class LiveCallChatWiringTest {
     }
 
     @Test
+    fun `an earlier chat for the same bot cannot take a scheduled call for another thread`() {
+        mount { chatScreen() }
+        val ui = scene.environment.callUi
+        val nav = CompanionNavigator()
+        compose.runOnIdle {
+            ui.navigator.value = nav
+            ui.answer(fixture.copy(threadId = "other-thread"), assertNotNull(scene.session.accessBinding()), nav)
+        }
+        compose.waitForIdle()
+        assertEquals("other-thread", ui.requested.value?.threadId)
+        assertEquals(0, transport.offers)
+        assertStartedNothing()
+    }
+
+    @Test
     fun `an answered call sends nothing when the person switches computers while the offer is built`() {
         val offer = CompletableDeferred<Unit>().also { transport.offerGate = it }
         mount(otherComputer = true) { chatScreen() }

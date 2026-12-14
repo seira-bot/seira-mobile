@@ -10,7 +10,8 @@ import bot.seira.companion.core.Session
 import bot.seira.companion.core.StreamFrame
 import bot.seira.companion.notifications.NotificationFixture
 import bot.seira.companion.ui.LiveCallUi
-import bot.seira.companion.ui.PendingThreadNavigation
+import bot.seira.companion.ui.CompanionNavigator
+import bot.seira.companion.ui.Destination
 import bot.seira.companion.ui.WiringScene
 import java.time.Duration
 import kotlin.test.AfterTest
@@ -44,8 +45,9 @@ import org.robolectric.annotation.Config
 class AnsweredCallTest {
     private val air = Connection(id = "air", name = "Desk", host = "127.0.0.1", port = 1)
     private val pro = Connection(id = "pro", name = "Laptop", host = "127.0.0.1", port = 1)
-    private val navigation = PendingThreadNavigation()
-    private val callUi = LiveCallUi()
+    private val navigation = CompanionNavigator()
+    private val callUi = LiveCallUi().apply { navigator.value = navigation }
+    private var outcome: AnswerResult? = null
     private val question = CallSwitchQuestion()
     private lateinit var session: Session
 
@@ -88,7 +90,7 @@ class AnsweredCallTest {
     }
 
     private fun TestScope.answer(): Job = backgroundScope.launch {
-        openAnsweredCall(session, navigation, callUi, "air", question::ask, WAIT_MS)
+        outcome = openAnsweredCall(session, callUi, "air", question::ask, WAIT_MS)
     }.also { runCurrent() }
 
     private fun TestScope.passTheWait() {
@@ -100,7 +102,8 @@ class AnsweredCallTest {
     fun theCallStartsOnTheComputerThatSetIt() = runTest {
         ready("air")
         answer()
-        assertEquals("chief", navigation.pending.value?.botId)
+        assertTrue(navigation.current is Destination.Chat)
+        assertEquals("chief-thread", callUi.requested.value?.threadId)
         assertNull(question.open.value)
         assertEquals("chief", callUi.requested.value?.botId)
         assertEquals(session.runtimeBinding(), callUi.requested.value?.runtime)
@@ -121,7 +124,7 @@ class AnsweredCallTest {
         assertTrue(call.isCompleted)
         assertNull(question.open.value)
         assertEquals("pro", session.connection.value?.id)
-        assertNull(navigation.pending.value)
+        assertEquals(Destination.Roster, navigation.current)
         assertNull(callUi.requested.value?.botId)
     }
 
@@ -142,7 +145,7 @@ class AnsweredCallTest {
         lost.value = true
         until { session.status.value !is Session.Status.Live }
         val call = answer()
-        assertEquals("chief", navigation.pending.value?.botId)
+        assertEquals(Destination.Roster, navigation.current)
         assertFalse(call.isCompleted)
         session.activateComputer("pro")
         runCurrent()
@@ -166,14 +169,64 @@ class AnsweredCallTest {
     }
 
     @Test
-    fun withoutAConnectionTheCallStillStartsOnTheSameComputer() = runTest {
+    fun withoutAConnectionTheAnswerBecomesAMissedCall() = runTest {
         ready("air")
         lost.value = true
         until { session.status.value !is Session.Status.Live }
         answer()
         assertNull(callUi.requested.value?.botId)
         passTheWait()
-        assertEquals("chief", callUi.requested.value?.botId)
+        assertEquals(AnswerResult.MISSED, outcome)
+        assertNull(callUi.requested.value)
+        assertEquals(Destination.Roster, navigation.current)
+    }
+
+    @Test
+    fun anotherThreadOfTheSameBotCannotTakeTheAnswer() = runTest {
+        ready("air")
+        answer()
+        val request = assertNotNull(callUi.requested.value)
+        assertFalse(callUi.take(request, session, "chief", "old-thread"))
+        assertTrue(callUi.take(request, session, "chief", "chief-thread"))
+        assertFalse(callUi.take(request, session, "chief", "chief-thread"))
+        runCurrent()
+        assertEquals(AnswerResult.OPENED, outcome)
+    }
+
+    @Test
+    fun leavingTheChatInvalidatesTheAnswerBeforeTheChatCanStartACall() = runTest {
+        ready("air")
+        answer()
+        val request = assertNotNull(callUi.requested.value)
+        navigation.pop()
+        assertFalse(callUi.take(request, session, "chief", "chief-thread"))
+        runCurrent()
+        assertNull(callUi.requested.value)
+        assertEquals(AnswerResult.CANCELLED, outcome)
+    }
+
+    @Test
+    fun anUnopenedChatCannotStartACallLater() = runTest {
+        ready("air")
+        answer()
+        val request = assertNotNull(callUi.requested.value)
+        passTheWait()
+        assertEquals(AnswerResult.MISSED, outcome)
+        assertNull(callUi.requested.value)
+        assertFalse(callUi.take(request, session, "chief", "chief-thread"))
+    }
+
+    @Test
+    fun aCancelledAnswerCannotClearANewerRequestForTheSameBot() = runTest {
+        ready("air")
+        val first = answer()
+        val old = assertNotNull(callUi.requested.value)
+        answer()
+        first.cancel()
+        runCurrent()
+        assertFalse(callUi.take(old, session, "chief", "chief-thread"))
+        val latest = assertNotNull(callUi.requested.value)
+        assertTrue(callUi.take(latest, session, "chief", "chief-thread"))
     }
 
     @Test

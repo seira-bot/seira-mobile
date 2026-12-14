@@ -28,7 +28,9 @@ import androidx.compose.ui.Modifier
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import bot.seira.companion.core.Session
 import bot.seira.companion.ui.launch.LaunchVisor
 import bot.seira.companion.ui.launch.LaunchVisorState
@@ -38,7 +40,10 @@ import bot.seira.companion.ui.theme.NightModeApplier
 import bot.seira.companion.ui.theme.ThemeRevealState
 import bot.seira.companion.ui.theme.resolvesDark
 import bot.seira.companion.ui.theme.themeRevealSurface
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import bot.seira.companion.dictation.SpeechDictation
 import bot.seira.companion.dictation.preferredLanguageTags
 import bot.seira.companion.lifecycle.AlwaysOnConnectionService
@@ -46,6 +51,7 @@ import bot.seira.companion.locale.AppLanguage
 import bot.seira.companion.notifications.NotificationIntents
 import bot.seira.companion.notifications.notificationTarget
 import bot.seira.companion.tile.TalkIntents
+import bot.seira.companion.phoneapps.AnswerResult
 import bot.seira.companion.phoneapps.CallSwitchDialog
 import bot.seira.companion.phoneapps.CallSwitchQuestion
 import bot.seira.companion.phoneapps.IncomingCallAnswer
@@ -295,12 +301,17 @@ class MainActivity : ComponentActivity() {
         handleIntent(intent, talk = savedInstanceState == null)
         if (BuildConfig.LIVE_CALLS) {
             lifecycleScope.launch {
-                IncomingCallAnswer.requests.collect { request ->
-                    if (request != null && IncomingCallAnswer.take(request)) {
-                        launch {
-                            openAnsweredCall(
-                                app.session, notificationNavigation, callUi, request.connectionId, callSwitchQuestion::ask,
-                            )
+                repeatOnLifecycle(Lifecycle.State.STARTED) {
+                    IncomingCallAnswer.requests.filterNotNull().collectLatest { request ->
+                        if (!IncomingCallAnswer.take(request)) return@collectLatest
+                        callSwitchQuestion.missed.value = null
+                        val result = withTimeoutOrNull(IncomingCallAnswer.remaining(request)) {
+                            openAnsweredCall(app.session, callUi, request.connectionId, callSwitchQuestion::ask)
+                        }
+                        if (result == null || result == AnswerResult.MISSED) {
+                            callSwitchQuestion.missed.value = app.session.connections.value.firstOrNull {
+                                it.id == request.connectionId
+                            }
                         }
                     }
                 }

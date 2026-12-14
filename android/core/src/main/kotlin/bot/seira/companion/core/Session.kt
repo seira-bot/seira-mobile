@@ -2392,7 +2392,7 @@ class Session(
     suspend fun startLiveCall(botId: String, threadId: String, sdp: String, runtime: RuntimeBinding? = null): LiveCallStart =
         liveCallRequest(runtime) { source ->
             val answer = source.startLiveCall(botId, threadId, sdp)
-            if (_connection.value?.id != source.connection.id) {
+            if (_connection.value?.id != source.connection.id || (runtime != null && !isCurrent(runtime))) {
                 if (answer is LiveCallStart.Started) runCatching { source.endLiveCall(answer.call.callId) }
                 throw APIError.Transport(CALL_COMPUTER_CHANGED)
             }

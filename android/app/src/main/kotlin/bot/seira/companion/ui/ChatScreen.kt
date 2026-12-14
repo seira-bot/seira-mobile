@@ -274,7 +274,7 @@ private fun LoadedChat(
     val liveCall by liveCalls.state.collectAsState()
     var showingLiveSettings by remember { mutableStateOf(false) }
     // The call that waits on this phone's first-call disclosure.
-    var pendingLiveCall by remember { mutableStateOf<PendingLiveCall?>(null) }
+    var pendingLiveCall by remember(chatId, threadId) { mutableStateOf<PendingLiveCall?>(null) }
     fun startLiveCall(call: PendingLiveCall) =
         liveCalls.start(call.botId, call.threadId, call.botName, MicrophoneAccess { environment.mic.ensure(it) }, call.runtime)
     val callEpoch by session.runtimeEpoch.collectAsState()
@@ -881,12 +881,11 @@ private fun LoadedChat(
         if (callAction == ChatCallAction.OPEN) environment.callUi.expand() else beginCall(runtime)
     }
     val requestedCall by environment.callUi.requested.collectAsState()
-    LaunchedEffect(requestedCall, bot?.id) {
+    LaunchedEffect(requestedCall, bot?.id, threadId) {
         val target = bot ?: return@LaunchedEffect
-        val request = requestedCall?.takeIf { it.botId == target.id } ?: return@LaunchedEffect
-        if (!environment.callUi.consume(request)) return@LaunchedEffect
-        val runtime = request.runtime ?: session.runtimeBinding()
-        if (runtime == null || session.isCurrent(runtime)) callOrOpen(runtime)
+        val request = requestedCall ?: return@LaunchedEffect
+        if (!environment.callUi.take(request, session, target.id, threadId)) return@LaunchedEffect
+        callOrOpen(request.runtime ?: session.runtimeBinding())
     }
 
     val onAction: (ChatActionId) -> Unit = { action ->

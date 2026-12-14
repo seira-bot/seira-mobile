@@ -23,6 +23,8 @@ internal class ReminderCenter(
     @Volatile private var computers: Set<String>? = null
 
     private val _ringing = MutableStateFlow<PhoneReminder?>(null)
+    private var unlocking: PhoneReminder? = null
+    private var ringUntil = 0L
 
     /** The call that rings now. */
     val ringing: StateFlow<PhoneReminder?> = _ringing.asStateFlow()
@@ -50,11 +52,12 @@ internal class ReminderCenter(
     private fun alert(reminder: PhoneReminder, late: Boolean) {
         when {
             reminder.alert != ReminderAlert.CALL || !callsEnabled -> notifications.show(reminder, late)
-            late || inCall() || _ringing.value != null -> notifications.missedCall(reminder)
+            late || inCall() || _ringing.value != null || unlocking != null -> notifications.missedCall(reminder)
             else -> {
+                ringUntil = clock() + RING_MS
                 _ringing.value = reminder
                 notifications.ring(reminder)
-                alarms.scheduleRingEnd(reminder.id, requireNotNull(reminder.due), clock() + RING_MS)
+                alarms.scheduleRingEnd(reminder.id, requireNotNull(reminder.due), ringUntil)
             }
         }
     }
@@ -70,9 +73,24 @@ internal class ReminderCenter(
     @Synchronized
     fun silenceCall(id: String, due: Long): Boolean {
         val call = currentCall(id, due) ?: return false
-        dismiss(call)
+        if (unlocking != null || !callsEnabled) return false
+        if (_ringing.value == null) {
+            if (call.pendingAlert != null) return false
+            val posted = notifications.postedRingAt(id)?.takeIf { it >= due } ?: return false
+            ringUntil = posted + RING_MS
+        } else if (_ringing.value?.matches(call) != true) return false
+        if (clock() >= ringUntil) {
+            missed(id, due)
+            return false
+        }
+        unlocking = call
+        _ringing.value = null
+        notifications.dismiss(id)
         return true
     }
+
+    private fun PhoneReminder.matches(call: PhoneReminder): Boolean =
+        id == call.id && due == call.due && connectionId == call.connectionId
 
     private fun currentCall(id: String, due: Long): PhoneReminder? =
         reminders.value.firstOrNull { it.id == id && it.due == due && it.open && it.alert == ReminderAlert.CALL }
@@ -84,6 +102,11 @@ internal class ReminderCenter(
     @Synchronized
     fun answer(id: String, due: Long): PhoneReminder? {
         val call = currentCall(id, due) ?: return null
+        if ((unlocking ?: _ringing.value)?.matches(call) != true) return null
+        if (clock() >= ringUntil) {
+            missed(id, due)
+            return null
+        }
         try {
             update { ReminderRules.complete(it, id, clock()) }
         } catch (_: IOException) {
@@ -97,6 +120,7 @@ internal class ReminderCenter(
         val due = reminder.due
         if (reminder.alert == ReminderAlert.CALL && due != null) {
             if (_ringing.value?.let { it.id == reminder.id && it.due == due } == true) _ringing.value = null
+            if (unlocking?.matches(reminder) == true) unlocking = null
             alarms.cancelRingEnd(reminder.id, due)
         }
         notifications.dismiss(reminder.id)
@@ -149,8 +173,9 @@ internal class ReminderCenter(
             edit(all).filter { known == null || it.connectionId in known }
         }
         val after = reminders.value.associateBy { it.id }
-        before.filter { old -> old.open && after[old.id].let { it == null || !it.open || it.due != old.due } }
-            .forEach(::dismiss)
+        before.filter { old ->
+            old.open && after[old.id].let { it == null || !it.open || !it.matches(old) || it.alert != old.alert }
+        }.forEach(::dismiss)
         schedule()
     }
 
