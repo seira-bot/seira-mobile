@@ -11,23 +11,29 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 
+enum class WidgetDemand { TILE, BASIC, UPDATES }
+
 /** Every Seira home screen widget, so one call redraws them all. */
 object WidgetRegistry {
     private val changes = MutableStateFlow(0L)
 
     internal fun installationsChanged() = changes.update { it + 1 }
 
-    internal fun installed(context: Context): Flow<Boolean> = changes.map {
+    internal fun installed(context: Context): Flow<WidgetDemand> = changes.map {
         try {
             val manager = AppWidgetManager.getInstance(context)
-            listOf(
-                UpdatesWidgetReceiver::class.java, NeedsYouWidgetReceiver::class.java,
-                CrewWidgetReceiver::class.java, BotWidgetReceiver::class.java,
-                TalkWidgetReceiver::class.java, TodayWidgetReceiver::class.java,
-                QuickTaskWidgetReceiver::class.java, RoutinesWidgetReceiver::class.java,
-            ).any { manager.getAppWidgetIds(ComponentName(context, it)).isNotEmpty() }
+            fun present(type: Class<out SeiraWidgetReceiver>) =
+                manager.getAppWidgetIds(ComponentName(context, type)).isNotEmpty()
+            when {
+                present(UpdatesWidgetReceiver::class.java) || present(NeedsYouWidgetReceiver::class.java) ||
+                    present(CrewWidgetReceiver::class.java) || present(BotWidgetReceiver::class.java) ||
+                    present(TodayWidgetReceiver::class.java) -> WidgetDemand.UPDATES
+                present(TalkWidgetReceiver::class.java) || present(QuickTaskWidgetReceiver::class.java) ||
+                    present(RoutinesWidgetReceiver::class.java) -> WidgetDemand.BASIC
+                else -> WidgetDemand.TILE
+            }
         } catch (_: RuntimeException) {
-            true
+            WidgetDemand.UPDATES
         }
     }.distinctUntilChanged()
 

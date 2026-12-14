@@ -29,7 +29,7 @@ class WidgetSync(
     private val session: Session,
     private val store: WidgetSnapshotStore,
     private val detail: StateFlow<ActivityDetail>,
-    private val installed: Flow<Boolean>,
+    private val installed: Flow<WidgetDemand>,
     private val faces: (List<WidgetSnapshot.Row>) -> Unit,
     private val refresh: suspend () -> Unit,
     private val freshness: WidgetFreshnessScheduler,
@@ -41,7 +41,7 @@ class WidgetSync(
     private val scheduleText: (RoutineSchedule) -> String = { RoutineRules.scheduleSummary(it) },
 ) {
     private var lastWritten: WidgetSnapshot? = null
-    private var tileOnly = false
+    private var lastDemand: WidgetDemand? = null
     private var sinceClock: WidgetSinceClock
     private var knownConnectionId: String?
 
@@ -61,27 +61,30 @@ class WidgetSync(
         }
         launch {
             combine(
-                session.connection.map { it?.id }.distinctUntilChanged(),
+                combine(session.connection, session.restoreState, session.status) { connection, restore, status ->
+                    connection?.id?.takeIf { restore is Session.RestoreState.Ready } to (status is Session.Status.Live)
+                }.distinctUntilChanged(),
                 session.state,
                 detail,
                 routines,
                 prompts,
-            ) { id, state, detail, routines, prompts -> Input(id, state, detail, routines, prompts) }
-                .combine(installed) { input, active -> input to active }
+            ) { (id, live), state, detail, routines, prompts -> Input(id, live, state, detail, routines, prompts) }
+                .combine(installed) { input, demand -> input to demand }
                 .sample(windowMs)
-                .collect { (input, active) ->
+                .collect { (input, demand) ->
                     val id = input.connectionId ?: return@collect
                     if (!current(id)) return@collect
+                    if (!input.live && knownConnectionId == id && input.state.bots.isEmpty()) return@collect
                     val changed = knownConnectionId?.let { it != id } == true
                     if (changed) {
                         clearPrompts()
                         sinceClock = WidgetSinceClock()
                     }
                     knownConnectionId = id
-                    if (!active) {
+                    if (demand == WidgetDemand.TILE) {
                         val chief = input.state.widgetChief()
-                        if (!tileOnly || lastWritten?.connectionId != id || lastWritten?.chief != chief) {
-                            publish(WidgetSnapshot(clock(), id, chief = chief), forTile = true)
+                        if (lastDemand != demand || lastWritten?.connectionId != id || lastWritten?.chief != chief) {
+                            publish(WidgetSnapshot(clock(), id, chief = chief), demand)
                         }
                         return@collect
                     }
@@ -90,7 +93,9 @@ class WidgetSync(
                             id, input.detail, clock(), sinceClock,
                             routines = input.routines, prompts = if (changed) emptyList() else input.prompts,
                             scheduleText = scheduleText,
+                            includeRows = demand == WidgetDemand.UPDATES,
                         ),
+                        demand,
                     )
                 }
         }
@@ -98,6 +103,7 @@ class WidgetSync(
 
     private data class Input(
         val connectionId: String?,
+        val live: Boolean,
         val state: bot.seira.companion.core.CompanionState,
         val detail: ActivityDetail,
         val routines: List<Routine>,
@@ -105,20 +111,20 @@ class WidgetSync(
     )
 
     private fun current(id: String) = session.connection.value?.id == id &&
-        session.restoreState.value !is Session.RestoreState.Unpaired
+        session.restoreState.value is Session.RestoreState.Ready
 
-    private suspend fun publish(snapshot: WidgetSnapshot, forTile: Boolean = false) {
-        if (tileOnly == forTile && !snapshot.shouldReplace(lastWritten)) return
+    private suspend fun publish(snapshot: WidgetSnapshot, demand: WidgetDemand) {
+        if (lastDemand == demand && !snapshot.shouldReplace(lastWritten)) return
         try {
-            if (!forTile) faces(snapshot.rows)
+            if (demand == WidgetDemand.UPDATES) faces(snapshot.rows)
             if (!current(snapshot.connectionId)) return
             store.write(snapshot)
         } catch (_: Exception) {
             return
         }
         lastWritten = snapshot
-        tileOnly = forTile
-        if (forTile) {
+        lastDemand = demand
+        if (demand == WidgetDemand.TILE) {
             sinceClock = WidgetSinceClock()
             return
         }
@@ -132,7 +138,7 @@ class WidgetSync(
 
     private suspend fun clear() {
         lastWritten = null
-        tileOnly = false
+        lastDemand = null
         knownConnectionId = null
         sinceClock = WidgetSinceClock()
         clearPrompts()
