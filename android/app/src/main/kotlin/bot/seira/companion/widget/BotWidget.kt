@@ -11,7 +11,6 @@ import androidx.glance.LocalContext
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetManager
-import androidx.glance.appwidget.GlanceAppWidgetReceiver
 import androidx.glance.appwidget.SizeMode
 import androidx.glance.appwidget.action.actionStartActivity
 import androidx.glance.appwidget.provideContent
@@ -56,7 +55,7 @@ internal class BotWidgetState(val model: WidgetModel, val pick: BotWidgetChoice.
     }
 }
 
-class BotWidgetReceiver : GlanceAppWidgetReceiver() {
+class BotWidgetReceiver : SeiraWidgetReceiver() {
     override val glanceAppWidget: GlanceAppWidget = BotWidget()
 
     override fun onDeleted(context: Context, appWidgetIds: IntArray) {
