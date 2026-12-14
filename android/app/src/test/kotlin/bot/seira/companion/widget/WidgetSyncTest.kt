@@ -46,13 +46,16 @@ class WidgetSyncTest {
     }
 
     private var promptClears = 0
+    private var faceWrites = 0
+    private val installed = MutableStateFlow(true)
 
     private fun sync(session: bot.seira.companion.core.Session) = WidgetSync(
         clearPrompts = { promptClears++ },
         session = session,
         store = store,
         detail = detail,
-        faces = { },
+        installed = installed,
+        faces = { faceWrites++ },
         refresh = { refreshes++ },
         freshness = WidgetFreshnessScheduler { writtenAt, _ -> scheduled += writtenAt },
         clock = { WidgetFixture.NOW },
@@ -68,6 +71,40 @@ class WidgetSyncTest {
         ),
         emptyList(),
     )
+
+    @Test
+    fun `the tile keeps the chief and widget changes take effect without a new message`() = runTest {
+        val server = MockWebServer().apply { start() }
+        try {
+            val fleet = askFleet()
+            val session = liveSession(server, fleet.copy(bots = listOf(fleet.bots.single().copy(chiefOfStaff = true))))
+            installed.value = false
+            backgroundScope.launch { sync(session).run() }
+            advanceTimeBy(WidgetSync.WINDOW_MS + 1)
+            val tile = requireNotNull(store.read())
+            assertEquals(NotificationFixture.THREAD_ID, tile.chief?.threadId)
+            assertTrue(tile.rows.isEmpty())
+            assertEquals(0, faceWrites)
+            assertEquals(0, refreshes)
+            assertTrue(scheduled.isEmpty())
+
+            installed.value = true
+            advanceTimeBy(WidgetSync.WINDOW_MS + 1)
+            assertEquals(WidgetSnapshot.Kind.NEEDS_YOU, store.read()?.rows?.single()?.kind)
+            assertEquals(1, faceWrites)
+            assertEquals(1, refreshes)
+            assertEquals(listOf(WidgetFixture.NOW), scheduled)
+
+            installed.value = false
+            advanceTimeBy(WidgetSync.WINDOW_MS + 1)
+            assertEquals(tile, store.read())
+            assertEquals(1, faceWrites)
+            assertEquals(1, refreshes)
+            assertEquals(1, scheduled.size)
+        } finally {
+            server.shutdown()
+        }
+    }
 
     @Test
     fun `an update is written and the widget refreshes within a second`() = runTest {

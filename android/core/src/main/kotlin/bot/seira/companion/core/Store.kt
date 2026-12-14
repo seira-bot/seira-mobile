@@ -158,6 +158,7 @@ data class CompanionState(
 
     private fun activeBranch(threadId: String): List<Message> {
         val all = transcript(threadId)
+        if (all.isEmpty()) return all
         val leafId = if (activeLeafIds.containsKey(threadId)) activeLeafIds[threadId]
             else botForThread(threadId)?.activeLeafId
         if (leafId == null) return all
@@ -245,15 +246,22 @@ data class CompanionState(
     val botChats: List<Room>
         get() = rooms.filter { it.dm == true }
 
-    val pendingApprovals: List<PendingApproval>
-        get() = (bots.flatMap { bot -> listOf(bot.threadId) + bot.tasks.orEmpty().map(BotTask::threadId) } +
-            rooms.map(Room::threadId)).distinct()
-            .flatMap { threadId ->
-                visibleTranscript(threadId)
-                    .filter { it.card?.isPending == true }
-                    .map { PendingApproval(threadId, it) }
+    val pendingApprovals: List<PendingApproval> by lazy {
+        val threads = linkedSetOf<String>()
+        for (bot in bots) {
+            threads.add(bot.threadId)
+            bot.tasks.orEmpty().mapTo(threads, BotTask::threadId)
+        }
+        rooms.mapTo(threads, Room::threadId)
+        buildList<PendingApproval> {
+            for (threadId in threads) {
+                if (transcript(threadId).none { it.card?.isPending == true }) continue
+                for (message in visibleTranscript(threadId)) {
+                    if (message.card?.isPending == true) add(PendingApproval(threadId, message))
+                }
             }
-            .sortedByDescending { it.message.at }
+        }.sortedByDescending { it.message.at }
+    }
 
     val unreadCount: Int
         get() = bots.filter { it.hidden != true }.sumOf { bot ->

@@ -162,7 +162,7 @@ class SeiraApp : Application() {
             mascotFor = { bot, state -> GlanceMascot.render(this, bot, state) },
         )
         glanceActions = GlanceActionHandler(this, session, glance, glance::budget)
-        glance.start(appScope)
+        glance.start(CoroutineScope(appScope.coroutineContext + Dispatchers.Default.limitedParallelism(1)))
         routineAlarms = RoutineAlarms(this)
         routineCountdown = RoutineCountdownObserver(
             this, session, routineAlarms,
@@ -182,8 +182,9 @@ class SeiraApp : Application() {
         val widgetStore = WidgetSnapshotStore.forContext(this)
         val widgetFaces = WidgetFaces(this, widgetStore)
         promptHistory = PromptHistory.forStore(widgetStore, java.util.concurrent.Executors.newSingleThreadExecutor())
-        appScope.launch {
+        appScope.launch(Dispatchers.Default.limitedParallelism(1)) {
             WidgetSync(
+                installed = WidgetRegistry.installed(this@SeiraApp),
                 session = session,
                 store = widgetStore,
                 detail = chatPreferences.activityDetail,

@@ -9,7 +9,6 @@ import androidx.glance.LocalContext
 import androidx.glance.LocalSize
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
-import androidx.glance.appwidget.GlanceAppWidgetReceiver
 import androidx.glance.appwidget.SizeMode
 import androidx.glance.appwidget.action.actionStartActivity
 import androidx.glance.appwidget.provideContent
@@ -34,7 +33,7 @@ class CrewWidget : GlanceAppWidget() {
     }
 }
 
-class CrewWidgetReceiver : GlanceAppWidgetReceiver() {
+class CrewWidgetReceiver : SeiraWidgetReceiver() {
     override val glanceAppWidget: GlanceAppWidget = CrewWidget()
 }
 
