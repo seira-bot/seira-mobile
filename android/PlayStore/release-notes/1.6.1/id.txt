@@ -1,0 +1,2 @@
+Seira kini memperbarui widget dan notifikasi di latar belakang agar obrolan tetap lancar.
+Jika tidak ada widget terpasang, Seira melewati pembuatan ringkasan widget. Pintasan Tugas baru tetap berfungsi.
