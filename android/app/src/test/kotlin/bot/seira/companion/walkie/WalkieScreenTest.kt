@@ -49,6 +49,7 @@ import okhttp3.mockwebserver.Dispatcher
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 import okhttp3.mockwebserver.RecordedRequest
+import org.json.JSONObject
 import org.junit.After
 import org.junit.Before
 import org.junit.Rule
@@ -71,7 +72,7 @@ class WalkieScreenTest {
 
     private val server = MockWebServer()
     private val sent = ConcurrentLinkedQueue<RecordedRequest>()
-    private val stopped = ConcurrentLinkedQueue<String>()
+    private val stopped = ConcurrentLinkedQueue<RecordedRequest>()
     private val frames = MutableSharedFlow<StreamFrame>(extraBufferCapacity = 16)
     private val engine = FakeEngine()
     private val voice = FakeVoice()
@@ -93,7 +94,7 @@ class WalkieScreenTest {
                     return MockResponse().setResponseCode(sendCode).setHeader("Content-Type", "application/json").setBody(sendBody)
                 }
                 if (request.method == "POST" && request.path.orEmpty().endsWith("/interrupt")) {
-                    stopped += request.path.orEmpty()
+                    stopped += request
                     return MockResponse().setHeader("Content-Type", "application/json").setBody("{}")
                 }
                 return MockResponse().setResponseCode(404)
@@ -215,12 +216,14 @@ class WalkieScreenTest {
     @Test
     fun `a failed send keeps the words`() {
         sendCode = 500
+        sendBody = """{"error":"The test computer could not send the message."}"""
         compose.onNodeWithTag("walkie-bot.bot-1").performClick()
         say("hello")
         compose.onNodeWithTag("walkie-send").performClick()
         compose.waitFor { sent.isNotEmpty() }
         compose.waitFor { runCatching { compose.onNodeWithTag("walkie-send").assertIsEnabled() }.isSuccess }
         compose.onNodeWithTag("walkie-draft").assertIsEnabled().assertTextContains("hello")
+        waitForText("The test computer could not send the message.")
         assertEquals(null, compose.runOnIdle { scene.session.actionError })
     }
 
@@ -372,7 +375,9 @@ class WalkieScreenTest {
         compose.onNodeWithText("Scout is working on it").assertExists()
         compose.onNodeWithText("Stop").performClick()
         compose.waitFor { stopped.isNotEmpty() }
-        assertEquals(listOf("/api/bots/bot-1/interrupt"), stopped.toList())
+        val stop = stopped.single()
+        assertEquals("/api/bots/bot-1/interrupt", stop.path)
+        assertEquals(scout.threadId, JSONObject(stop.body.readUtf8()).getString("threadId"))
     }
 
     @Test
