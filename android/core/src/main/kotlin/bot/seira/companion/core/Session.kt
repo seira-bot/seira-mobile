@@ -1366,10 +1366,14 @@ class Session(
                             }
                             currentCoroutineContext().ensureActive()
                             synchronized(runtimeLock) {
-                                if (generation != streamGeneration || activeClient !== client) return@collect
+                                if (generation != streamGeneration) return@collect
                                 _status.value = Status.Live
                                 val directAdmin = _connection.value?.let { it.pairedWithServer && it.canAdminister } == true
-                                _archiveAccess.value = if (hello.botArchiveRestore && directAdmin) accessBinding() else null
+                                _archiveAccess.value = if (hello.botArchiveRestore && directAdmin && activeClient === client) {
+                                    accessBinding()
+                                } else {
+                                    null
+                                }
                             }
                             _routeAdvice.value = null
                             promoteWorkingRoute()
