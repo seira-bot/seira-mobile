@@ -4,7 +4,17 @@ import android.app.AlarmManager
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import bot.seira.companion.SeiraApp
+
+private const val DUE_PARAMETER = "due"
+
+internal fun reminderUri(id: String, due: Long? = null): Uri =
+    Uri.Builder().scheme("seira").authority("reminder").appendPath(id).apply {
+        if (due != null) appendQueryParameter(DUE_PARAMETER, due.toString())
+    }.build()
+
+internal fun Uri.reminderDue(): Long? = getQueryParameter(DUE_PARAMETER)?.toLongOrNull()
 
 /** The alarm, the buttons of a reminder, and the system events that drop or move alarms. */
 class ReminderReceiver : BroadcastReceiver() {
@@ -14,11 +24,13 @@ class ReminderReceiver : BroadcastReceiver() {
     }
 
     internal fun handle(reminders: ReminderCenter, intent: Intent) {
-        val id = intent.data?.lastPathSegment
+        val uri = intent.data
+        val id = uri?.lastPathSegment
+        val due = uri?.reminderDue()
         when (intent.action) {
-            ACTION_DONE -> id?.let(reminders::done)
-            ACTION_SNOOZE -> id?.let(reminders::snooze)
-            ACTION_MISSED -> id?.let(reminders::missed)
+            ACTION_DONE -> if (id != null) reminders.done(id, due)
+            ACTION_SNOOZE -> if (id != null) reminders.snooze(id, due)
+            ACTION_MISSED -> if (id != null && due != null) reminders.missed(id, due)
             ACTION_DUE,
             Intent.ACTION_BOOT_COMPLETED,
             Intent.ACTION_MY_PACKAGE_REPLACED,

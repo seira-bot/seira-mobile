@@ -37,29 +37,29 @@ internal open class ReminderAlarms(private val context: Context) {
     }
 
     /** Ends the ring of a call also when the process is gone by then. */
-    open fun scheduleRingEnd(id: String, at: Long) {
+    open fun scheduleRingEnd(id: String, due: Long, at: Long) {
         val manager = manager ?: return
         try {
             if (exactAllowed()) {
-                manager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, ringEnd(id))
+                manager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, ringEnd(id, due))
             } else {
-                manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, ringEnd(id))
+                manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, ringEnd(id, due))
             }
         } catch (_: SecurityException) {
-            manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, ringEnd(id))
+            manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, ringEnd(id, due))
         }
     }
 
-    open fun cancelRingEnd(id: String) {
-        manager?.cancel(ringEnd(id))
+    open fun cancelRingEnd(id: String, due: Long) {
+        manager?.cancel(ringEnd(id, due))
     }
 
-    private fun ringEnd(id: String): PendingIntent = PendingIntent.getBroadcast(
+    private fun ringEnd(id: String, due: Long): PendingIntent = PendingIntent.getBroadcast(
         context,
         0,
         Intent(context, ReminderReceiver::class.java)
             .setAction(ReminderReceiver.ACTION_MISSED)
-            .setData(Uri.parse("seira://reminder/${Uri.encode(id)}")),
+            .setData(reminderUri(id, due)),
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
     )
 

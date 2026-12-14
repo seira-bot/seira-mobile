@@ -33,9 +33,11 @@ internal class ReminderCenter(
 
     fun fullScreenAllowed(): Boolean = notifications.fullScreenAllowed()
 
+    @Synchronized
     fun schedule() = alarms.schedule(ReminderRules.next(reminders.value))
 
     /** Alerts about everything that is due, then waits for the next one. */
+    @Synchronized
     fun alertDue() {
         val now = clock()
         var due = emptyList<PhoneReminder>()
@@ -52,50 +54,79 @@ internal class ReminderCenter(
             else -> {
                 _ringing.value = reminder
                 notifications.ring(reminder)
-                alarms.scheduleRingEnd(reminder.id, clock() + RING_MS)
+                alarms.scheduleRingEnd(reminder.id, requireNotNull(reminder.due), clock() + RING_MS)
             }
         }
     }
 
     /** Nobody answered. The call stays open, so the person can snooze it. A call that was moved still has to ring. */
-    fun missed(id: String) {
-        stopRinging(id)
-        reminders.value.firstOrNull { it.id == id && it.open && it.pendingAlert == null }?.let(notifications::missedCall)
+    @Synchronized
+    fun missed(id: String, due: Long) {
+        val call = currentCall(id, due)?.takeIf { it.pendingAlert == null } ?: return
+        dismiss(call)
+        notifications.missedCall(call)
     }
+
+    @Synchronized
+    fun silenceCall(id: String, due: Long): Boolean {
+        val call = currentCall(id, due) ?: return false
+        dismiss(call)
+        return true
+    }
+
+    private fun currentCall(id: String, due: Long): PhoneReminder? =
+        reminders.value.firstOrNull { it.id == id && it.due == due && it.open && it.alert == ReminderAlert.CALL }
 
     /**
      * Completes the call that rang at [due] and returns it. Null when it was completed, deleted or moved since then, for
      * example while the person unlocked the phone: then nothing may start.
      */
+    @Synchronized
     fun answer(id: String, due: Long): PhoneReminder? {
-        var call: PhoneReminder? = null
+        val call = currentCall(id, due) ?: return null
         try {
-            update { all ->
-                call = all.firstOrNull { it.id == id && it.open && it.due == due }
-                if (call != null) ReminderRules.complete(all, id, clock()) else all
-            }
+            update { ReminderRules.complete(it, id, clock()) }
         } catch (_: IOException) {
             // The person answered this call. A full disk must not refuse it.
+            dismiss(call)
         }
-        if (call != null) stopRinging(id)
         return call
     }
 
-    fun stopRinging(id: String) {
-        _ringing.value?.takeIf { it.id == id }?.let { _ringing.compareAndSet(it, null) }
-        alarms.cancelRingEnd(id)
-        notifications.dismiss(id)
+    private fun dismiss(reminder: PhoneReminder) {
+        val due = reminder.due
+        if (reminder.alert == ReminderAlert.CALL && due != null) {
+            if (_ringing.value?.let { it.id == reminder.id && it.due == due } == true) _ringing.value = null
+            alarms.cancelRingEnd(reminder.id, due)
+        }
+        notifications.dismiss(reminder.id)
     }
 
-    fun done(id: String) = change(id) { ReminderRules.complete(it, id, clock()) }
+    @Synchronized
+    fun done(id: String, due: Long? = null) = actOnNotification(id, due) { ReminderRules.complete(it, id, clock()) }
 
-    fun snooze(id: String) = change(id) { all ->
+    @Synchronized
+    fun snooze(id: String, due: Long? = null) = actOnNotification(id, due) { all ->
         ReminderRules.change(all, id, clock()) { it.copy(due = clock() + ReminderRules.SNOOZE_MS) }
     }
 
-    fun delete(id: String) = change(id) { ReminderRules.delete(it, id) }
+    @Synchronized
+    fun delete(id: String) {
+        val reminder = reminders.value.firstOrNull { it.id == id } ?: return
+        change(reminder) { ReminderRules.delete(it, id) }
+    }
+
+    private fun actOnNotification(id: String, due: Long?, edit: (List<PhoneReminder>) -> List<PhoneReminder>) {
+        val reminder = if (due == null) {
+            reminders.value.firstOrNull { it.id == id && it.open && it.alert != ReminderAlert.CALL }
+        } else {
+            currentCall(id, due)
+        }
+        if (reminder != null) change(reminder, edit)
+    }
 
     /** Deletes what the bots of other computers set. Their bots cannot change it any more. */
+    @Synchronized
     fun keepOnly(computers: Set<String>) {
         this.computers = computers
         try {
@@ -109,6 +140,7 @@ internal class ReminderCenter(
      * The way to change the list, for bots and for the person. The alert of a reminder that is gone, completed or moved
      * leaves the screen. A job that ends after its computer was removed saves nothing.
      */
+    @Synchronized
     fun update(edit: (List<PhoneReminder>) -> List<PhoneReminder>) {
         var before = emptyList<PhoneReminder>()
         store.update { all ->
@@ -118,20 +150,19 @@ internal class ReminderCenter(
         }
         val after = reminders.value.associateBy { it.id }
         before.filter { old -> old.open && after[old.id].let { it == null || !it.open || it.due != old.due } }
-            .forEach { stopRinging(it.id) }
+            .forEach(::dismiss)
         schedule()
     }
 
-    private fun change(id: String, edit: (List<PhoneReminder>) -> List<PhoneReminder>) {
+    private fun change(reminder: PhoneReminder, edit: (List<PhoneReminder>) -> List<PhoneReminder>) {
         try {
             update(edit)
         } catch (_: PhoneJobException) {
-            // A bot can delete the reminder while its notification is still on the screen.
+            dismiss(reminder)
         } catch (_: IOException) {
             // The reminder stays as it was. Its button must still close the notification.
+            dismiss(reminder)
         }
-        stopRinging(id)
-        schedule()
     }
 
     private fun save(edit: (List<PhoneReminder>) -> List<PhoneReminder>): Boolean = try {

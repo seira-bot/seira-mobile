@@ -7,7 +7,6 @@ import android.app.KeyguardManager
 import android.app.Notification
 import android.app.NotificationManager
 import android.content.Intent
-import android.net.Uri
 import bot.seira.companion.MainActivity
 import bot.seira.companion.SeiraApp
 import bot.seira.companion.core.Connection
@@ -71,7 +70,7 @@ class IncomingCallTest {
     ) { now }
 
     private fun ReminderCenter.set(id: String, due: Long = now + 1) = store.update {
-        ReminderRules.add(it, PhoneReminder(id, "Stand up $id", list = ReminderList.CALLS.title, due = due), now)
+        ReminderRules.add(it, PhoneReminder(id, "Stand up $id", list = ReminderList.CALLS.title, due = due, scheduledCall = true), now)
     }
 
     private fun shown(id: String): Notification? = shadowOf(manager).getNotification(id, ReminderNotifications.NOTIFICATION_ID)
@@ -101,14 +100,15 @@ class IncomingCallTest {
         val center = center().apply { set("a") }
         now += 1
         center.alertDue()
+        val due = now
         now += ReminderCenter.RING_MS
-        ReminderReceiver().handle(center, Intent(ReminderReceiver.ACTION_MISSED, Uri.parse("seira://reminder/a")))
+        ReminderReceiver().handle(center, Intent(ReminderReceiver.ACTION_MISSED, reminderUri("a", due)))
 
         val missed = assertNotNull(shown("a"))
         assertNull(center.ringing.value)
         assertEquals(ReminderNotifications.REMINDERS, missed.channelId)
         assertTrue("Missed call" in missed.title())
-        center.snooze("a")
+        center.snooze("a", due)
         assertEquals(listOf(now + ReminderRules.SNOOZE_MS), ringEnds())
         now += ReminderRules.SNOOZE_MS
         center.alertDue()
@@ -120,11 +120,11 @@ class IncomingCallTest {
         val center = center().apply { set("a") }
         now += 1
         center.alertDue()
-        center.done("a")
+        center.done("a", now)
         assertNull(center.ringing.value)
         assertNull(shown("a"))
         assertTrue(ringEnds().isEmpty())
-        center.missed("a")
+        center.missed("a", now)
         assertNull(shown("a"))
     }
 
@@ -139,7 +139,7 @@ class IncomingCallTest {
         assertEquals("a", center.ringing.value?.id)
         assertTrue("Missed call" in assertNotNull(shown("b")).title())
 
-        center.done("a")
+        center.done("a", now)
         center.set("c")
         inCall = true
         now += 1
@@ -173,7 +173,7 @@ class IncomingCallTest {
         center.alertDue()
         center.update { all -> all.map { it.copy(due = now + 60_000) } }
         assertNull(center.ringing.value)
-        center.missed("a")
+        center.missed("a", now)
         assertNull(shown("a"))
         assertEquals(listOf(now + 60_000), ringEnds())
     }
@@ -193,6 +193,27 @@ class IncomingCallTest {
         assertEquals("a", center.answer("a", now)?.id)
         assertNull(center.ringing.value)
         assertNull(center.answer("a", now))
+    }
+
+    @Test
+    fun staleNotificationActionsAndRingEndLeaveTheRescheduledCallRinging() {
+        val center = center().apply { set("a") }
+        now += 1
+        center.alertDue()
+        val first = reminderUri("a", now)
+        center.update { all -> all.map { it.copy(due = now + 1) } }
+        now += 1
+        center.alertDue()
+
+        val receiver = ReminderReceiver()
+        receiver.handle(center, Intent(ReminderReceiver.ACTION_DONE, first))
+        receiver.handle(center, Intent(ReminderReceiver.ACTION_SNOOZE, first))
+        receiver.handle(center, Intent(ReminderReceiver.ACTION_MISSED, first))
+
+        assertEquals(now, center.ringing.value?.due)
+        assertTrue(center.reminders.value.single().open)
+        assertEquals(ReminderNotifications.CALLS, assertNotNull(shown("a")).channelId)
+        assertEquals(listOf(now + ReminderCenter.RING_MS), ringEnds())
     }
 
     @Test
@@ -218,7 +239,7 @@ class IncomingCallTest {
     private fun ringInApp(): ReminderCenter {
         val center = (context as SeiraApp).phoneApps.reminders
         val real = System.currentTimeMillis()
-        center.store.update { listOf(PhoneReminder("x", "Stand up", list = ReminderList.CALLS.title, due = real - 1, connectionId = "air")) }
+        center.store.update { listOf(PhoneReminder("x", "Stand up", list = ReminderList.CALLS.title, due = real - 1, connectionId = "air", scheduledCall = true)) }
         center.alertDue()
         assertEquals("x", center.ringing.value?.id)
         return center
@@ -279,6 +300,30 @@ class IncomingCallTest {
         assertNull(shadowOf(activity).nextStartedActivity)
         assertTrue(activity.isFinishing)
         assertNull(shown("x"))
+    }
+
+    @Test
+    fun cancellingTheOldUnlockLeavesTheRescheduledCallRinging() {
+        val keyguard = shadowOf(context.getSystemService(KeyguardManager::class.java))
+        keyguard.setKeyguardLocked(true)
+        val center = ringInApp()
+        val activity = answer()
+        assertNull(center.ringing.value)
+
+        val newDue = System.currentTimeMillis()
+        center.update { all -> all.map { it.copy(due = newDue) } }
+        center.alertDue()
+        val newRingEnd = ringEnds()
+        assertTrue(newRingEnd.isNotEmpty())
+
+        keyguard.setKeyguardLocked(true)
+
+        assertEquals(newDue, center.ringing.value?.due)
+        assertTrue(center.reminders.value.single().open)
+        assertEquals(ReminderNotifications.CALLS, assertNotNull(shown("x")).channelId)
+        assertEquals(newRingEnd, ringEnds())
+        assertNull(IncomingCallAnswer.requests.value)
+        assertTrue(activity.isFinishing)
     }
 
     @Test

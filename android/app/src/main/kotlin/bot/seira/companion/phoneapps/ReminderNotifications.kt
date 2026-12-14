@@ -9,7 +9,6 @@ import android.content.Context
 import android.content.Intent
 import android.media.AudioAttributes
 import android.media.RingtoneManager
-import android.net.Uri
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
@@ -65,8 +64,8 @@ internal open class ReminderNotifications(private val context: Context) {
             .setPublicVersion(publicVersion)
             .setAutoCancel(true)
             .setContentIntent(open())
-            .addAction(0, context.getString(R.string.phone_apps_done), action(ReminderReceiver.ACTION_DONE, reminder.id))
-            .addAction(0, context.getString(R.string.phone_apps_snooze), action(ReminderReceiver.ACTION_SNOOZE, reminder.id))
+            .addAction(0, context.getString(R.string.phone_apps_done), action(ReminderReceiver.ACTION_DONE, reminder))
+            .addAction(0, context.getString(R.string.phone_apps_snooze), action(ReminderReceiver.ACTION_SNOOZE, reminder))
         reminder.due?.let { builder.setWhen(it).setShowWhen(true) }
         reminder.notes?.let {
             builder.setContentText(NotificationText.anchored(it))
@@ -96,7 +95,7 @@ internal open class ReminderNotifications(private val context: Context) {
             .setStyle(
                 NotificationCompat.CallStyle.forIncomingCall(
                     person,
-                    action(ReminderReceiver.ACTION_DONE, call.id),
+                    action(ReminderReceiver.ACTION_DONE, call),
                     callScreen(IncomingCallActivity.ACTION_ANSWER, call),
                 ),
             )
@@ -119,10 +118,11 @@ internal open class ReminderNotifications(private val context: Context) {
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
     )
 
-    private fun action(name: String, id: String): PendingIntent = PendingIntent.getBroadcast(
+    private fun action(name: String, reminder: PhoneReminder): PendingIntent = PendingIntent.getBroadcast(
         context,
         0,
-        Intent(context, ReminderReceiver::class.java).setAction(name).setData(Uri.parse("seira://reminder/${Uri.encode(id)}")),
+        Intent(context, ReminderReceiver::class.java).setAction(name)
+            .setData(reminderUri(reminder.id, reminder.due.takeIf { reminder.alert == ReminderAlert.CALL })),
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
     )
 

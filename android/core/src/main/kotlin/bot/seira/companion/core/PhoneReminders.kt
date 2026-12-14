@@ -35,9 +35,14 @@ data class PhoneReminder(
     val alertedDue: Long? = null,
     /** The saved connection of the computer whose bot set it. */
     val connectionId: String? = null,
+    val scheduledCall: Boolean = false,
 ) {
     val open: Boolean get() = completedAt == null
-    val alert: ReminderAlert get() = ReminderList.named(list)?.alert ?: ReminderAlert.NOTIFICATION
+    val alert: ReminderAlert get() = when {
+        scheduledCall -> ReminderAlert.CALL
+        ReminderList.named(list) == ReminderList.ALARMS -> ReminderAlert.ALARM
+        else -> ReminderAlert.NOTIFICATION
+    }
 
     /** The time of the alert that is still to come, or null. */
     val pendingAlert: Long? get() = due?.takeIf { open && it != alertedDue }

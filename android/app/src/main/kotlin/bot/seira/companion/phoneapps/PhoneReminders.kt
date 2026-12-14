@@ -64,14 +64,16 @@ internal class PhoneReminders(
 
     private fun create(arguments: ToolArguments): JsonElement {
         val name = arguments.text("list")?.trim()?.takeIf { it.isNotEmpty() }
+        val list = name?.let { ReminderList.named(it) }
         val reminder = PhoneReminder(
             id = newId(),
             title = arguments.required("title").trim(),
             notes = arguments.text("notes")?.takeIf { it.isNotBlank() },
-            list = name?.let { ReminderList.named(it)?.title ?: it } ?: ReminderList.REMINDERS.title,
+            list = list?.title ?: name ?: ReminderList.REMINDERS.title,
             due = arguments.text("due")?.let { PhoneTime.millis(it, zone()) },
             createdAt = clock(),
             connectionId = connectionId,
+            scheduledCall = calls && list == ReminderList.CALLS,
         )
         change { ReminderRules.add(it, reminder, clock()) }
         return saved(reminder.id)

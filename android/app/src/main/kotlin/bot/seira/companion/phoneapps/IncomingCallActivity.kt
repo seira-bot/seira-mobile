@@ -3,7 +3,6 @@ package bot.seira.companion.phoneapps
 import android.app.KeyguardManager
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.view.WindowManager
@@ -75,6 +74,7 @@ class IncomingCallActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        if (this.intent.data != intent.data) answering = false
         setIntent(intent)
         show(intent)
     }
@@ -82,19 +82,19 @@ class IncomingCallActivity : ComponentActivity() {
     private fun show(intent: Intent) {
         val center = center
         val id = intent.data?.lastPathSegment
-        val due = intent.data?.getQueryParameter(DUE)?.toLongOrNull()
+        val due = intent.data?.reminderDue()
         if (center == null || id == null || due == null) return finish()
         if (intent.action == ACTION_ANSWER) return answer(center, id, due)
-        val saved = center.reminders.value.firstOrNull { it.id == id } ?: return finish()
+        val saved = center.reminders.value.firstOrNull { it.id == id && it.due == due } ?: return finish()
         val bot = (application as? SeiraApp)?.session?.state?.value?.talkChief()?.takeIf { otherComputer(this, saved) == null }
         val caller = callerName(this, saved)
         setContent {
             val ringing by center.ringing.collectAsState()
             val call = ringing?.takeIf { it.id == id && it.due == due }
-            LaunchedEffect(call == null) { if (call == null && !answering) finish() }
+            LaunchedEffect(id, due, call == null) { if (call == null && !answering) finish() }
             LaunchedEffect(id, due) {
                 delay(ReminderCenter.RING_MS)
-                if (!answering) center.missed(id)
+                if (!answering) center.missed(id, due)
             }
             CompanionTheme {
                 IncomingCallScreen(
@@ -102,7 +102,7 @@ class IncomingCallActivity : ComponentActivity() {
                     look = bot?.let(SeiraLook::from) ?: SeiraLook.SEIRA,
                     reason = call?.title?.takeIf { !locked() },
                     onAnswer = { answer(center, id, due) },
-                    onDecline = { center.done(id) },
+                    onDecline = { center.done(id, due) },
                 )
             }
         }
@@ -114,8 +114,8 @@ class IncomingCallActivity : ComponentActivity() {
      */
     private fun answer(center: ReminderCenter, id: String, due: Long) {
         if (answering) return
+        if (!center.silenceCall(id, due)) return finish()
         answering = true
-        center.stopRinging(id)
         val keyguard = getSystemService(KeyguardManager::class.java)
         if (keyguard == null || !keyguard.isKeyguardLocked) return openCall(center, id, due)
         keyguard.requestDismissKeyguard(
@@ -123,14 +123,15 @@ class IncomingCallActivity : ComponentActivity() {
             object : KeyguardManager.KeyguardDismissCallback() {
                 override fun onDismissSucceeded() = openCall(center, id, due)
 
-                override fun onDismissCancelled() = miss(center, id)
+                override fun onDismissCancelled() = miss(center, id, due)
 
-                override fun onDismissError() = miss(center, id)
+                override fun onDismissError() = miss(center, id, due)
             },
         )
     }
 
     private fun openCall(center: ReminderCenter, id: String, due: Long) {
+        if (intent.data != reminderUri(id, due)) return
         val computer = center.answer(id, due)?.connectionId ?: return finish()
         IncomingCallAnswer.request(computer)
         startActivity(
@@ -142,9 +143,9 @@ class IncomingCallActivity : ComponentActivity() {
         finish()
     }
 
-    private fun miss(center: ReminderCenter, id: String) {
-        center.missed(id)
-        finish()
+    private fun miss(center: ReminderCenter, id: String, due: Long) {
+        center.missed(id, due)
+        if (intent.data == reminderUri(id, due)) finish()
     }
 
     private fun locked(): Boolean = getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == true
@@ -164,12 +165,10 @@ class IncomingCallActivity : ComponentActivity() {
         const val ACTION_RING = "bot.seira.companion.call.RING"
         const val ACTION_ANSWER = "bot.seira.companion.call.ANSWER"
 
-        private const val DUE = "due"
-
         fun intent(context: Context, action: String, call: PhoneReminder): Intent =
             Intent(context, IncomingCallActivity::class.java)
                 .setAction(action)
-                .setData(Uri.parse("seira://reminder/${Uri.encode(call.id)}?$DUE=${call.due}"))
+                .setData(reminderUri(call.id, call.due))
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     }
 }

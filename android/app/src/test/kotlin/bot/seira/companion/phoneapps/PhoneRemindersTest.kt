@@ -3,6 +3,7 @@ package bot.seira.companion.phoneapps
 import bot.seira.companion.core.CompanionJson
 import bot.seira.companion.core.PhoneJobCode
 import bot.seira.companion.core.PhoneJobException
+import bot.seira.companion.core.ReminderAlert
 import java.io.File
 import java.time.OffsetDateTime
 import java.time.ZoneId
@@ -52,6 +53,23 @@ class PhoneRemindersTest {
         assertEquals("2026-12-15T05:00:00+07:00", reminder.text("due"))
         assertEquals(listOf("Reminders", "Alarms", "Calls"), answer.getValue("lists").jsonArray.map { it.jsonObject.text("name") })
         assertNull(answer["note"])
+    }
+
+    @Test
+    fun aSavedCallsListReminderFromBeforeScheduledCallsStaysANotification() {
+        file.writeText(
+            """[{"id":"old","title":"Return a call","list":"Calls","due":${now + 1000},"connectionId":"air"}]""",
+        )
+
+        val old = store.reminders.value.single()
+        assertEquals(ReminderAlert.NOTIFICATION, old.alert)
+        assertEquals(now + 1000, old.pendingAlert)
+        run("PHONE_UPDATE_REMINDER", """{"id":"old","due":"2026-12-15T05:00:00+07:00"}""")
+        run("PHONE_CREATE_REMINDER", """{"title":"Stand up","list":"calls","due":"2026-12-15T05:00+07:00"}""")
+
+        val saved = PhoneReminderStore(file).reminders.value.associateBy { it.id }
+        assertEquals(ReminderAlert.NOTIFICATION, saved.getValue("old").alert)
+        assertEquals(ReminderAlert.CALL, saved.getValue("r1").alert)
     }
 
     @Test
