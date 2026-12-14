@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="assistant_title">डिफ़ॉल्ट असिस्टेंट</string>
+    <string name="assistant_on_body">असिस्टेंट जेस्चर मौजूदा ऐप के ऊपर Seira खोलता है।</string>
+    <string name="assistant_off_body">असिस्टेंट जेस्चर से किसी भी ऐप के ऊपर Seira खोलने के लिए इसे चुनें।</string>
+    <string name="assistant_panel_talk">बोलें</string>
+    <string name="assistant_panel_done">हो गया</string>
+    <string name="assistant_panel_close">Seira बंद करें</string>
+    <string name="assistant_panel_hint">“बोलें” पर टैप करें। फ़ोन के भेजने से पहले आप शब्द देखते हैं।</string>
+    <string name="assistant_panel_not_heard">फ़ोन ने कोई शब्द नहीं सुना। फिर कोशिश करने के लिए “बोलें” पर टैप करें।</string>
+    <string name="assistant_panel_live_call">Live कॉल माइक्रोफ़ोन इस्तेमाल कर रही है। यहाँ बोलने के लिए कॉल समाप्त करें।</string>
+</resources>

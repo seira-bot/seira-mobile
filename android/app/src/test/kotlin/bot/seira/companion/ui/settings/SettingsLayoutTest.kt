@@ -13,6 +13,7 @@ class SettingsLayoutTest {
                 SettingsGroup.COMPUTER,
                 SettingsGroup.APPEARANCE,
                 SettingsGroup.NOTIFICATIONS,
+                SettingsGroup.PHONE_APPS,
                 SettingsGroup.CHAT,
                 SettingsGroup.WORKSPACE,
                 SettingsGroup.PRIVACY,
@@ -27,6 +28,7 @@ class SettingsLayoutTest {
                 showsWorkspace = true,
                 showsPrivacy = true,
                 updatesAvailable = true,
+                showsPhoneApps = true,
             ),
         )
     }
@@ -64,10 +66,16 @@ class SettingsLayoutTest {
 
     @Test
     fun `voice and captions need a pairing and a build with calls`() {
-        val base = listOf(ChatRowKind.ACTIVITY, ChatRowKind.QUICK_REPLIES, ChatRowKind.DENSITY, ChatRowKind.VOICE_LANGUAGE)
+        val base = listOf(
+            ChatRowKind.ACTIVITY, ChatRowKind.QUICK_REPLIES, ChatRowKind.DENSITY, ChatRowKind.VOICE_LANGUAGE, ChatRowKind.NETWORK_SPEECH,
+        )
         assertEquals(base + listOf(ChatRowKind.VOICE, ChatRowKind.CAPTIONS), SettingsLayout.chatRows(paired = true, callsEnabled = true))
         assertEquals(base, SettingsLayout.chatRows(paired = true, callsEnabled = false))
         assertEquals(base, SettingsLayout.chatRows(paired = false, callsEnabled = true))
+        assertEquals(
+            base + ChatRowKind.ASSISTANT,
+            SettingsLayout.chatRows(paired = false, callsEnabled = true, showsAssistant = true),
+        )
     }
 
     @Test

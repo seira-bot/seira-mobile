@@ -44,6 +44,7 @@ internal fun NewChatHost(
     val haptics = rememberHaptics()
     val state by session.state.collectAsState()
     val activityDetail by environment.chatPreferences.activityDetail.collectAsState()
+    val liveCall by environment.liveCalls.state.collectAsState()
     val advanced by environment.chatPreferences.advancedMode.collectAsState()
     var creatingBot by remember { mutableStateOf(false) }
     var botFailed by remember { mutableStateOf(false) }
@@ -137,6 +138,10 @@ internal fun NewChatHost(
             botFailed = false
             form = NewChatForm.BOT
         },
+        onWalkie = {
+            onDismiss()
+            navigator.push(Destination.Walkie)
+        }.takeUnless { liveCall.holdsMedia },
         onTemplates = {
             onDismiss()
             navigator.push(Destination.Templates)

@@ -543,6 +543,26 @@ class SessionRuntimeIsolationTest {
         assertTrue(session.status.value !is Session.Status.Unauthorized, "a 401 of the old computer must not revoke the new one")
     }
 
+    @Test
+    fun aMessageConfirmedForTheOldComputerNeverReachesTheNewOne() = runTest {
+        val gate = Gate(status = 202, body = """{"ok":true,"threadId":"thread-1","message":{"id":"m1"}}""")
+        gate.release()
+        val session = session(gate)
+        val confirmed = session.runtimeBinding()!!
+        switchToPro(session)
+
+        assertNull(session.sendForReceipt("hello", emptyList(), Chat.BotChat(scout), expected = confirmed))
+        session.interrupt(scout, expected = confirmed)
+
+        assertEquals(0, gate.requests.get())
+        assertNull(session.actionError)
+        val now = session.runtimeBinding()!!
+        assertEquals(
+            SendReceipt.Sent("thread-1", steered = false, messageId = "m1"),
+            session.sendForReceipt("hello", emptyList(), Chat.BotChat(scout), expected = now),
+        )
+    }
+
     private suspend fun TestScope.switchToPro(session: Session) {
         session.switchComputer(pro.id)
         runCurrent()

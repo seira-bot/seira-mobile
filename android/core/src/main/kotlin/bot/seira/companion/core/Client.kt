@@ -331,6 +331,12 @@ class CompanionClient(
         .writeTimeout(ACTION_TIMEOUT_SECONDS, TimeUnit.SECONDS)
         .build()
 
+    /** The computer holds a poll for phone jobs open for 20 s, as long as the action client waits in total. */
+    private val phoneJobClient = actionClient.newBuilder()
+        .callTimeout(PHONE_JOB_POLL_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+        .readTimeout(PHONE_JOB_POLL_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+        .build()
+
     /** The computer waits 90 s for its credential store and the sidecar 105 s, so the phone waits longer than both. */
     private val credentialClient = baseClient.newBuilder()
         .followRedirects(baseClient.followRedirects && !connection.pairedWithServer)
@@ -595,6 +601,28 @@ class CompanionClient(
     } catch (error: APIError.Status) {
         if (error.code == 404) null else throw error
     }
+
+    /** Offers the phone's own apps to the bots of the computer. The computer answers 403 or 404 when it does not take them. */
+    suspend fun registerPhone(registration: PhoneRegistration) = sendUnit(
+        makeRequest(
+            "PUT",
+            "/api/phones/self",
+            body = CompanionJson.encodeToJsonElement(registration).jsonObject,
+        ),
+    )
+
+    suspend fun unregisterPhone() = sendUnit(makeRequest("DELETE", "/api/phones/self"))
+
+    /** Waits up to 20 s on the computer for the next job; null when there is none. */
+    suspend fun nextPhoneJob(): PhoneJob? =
+        send<PhoneJobAnswer>(makeRequest("GET", "/api/phones/self/jobs"), phoneJobClient).job
+
+    /** True while the turn that asked for the job still waits for it. */
+    suspend fun leasePhoneJob(id: String): Boolean =
+        send<PhoneLeaseAnswer>(makeRequest("POST", "/api/phones/self/jobs/${segment(id)}/lease")).active
+
+    suspend fun completePhoneJob(id: String, outcome: PhoneJobOutcome) =
+        sendUnit(makeRequest("POST", "/api/phones/self/jobs/${segment(id)}/result", body = outcome.body()))
 
     /** Today's brief as a deck. A computer that does not serve it, or a pairing that may not read it, gives null. */
     suspend fun briefing(): BriefingView? = try {
@@ -882,6 +910,18 @@ class CompanionClient(
                 },
             ),
         ).let { SectionAssignment(it.bots, it.sections) }
+
+    /**
+     * Delete one empty department. The name travels in the query, never a body.
+     * The paired-device header keeps the server's folder-access check on, so a
+     * department whose bots would lose a folder is refused with its own message.
+     * Returns the department names that remain.
+     */
+    suspend fun deleteSection(name: String): List<String> {
+        val request = makeRequest("DELETE", "/api/sidebar-sections", listOf("section" to name))
+            .newBuilder().header(PAIRED_DEVICE_HEADER, "1").build()
+        return send<SectionListResponse>(request).sections
+    }
 
     suspend fun updateProfile(botId: String, patch: BotProfilePatch): Bot {
         val body = CompanionJson.encodeToJsonElement(BotProfilePatch.serializer(), patch).jsonObject
@@ -1744,6 +1784,7 @@ class CompanionClient(
         private const val ACTION_TIMEOUT_SECONDS = 20L
         private const val LIVE_SESSION_TIMEOUT_SECONDS = 35L
         private const val CREDENTIAL_TIMEOUT_SECONDS = 115L
+        private const val PHONE_JOB_POLL_TIMEOUT_SECONDS = 40L
         private const val AVATAR_GENERATION_TIMEOUT_SECONDS = 150L
         /** The harness allows the updater three minutes; leave room to hear back. */
         private const val CLAUDE_UPDATE_TIMEOUT_SECONDS = 200L

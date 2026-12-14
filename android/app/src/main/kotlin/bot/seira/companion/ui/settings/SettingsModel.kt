@@ -4,6 +4,7 @@ internal enum class SettingsGroup {
     COMPUTER,
     APPEARANCE,
     NOTIFICATIONS,
+    PHONE_APPS,
     CHAT,
     WORKSPACE,
     PRIVACY,
@@ -15,7 +16,7 @@ internal enum class SettingsGroup {
 
 internal enum class AppearanceRowKind { THEME, DISPLAY_LANGUAGE, BOT_COLOR_BUBBLES, TEXT_SIZE }
 
-internal enum class ChatRowKind { ACTIVITY, QUICK_REPLIES, DENSITY, VOICE_LANGUAGE, VOICE, CAPTIONS }
+internal enum class ChatRowKind { ACTIVITY, QUICK_REPLIES, DENSITY, VOICE_LANGUAGE, NETWORK_SPEECH, VOICE, CAPTIONS, ASSISTANT }
 
 internal object SettingsLayout {
     fun groups(
@@ -24,10 +25,12 @@ internal object SettingsLayout {
         showsWorkspace: Boolean,
         showsPrivacy: Boolean,
         updatesAvailable: Boolean,
+        showsPhoneApps: Boolean = false,
     ): List<SettingsGroup> = buildList {
         if (showsComputer) add(SettingsGroup.COMPUTER)
         add(SettingsGroup.APPEARANCE)
         add(SettingsGroup.NOTIFICATIONS)
+        if (showsPhoneApps) add(SettingsGroup.PHONE_APPS)
         add(SettingsGroup.CHAT)
         if (showsWorkspace) add(SettingsGroup.WORKSPACE)
         if (showsPrivacy) add(SettingsGroup.PRIVACY)
@@ -47,15 +50,17 @@ internal object SettingsLayout {
         }
     }
 
-    fun chatRows(paired: Boolean, callsEnabled: Boolean): List<ChatRowKind> = buildList {
+    fun chatRows(paired: Boolean, callsEnabled: Boolean, showsAssistant: Boolean = false): List<ChatRowKind> = buildList {
         add(ChatRowKind.ACTIVITY)
         add(ChatRowKind.QUICK_REPLIES)
         add(ChatRowKind.DENSITY)
         add(ChatRowKind.VOICE_LANGUAGE)
+        add(ChatRowKind.NETWORK_SPEECH)
         if (paired && callsEnabled) {
             add(ChatRowKind.VOICE)
             add(ChatRowKind.CAPTIONS)
         }
+        if (showsAssistant) add(ChatRowKind.ASSISTANT)
     }
 
     /** With another computer saved, the sign-out row removes only the current one. */

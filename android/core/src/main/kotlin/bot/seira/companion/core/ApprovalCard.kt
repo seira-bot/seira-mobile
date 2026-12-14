@@ -191,6 +191,10 @@ val OptionCard.hasDetails: Boolean
         }
     }
 
+/** The card as one spoken line: the headline, then the summary. Never the raw request. */
+val OptionCard.spokenLine: String
+    get() = listOf(headline, summaryLine).filter { it.isNotBlank() }.joinToString(" ")
+
 /** One short line for the roster row and the Needs-you pill. Never the raw request. */
 val OptionCard.previewLine: String
     get() = when (presentation) {

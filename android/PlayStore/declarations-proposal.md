@@ -82,8 +82,9 @@ Dasar jawaban:
   milik pemilik rilis.
 - Build rilis tidak membawa mode "always on". `src/release/AndroidManifest.xml`
   membuang `AlwaysOnConnectionService`, `AlwaysOnBootReceiver`,
-  `FOREGROUND_SERVICE_CONNECTED_DEVICE`, `RECEIVE_BOOT_COMPLETED`, dan
-  `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`.
+  `FOREGROUND_SERVICE_CONNECTED_DEVICE`, dan
+  `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`. `RECEIVE_BOOT_COMPLETED` tetap ada
+  untuk alarm yang dipasang bot.
 - Aturan Play dibaca pada 2026-11-19: Data safety (`answer/10787469`), AI-Generated
   Content (`answer/14094294`), dan data disclosure ML Kit
   (`developers.google.com/ml-kit/android-data-disclosure`).
@@ -116,14 +117,14 @@ Periksa ulang semua jawaban kalau build rilis, dependensi, atau layanan berubah.
 ### Tipe data
 
 Semua tipe: **Collected**. **Shared** hanya untuk aliran panggilan langsung ke OpenAI di bawah, sampai pemilik rilis memutuskan lain. Tidak ada tipe Personal info,
-Location, Financial info, Health and fitness, Calendar, Contacts, atau Web
-browsing.
+Location, Financial info, Health and fitness, Contacts, atau Web browsing.
 
 | Kategori → tipe | Tujuan | Sumber di app |
 |---|---|---|
 | Messages → Other in-app messages | App functionality | Composer dan transkrip chat ke komputer pengguna. Panggilan langsung: pesan terbaru chat, jawaban bot, dan detail persetujuan ikut ke OpenAI (Shared). |
 | Photos and videos → Photos | App functionality | Lampiran dan berbagi dari app lain (`ShareReceiveActivity`) |
 | Audio files → Voice or sound recordings | App functionality | Dikte lewat pengenal suara platform (`dictation/SpeechDictation.kt`). Panggilan langsung: suara dikirim ke OpenAI (Collected dan Shared; kode app tidak menyimpannya). |
+| Calendar → Calendar events | App functionality | Hanya kalau pengguna menyalakan Calendar di Settings. Acara yang bot minta dikirim ke komputer pengguna. Data ini bisa masuk ke percakapan bot dengan penyedia model milik pengguna. |
 | Files and docs → Files and docs | App functionality | Lampiran berkas lewat share |
 | App activity → App interactions | App functionality | Jawaban persetujuan, balasan cepat, tampilan bot yang pengguna pilih |
 | App activity → Other user-generated content | App functionality | Tugas dan instruksi yang pengguna kirim ke bot |
@@ -193,13 +194,15 @@ ini.
 | `CAMERA` | Tidak ada form | Memindai kode QR pairing dan memotret lampiran |
 | `RECORD_AUDIO` | Tidak ada form | Dikte dan panggilan langsung |
 | `POST_NOTIFICATIONS` | Tidak ada form | Memberi tahu saat bot butuh jawaban |
+| `READ_CALENDAR`, `WRITE_CALENDAR` | Data safety (Calendar events) | Alat kalender untuk bot. Diminta hanya saat pengguna menyalakannya |
+| `SCHEDULE_EXACT_ALARM`, `RECEIVE_BOOT_COMPLETED`, `VIBRATE` | Tidak ada form | Alarm yang dipasang bot. Pengguna memberi akses alarm tepat waktu di Settings |
 | `NEARBY_WIFI_DEVICES` (`neverForLocation`), `ACCESS_LOCAL_NETWORK` | Tidak ada form | Menemukan komputer di Wi-Fi yang sama |
 
 Build rilis punya satu foreground service: `LiveCallService`, tipe
 `microphone`, untuk panggilan langsung. Form "Foreground service permissions"
 dan videonya diperlukan sebelum rilis dengan panggilan dikirim (belum diisi).
-`REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` dan `RECEIVE_BOOT_COMPLETED` tidak ada di
-build rilis. Build debug tetap punya mode always-on.
+`REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` tidak ada di build rilis. Build debug
+tetap punya mode always-on.
 
 ## Catatan rilis
 

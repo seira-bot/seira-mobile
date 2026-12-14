@@ -90,6 +90,17 @@ class SpeechDictation internal constructor(
     private var stopping: Boolean = false
     /** True while an empty result is already opening the next listen. */
     private var restarting: Boolean = false
+    /** Hold-to-talk: the words of every phrase stay, and only [release] or [stop] ends the listen. */
+    private var holding: Boolean = false
+    private var releasing: Boolean = false
+    /** A held listen that the first pause after words, or silence, ends. */
+    private var untilPause: Boolean = false
+    /** Only a recognizer on the phone may hear this listen. */
+    private var deviceOnly: Boolean = false
+    /** [deviceOnly] kept a recognizer out that could have heard it. */
+    private var withheld: Boolean = false
+    private var settled: String = ""
+    private var phrase: String = ""
 
     private val _isListening = MutableStateFlow(false)
     private val _isStarting = MutableStateFlow(false)
@@ -119,6 +130,28 @@ class SpeechDictation internal constructor(
 
     fun stop() {
         synchronized(lock) { stopLocked() }
+    }
+
+    /**
+     * Listen until [release]. A pause in the speech ends the listen only with [untilPause]. Without [network] only a
+     * recognizer on the phone hears the voice, and [error] is [NETWORK_NEEDED_MESSAGE] when the phone has none that works.
+     */
+    fun hold(untilPause: Boolean = false, network: Boolean = false) {
+        synchronized(lock) { startLocked(capturing = "", hold = true, untilPause = untilPause, deviceOnly = !network) }
+    }
+
+    /** Ask the recognizer for its last words. The listen ends when they arrive; the caller limits the wait with [stop]. */
+    fun release() {
+        synchronized(lock) {
+            if (!holding || stopping) return
+            val current = engine
+            if (current == null || !_isListening.value) {
+                stopLocked()
+                return
+            }
+            releasing = true
+            current.finish()
+        }
     }
 
     /** True while starting or listening — the composer must not accept edits. */
@@ -174,8 +207,20 @@ class SpeechDictation internal constructor(
         }
     }
 
-    private fun startLocked(capturing: String) {
+    private fun startLocked(
+        capturing: String,
+        hold: Boolean = false,
+        untilPause: Boolean = false,
+        deviceOnly: Boolean = false,
+    ) {
         if (_isListening.value || _isStarting.value) return
+        holding = hold
+        this.untilPause = untilPause
+        this.deviceOnly = deviceOnly
+        withheld = false
+        releasing = false
+        settled = ""
+        phrase = ""
         _error.value = null
         base = capturing.trim()
         _transcript.value = ""
@@ -209,10 +254,12 @@ class SpeechDictation internal constructor(
             _isStarting.value = false
             return
         }
-        val openers = engineFactory.openers()
+        val offered = engineFactory.openers()
+        val openers = if (deviceOnly) offered.filter { it.isOnDevice } else offered
+        withheld = openers.size < offered.size
         if (openers.isEmpty()) {
             _isStarting.value = false
-            _error.value = NO_RECOGNIZER_MESSAGE
+            _error.value = exhausted(NO_RECOGNIZER_MESSAGE)
             return
         }
         val locales = Dictation.localeCandidates(
@@ -243,7 +290,7 @@ class SpeechDictation internal constructor(
         if (openerIndex >= openers.size) {
             _isStarting.value = false
             _isListening.value = false
-            _error.value = NO_RECOGNIZER_MESSAGE
+            _error.value = exhausted(NO_RECOGNIZER_MESSAGE)
             return
         }
         if (localeIndex >= locales.size) {
@@ -332,11 +379,14 @@ class SpeechDictation internal constructor(
         gen: Int,
     ) {
         if (gen != generation || stopping) return
+        settlePhraseLocked()
         teardownLocked(abandonFocus = true)
         _isListening.value = false
         _isStarting.value = true
         attemptLocked(openers, locales, openerIndex, localeIndex, gen)
     }
+
+    private fun exhausted(message: String) = if (withheld) NETWORK_NEEDED_MESSAGE else message
 
     /** The recognizer failed. Try the next engine, or say so when none remain. */
     private fun runtimeFailureLocked(
@@ -355,7 +405,7 @@ class SpeechDictation internal constructor(
                 gen = gen,
             )
         } else {
-            _error.value = TRANSCRIBE_FAILED_MESSAGE
+            _error.value = exhausted(TRANSCRIBE_FAILED_MESSAGE)
             stopLocked()
         }
     }
@@ -378,6 +428,7 @@ class SpeechDictation internal constructor(
             runtimeFailureLocked(openers, locales, openerIndex, gen)
             return
         }
+        settlePhraseLocked()
         restarting = true
         try {
             teardownLocked(abandonFocus = true)
@@ -387,6 +438,22 @@ class SpeechDictation internal constructor(
         } finally {
             restarting = false
         }
+    }
+
+    private fun hearLocked(text: String) {
+        if (holding) {
+            phrase = Dictation.updateTranscript(phrase, text)
+            _transcript.value = Dictation.draft(base = settled, transcript = phrase)
+        } else {
+            _transcript.value = Dictation.updateTranscript(_transcript.value, text)
+        }
+    }
+
+    /** The next phrase is appended, also when it starts with the words of this one. */
+    private fun settlePhraseLocked() {
+        if (!holding) return
+        settled = _transcript.value
+        phrase = ""
     }
 
     private inner class EngineListener(
@@ -412,13 +479,18 @@ class SpeechDictation internal constructor(
         override fun onPartial(text: String) {
             synchronized(lock) {
                 if (!live() || !_isListening.value) return
-                _transcript.value = Dictation.updateTranscript(_transcript.value, text)
+                hearLocked(text)
             }
         }
 
         override fun onFinal(text: String) {
             synchronized(lock) {
                 if (!live() || !_isListening.value) return
+                if (releasing || (untilPause && ready)) {
+                    hearLocked(text)
+                    stopLocked()
+                    return
+                }
                 if (text.isEmpty()) {
                     // onResults ended this listen. An empty bundle before the
                     // recognizer was ready is the immediate failure that used
@@ -430,7 +502,11 @@ class SpeechDictation internal constructor(
                     }
                     return
                 }
-                _transcript.value = Dictation.updateTranscript(_transcript.value, text)
+                hearLocked(text)
+                if (holding) {
+                    keepListeningLocked(openers, locales, openerIndex, localeIndex, gen)
+                    return
+                }
                 // A phrase with words is the end of this listen, matching iOS
                 // stopping when the recognizer finalizes.
                 stopLocked()
@@ -440,6 +516,10 @@ class SpeechDictation internal constructor(
         override fun onError(kind: SpeechEngine.ErrorKind) {
             synchronized(lock) {
                 if (!live()) return
+                if (releasing) {
+                    stopLocked()
+                    return
+                }
                 when (kind) {
                     SpeechEngine.ErrorKind.CANCELLED -> stopLocked()
                     SpeechEngine.ErrorKind.PERMISSION -> {
@@ -456,6 +536,14 @@ class SpeechDictation internal constructor(
                             gen = gen,
                         )
                     }
+                    SpeechEngine.ErrorKind.SILENCE ->
+                        if (untilPause && ready) {
+                            stopLocked()
+                        } else if (holding && ready) {
+                            keepListeningLocked(openers, locales, openerIndex, localeIndex, gen)
+                        } else {
+                            runtimeFailureLocked(openers, locales, openerIndex, gen)
+                        }
                     SpeechEngine.ErrorKind.FAILED ->
                         runtimeFailureLocked(openers, locales, openerIndex, gen)
                 }
@@ -469,6 +557,8 @@ class SpeechDictation internal constructor(
             "Dictation needs Microphone access. Enable it in Settings → Seira."
         const val NO_RECOGNIZER_MESSAGE: String =
             "Dictation isn't available for this language."
+        const val NETWORK_NEEDED_MESSAGE: String =
+            "This phone needs a speech service to recognize speech."
         const val START_FAILED_MESSAGE: String = "Couldn't start the microphone."
         const val TRANSCRIBE_FAILED_MESSAGE: String = "Couldn't transcribe that."
     }
@@ -496,6 +586,8 @@ fun interface SpeechEngineFactory {
 interface SpeechEngine {
     val isOnDevice: Boolean
     fun start(request: RecognitionRequest, listener: Listener)
+    /** Stop the capture and deliver the last words. */
+    fun finish() {}
     fun cancel()
     fun destroy()
 
@@ -507,7 +599,7 @@ interface SpeechEngine {
         fun onError(kind: ErrorKind)
     }
 
-    enum class ErrorKind { CANCELLED, PERMISSION, LANGUAGE, FAILED }
+    enum class ErrorKind { CANCELLED, PERMISSION, LANGUAGE, SILENCE, FAILED }
 }
 
 interface DictationAudioFocus {
@@ -557,6 +649,14 @@ internal class PlatformSpeechEngine(
         this.listener = listener
         recognizer.setRecognitionListener(PlatformListener())
         recognizer.startListening(buildIntent(request))
+    }
+
+    override fun finish() {
+        try {
+            recognizer.stopListening()
+        } catch (_: Exception) {
+            // Destroyed or never started.
+        }
     }
 
     override fun cancel() {
@@ -645,6 +745,7 @@ internal fun speechErrorKind(error: Int): SpeechEngine.ErrorKind = when (error) 
     SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED,
     SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE,
     -> SpeechEngine.ErrorKind.LANGUAGE
+    SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> SpeechEngine.ErrorKind.SILENCE
     else -> SpeechEngine.ErrorKind.FAILED
 }
 

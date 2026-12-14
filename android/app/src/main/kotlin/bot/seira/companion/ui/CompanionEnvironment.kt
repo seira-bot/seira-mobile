@@ -146,6 +146,8 @@ class CompanionEnvironment(
     val appUpdates: AppUpdateController? = null,
     /** The morning deck. Null where no deck exists, such as tests. */
     val briefing: bot.seira.companion.briefing.BriefingObserver? = null,
+    /** The phone's calendar and reminders as bot tools. Null where there are none, such as tests. */
+    val phoneApps: bot.seira.companion.phoneapps.PhoneApps? = null,
     /** The paired computer's plan usage, shared by the drawer and the chats. */
     val planUsage: PlanUsageStore = PlanUsageStore(),
 )

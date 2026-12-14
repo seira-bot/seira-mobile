@@ -85,6 +85,18 @@ class QueuedSendTest {
         )
     }
 
+    @Test
+    fun `a plain send names the stored line, and a strange message does not break it`() {
+        assertEquals(
+            SendReceipt.Sent("t1", steered = false, messageId = "m7"),
+            json.decodeFromString<SendReceiptBody>("""{"ok":true,"threadId":"t1","message":{"id":"m7","role":"user"}}""").receipt(),
+        )
+        assertEquals(
+            SendReceipt.Sent("t1", steered = false),
+            json.decodeFromString<SendReceiptBody>("""{"ok":true,"threadId":"t1","message":"m7"}""").receipt(),
+        )
+    }
+
     /** An older harness answers `{ok:true}`. That is a plain send. */
     @Test
     fun `an answer without mid-turn detail is a plain send`() {

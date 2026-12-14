@@ -116,6 +116,15 @@ class ChatPreferencesTest {
     }
 
     @Test
+    fun `reading aloud and the speech service are off until the person turns them on`() {
+        val name = "chat-walkie"
+        assertEquals(listOf(false, false), store(name).run { listOf(walkieVoice.value, networkSpeech.value) })
+        store(name).setWalkieVoice(true)
+        store(name).setNetworkSpeech(true)
+        assertEquals(listOf(true, true), store(name).run { listOf(walkieVoice.value, networkSpeech.value) })
+    }
+
+    @Test
     fun `live captions off survives a new preferences instance`() {
         val name = "chat-captions-saved"
         store(name).setLiveCaptions(false)

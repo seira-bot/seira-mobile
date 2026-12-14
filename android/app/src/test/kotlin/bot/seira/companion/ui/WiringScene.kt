@@ -77,6 +77,8 @@ internal class WiringScene(
     liveClock: () -> Long = System::currentTimeMillis,
     /** Whether this phone already made a Live call (the first-call disclosure is behind it), with [liveTransports]. */
     liveDisclosureShown: Boolean = true,
+    /** The recognizer; null builds one without the microphone permission. */
+    dictation: SpeechDictation? = null,
     /** The HTTP client of the session, for a test that answers its requests from a local server. */
     httpClient: OkHttpClient = OkHttpClient(),
     /** More computers saved on this phone, each with its device token; [connection] stays the active one. */
@@ -146,7 +148,7 @@ internal class WiringScene(
         voicePreview = VoicePreviewPlayer(context, liveCallHoldsAudio = { liveCalls.state.value.holdsMedia }),
         voiceNotes = voiceNotes ?: VoiceNotePlayer(context, liveCallHoldsAudio = { liveCalls.state.value.holdsMedia }),
         liveCalls = liveCalls,
-        dictation = SpeechDictation(
+        dictation = dictation ?: SpeechDictation(
             context = context,
             hasRecordAudio = { false },
             requestRecordAudio = { it(false) },

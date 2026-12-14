@@ -196,6 +196,42 @@ class ClientTest {
     }
 
     @Test
+    fun deleteSectionSendsTheNameInTheQueryWithoutABody() = runBlocking {
+        server.enqueue(json("""{"sections":["Work"]}"""))
+
+        val left = client.deleteSection("Re search")
+
+        val request = server.takeRequest()
+        assertEquals("DELETE", request.method)
+        assertEquals("/api/sidebar-sections?section=Re%20search", request.path)
+        assertEquals("Bearer device-token", request.getHeader("Authorization"))
+        assertEquals("1", request.getHeader("x-seira-companion"))
+        assertEquals(0L, request.bodySize)
+        assertEquals(listOf("Work"), left)
+    }
+
+    @Test
+    fun deleteSectionEncodesAPlusInTheNameAsPercentTwoB() = runBlocking {
+        server.enqueue(json("""{"sections":["Work"]}"""))
+
+        client.deleteSection("R+D")
+
+        assertEquals("/api/sidebar-sections?section=R%2BD", server.takeRequest().path)
+    }
+
+    @Test
+    fun deleteSectionShowsTheServersRefusal() = runBlocking {
+        server.enqueue(MockResponse().setResponseCode(409).setHeader("Content-Type", "application/json")
+            .setBody("""{"error":"Move the bots out first"}"""))
+
+        val error = runCatching { client.deleteSection("Work") }.exceptionOrNull()
+
+        assertTrue(error is APIError.Status)
+        assertEquals(409, (error as APIError.Status).code)
+        assertEquals("Move the bots out first", error.message)
+    }
+
+    @Test
     fun assignSectionAnsweredWithoutDepartmentNamesKeepsThemAbsent() = runBlocking {
         server.enqueue(json("""{"section":"","bots":[${botJson()}]}"""))
 
@@ -229,6 +265,7 @@ class ClientTest {
             "{}", // room read
             "{}", // archive task
             "{}", // unarchive task
+            """{"sections":["Work"]}""", // delete department
         ).forEach { server.enqueue(json(it)) }
 
         client.createBot()
@@ -252,8 +289,9 @@ class ClientTest {
         client.markRoomRead("g1")
         client.setTaskArchived("b1", "t2", 123.0)
         client.setTaskArchived("b1", "t2", null)
+        client.deleteSection("Research")
 
-        val requests = List(21) { server.takeRequest() }
+        val requests = List(22) { server.takeRequest() }
         assertEquals(
             listOf(
                 "POST /api/bots",
@@ -277,6 +315,7 @@ class ClientTest {
                 "POST /api/groups/g1/read",
                 "PATCH /api/bots/b1/tasks/t2",
                 "PATCH /api/bots/b1/tasks/t2",
+                "DELETE /api/sidebar-sections?section=Research",
             ),
             requests.map { "${it.method} ${it.path}" },
         )
