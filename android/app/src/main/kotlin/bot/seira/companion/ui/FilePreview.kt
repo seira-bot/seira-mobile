@@ -89,6 +89,7 @@ enum class FilePreviewKind {
     /** Monospace, in the app. */
     TEXT,
     PDF,
+    VIDEO,
     /** Handed to whatever app opens it — Android's Quick Look. */
     OTHER,
 }
@@ -99,8 +100,11 @@ object FilePreviewRules {
     const val TRUNCATED_NOTE: String = "\n\n— Preview truncated. Share or open the file to read the rest. —"
 
     fun kind(contentType: String, filename: String): FilePreviewKind {
-        val mime = contentType.lowercase()
+        val mime = contentType.trim().lowercase()
         val suffix = filename.substringAfterLast('.', "").lowercase()
+        if (mime.startsWith("video/") || suffix in setOf("mp4", "mov", "m4v", "webm")) {
+            return FilePreviewKind.VIDEO
+        }
         if (mime.startsWith("image/") || suffix in setOf("png", "jpg", "jpeg", "gif", "webp")) {
             return FilePreviewKind.IMAGE
         }
@@ -327,14 +331,15 @@ private fun decodeLegacyOrientedBitmap(data: ByteArray, maximumEdge: Int): andro
             .also { if (it !== oriented) oriented.recycle() }
     }
 
-/** A downloaded file, on disk and in memory, ready to show. */
 class FilePreviewItem(
     val file: File,
     val filename: String,
     val contentType: String,
-    val data: ByteArray,
+    data: ByteArray,
 ) {
-    val kind: FilePreviewKind get() = FilePreviewRules.kind(contentType, filename)
+    val kind = FilePreviewRules.kind(contentType, filename)
+    val sizeBytes = data.size
+    val data = if (kind == FilePreviewKind.VIDEO) byteArrayOf() else data
 }
 
 /**
@@ -475,30 +480,34 @@ internal fun FilePreviewSheet(
     onOpen: () -> String?,
 ) {
     var actionError by remember(item.file.absolutePath) { mutableStateOf<String?>(null) }
+    var videoExpanded by remember(item.file) { mutableStateOf(false) }
+    var videoFailed by remember(item.file) { mutableStateOf(false) }
     var wrapLines by remember(item.file.absolutePath) { mutableStateOf(true) }
     val uriHandler = LocalUriHandler.current
     Dialog(
-        onDismissRequest = onDismiss,
+        onDismissRequest = { if (videoExpanded) videoExpanded = false else onDismiss() },
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
     ) {
         Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
             Column(modifier = Modifier.fillMaxSize().systemBarsPadding()) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    TextButton(onClick = onDismiss) { Text(stringResource(R.string.mobile_done_e9b450d1)) }
-                    Text(
-                        text = item.filename,
-                        fontSize = 17.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.weight(1f).padding(horizontal = 4.dp),
-                    )
-                    TextButton(onClick = { actionError = onShare() }) { Text(stringResource(R.string.mobile_share_09ca55ca)) }
-                    TextButton(onClick = { actionError = onOpen() }) { Text(stringResource(R.string.mobile_open_cf9b7706)) }
+                if (!videoExpanded) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        TextButton(onClick = onDismiss) { Text(stringResource(R.string.mobile_done_e9b450d1)) }
+                        Text(
+                            text = item.filename,
+                            fontSize = 17.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.weight(1f).padding(horizontal = 4.dp),
+                        )
+                        TextButton(onClick = { actionError = onShare() }) { Text(stringResource(R.string.mobile_share_09ca55ca)) }
+                        TextButton(onClick = { actionError = onOpen() }) { Text(stringResource(R.string.mobile_open_cf9b7706)) }
+                    }
                 }
                 if (item.kind == FilePreviewKind.TEXT) {
                     Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
@@ -509,8 +518,8 @@ internal fun FilePreviewSheet(
                         )
                     }
                 }
-                HorizontalDivider()
-                actionError?.let { message ->
+                if (!videoExpanded) HorizontalDivider()
+                actionError?.takeUnless { videoExpanded }?.let { message ->
                     Text(
                         text = localizedMobileCopy(message),
                         color = MaterialTheme.colorScheme.error,
@@ -557,6 +566,19 @@ internal fun FilePreviewSheet(
                         }
                     }
                     FilePreviewKind.PDF -> PdfFilePreview(item)
+                    FilePreviewKind.VIDEO -> if (videoFailed || item.sizeBytes == 0) {
+                        GenericFilePreview(item)
+                    } else {
+                        VideoFilePreview(
+                            file = item.file,
+                            expanded = videoExpanded,
+                            onToggle = { videoExpanded = !videoExpanded },
+                            onFailure = {
+                                videoExpanded = false
+                                videoFailed = true
+                            },
+                        )
+                    }
                     FilePreviewKind.OTHER -> GenericFilePreview(item)
                 }
             }
@@ -682,7 +704,7 @@ internal fun GenericFilePreview(item: FilePreviewItem) {
             modifier = Modifier.padding(top = 18.dp),
         )
         Text(
-            text = "${AttachmentImportRules.formatBytes(item.data.size.toLong())} · ${item.contentType}",
+            text = "${AttachmentImportRules.formatBytes(item.sizeBytes.toLong())} · ${item.contentType}",
             color = secondaryTint,
             fontSize = 13.sp,
             textAlign = TextAlign.Center,
