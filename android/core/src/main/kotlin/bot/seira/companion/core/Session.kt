@@ -69,7 +69,7 @@ class Session(
     },
     /** Test seam: override fleet hydrate. */
     private val hydrateFn: suspend (CompanionClient, Int?) -> Fleet = { client, messages ->
-        client.fleet(messages)
+        withContext(Dispatchers.Default) { client.fleet(messages) }
     },
     /** Test seam: override the engine list read for composer wording. */
     private val instancesFn: suspend (CompanionClient) -> List<Instance> = { client ->
@@ -195,6 +195,7 @@ class Session(
     private var token: String? = null
     private var rotation = CandidateRotation(emptyList())
     private var streamJob: Job? = null
+    private val turnRecovery = MutableStateFlow<TurnRecovery?>(null)
     private var endpointRefreshJob: Job? = null
     private var streamGeneration = 0
 
@@ -1014,6 +1015,7 @@ class Session(
                 }
                 if (client == null) return@withLock
                 if (streamJob != null) {
+                    if (_status.value is Status.Live) turnRecovery.value?.request()
                     if (routeChoiceFn != null && _status.value is Status.Offline) restartStreamLocked()
                     return@withLock
                 }
@@ -1331,6 +1333,9 @@ class Session(
                 client ?: return
             }
             _status.value = Status.Connecting
+            val streamScope = CoroutineScope(currentCoroutineContext())
+            val recovery = TurnRecovery()
+            var recoveryJob: Job? = null
             var receivedHello = false
             var framesAfterHello = 0
             // Resuming from the cursor replays whatever followed it. When that is
@@ -1367,6 +1372,7 @@ class Session(
                             currentCoroutineContext().ensureActive()
                             synchronized(runtimeLock) {
                                 if (generation != streamGeneration) return@collect
+                                turnRecovery.value = recovery
                                 _status.value = Status.Live
                                 val directAdmin = _connection.value?.let { it.pairedWithServer && it.canAdminister } == true
                                 _archiveAccess.value = if (hello.botArchiveRestore && directAdmin && activeClient === client) {
@@ -1374,6 +1380,28 @@ class Session(
                                 } else {
                                     null
                                 }
+                            }
+                            recoveryJob?.cancel()
+                            recoveryJob = streamScope.launch {
+                                val binding = accessBinding() ?: return@launch
+                                if (clientFor(binding) !== activeClient) return@launch
+                                recovery.watch(
+                                    resumed = hello.resumed,
+                                    state = { _state.value },
+                                    fleet = {
+                                        if (clientFor(binding) !== activeClient) throw CancellationException()
+                                        hydrateFn(activeClient, 0)
+                                    },
+                                    client = activeClient,
+                                    commit = { update ->
+                                        binding.runtime.commit { current ->
+                                            if (turnRecovery.value === recovery && clientFor(binding) === activeClient) {
+                                                update(current)
+                                            } else current
+                                        }
+                                    },
+                                    refreshBadge = { notificationSink.setBadge(_state.value.unreadCount) },
+                                )
                             }
                             _routeAdvice.value = null
                             promoteWorkingRoute()
@@ -1384,6 +1412,7 @@ class Session(
                             // resets the backoff, so hello-then-close slows down.
                             reconnectDelaySeconds = 0
                             framesAfterHello += batch.size
+                            batch.forEach { recovery.observe(it.frame) }
                             _state.update { state -> batch.fold(state) { next, frame -> next.apply(frame).advance(frame.seq) } }
                             batch.forEach { frame ->
                                 (frame.frame as? Frame.Notify)?.let {
@@ -1418,6 +1447,8 @@ class Session(
                 synchronized(runtimeLock) {
                     if (generation == streamGeneration) _archiveAccess.value = null
                 }
+                turnRecovery.compareAndSet(recovery, null)
+                recoveryJob?.cancel()
             }
 
             if (!currentCoroutineContext().isActive) return

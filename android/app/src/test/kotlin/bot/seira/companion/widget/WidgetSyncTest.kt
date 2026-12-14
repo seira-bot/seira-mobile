@@ -1,6 +1,8 @@
 package bot.seira.companion.widget
 
 import android.app.Application
+import android.appwidget.AppWidgetManager
+import android.content.ComponentName
 import bot.seira.companion.core.ActivityDetail
 import bot.seira.companion.core.Fleet
 import bot.seira.companion.notifications.NotificationFixture
@@ -24,11 +26,12 @@ import okhttp3.mockwebserver.MockWebServer
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34])
+@Config(sdk = [34], application = Application::class)
 class WidgetSyncTest {
     private lateinit var context: Application
     private lateinit var store: WidgetSnapshotStore
@@ -46,13 +49,16 @@ class WidgetSyncTest {
     }
 
     private var promptClears = 0
+    private var faceWrites = 0
+    private val installed = MutableStateFlow(WidgetDemand.UPDATES)
 
     private fun sync(session: bot.seira.companion.core.Session) = WidgetSync(
         clearPrompts = { promptClears++ },
         session = session,
         store = store,
         detail = detail,
-        faces = { },
+        installed = installed,
+        faces = { faceWrites++ },
         refresh = { refreshes++ },
         freshness = WidgetFreshnessScheduler { writtenAt, _ -> scheduled += writtenAt },
         clock = { WidgetFixture.NOW },
@@ -68,6 +74,81 @@ class WidgetSyncTest {
         ),
         emptyList(),
     )
+
+    @Test
+    fun `the tile keeps the chief and widget changes take effect without a new message`() = runTest {
+        val server = MockWebServer().apply { start() }
+        try {
+            val fleet = askFleet()
+            val session = liveSession(server, fleet.copy(bots = listOf(fleet.bots.single().copy(chiefOfStaff = true))))
+            installed.value = WidgetDemand.TILE
+            backgroundScope.launch { sync(session).run() }
+            advanceTimeBy(WidgetSync.WINDOW_MS + 1)
+            val tile = requireNotNull(store.read())
+            assertEquals(NotificationFixture.THREAD_ID, tile.chief?.threadId)
+            assertTrue(tile.rows.isEmpty())
+            assertEquals(0, faceWrites)
+            assertEquals(0, refreshes)
+            assertTrue(scheduled.isEmpty())
+
+            installed.value = WidgetDemand.UPDATES
+            advanceTimeBy(WidgetSync.WINDOW_MS + 1)
+            assertEquals(WidgetSnapshot.Kind.NEEDS_YOU, store.read()?.rows?.single()?.kind)
+            assertEquals(1, faceWrites)
+            assertEquals(1, refreshes)
+            assertEquals(listOf(WidgetFixture.NOW), scheduled)
+
+            installed.value = WidgetDemand.TILE
+            advanceTimeBy(WidgetSync.WINDOW_MS + 1)
+            assertEquals(tile, store.read())
+            assertEquals(1, faceWrites)
+            assertEquals(1, refreshes)
+            assertEquals(1, scheduled.size)
+        } finally {
+            server.shutdown()
+        }
+    }
+
+    @Test
+    fun `only activity widgets need message rows`() = runTest {
+        val manager = shadowOf(AppWidgetManager.getInstance(context))
+        val changes = mutableListOf<WidgetDemand>()
+        backgroundScope.launch { WidgetRegistry.installed(context).collect { changes += it } }
+        runCurrent()
+        val talk = TalkWidgetReceiver()
+        val updates = UpdatesWidgetReceiver()
+        manager.bindAppWidgetId(1, ComponentName(context, talk.javaClass))
+        talk.onEnabled(context)
+        runCurrent()
+        manager.bindAppWidgetId(2, ComponentName(context, updates.javaClass))
+        updates.onEnabled(context)
+        runCurrent()
+        manager.bindAppWidgetId(2, ComponentName(context, talk.javaClass))
+        updates.onDisabled(context)
+        runCurrent()
+        assertEquals(listOf(WidgetDemand.TILE, WidgetDemand.BASIC, WidgetDemand.UPDATES, WidgetDemand.BASIC), changes)
+    }
+
+    @Test
+    fun `a shortcut widget keeps prompts without drawing faces or collecting approvals`() = runTest {
+        MockWebServer().use { server ->
+            server.start()
+            val session = liveSession(server, askFleet())
+            installed.value = WidgetDemand.BASIC
+            val prompt = WidgetSnapshot.Prompt("hello", "bot", "Bot")
+            backgroundScope.launch {
+                WidgetSync(
+                    session, store, detail, installed, { faceWrites++ }, { refreshes++ },
+                    WidgetFreshnessScheduler { _, _ -> }, prompts = MutableStateFlow(listOf(prompt)),
+                ).run()
+            }
+            advanceTimeBy(WidgetSync.WINDOW_MS + 1)
+            assertEquals(listOf(prompt), store.read()?.prompts)
+            assertEquals(emptyList(), store.read()?.rows)
+            assertEquals(0, faceWrites)
+            assertEquals(1, refreshes)
+        }
+    }
 
     @Test
     fun `an update is written and the widget refreshes within a second`() = runTest {

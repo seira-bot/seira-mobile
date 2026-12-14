@@ -27,6 +27,10 @@ internal fun UpdateKind.toWidgetKind(): WidgetSnapshot.Kind = when (this) {
 
 internal const val ROUTINES_MAX = 4
 
+internal fun CompanionState.widgetChief(): WidgetSnapshot.Chief? = talkChief()?.let { bot ->
+    WidgetSnapshot.Chief(bot.id, bot.name, bot.color, lookKey(Chat.BotChat(bot)), bot.threadId)
+}
+
 /**
  * Freezes the current updates for the widgets, one row per update, with the next routines, the
  * main bot and the prompts the person sent last.
@@ -40,9 +44,12 @@ internal fun CompanionState.widgetSnapshot(
     prompts: List<WidgetSnapshot.Prompt> = emptyList(),
     scheduleText: (RoutineSchedule) -> String = { RoutineRules.scheduleSummary(it) },
     zone: ZoneId = ZoneId.systemDefault(),
+    includeRows: Boolean = true,
 ): WidgetSnapshot {
-    val glance = Glance.bots(this).associateBy { it.botId to it.threadId }
-    val rows = updates(detail).map { update -> update.toRow(clock, now, glance[update.chat.id to update.chat.threadId]) }
+    val rows = if (includeRows) {
+        val glance = Glance.bots(this).associateBy { it.botId to it.threadId }
+        updates(detail).map { update -> update.toRow(clock, now, glance[update.chat.id to update.chat.threadId]) }
+    } else emptyList()
     clock.forgetAbsentFrom(rows.map { it.botId to it.threadId })
     return WidgetSnapshot(
         writtenAt = now,
@@ -51,9 +58,7 @@ internal fun CompanionState.widgetSnapshot(
         rows = rows,
         routines = routineRows(routines, now, scheduleText),
         routinesToday = routinesLeftToday(routines, now, zone),
-        chief = talkChief()?.let { bot ->
-            WidgetSnapshot.Chief(bot.id, bot.name, bot.color, lookKey(Chat.BotChat(bot)), bot.threadId)
-        },
+        chief = widgetChief(),
         prompts = prompts,
     )
 }

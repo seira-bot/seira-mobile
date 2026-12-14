@@ -3,7 +3,18 @@ package bot.seira.companion.glance
 import android.Manifest
 import android.app.Application
 import android.app.NotificationManager
+import bot.seira.companion.TestWaits
+import bot.seira.companion.core.APIError
 import bot.seira.companion.core.Bot
+import bot.seira.companion.core.BotTask
+import bot.seira.companion.core.Connection
+import bot.seira.companion.core.ConnectionStore
+import bot.seira.companion.core.Fleet
+import bot.seira.companion.core.Frame
+import bot.seira.companion.core.InMemoryOnboardingStore
+import bot.seira.companion.core.RuntimeEvent
+import bot.seira.companion.core.StreamFrame
+import bot.seira.companion.core.TokenStore
 import bot.seira.companion.core.CompanionState
 import bot.seira.companion.core.Glance
 import bot.seira.companion.core.GlanceState
@@ -17,12 +28,23 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import okhttp3.mockwebserver.MockResponse
+import okhttp3.mockwebserver.MockWebServer
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
@@ -158,6 +180,143 @@ class GlanceNotifierTest {
         runCurrent()
         assertEquals("three", text())
     }
+
+    @Test
+    fun `a heartbeat recovers a missing reply on another thread and clears the notification without a tap`() = runTest {
+        MockWebServer().use { server ->
+            server.enqueue(MockResponse().setBody(
+                """{"messages":[{"id":"reply","role":"bot","kind":"text","at":4,"text":"Ready."}],"activeLeafId":"reply"}""",
+            ))
+            server.start()
+            val selected = bot("a", busy = false)
+            val task = BotTask("other", "Other", 2.0, busy = true, activity = "working")
+            val working = selected.copy(tasks = listOf(task))
+            val idle = selected.copy(tasks = listOf(task.copy(busy = false, activity = "idle")))
+            val events = Channel<StreamFrame>(Channel.UNLIMITED)
+            var checks = 0
+            val session = turnSession(server.port, events, selected) {
+                checks++
+                idle
+            }
+            GlanceNotifier(
+                context, session.state, session.status, avatarFor = { null }, now = { testScheduler.currentTime },
+            ).start(backgroundScope)
+            session.connect()
+            events.send(StreamFrame(Frame.Bot(working), 2))
+            events.send(StreamFrame(Frame.Runtime(RuntimeEvent("turn.started", "other")), 3))
+            events.send(StreamFrame(Frame.Runtime(RuntimeEvent("content.delta", "other", "Draft", "assistant_text")), 4))
+            advanceTimeBy(100)
+            assertEquals("Bot a is working", title())
+            assertEquals("Draft", session.state.value.streaming["other"])
+
+            events.send(StreamFrame(Frame.Unknown("ping")))
+            advanceTimeBy(100)
+            assertEquals(1, checks)
+            withContext(Dispatchers.Default) {
+                withTimeout(TestWaits.ASYNC_MS) { session.state.first { it.botForThread("other")?.busy == false } }
+            }
+            runCurrent()
+            assertEquals("/api/threads/other/messages?limit=50", server.takeRequest(TestWaits.ASYNC_MS, java.util.concurrent.TimeUnit.MILLISECONDS)?.path)
+            val state = session.state.value
+            assertEquals("Ready.", state.transcript("other").single().text)
+            assertEquals("reply", state.activeLeafIds["other"])
+            assertNull(state.streaming["other"])
+            assertEquals("Bot a finished", title())
+            advanceTimeBy(Glance.DONE_MS + 1)
+            assertNull(posted())
+            assertEquals(1, checks)
+            session.disconnect()
+        }
+    }
+
+    @Test
+    fun `a foreground check and repeated pings share one check until the next interval`() = runTest {
+        val events = Channel<StreamFrame>(Channel.UNLIMITED)
+        var checks = 0
+        val working = bot("a", busy = true)
+        val session = turnSession(1, events, bot("a", busy = false)) {
+            checks++
+            working
+        }
+        session.connect()
+        events.send(StreamFrame(Frame.Unknown("ping")))
+        advanceTimeBy(31_000)
+        assertEquals(0, checks)
+        events.send(StreamFrame(Frame.Bot(working), 2))
+        advanceTimeBy(100)
+        session.connect()
+        runCurrent()
+        assertEquals(1, checks)
+        repeat(3) {
+            events.send(StreamFrame(Frame.Unknown("ping")))
+            advanceTimeBy(100)
+        }
+        assertEquals(1, checks)
+        advanceTimeBy(30_000)
+        assertEquals(2, checks)
+        assertEquals(true, session.state.value.bot("a")?.busy)
+        session.disconnect()
+        advanceTimeBy(31_000)
+        assertEquals(2, checks)
+    }
+
+    @Test
+    fun `a resumed stream checks once and keeps a newer turn when the read finishes late`() = runTest {
+        val events = Channel<StreamFrame>(Channel.UNLIMITED)
+        val release = CompletableDeferred<Unit>()
+        val working = bot("a", busy = true)
+        var checks = 0
+        val session = turnSession(1, events, working) {
+            checks++
+            release.await()
+            bot("a", busy = false)
+        }
+        session.connect()
+        runCurrent()
+        session.disconnect()
+        session.connect()
+        runCurrent()
+        assertEquals(1, checks)
+        events.send(StreamFrame(Frame.Runtime(RuntimeEvent("turn.started", working.threadId)), 2))
+        events.send(StreamFrame(Frame.Runtime(RuntimeEvent("content.delta", working.threadId, "New", "assistant_text")), 3))
+        advanceTimeBy(100)
+        release.complete(Unit)
+        runCurrent()
+        assertEquals(true, session.state.value.bot("a")?.busy)
+        assertEquals("New", session.state.value.streaming[working.threadId])
+        session.disconnect()
+    }
+
+    private fun TestScope.turnSession(
+        port: Int,
+        events: Channel<StreamFrame>,
+        initial: Bot,
+        read: suspend () -> Bot,
+    ) = Session(
+        scope = backgroundScope,
+        connectionStore = object : ConnectionStore {
+            override suspend fun load() = Connection(id = "fixture", name = "Fixture", host = "127.0.0.1", port = port)
+            override suspend fun save(connection: Connection) = Unit
+            override suspend fun clear() = Unit
+        },
+        tokenStore = object : TokenStore {
+            override suspend fun read(connectionId: String) = TokenStore.ReadResult.Found("fixture-token")
+            override suspend fun save(connectionId: String, token: String) = Unit
+            override suspend fun remove(connectionId: String) = Unit
+        },
+        onboardingStore = InMemoryOnboardingStore(),
+        deviceNameProvider = { "Fixture" },
+        eventsFn = { _, cursor, _ ->
+            flow {
+                emit(StreamFrame(Frame.Hello("s:1", resumed = cursor != null)))
+                emitAll(events.receiveAsFlow())
+            }
+        },
+        hydrateFn = { _, limit -> Fleet(listOf(if (limit == 0) read() else initial), emptyList()) },
+        instancesFn = { emptyList() },
+        metadataFn = { throw APIError.Status(404) },
+        liveCallFn = { null },
+    )
 
     private class Rig(val state: MutableStateFlow<CompanionState>, val status: MutableStateFlow<Session.Status>)
 

@@ -2858,9 +2858,13 @@ struct TextBubble: View {
         ).map { UserBubbleTint.fill(colorName: $0) }
     }
 
-    /// White on the bot's colour, whose top stop is dark enough for white text.
-    private var attachmentInk: Color {
-        mine && botTint != nil ? Color.white : Color.seiraInk
+    private func attachmentView(_ attachment: DisplayedMessageAttachment) -> TranscriptAttachmentView {
+        TranscriptAttachmentView(
+            attachment: attachment, messageId: message.id, actions: actions,
+            ink: TranscriptAttachmentInk(
+                kind: attachment.kind, mine: mine, webhook: presentation.webhook != nil, tinted: botTint != nil
+            )
+        )
     }
 
     var body: some View {
@@ -2924,16 +2928,10 @@ struct TextBubble: View {
                 VoiceNoteBubble(note: note, tint: SeiraPalette.color(context.color), actions: actions)
             }
             ForEach(message.generatedImages, id: \.path) { attachment in
-                TranscriptAttachmentView(
-                    attachment: attachment, messageId: message.id, actions: actions,
-                    foreground: attachmentInk
-                )
+                attachmentView(attachment)
             }
             ForEach(message.attachedFiles, id: \.path) { attachment in
-                TranscriptAttachmentView(
-                    attachment: attachment, messageId: message.id, actions: actions,
-                    foreground: attachmentInk
-                )
+                attachmentView(attachment)
             }
             words(mine: mine)
             if mine, message.steered == true {
@@ -2960,10 +2958,7 @@ struct TextBubble: View {
         } else if mine {
             let shared = presentation.attached
             ForEach(Array(shared.attachments.enumerated()), id: \.offset) { _, attachment in
-                TranscriptAttachmentView(
-                    attachment: attachment, messageId: message.id, actions: actions,
-                    foreground: attachmentInk
-                )
+                attachmentView(attachment)
             }
             if !shared.text.isEmpty {
                 Text(shared.text)
