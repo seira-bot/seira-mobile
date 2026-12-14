@@ -1,12 +1,14 @@
 package bot.seira.companion.phoneapps
 
 import android.content.Context
+import android.os.SystemClock
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.res.stringResource
 import bot.seira.companion.R
 import bot.seira.companion.SeiraApp
@@ -14,10 +16,8 @@ import bot.seira.companion.core.Connection
 import bot.seira.companion.core.PhoneReminder
 import bot.seira.companion.core.Session
 import bot.seira.companion.shortcuts.talkChief
-import bot.seira.companion.tile.TalkIntents
 import bot.seira.companion.ui.LiveCallUi
 import bot.seira.companion.ui.NotificationOpen
-import bot.seira.companion.ui.PendingThreadNavigation
 import bot.seira.companion.widget.WidgetSnapshotStore
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -39,13 +39,18 @@ internal object IncomingCallAnswer {
     private val _requests = MutableStateFlow<Request?>(null)
     val requests: StateFlow<Request?> = _requests.asStateFlow()
 
-    fun request(connectionId: String, now: Long = System.currentTimeMillis()) {
+    fun request(connectionId: String, now: Long = SystemClock.elapsedRealtime()) {
         _requests.value = Request(connectionId, now)
     }
 
+    fun remaining(request: Request, now: Long = SystemClock.elapsedRealtime()): Long {
+        val age = now - request.at
+        return if (age in 0L until LIFETIME_MS) LIFETIME_MS - age else 0L
+    }
+
     /** True once for a request that is still fresh. */
-    fun take(request: Request, now: Long = System.currentTimeMillis()): Boolean =
-        _requests.compareAndSet(request, null) && now - request.at <= LIFETIME_MS
+    fun take(request: Request, now: Long = SystemClock.elapsedRealtime()): Boolean =
+        _requests.compareAndSet(request, null) && remaining(request, now) > 0L
 }
 
 /** Asks before an answered call makes another computer the active one. */
@@ -56,6 +61,7 @@ internal class CallSwitchQuestion {
         }
     }
 
+    val missed = MutableStateFlow<Connection?>(null)
     private val _open = MutableStateFlow<Open?>(null)
     val open: StateFlow<Open?> = _open.asStateFlow()
 
@@ -70,39 +76,85 @@ internal class CallSwitchQuestion {
     }
 }
 
-/**
- * Opens the chat of the chief of staff on the computer whose bot set the call and starts the Live call there, the same
- * way as the Talk button on Home. When the phone uses another computer, [confirmSwitch] asks first. When the person
- * switches computers before the call starts, nothing starts.
- */
+internal enum class AnswerResult { OPENED, CANCELLED, MISSED }
+
 internal suspend fun openAnsweredCall(
     session: Session,
-    navigation: PendingThreadNavigation,
     callUi: LiveCallUi,
     connectionId: String,
     confirmSwitch: suspend (Connection) -> Boolean,
     connectWaitMs: Long = 15_000L,
-) {
+): AnswerResult {
     session.awaitRestored()
     if (session.connection.value?.id != connectionId) {
-        val computer = session.connections.value.firstOrNull { it.id == connectionId } ?: return
-        if (!confirmSwitch(computer) || !NotificationOpen.bindComputer(session, connectionId)) return
+        val computer = session.connections.value.firstOrNull { it.id == connectionId } ?: run {
+            session.actionError = NotificationOpen.COMPUTER_GONE_MESSAGE
+            return AnswerResult.CANCELLED
+        }
+        val epoch = session.runtimeEpoch.value
+        if (!confirmSwitch(computer) || epoch != session.runtimeEpoch.value) return AnswerResult.CANCELLED
+        if (!NotificationOpen.bindComputer(session, connectionId)) return AnswerResult.CANCELLED
     }
-    val runtime = session.runtimeBinding()?.takeIf { it.connectionId == connectionId } ?: return
-    val chief = TalkIntents.awaitChief(session) ?: return
-    if (!session.isCurrent(runtime)) return
-    navigation.offer(chief.id, chief.threadId, fresh = true)
-    // Without a connection the call still starts: it then says what is wrong and offers Try again.
-    withTimeoutOrNull(connectWaitMs) {
-        combine(session.status, session.runtimeEpoch) { status, _ -> status is Session.Status.Live || !session.isCurrent(runtime) }.first { it }
+    val access = session.accessBinding()?.takeIf { it.runtime.connectionId == connectionId }
+        ?: return AnswerResult.MISSED
+    val initialNavigator = callUi.navigator.value
+    val initialDestination = initialNavigator?.current
+    val ready = withTimeoutOrNull(connectWaitMs) {
+        combine(
+            session.status, session.state, session.runtimeEpoch, session.accessGeneration, callUi.navigator,
+        ) { status, state, _, _, nav ->
+            !session.isServing(access) || (nav != null && status is Session.Status.Live && state.talkChief() != null)
+        }.first { it }
     }
-    if (session.isCurrent(runtime)) callUi.request(chief.id, runtime)
+    if (!session.isServing(access)) return AnswerResult.CANCELLED
+    if (initialNavigator != null && (callUi.navigator.value !== initialNavigator || initialNavigator.current !== initialDestination)) {
+        return AnswerResult.CANCELLED
+    }
+    if (ready != true || session.status.value !is Session.Status.Live) return AnswerResult.MISSED
+    val chief = session.state.value.talkChief() ?: return AnswerResult.MISSED
+    val nav = callUi.navigator.value ?: return AnswerResult.MISSED
+    val request = callUi.answer(chief, access, nav)
+    try {
+        val accepted = withTimeoutOrNull(connectWaitMs) {
+            combine(
+                callUi.requested, session.status, session.runtimeEpoch, session.accessGeneration,
+                snapshotFlow { nav.current },
+            ) { pending, status, _, _, destination ->
+                pending !== request || status !is Session.Status.Live ||
+                    !session.isServing(access) || destination !== request.destination
+            }.first { it }
+        }
+        return when {
+            !session.isServing(access) || nav.current !== request.destination -> AnswerResult.CANCELLED
+            accepted == null || session.status.value !is Session.Status.Live -> AnswerResult.MISSED
+            else -> AnswerResult.OPENED
+        }
+    } finally {
+        callUi.consume(request)
+    }
 }
 
 @Composable
 internal fun CallSwitchDialog(question: CallSwitchQuestion) {
     val open by question.open.collectAsState()
-    val asked = open ?: return
+    val missed by question.missed.collectAsState()
+    val asked = open
+    if (asked == null) {
+        val computer = missed ?: return
+        AlertDialog(
+            onDismissRequest = { question.missed.value = null },
+            title = { Text(stringResource(R.string.phone_call_missed, computer.name)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    if (question.missed.compareAndSet(computer, null)) IncomingCallAnswer.request(computer.id)
+                }) { Text(stringResource(R.string.call_screen_try_again)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { question.missed.value = null }) { Text(stringResource(R.string.mobile_cancel_77dfd213)) }
+            },
+        )
+        return
+    }
     AlertDialog(
         onDismissRequest = { asked.reply(false) },
         title = { Text(stringResource(R.string.shell_switch_computer)) },

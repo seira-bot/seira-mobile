@@ -41,6 +41,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -388,6 +389,11 @@ internal fun PairedScreen(
     onCommit: (NotificationTapCoordinator.Resolution, CompanionNavigator) -> Unit,
 ) {
     val navigator = rememberCompanionNavigator(bondGeneration)
+    val callUi = LocalCompanion.current.callUi
+    DisposableEffect(navigator, callUi) {
+        callUi.navigator.value = navigator
+        onDispose { callUi.navigator.compareAndSet(navigator, null) }
+    }
 
     // The computer moved to another workspace: a chat of the old one has no meaning here, so the app goes back to the roster.
     val session = LocalCompanion.current.session

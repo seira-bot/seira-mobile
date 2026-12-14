@@ -33,6 +33,12 @@ internal open class ReminderNotifications(private val context: Context) {
 
     open fun ring(call: PhoneReminder) = post(call.id, buildRing(call, callerName(context, call)))
 
+    /** Android can keep the ring notification after the app process exits. */
+    fun postedRingAt(id: String): Long? = context.getSystemService(NotificationManager::class.java)
+        ?.activeNotifications?.firstOrNull {
+            it.tag == id && it.id == NOTIFICATION_ID && it.notification.channelId == CALLS
+        }?.postTime
+
     open fun missedCall(call: PhoneReminder) = post(
         call.id,
         build(

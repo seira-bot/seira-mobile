@@ -1,5 +1,7 @@
 package bot.seira.companion.ui
 
+import bot.seira.companion.core.Bot
+import bot.seira.companion.core.Chat
 import bot.seira.companion.core.Session
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -27,13 +29,34 @@ class LiveCallUi {
     }
 
     /** [runtime] is the computer that the call is for; null means the one in use. */
-    data class Request(val botId: String, val runtime: Session.RuntimeBinding?)
+    class Request(
+        val botId: String,
+        val runtime: Session.RuntimeBinding?,
+        val threadId: String? = null,
+        internal val access: Session.AccessBinding? = null,
+        internal val destination: Destination? = null,
+    )
+
+    internal val navigator = MutableStateFlow<CompanionNavigator?>(null)
 
     private val _requested = MutableStateFlow<Request?>(null)
     val requested: StateFlow<Request?> = _requested.asStateFlow()
 
     fun request(botId: String, runtime: Session.RuntimeBinding? = null) {
         _requested.value = Request(botId, runtime)
+    }
+
+    internal fun answer(chief: Bot, access: Session.AccessBinding, nav: CompanionNavigator): Request {
+        nav.openFromNotification(Chat.BotChat(chief))
+        return Request(chief.id, access.runtime, chief.threadId, access, nav.current).also { _requested.value = it }
+    }
+
+    internal fun take(request: Request, session: Session, botId: String, threadId: String): Boolean {
+        if (request.botId != botId || (request.threadId != null && request.threadId != threadId)) return false
+        if (!consume(request)) return false
+        val access = request.access ?: return request.runtime?.let(session::isCurrent) != false
+        return session.status.value is Session.Status.Live && session.isServing(access) &&
+            navigator.value?.current === request.destination
     }
 
     /** True once for [request]. The chat then starts the call only on the computer of the request. */
