@@ -59,7 +59,7 @@ data class RuntimeEvent(
 
 @Serializable(with = FrameSerializer::class)
 sealed interface Frame {
-    data class Hello(val cursor: String, val resumed: Boolean) : Frame
+    data class Hello(val cursor: String, val resumed: Boolean, val botArchiveRestore: Boolean = false) : Frame
     data class Message(val threadId: String, val message: bot.seira.companion.core.Message) : Frame
     data class MessagePatch(val threadId: String, val message: bot.seira.companion.core.Message) : Frame
     data class Thread(val threadId: String, val activeLeafId: String?) : Frame
@@ -107,6 +107,7 @@ object FrameSerializer : KSerializer<Frame> {
             "hello" -> Frame.Hello(
                 cursor = objectValue.requiredString("cursor"),
                 resumed = objectValue["resumed"]?.jsonPrimitive?.booleanOrNull ?: false,
+                botArchiveRestore = objectValue["botArchiveRestore"] == JsonPrimitive(true),
             )
             "message" -> Frame.Message(
                 threadId = objectValue.requiredString("threadId"),
@@ -238,6 +239,7 @@ private fun Frame.toJsonObject(output: JsonEncoder): JsonObject = buildJsonObjec
             put("kind", "hello")
             put("cursor", cursor)
             put("resumed", resumed)
+            if (botArchiveRestore) put("botArchiveRestore", true)
         }
         is Frame.Message -> {
             put("kind", "message")

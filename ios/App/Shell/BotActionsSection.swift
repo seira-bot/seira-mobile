@@ -32,7 +32,9 @@ struct BotActionsSection: View {
     var body: some View {
         if advancedMode {
             Section {
-                ForEach(BotActionRules.visible(for: bot, canAdminister: session.canAdminister, pause: pause), id: \.self) { action in
+                ForEach(BotActionRules.visible(for: bot, canAdminister: session.canAdminister, pause: pause).filter {
+                    $0 != .archive || session.canArchiveBots
+                }, id: \.self) { action in
                     switch action {
                     case .deleteAll: deleteAllRow
                     case .archive: archiveRow

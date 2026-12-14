@@ -89,7 +89,7 @@ public struct RuntimeEvent: Codable, Hashable, Sendable {
 public enum Frame: Sendable {
     /// First frame on every connection. `resumed` is the server saying
     /// whether it could replay the gap; false means hydrate.
-    case hello(cursor: String, resumed: Bool)
+    case hello(cursor: String, resumed: Bool, botArchiveRestore: Bool = false)
     case message(threadId: String, message: Message)
     case messagePatch(threadId: String, message: Message)
     /// A branch switch: which leaf of the conversation is now visible.
@@ -121,7 +121,7 @@ public enum Frame: Sendable {
 
 extension Frame: Decodable {
     private enum CodingKeys: String, CodingKey {
-        case kind, cursor, resumed, threadId, message, activeLeafId
+        case kind, cursor, resumed, botArchiveRestore, threadId, message, activeLeafId
         case bot, botId, group, groupId, notification, png, mime, state, event, queues, call, sections
     }
 
@@ -133,7 +133,8 @@ extension Frame: Decodable {
         case "hello":
             self = .hello(
                 cursor: try container.decode(String.self, forKey: .cursor),
-                resumed: try container.decodeIfPresent(Bool.self, forKey: .resumed) ?? false
+                resumed: try container.decodeIfPresent(Bool.self, forKey: .resumed) ?? false,
+                botArchiveRestore: (try? container.decode(Bool.self, forKey: .botArchiveRestore)) == true
             )
         case "message":
             self = .message(

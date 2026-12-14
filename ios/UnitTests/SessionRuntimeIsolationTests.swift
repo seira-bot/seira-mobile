@@ -228,11 +228,34 @@ final class SessionRuntimeIsolationTests: XCTestCase {
         XCTAssertNil(run.session.state.bot("bot-1"))
     }
 
+    private var archiveHost: Connection {
+        var host = air
+        host.serverEnvironmentId = "fixture"
+        host.serverScopes = ["admin"]
+        return host
+    }
+
+    func testRestoreOnAHostWithoutArchiveSupportSendsNoPatch() async {
+        let host = archiveHost
+        let session = Session()
+        session.adoptRuntimeForTesting(connection: host, client: client(for: host))
+        GateProtocol.configure(status: 500, body: "{}", holdsRequests: false)
+
+        let restored = await session.setArchived(
+            botId: scout.id, archived: false, expected: session.currentRuntimeBinding()
+        )
+
+        XCTAssertEqual(restored, .failed)
+        XCTAssertTrue(GateProtocol.paths.isEmpty)
+    }
+
     func testRestoreWithAStaleRuntimeSendsNoPatch() async {
         let session = Session()
-        session.adoptRuntimeForTesting(connection: air, client: client(for: air))
+        session.adoptRuntimeForTesting(connection: archiveHost, client: client(for: archiveHost), botArchiveRestore: true)
         let expected = session.currentRuntimeBinding()
-        session.adoptRuntimeForTesting(connection: pro, client: client(for: pro))
+        var nextHost = archiveHost
+        nextHost.id = pro.id
+        session.adoptRuntimeForTesting(connection: nextHost, client: client(for: nextHost), botArchiveRestore: true)
         GateProtocol.configure(status: 500, body: "{}", holdsRequests: false)
 
         let restored = await session.setArchived(botId: scout.id, archived: false, expected: expected)
@@ -242,11 +265,10 @@ final class SessionRuntimeIsolationTests: XCTestCase {
     }
 
     func testRestoreWithClientScopeSendsNoPatch() async {
-        var clientOnly = air
-        clientOnly.serverEnvironmentId = "fixture"
+        var clientOnly = archiveHost
         clientOnly.serverScopes = ["client"]
         let session = Session()
-        session.adoptRuntimeForTesting(connection: clientOnly, client: client(for: clientOnly))
+        session.adoptRuntimeForTesting(connection: clientOnly, client: client(for: clientOnly), botArchiveRestore: true)
         GateProtocol.configure(status: 500, body: "{}", holdsRequests: false)
 
         let restored = await session.setArchived(
@@ -264,7 +286,7 @@ final class SessionRuntimeIsolationTests: XCTestCase {
         other.hidden = true
         latest.bots = [scout, other]
         let session = Session()
-        session.adoptRuntimeForTesting(connection: air, client: client(for: air), state: latest)
+        session.adoptRuntimeForTesting(connection: archiveHost, client: client(for: archiveHost), state: latest, botArchiveRestore: true)
         GateProtocol.configure(status: 500, body: "{}", holdsRequests: false)
 
         let archived = await session.setArchived(
@@ -281,7 +303,7 @@ final class SessionRuntimeIsolationTests: XCTestCase {
         archived.hidden = true
         state.bots = [archived]
         let session = Session()
-        session.adoptRuntimeForTesting(connection: air, client: client(for: air), state: state)
+        session.adoptRuntimeForTesting(connection: archiveHost, client: client(for: archiveHost), state: state, botArchiveRestore: true)
         GateProtocol.configure(status: 403, body: oldComputerError, holdsRequests: false)
 
         let restored = await session.setArchived(

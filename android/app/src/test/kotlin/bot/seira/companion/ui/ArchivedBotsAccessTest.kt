@@ -104,6 +104,19 @@ class ArchivedBotsAccessTest {
     }
 
     @Test
+    fun hostWithoutArchiveSupportHidesTheActionForAnAdmin() {
+        pairing(admin = true, archived = false, botArchiveRestore = false)
+        compose.setContent {
+            CompositionLocalProvider(LocalCompanion provides scene.environment) {
+                CompanionTheme(darkTheme = false) { BotActionsGroup(target) }
+            }
+        }
+        connect()
+        compose.onNodeWithTag("bot-action-ARCHIVE").assertDoesNotExist()
+        assertTrue(patches.isEmpty())
+    }
+
+    @Test
     fun openDestinationClosesWhenAdvancedModeTurnsOff() {
         pairing(admin = true, archived = true)
         val closed = mutableStateOf(false)
@@ -173,7 +186,7 @@ class ArchivedBotsAccessTest {
         assertTrue(patches.isEmpty())
     }
 
-    private fun pairing(admin: Boolean, archived: Boolean) {
+    private fun pairing(admin: Boolean, archived: Boolean, botArchiveRestore: Boolean = true) {
         scene = WiringScene(
             connection = Connection(
                 id = "archive", name = "Fixture", host = "127.0.0.1", port = server.port,
@@ -182,7 +195,10 @@ class ArchivedBotsAccessTest {
             fleet = Fleet(bots.map { it.copy(hidden = archived) }, emptyList()),
             events = {
                 flow {
-                    emit(StreamFrame(Frame.Hello(cursor = "archive:1", resumed = false), seq = 1))
+                    emit(StreamFrame(
+                        Frame.Hello(cursor = "archive:1", resumed = false, botArchiveRestore = botArchiveRestore),
+                        seq = 1,
+                    ))
                     emitAll(updates.receiveAsFlow())
                 }
             },

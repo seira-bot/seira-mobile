@@ -155,7 +155,7 @@ final class EventStreamTests: XCTestCase {
             "\n\n",
         ]
         let frames = try await collect(limit: 1)
-        guard case let .hello(cursor, resumed) = frames.first?.frame else {
+        guard case let .hello(cursor, resumed, _) = frames.first?.frame else {
             return XCTFail("expected a hello reassembled from three reads")
         }
         XCTAssertEqual(cursor, "abc12345:0")

@@ -232,7 +232,7 @@ struct ArchivedBotsPage: View {
     }
 
     private var canRestore: Bool {
-        advancedMode && session.canAdminister && session.status != .unauthorized && session.isCurrent(runtime)
+        advancedMode && session.canArchiveBots && session.isCurrent(runtime)
     }
 
     private var archived: [Bot] { ArchivedBots.of(session.state.bots) }

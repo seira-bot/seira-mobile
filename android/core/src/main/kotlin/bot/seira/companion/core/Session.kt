@@ -206,6 +206,9 @@ class Session(
      */
     private val runtimeLock = Any()
 
+    private val _archiveAccess = MutableStateFlow<AccessBinding?>(null)
+    val archiveAccess: StateFlow<AccessBinding?> = _archiveAccess.asStateFlow()
+
     private val _runtimeEpoch = MutableStateFlow(0)
 
     /**
@@ -260,6 +263,7 @@ class Session(
 
     /** Moves the epoch on. Call only inside [runtimeLock], together with the change that retires the runtime. */
     private fun retireRuntimeLocked() {
+        _archiveAccess.value = null
         _runtimeEpoch.value += 1
     }
 
@@ -1320,7 +1324,11 @@ class Session(
     /** [generation] is the one this stream was launched under; what it starts in the background checks it before writing. */
     private suspend fun runStream(generation: Int) {
         while (currentCoroutineContext().isActive) {
-            val activeClient = client ?: return
+            val activeClient = synchronized(runtimeLock) {
+                if (generation != streamGeneration) return
+                _archiveAccess.value = null
+                client ?: return
+            }
             _status.value = Status.Connecting
             var receivedHello = false
             var framesAfterHello = 0
@@ -1351,6 +1359,12 @@ class Session(
                         val hello = first.frame as? Frame.Hello
                         if (hello != null) {
                             receivedHello = true
+                            synchronized(runtimeLock) {
+                                if (generation == streamGeneration && activeClient === client) {
+                                    val directAdmin = _connection.value?.let { it.pairedWithServer && it.canAdminister } == true
+                                    _archiveAccess.value = if (hello.botArchiveRestore && directAdmin) accessBinding() else null
+                                }
+                            }
                             if (!hello.resumed) {
                                 hydrate(generation)
                                 _state.update { it.resetCursor(hello.cursor) }
@@ -2270,7 +2284,7 @@ class Session(
 
     suspend fun setArchived(botId: String, archived: Boolean, expected: AccessBinding): ArchiveResult {
         val activeClient = synchronized(runtimeLock) {
-            if (!canAdminister) return ArchiveResult.FAILED
+            if (!canAdminister || _archiveAccess.value != expected) return ArchiveResult.FAILED
             clientFor(expected) ?: return ArchiveResult.FAILED
         }
         return try {

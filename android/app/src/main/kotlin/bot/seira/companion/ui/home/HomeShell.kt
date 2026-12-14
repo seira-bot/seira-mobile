@@ -79,6 +79,7 @@ internal fun HomeShell(navigator: CompanionNavigator, callsEnabled: Boolean = Bu
     var showPlanUsage by remember { mutableStateOf(false) }
     val planSnapshot by environment.planUsage.snapshot.collectAsState()
     val canAdminister = connection?.canAdminister == true
+    val archiveAccess by session.archiveAccess.collectAsState()
     val planEngines = planSnapshot?.takeIf { it.connectionId == connection?.id }?.report?.engines.orEmpty()
     val planRings = remember(planEngines, canAdminister) {
         if (canAdminister) PlanUsageRules.rings(planEngines) else emptyList()
@@ -162,7 +163,7 @@ internal fun HomeShell(navigator: CompanionNavigator, callsEnabled: Boolean = Bu
         canAdminister = canAdminister,
         planRings = planRings,
         showPublishedApps = advanced,
-        archivedBots = if (advanced && canAdminister) ArchivedBots.of(state.bots).size else 0,
+        archivedBots = if (advanced && archiveAccess?.let(session::isServing) == true) ArchivedBots.of(state.bots).size else 0,
     )
 
     BackHandler(enabled = drawerOpen) { drawerOpen = false }

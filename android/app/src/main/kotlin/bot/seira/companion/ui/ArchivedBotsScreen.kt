@@ -53,10 +53,11 @@ internal fun ArchivedBotsScreen(onBack: () -> Unit) {
     val connection by session.connection.collectAsState()
     val runtimeEpoch by session.runtimeEpoch.collectAsState()
     val status by session.status.collectAsState()
+    val supportedAccess by session.archiveAccess.collectAsState()
     val access = remember(session) { session.accessBinding() }
     if (!advanced || connection?.canAdminister != true ||
         status == Session.Status.Unauthorized ||
-        access == null || access.runtime.epoch != runtimeEpoch || !session.isServing(access)
+        access == null || access != supportedAccess || access.runtime.epoch != runtimeEpoch || !session.isServing(access)
     ) {
         LaunchedEffect(Unit) { onBack() }
         return

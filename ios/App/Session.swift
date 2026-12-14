@@ -59,6 +59,10 @@ final class Session: ObservableObject {
     /// `Connection.canAdminister`. Views hide owner-only controls when this
     /// is false rather than offer buttons the server would answer 403 to.
     var canAdminister: Bool { connection?.canAdminister ?? false }
+    @Published private var archiveAccess: AccessBinding?
+    var canArchiveBots: Bool {
+        canAdminister && pairedWithServer && archiveAccess.map(isServing) == true
+    }
     var canChangeVoiceEngine: Bool { connection?.canChangeVoiceEngine ?? false }
     /// Paired with a server directly rather than through the companion
     /// sidecar: see `Connection.pairedWithServer`.
@@ -1133,7 +1137,8 @@ final class Session: ObservableObject {
     func adoptRuntimeForTesting(
         connection saved: Connection,
         client testClient: CompanionClient,
-        state initialState: CompanionState = CompanionState()
+        state initialState: CompanionState = CompanionState(),
+        botArchiveRestore: Bool = false
     ) {
         runtimeGeneration += 1
         restorePending = false
@@ -1141,6 +1146,7 @@ final class Session: ObservableObject {
         client = testClient
         state = initialState
         status = .live
+        archiveAccess = botArchiveRestore ? accessBinding() : nil
     }
 #endif
 
@@ -1312,6 +1318,7 @@ final class Session: ObservableObject {
     private func run() async {
         while !Task.isCancelled {
             guard let client else { return }
+            archiveAccess = nil
             status = .connecting
             // A server connection first checks it is still the same server.
             // The descriptor is public, so this spends no credential; a
@@ -1351,7 +1358,7 @@ final class Session: ObservableObject {
                 for try await batch in eventBatches(events) {
                     if Task.isCancelled { return }
 
-                    if let first = batch.first, case let .hello(cursor, resumed) = first.frame {
+                    if let first = batch.first, case let .hello(cursor, resumed, botArchiveRestore) = first.frame {
                         receivedHello = true
                         log.info("stream live, resumed=\(resumed, privacy: .public)")
                         // false means the server could not replay the gap —
@@ -1363,7 +1370,9 @@ final class Session: ObservableObject {
                             try await hydrate(using: client)
                             state.resetCursor(cursor)
                         }
+                        guard !Task.isCancelled else { return }
                         status = .live
+                        archiveAccess = botArchiveRestore ? accessBinding() : nil
                         // Remember what actually carried the stream for
                         // display and legacy ordering. Typed routes retain
                         // their explicit security priority next launch.
@@ -2978,7 +2987,7 @@ final class Session: ObservableObject {
     }
 
     func setArchived(botId: String, archived: Bool, expected: RuntimeBinding) async -> ArchiveResult {
-        guard canAdminister, status != .unauthorized, isCurrent(expected), let client else { return .failed }
+        guard canArchiveBots, isCurrent(expected), let client else { return .failed }
         if archived {
             guard let bot = state.bot(botId), bot.hidden != true, !BotActionRules.isDefault(bot),
                   BotActionRules.archiveBlock(bot, bots: state.bots) == nil else { return .failed }

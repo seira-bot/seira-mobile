@@ -67,7 +67,7 @@ struct HomeTopBar: View {
 
     /// Archived bots, counted only when the menu offers them: Advanced mode, admin pairing.
     private var archivedCount: Int {
-        advancedMode && session.canAdminister ? ArchivedBots.of(session.state.bots).count : 0
+        advancedMode && session.canArchiveBots ? ArchivedBots.of(session.state.bots).count : 0
     }
 
     private var workspaceName: String? {

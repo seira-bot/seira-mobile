@@ -87,6 +87,7 @@ internal fun BotActionsGroup(bot: Bot, onOpenChat: (ChatTarget) -> Unit = {}) {
     var confirmingDeleteAll by remember { mutableStateOf(false) }
     var archiveAccess by remember(bot.id) { mutableStateOf<Session.AccessBinding?>(null) }
     val canAdminister = session.canAdminister
+    val supportedArchiveAccess by session.archiveAccess.collectAsState()
 
     LaunchedEffect(canAdminister) {
         if (canAdminister) pause = session.loadPauseState()
@@ -161,7 +162,9 @@ internal fun BotActionsGroup(bot: Bot, onOpenChat: (ChatTarget) -> Unit = {}) {
     val heldElsewhere = pause?.let { BotActionRules.pauseHeldElsewhere(bot, it) } == true
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         ProfileGroup(title = stringResource(R.string.auto2_actions_group)) {
-            val actions = BotActionRules.visible(bot, canAdminister, pause)
+            val actions = BotActionRules.visible(bot, canAdminister, pause).filter {
+                it != BotAction.ARCHIVE || supportedArchiveAccess?.let(session::isServing) == true
+            }
             actions.forEachIndexed { index, action ->
                 if (index > 0) CardDivider()
                 val title = when (action) {
@@ -246,7 +249,7 @@ internal fun BotActionsGroup(bot: Bot, onOpenChat: (ChatTarget) -> Unit = {}) {
     }
 
     val confirmedAccess = archiveAccess
-    if (confirmedAccess != null) {
+    if (confirmedAccess != null && confirmedAccess == supportedArchiveAccess && session.isServing(confirmedAccess)) {
         AlertDialog(
             onDismissRequest = { archiveAccess = null },
             modifier = Modifier.testTag("bot-action-archive-dialog"),
