@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="bug_draft_repository" translatable="false">github.com/seira-bot/seira</string>
     <string name="bug_draft_title">Bug report draft</string>
     <string name="bug_draft_public">This report will be public on GitHub.</string>
     <string name="bug_draft_same">This adds to an existing report.</string>
