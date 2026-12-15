@@ -6,6 +6,7 @@ import bot.seira.companion.core.Session
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.map
 
 /** The two calls and the reports a Live call needs from the computer. [Session] in production, a fake in tests. */
@@ -27,6 +28,12 @@ interface LiveCallApi {
     fun isServing(access: Session.AccessBinding): Boolean = isCurrent(access.runtime)
 
     suspend fun end(callId: String)
+
+    /**
+     * Counts every time access ended ([Session.accessGeneration]). A call answered with access
+     * watches it until the call ends, because [link] can miss a short loss of access.
+     */
+    val accessGeneration: Flow<Int> get() = emptyFlow()
 
     /** The computer's current call as the `live.call` frames and `GET /api/live/call` report it. */
     val serverCall: Flow<LiveCallState?>
@@ -60,6 +67,8 @@ internal class SessionLiveCallApi(private val session: Session) : LiveCallApi {
     override suspend fun end(callId: String) {
         session.endLiveCall(callId)
     }
+
+    override val accessGeneration: Flow<Int> = session.accessGeneration
 
     override val serverCall: Flow<LiveCallState?> = session.state.map { it.liveCall }.distinctUntilChanged()
 

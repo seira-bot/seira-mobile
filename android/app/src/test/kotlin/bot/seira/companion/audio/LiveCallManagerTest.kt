@@ -1064,6 +1064,64 @@ class LiveCallManagerTest {
     }
 
     @Test
+    fun `access that ends while the answer goes in ends the call on the same computer`() = runTest {
+        val f = Fixture(this)
+        val applied = CompletableDeferred<Unit>()
+        f.transport.acceptGate = applied
+        val answered = Session.AccessBinding(f.api.served, 0)
+        f.manager.start("b1", "t1", "Ada", grant, answered.runtime, answered)
+        runCurrent()
+        assertEquals(listOf(answered), f.api.accessStarts)
+        f.api.accessLosses = 1
+        runCurrent()
+        assertEquals(LiveCallPhase.IDLE, f.manager.state.value.phase)
+        assertEquals(listOf("c1"), f.api.ends, "the computer that created the call ends it")
+        assertEquals(1, f.audio.ends, "the microphone and the audio focus are released")
+        applied.complete(Unit)
+        requireNotNull(f.transport.listener).onChannelOpen()
+        f.api.serverCall.value = call.copy(status = LiveCallStatus.LIVE)
+        runCurrent()
+        assertEquals(LiveCallPhase.IDLE, f.manager.state.value.phase, "a late channel does not make the call Live")
+        assertEquals(listOf("c1"), f.api.ends)
+    }
+
+    @Test
+    fun `access that ends after the start response and before the channel opens never goes Live`() = runTest {
+        val f = Fixture(this)
+        val answered = Session.AccessBinding(f.api.served, 0)
+        f.manager.start("b1", "t1", "Ada", grant, answered.runtime, answered)
+        runCurrent()
+        assertEquals(FakeApi.ANSWER, f.transport.accepted)
+        assertEquals(LiveCallPhase.STARTING, f.manager.state.value.phase)
+        f.api.accessLosses = 1
+        runCurrent()
+        requireNotNull(f.transport.listener).onChannelOpen()
+        f.api.serverCall.value = call.copy(status = LiveCallStatus.LIVE)
+        runCurrent()
+        assertEquals(LiveCallPhase.IDLE, f.manager.state.value.phase)
+        assertEquals(listOf("c1"), f.api.ends)
+        assertEquals(1, f.transport.closes, "the local media is closed")
+    }
+
+    @Test
+    fun `a short loss of access that no report shows still stops the call before Live`() = runTest {
+        val f = Fixture(this)
+        val answered = Session.AccessBinding(f.api.served, 0)
+        f.manager.start("b1", "t1", "Ada", grant, answered.runtime, answered)
+        runCurrent()
+        f.api.quietLosses = true
+        f.api.accessLosses = 1
+        runCurrent()
+        assertEquals(LiveCallPhase.STARTING, f.manager.state.value.phase)
+        requireNotNull(f.transport.listener).onChannelOpen()
+        f.api.serverCall.value = call.copy(status = LiveCallStatus.LIVE)
+        runCurrent()
+        assertEquals(LiveCallPhase.IDLE, f.manager.state.value.phase)
+        assertEquals(listOf("c1"), f.api.ends)
+        assertEquals(1, f.transport.closes, "the local media is closed")
+    }
+
+    @Test
     fun `a call answered after access ended does not start`() = runTest {
         val f = Fixture(this)
         f.api.accessLosses = 1
@@ -1253,6 +1311,7 @@ class LiveCallManagerTest {
         var closes = 0
         var offerGate: CompletableDeferred<Unit>? = null
         var failOffer: Exception? = null
+        var acceptGate: CompletableDeferred<Unit>? = null
 
         override suspend fun offer(listener: LiveCallTransport.Listener): String {
             offers += 1
@@ -1265,6 +1324,7 @@ class LiveCallManagerTest {
         }
 
         override suspend fun accept(answerSdp: String) {
+            acceptGate?.await()
             if (closes > 0) throw IllegalStateException("closed")
             if (rejectAnswer) throw IllegalStateException("setDescription failed: Failed to set remote answer sdp")
             accepted = answerSdp
@@ -1307,8 +1367,17 @@ class LiveCallManagerTest {
 
         override fun isCurrent(runtime: Session.RuntimeBinding): Boolean = runtime == served
 
+        override val accessGeneration = MutableStateFlow(0)
+
+        /** True to end access without a report on [accessGeneration], as a missed short loss. */
+        var quietLosses = false
+
         /** How many times access ended on [served]. */
         var accessLosses = 0
+            set(value) {
+                field = value
+                if (!quietLosses) accessGeneration.value = value
+            }
         val accessStarts = mutableListOf<Session.AccessBinding>()
 
         override fun isServing(access: Session.AccessBinding): Boolean =

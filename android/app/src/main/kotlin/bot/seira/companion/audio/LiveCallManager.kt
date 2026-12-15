@@ -133,6 +133,7 @@ class LiveCallManager internal constructor(
     init {
         scope.launch { api.serverCall.collect { onServerCall(it) } }
         scope.launch { api.link.collect { onLink(it) } }
+        scope.launch { api.accessGeneration.collect { onAccessGeneration() } }
         scope.launch {
             _state.map { (it.phase == LiveCallPhase.LIVE) to it.speaker }
                 .distinctUntilChanged()
@@ -395,6 +396,11 @@ class LiveCallManager internal constructor(
                     return
                 }
                 if (transport !== media) return
+                // Access can end while the answer goes in: no audio flows under the old Answer.
+                if (computerChanged()) {
+                    endForLostAccess()
+                    return
+                }
                 media.setMuted(_state.value.muted)
                 goLiveIfReady()
             }
@@ -508,6 +514,11 @@ class LiveCallManager internal constructor(
     private fun goLiveIfReady() {
         val current = _state.value
         if (current.phase != LiveCallPhase.STARTING || current.callId == null || !attached || !channelOpen) return
+        // The last check before the clock starts: access or the computer can change after the answer went in.
+        if (computerChanged()) {
+            endForLostAccess()
+            return
+        }
         _state.value = current.copy(phase = LiveCallPhase.LIVE, liveSince = clock())
     }
 
@@ -537,6 +548,30 @@ class LiveCallManager internal constructor(
                 if (_state.value.holdsMedia) endLocally(LiveCallRules.SIGNED_OUT_MESSAGE, tellComputer = true, canRetry = false)
             next.computerId != null && next.computerId != previous.computerId -> leaveComputer()
         }
+    }
+
+    /**
+     * Access ended at least once on the computer. [onLink] can miss a short
+     * loss, so a call answered with access checks its binding here too, while
+     * the call holds media: during setup, while the answer goes in, and Live.
+     */
+    private fun onAccessGeneration() {
+        val answered = access ?: return
+        if (!_state.value.holdsMedia || api.isServing(answered)) return
+        endForLostAccess()
+    }
+
+    /**
+     * The call no longer has the access or the computer it started with. The
+     * local media closes, and the call ends on the computer that created it.
+     * After a switch of computers the new computer gets no request.
+     */
+    private fun endForLostAccess() {
+        val callId = _state.value.callId
+        val sameComputer = (access?.runtime ?: runtime)?.let { api.isCurrent(it) } ?: false
+        val held = _state.value.holdsMedia
+        leaveComputer()
+        if (held && callId != null && sameComputer) scope.launch { api.end(callId) }
     }
 
     /** [onLink] can report a switch late, or miss a short one. */
