@@ -432,6 +432,48 @@ class SessionRuntimeIsolationTest {
     }
 
     @Test
+    fun contextNeedsTheActiveBranchToBeLoaded() = runTest {
+        val gate = Gate(status = 409, body = "{}")
+        gate.release()
+        val messages = listOf(Message("old", Message.Role.BOT, Message.Kind.TEXT, 1.0))
+        val bot = scout.copy(messages = messages, activeLeafId = "missing")
+        val session = session(gate, Fleet(listOf(bot), emptyList()), live = true)
+        session.connect()
+        runCurrent()
+        assertEquals(Session.Status.Live, session.status.value)
+        val binding = requireNotNull(session.accessBinding())
+        val target = ContextTarget.from(bot.id, bot.threadId, false, messages)
+        assertTrue(target.canStartFresh)
+        assertNull(session.contextReport(binding, target))
+        assertEquals(false, session.performContextAction(binding, target, ContextAction.START_FRESH))
+        assertEquals(0, gate.requests.get())
+    }
+
+    @Test
+    fun contextCannotResetAConversationDuringAnEdit() = runTest {
+        val gate = Gate(status = 409, body = "{}")
+        val message = Message("original", Message.Role.USER, Message.Kind.TEXT, 1.0, text = "before")
+        val bot = scout.copy(messages = listOf(message))
+        val session = session(gate, Fleet(listOf(bot), emptyList()), live = true)
+        session.connect()
+        runCurrent()
+        val binding = requireNotNull(session.accessBinding())
+        val edit = async { session.edit(message, bot, "after") }
+        gate.awaitParked()
+        try {
+            val visible = session.state.value.visibleTranscript(bot.threadId)
+            val target = ContextTarget.from(bot.id, bot.threadId, false, visible)
+            assertTrue(target.canStartFresh)
+            assertTrue(bot.threadId in session.state.value.pendingEdits)
+            assertEquals(false, session.performContextAction(binding, target, ContextAction.START_FRESH))
+            assertEquals(1, gate.requests.get())
+        } finally {
+            gate.release()
+        }
+        edit.await()
+    }
+
+    @Test
     fun contextDiscardsAnOldAnswerAndNeverSendsAStaleConfirmation() = runTest {
         val gate = Gate(status = 200, body = """{"threadId":"thread-1","breakdown":null}""")
         val messages = listOf(Message("leaf", Message.Role.BOT, Message.Kind.TEXT, 1.0))
