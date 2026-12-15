@@ -391,6 +391,8 @@ data class Message(
     val digest: WireDigest? = null,
     /** The "Tasks I could help with" card. Kept as JSON; [TaskSuggestions.card] reads it. */
     val taskSuggestions: JsonElement? = null,
+    @Serializable(with = BugOfferSerializer::class)
+    val bugOffer: BugOffer? = null,
 ) {
     @Serializable(with = MessageKindSerializer::class)
     enum class Kind {
@@ -1177,6 +1179,7 @@ data class ConfigStatus(
     val phoneWorksOn: Boolean? = null,
     /** Feature switches. Absent on an older computer. */
     val features: ConfigFeatures? = null,
+    val reader: String? = null,
 ) {
     /**
      * "This engine can speak", not "a key is on file" — under the built-in

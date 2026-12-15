@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bug_draft_title">Черновик отчёта об ошибке</string>
+    <string name="bug_draft_public">Отчёт будет общедоступен на GitHub.</string>
+    <string name="bug_draft_same">Он дополнит существующий отчёт.</string>
+    <string name="bug_draft_diagnostics">Диагностика</string>
+    <string name="bug_draft_summary">Версия %1$s · %2$s · Записей активности %3$d</string>
+    <string name="bug_draft_form">Браузер получит поля ниже. Их содержимое может быть сокращено. Для публикации отправьте форму на GitHub.</string>
+    <string name="bug_draft_send">Отправить отчёт</string>
+    <string name="bug_draft_open">Открыть форму</string>
+    <string name="bug_draft_failed">Прежде чем продолжить, проверьте отчёт ещё раз.</string>
+    <string name="bug_draft_saved">Отчёт в очереди на компьютере. Он будет отправлен позже.</string>
+    <string name="bug_draft_sent">Отчёт отправлен.</string>
+    <string name="bug_draft_joined">Добавлено к существующему отчёту.</string>
+    <string name="bug_draft_opened">Форма открыта. Для публикации отправьте её на GitHub.</string>
+</resources>

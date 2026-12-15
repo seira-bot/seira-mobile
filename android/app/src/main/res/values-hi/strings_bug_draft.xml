@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bug_draft_title">बग रिपोर्ट का ड्राफ़्ट</string>
+    <string name="bug_draft_public">यह रिपोर्ट GitHub पर सार्वजनिक होगी।</string>
+    <string name="bug_draft_same">यह मौजूदा रिपोर्ट में जोड़ी जाएगी।</string>
+    <string name="bug_draft_diagnostics">डायग्नोस्टिक्स</string>
+    <string name="bug_draft_summary">वर्शन %1$s · %2$s · गतिविधि की प्रविष्टियाँ %3$d</string>
+    <string name="bug_draft_form">ब्राउज़र को नीचे दिए गए फ़ील्ड मिलेंगे। ये छोटे किए गए हो सकते हैं। प्रकाशित करने के लिए GitHub पर फ़ॉर्म सबमिट करें।</string>
+    <string name="bug_draft_send">रिपोर्ट भेजें</string>
+    <string name="bug_draft_open">फ़ॉर्म खोलें</string>
+    <string name="bug_draft_failed">आगे बढ़ने से पहले रिपोर्ट फिर से देखें।</string>
+    <string name="bug_draft_saved">रिपोर्ट कंप्यूटर की कतार में है। इसे बाद में भेजा जाएगा।</string>
+    <string name="bug_draft_sent">रिपोर्ट भेज दी गई।</string>
+    <string name="bug_draft_joined">मौजूदा रिपोर्ट में जोड़ दिया गया।</string>
+    <string name="bug_draft_opened">फ़ॉर्म खुल गया। प्रकाशित करने के लिए इसे GitHub पर सबमिट करें।</string>
+</resources>

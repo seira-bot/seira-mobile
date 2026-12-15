@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bug_draft_title">Bản nháp báo lỗi</string>
+    <string name="bug_draft_public">Báo cáo này sẽ công khai trên GitHub.</string>
+    <string name="bug_draft_same">Nội dung sẽ được thêm vào báo cáo hiện có.</string>
+    <string name="bug_draft_diagnostics">Thông tin chẩn đoán</string>
+    <string name="bug_draft_summary">Phiên bản %1$s · %2$s · Số mục hoạt động %3$d</string>
+    <string name="bug_draft_form">Trình duyệt sẽ nhận các trường dưới đây. Nội dung có thể đã được rút ngắn. Hãy gửi biểu mẫu trên GitHub để đăng.</string>
+    <string name="bug_draft_send">Gửi báo cáo</string>
+    <string name="bug_draft_open">Mở biểu mẫu</string>
+    <string name="bug_draft_failed">Xem lại báo cáo trước khi tiếp tục.</string>
+    <string name="bug_draft_saved">Đã xếp hàng trên máy tính. Báo cáo sẽ được gửi sau.</string>
+    <string name="bug_draft_sent">Đã gửi báo cáo.</string>
+    <string name="bug_draft_joined">Đã thêm vào báo cáo hiện có.</string>
+    <string name="bug_draft_opened">Đã mở biểu mẫu. Hãy gửi biểu mẫu trên GitHub để đăng.</string>
+</resources>

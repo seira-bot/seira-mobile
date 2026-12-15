@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bug_draft_title">Entwurf eines Fehlerberichts</string>
+    <string name="bug_draft_public">Dieser Bericht wird auf GitHub öffentlich sein.</string>
+    <string name="bug_draft_same">Er ergänzt einen vorhandenen Bericht.</string>
+    <string name="bug_draft_diagnostics">Diagnosedaten</string>
+    <string name="bug_draft_summary">Version %1$s · %2$s · Aktivitätseinträge %3$d</string>
+    <string name="bug_draft_form">Der Browser erhält die folgenden Felder. Sie können gekürzt sein. Zum Veröffentlichen auf GitHub absenden.</string>
+    <string name="bug_draft_send">Bericht senden</string>
+    <string name="bug_draft_open">Formular öffnen</string>
+    <string name="bug_draft_failed">Prüfe den Bericht erneut, bevor du fortfährst.</string>
+    <string name="bug_draft_saved">Der Computer sendet den vorgemerkten Bericht später.</string>
+    <string name="bug_draft_sent">Bericht gesendet.</string>
+    <string name="bug_draft_joined">Einem vorhandenen Bericht hinzugefügt.</string>
+    <string name="bug_draft_opened">Formular geöffnet. Zum Veröffentlichen auf GitHub absenden.</string>
+</resources>

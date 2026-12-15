@@ -112,6 +112,24 @@ class Session(
 
     private val _state = MutableStateFlow(CompanionState())
     val state: StateFlow<CompanionState> = _state.asStateFlow()
+    private val _reportContext = MutableStateFlow(0)
+    val reportContext = _reportContext.asStateFlow()
+    private val reportMutation = Mutex()
+
+    fun bugReview(threadId: String, message: Message): BugReview? {
+        val offer = message.bugOffer?.takeIf { it.supported } ?: return null
+        val access = accessBinding() ?: return null
+        val active = clientFor(access) ?: return null
+        val generation = reportContext.value
+        return BugReview(offer, active, reportMutation, refused = {
+            synchronized(runtimeLock) {
+                if (clientFor(access) === active && reportContext.value == generation) access.runtime.markUnauthorized()
+            }
+        }) {
+            _status.value is Status.Live && reportContext.value == generation && clientFor(access) === active &&
+                _state.value.visibleTranscript(threadId).firstOrNull { it.id == message.id } == message
+        }
+    }
 
     /**
      * Engines that can take a message INTO a turn that is already running.
@@ -1360,6 +1378,7 @@ class Session(
                                 hydrate(generation)
                                 _state.update { it.resetCursor(hello.cursor) }
                             }
+                            _reportContext.update { it + 1 }
                             turnRecovery.value = recovery
                             _status.value = Status.Live
                             recoveryJob?.cancel()
@@ -1393,7 +1412,10 @@ class Session(
                             // resets the backoff, so hello-then-close slows down.
                             reconnectDelaySeconds = 0
                             framesAfterHello += batch.size
-                            batch.forEach { recovery.observe(it.frame) }
+                            batch.forEach {
+                                recovery.observe(it.frame)
+                                if (it.frame is Frame.Config) _reportContext.update { generation -> generation + 1 }
+                            }
                             _state.update { state -> batch.fold(state) { next, frame -> next.apply(frame).advance(frame.seq) } }
                             batch.forEach { frame ->
                                 (frame.frame as? Frame.Notify)?.let {

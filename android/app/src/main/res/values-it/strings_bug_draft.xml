@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bug_draft_title">Bozza di segnalazione</string>
+    <string name="bug_draft_public">La segnalazione sarà pubblica su GitHub.</string>
+    <string name="bug_draft_same">Si aggiungerà a una segnalazione esistente.</string>
+    <string name="bug_draft_diagnostics">Diagnostica</string>
+    <string name="bug_draft_summary">Versione %1$s · %2$s · Voci di attività %3$d</string>
+    <string name="bug_draft_form">Il browser riceverà i campi seguenti, che possono essere abbreviati. Invia il modulo su GitHub per pubblicare.</string>
+    <string name="bug_draft_send">Invia segnalazione</string>
+    <string name="bug_draft_open">Apri modulo</string>
+    <string name="bug_draft_failed">Controlla di nuovo la segnalazione prima di continuare.</string>
+    <string name="bug_draft_saved">In coda sul computer. Verrà inviata più tardi.</string>
+    <string name="bug_draft_sent">Segnalazione inviata.</string>
+    <string name="bug_draft_joined">Aggiunta a una segnalazione esistente.</string>
+    <string name="bug_draft_opened">Modulo aperto. Invialo su GitHub per pubblicare.</string>
+</resources>

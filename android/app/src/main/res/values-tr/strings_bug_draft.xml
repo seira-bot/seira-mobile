@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bug_draft_title">Hata raporu taslağı</string>
+    <string name="bug_draft_public">Bu rapor GitHub’da herkese açık olacak.</string>
+    <string name="bug_draft_same">Mevcut bir rapora eklenecek.</string>
+    <string name="bug_draft_diagnostics">Tanılama</string>
+    <string name="bug_draft_summary">Sürüm %1$s · %2$s · Etkinlik kaydı sayısı %3$d</string>
+    <string name="bug_draft_form">Tarayıcınız aşağıdaki alanları alır. İçerik kısaltılmış olabilir. Yayımlamak için formu GitHub’da gönderin.</string>
+    <string name="bug_draft_send">Raporu gönder</string>
+    <string name="bug_draft_open">Formu aç</string>
+    <string name="bug_draft_failed">Devam etmeden önce raporu yeniden inceleyin.</string>
+    <string name="bug_draft_saved">Bilgisayarda sıraya alındı. Rapor daha sonra gönderilecek.</string>
+    <string name="bug_draft_sent">Rapor gönderildi.</string>
+    <string name="bug_draft_joined">Mevcut bir rapora eklendi.</string>
+    <string name="bug_draft_opened">Form açıldı. Yayımlamak için GitHub’da gönderin.</string>
+</resources>

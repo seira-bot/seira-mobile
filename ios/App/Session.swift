@@ -104,7 +104,26 @@ final class Session: ObservableObject {
     /// A chat whose message field should take focus: the Live Activity's Next task.
     @Published private(set) var composeThreadId: String?
 
-    private var client: CompanionClient?
+    private var client: CompanionClient? {
+        didSet { reportGeneration &+= 1 }
+    }
+    @Published private(set) var reportGeneration = 0
+    private let bugReportMutations = BugReportMutations()
+
+    func reportFlow(_ scope: BugReportScope, inChat: @escaping @MainActor () -> Bool) -> BugReportFlow? {
+        guard let client, status == .live, isServing(scope.access), scope.generation == reportGeneration else { return nil }
+        return BugReportFlow(client: client, offer: scope.offer, mutations: bugReportMutations, refused: { [weak self] in
+            guard let self, self.isServing(scope.access), self.reportGeneration == scope.generation else { return }
+            self.status = .unauthorized
+        }) { [weak self] in
+            guard let self, self.status == .live, self.isServing(scope.access), self.reportGeneration == scope.generation,
+                  self.credentialEntryResetGeneration == scope.reset, inChat() else { return false }
+            return self.state.visibleTranscript(forThread: scope.thread).contains {
+                $0.id == scope.message && $0.bugOffer == scope.offer
+            }
+        }
+    }
+
     /// Sent just before the phone stops talking to the active computer (a
     /// new pairing, a switch, forgetting it), while `client` and `state`
     /// still belong to it. A Live call hangs up here, so its end request
@@ -1359,6 +1378,7 @@ final class Session: ObservableObject {
                             try await hydrate(using: client)
                             state.resetCursor(cursor)
                         }
+                        reportGeneration &+= 1
                         status = .live
                         // Remember what actually carried the stream for
                         // display and legacy ordering. Typed routes retain
@@ -1430,6 +1450,12 @@ final class Session: ObservableObject {
     /// batch. Each fold redraws every view that observes the session, and a
     /// busy fleet sends about ten batches a second (CI, 2026-11-28).
     private func deliver(_ batch: [StreamFrame]) {
+        for event in batch {
+            if case .config = event.frame {
+                reportGeneration &+= 1
+                break
+            }
+        }
         guard !openThreads.isEmpty, !batch.isEmpty, batch.allSatisfy({ isHiddenDelta($0) }) else {
             applyStreamBatch(takeHeldFrames() + batch)
             return
