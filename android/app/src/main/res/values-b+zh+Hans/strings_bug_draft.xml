@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bug_draft_title">错误报告草稿</string>
+    <string name="bug_draft_public">这份报告将在 GitHub 上公开。</string>
+    <string name="bug_draft_same">内容将添加到现有报告中。</string>
+    <string name="bug_draft_diagnostics">诊断信息</string>
+    <string name="bug_draft_summary">版本 %1$s · %2$s · 活动记录 %3$d 条</string>
+    <string name="bug_draft_form">浏览器将收到以下字段。内容可能已缩短。请在 GitHub 上提交表单以发布报告。</string>
+    <string name="bug_draft_send">发送报告</string>
+    <string name="bug_draft_open">打开表单</string>
+    <string name="bug_draft_failed">请重新查看报告后再继续。</string>
+    <string name="bug_draft_saved">已在电脑上排队，稍后将发送报告。</string>
+    <string name="bug_draft_sent">报告已发送。</string>
+    <string name="bug_draft_joined">已添加到现有报告。</string>
+    <string name="bug_draft_opened">表单已打开。请在 GitHub 上提交以发布报告。</string>
+</resources>

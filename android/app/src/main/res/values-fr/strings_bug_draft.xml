@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bug_draft_title">Brouillon de rapport de bug</string>
+    <string name="bug_draft_public">Ce rapport sera public sur GitHub.</string>
+    <string name="bug_draft_same">Il complétera un rapport existant.</string>
+    <string name="bug_draft_diagnostics">Diagnostic</string>
+    <string name="bug_draft_summary">Version %1$s · %2$s · Entrées d’activité %3$d</string>
+    <string name="bug_draft_form">Le navigateur reçoit les champs suivants, parfois abrégés. Envoyez le formulaire sur GitHub pour publier le rapport.</string>
+    <string name="bug_draft_send">Envoyer le rapport</string>
+    <string name="bug_draft_open">Ouvrir le formulaire</string>
+    <string name="bug_draft_failed">Vérifiez à nouveau le rapport avant de continuer.</string>
+    <string name="bug_draft_saved">Le rapport est en attente sur l’ordinateur. Il sera envoyé plus tard.</string>
+    <string name="bug_draft_sent">Rapport envoyé.</string>
+    <string name="bug_draft_joined">Ajouté à un rapport existant.</string>
+    <string name="bug_draft_opened">Formulaire ouvert. Envoyez-le sur GitHub pour publier le rapport.</string>
+</resources>

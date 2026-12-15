@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bug_draft_title">Szkic zgłoszenia błędu</string>
+    <string name="bug_draft_public">To zgłoszenie będzie publiczne w serwisie GitHub.</string>
+    <string name="bug_draft_same">Uzupełni istniejące zgłoszenie.</string>
+    <string name="bug_draft_diagnostics">Diagnostyka</string>
+    <string name="bug_draft_summary">Wersja %1$s · %2$s · Wpisy aktywności %3$d</string>
+    <string name="bug_draft_form">Przeglądarka otrzyma poniższe pola. Ich treść może być skrócona. Aby opublikować zgłoszenie, wyślij formularz w serwisie GitHub.</string>
+    <string name="bug_draft_send">Wyślij zgłoszenie</string>
+    <string name="bug_draft_open">Otwórz formularz</string>
+    <string name="bug_draft_failed">Przed kontynuacją ponownie sprawdź zgłoszenie.</string>
+    <string name="bug_draft_saved">Zgłoszenie czeka w kolejce na komputerze. Zostanie wysłane później.</string>
+    <string name="bug_draft_sent">Wysłano zgłoszenie.</string>
+    <string name="bug_draft_joined">Dodano do istniejącego zgłoszenia.</string>
+    <string name="bug_draft_opened">Otwarto formularz. Wyślij go w serwisie GitHub, aby opublikować zgłoszenie.</string>
+</resources>

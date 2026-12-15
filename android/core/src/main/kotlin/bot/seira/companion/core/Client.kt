@@ -471,6 +471,58 @@ class CompanionClient(
 
     suspend fun config(): ConfigStatus = send(makeRequest("GET", "/api/config"))
 
+    private val draftClient by lazy {
+        actionClient.newBuilder().cache(null).retryOnConnectionFailure(false)
+            .followRedirects(false).followSslRedirects(false).build()
+    }
+
+    internal suspend fun bugReader(current: () -> Boolean): String? =
+        CompanionJson.decodeFromString<ConfigStatus>(draftRequest("/api/config", current)).reader
+
+    internal suspend fun bugDraft(id: String, current: () -> Boolean): BugDraftView =
+        CompanionJson.decodeFromString(draftRequest(bugDraftPath(id), current))
+
+    internal suspend fun sendBugDraft(id: String, digest: String, current: () -> Boolean): BugDraftView {
+        val body = buildJsonObject { put("digest", digest) }
+        return CompanionJson.decodeFromString(draftRequest("${bugDraftPath(id)}/send", current, body))
+    }
+
+    internal suspend fun dismissBugDraft(id: String, current: () -> Boolean) {
+        draftRequest("${bugDraftPath(id)}/dismiss", current, buildJsonObject {}, expected = 204)
+    }
+
+    private fun bugDraftPath(id: String): String {
+        require(BUG_DRAFT_ID.matches(id))
+        return "/api/bug-reports/drafts/$id"
+    }
+
+    private suspend fun draftRequest(
+        path: String,
+        current: () -> Boolean,
+        body: JsonObject? = null,
+        expected: Int = 200,
+    ): String {
+        kotlin.check(!token.isNullOrBlank())
+        val raw = makeRequest(if (body == null) "GET" else "POST", path, body = body)
+        val request = raw.newBuilder().header("Cache-Control", "no-store")
+        raw.body?.let { bytes ->
+            // Never replay consent after a transport failure or a Retry-After response.
+            request.post(object : RequestBody() {
+                override fun contentType() = bytes.contentType()
+                override fun contentLength() = bytes.contentLength()
+                override fun writeTo(sink: okio.BufferedSink) = bytes.writeTo(sink)
+                override fun isOneShot() = true
+            })
+        }
+        kotlin.check(current())
+        ensureServerIdentity()
+        kotlin.check(current())
+        val response = performUnchecked(request.build(), draftClient)
+        kotlin.check(current())
+        if (response.code != expected) throw APIError.Status(response.code)
+        return response.data.toString(Charsets.UTF_8)
+    }
+
     /**
      * The engine is a setting, not a secret, so it rides the ordinary config
      * write — the same one `VoiceSettings.tsx` sends from its Voice engine
