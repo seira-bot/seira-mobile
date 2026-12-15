@@ -96,7 +96,7 @@ private fun BugDraftDialog(preview: BugReviewState.Preview, review: BugReview, s
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Text(stringResource(R.string.bug_draft_public), style = MaterialTheme.typography.titleSmall)
-                Text("github.com/seira-bot/seira")
+                Text(stringResource(R.string.bug_draft_repository))
                 draft.same?.let { existing ->
                     Text(stringResource(R.string.bug_draft_same) + (existing.issue?.let { " #$it" } ?: ""))
                     existing.title?.let { Text(it) }
