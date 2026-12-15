@@ -105,6 +105,9 @@ class LiveCallManager internal constructor(
     /** The computer that the person called, kept for Try again; null means the one in use. */
     private var runtime: Session.RuntimeBinding? = null
 
+    /** The access that the person answered a scheduled call with; null when the call does not need it. */
+    private var access: Session.AccessBinding? = null
+
     /** Bumped by every [start]: the generation guard for a microphone answer that outlives its attempt. */
     private var attempts = 0
 
@@ -154,7 +157,8 @@ class LiveCallManager internal constructor(
      *
      * The call is for [runtime] only. The microphone sheet and the offer take
      * time, so each step checks it again: after a switch of computers nothing
-     * starts, and the new computer gets no request.
+     * starts, and the new computer gets no request. With [access], each step
+     * also checks that access did not end on the same computer.
      */
     fun start(
         botId: String,
@@ -162,10 +166,13 @@ class LiveCallManager internal constructor(
         botName: String,
         microphone: MicrophoneAccess,
         runtime: Session.RuntimeBinding? = null,
+        access: Session.AccessBinding? = null,
     ) {
         if (!callsEnabled || _state.value.active) return
+        if (access != null && !api.isServing(access)) return
         if (runtime != null && !api.isCurrent(runtime)) return
-        this.runtime = runtime
+        this.runtime = access?.runtime ?: runtime
+        this.access = access
         val attempt = ++attempts
         _state.value = LiveCallSnapshot(
             phase = LiveCallPhase.STARTING,
@@ -199,7 +206,7 @@ class LiveCallManager internal constructor(
         val botId = last.botId ?: return
         val threadId = last.threadId ?: return
         _state.value = LiveCallSnapshot(speaker = preferences.speaker)
-        start(botId, threadId, last.botName, microphone, runtime)
+        start(botId, threadId, last.botName, microphone, runtime, access)
     }
 
     /**
@@ -318,7 +325,8 @@ class LiveCallManager internal constructor(
             return
         }
         val started = try {
-            api.start(botId, threadId, offer, runtime)
+            val callAccess = access
+            if (callAccess != null) api.start(botId, threadId, offer, callAccess) else api.start(botId, threadId, offer, runtime)
         } catch (error: CancellationException) {
             throw error
         } catch (error: Exception) {
@@ -327,6 +335,12 @@ class LiveCallManager internal constructor(
             return
         }
         if (started is LiveCallStart.Started) lastCallId = started.call.callId
+        if (transport === media && computerChanged()) {
+            // Access ended while the computer created the session: close it, and start nothing.
+            if (started is LiveCallStart.Started) scope.launch { api.end(started.call.callId) }
+            leaveComputer()
+            return
+        }
         if (transport !== media) {
             // Hung up, backgrounded or signed out while the computer was
             // creating the session: release what it created, and leave the
@@ -526,7 +540,8 @@ class LiveCallManager internal constructor(
     }
 
     /** [onLink] can report a switch late, or miss a short one. */
-    private fun computerChanged(): Boolean = runtime?.let { !api.isCurrent(it) } ?: false
+    private fun computerChanged(): Boolean =
+        access?.let { !api.isServing(it) } ?: runtime?.let { !api.isCurrent(it) } ?: false
 
     /** Quietly, as a deliberate switch should: OpenAI is told, the new computer is not asked about the old one's call. */
     private fun leaveComputer() {

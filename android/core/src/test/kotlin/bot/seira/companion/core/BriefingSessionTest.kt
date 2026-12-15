@@ -4,6 +4,7 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
@@ -53,6 +54,21 @@ class BriefingSessionTest {
 
         assertEquals(generation + 1, session.accessGeneration.value)
         assertEquals(Session.Status.Unauthorized, session.status.value)
+    }
+
+    /** A scheduled call keeps the access that the person answered it with, also on the same computer. */
+    @Test
+    fun aCallAnsweredBeforeAccessEndedReachesNoComputer() = runTest {
+        val session = session()
+        val answered = assertNotNull(session.accessBinding())
+        server.enqueue(MockResponse().setResponseCode(401).setHeader("Content-Type", "application/json").setBody("""{"error":"no"}"""))
+        assertTrue(session.briefingAction(answered, "a", BriefingAction.SKIP).isFailure)
+        val sent = server.requestCount
+
+        assertFailsWith<APIError.Transport> { session.startLiveCall("b1", "t1", "offer", answered) }
+
+        assertEquals(sent, server.requestCount)
+        assertEquals(answered.runtime, session.runtimeBinding())
     }
 
     private suspend fun TestScope.session(): Session {

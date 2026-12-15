@@ -16,6 +16,16 @@ interface LiveCallApi {
     /** True while the phone serves [runtime]. */
     fun isCurrent(runtime: Session.RuntimeBinding): Boolean
 
+    /**
+     * Sends nothing when the phone does not serve [access] any more. A call returned after
+     * [access] ended is closed on the computer, and the start fails.
+     */
+    suspend fun start(botId: String, threadId: String, sdp: String, access: Session.AccessBinding): LiveCallStart =
+        start(botId, threadId, sdp, access.runtime)
+
+    /** True while the phone serves [access]: the same runtime, and access did not end since. */
+    fun isServing(access: Session.AccessBinding): Boolean = isCurrent(access.runtime)
+
     suspend fun end(callId: String)
 
     /** The computer's current call as the `live.call` frames and `GET /api/live/call` report it. */
@@ -41,6 +51,11 @@ internal class SessionLiveCallApi(private val session: Session) : LiveCallApi {
         session.startLiveCall(botId, threadId, sdp, runtime)
 
     override fun isCurrent(runtime: Session.RuntimeBinding): Boolean = session.isCurrent(runtime)
+
+    override suspend fun start(botId: String, threadId: String, sdp: String, access: Session.AccessBinding): LiveCallStart =
+        session.startLiveCall(botId, threadId, sdp, access)
+
+    override fun isServing(access: Session.AccessBinding): Boolean = session.isServing(access)
 
     override suspend fun end(callId: String) {
         session.endLiveCall(callId)

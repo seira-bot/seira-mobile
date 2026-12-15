@@ -2400,6 +2400,27 @@ class Session(
         }
 
     /**
+     * [startLiveCall] for a call that the person answered with [access]. Nothing is sent when the
+     * phone does not serve [access] any more. A call returned after [access] ended is closed on
+     * the computer, and the start fails.
+     */
+    suspend fun startLiveCall(botId: String, threadId: String, sdp: String, access: AccessBinding): LiveCallStart {
+        val source = clientFor(access) ?: throw APIError.Transport(CALL_COMPUTER_CHANGED)
+        val answer = try {
+            source.startLiveCall(botId, threadId, sdp)
+        } catch (error: APIError) {
+            // Only the live computer's 401 may mark this session revoked.
+            if (error.isUnauthorized) access.runtime.markUnauthorized()
+            throw error
+        }
+        if (!isServing(access)) {
+            if (answer is LiveCallStart.Started) runCatching { source.endLiveCall(answer.call.callId) }
+            throw APIError.Transport(CALL_COMPUTER_CHANGED)
+        }
+        return answer
+    }
+
+    /**
      * Hang up on the computer — this phone's own call, or another device's
      * from the remote bar. Quiet: a lost answer changes nothing the phone
      * can act on. The ended call is mirrored into [state] so a bar reading
