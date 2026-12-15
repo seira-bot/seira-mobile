@@ -447,7 +447,7 @@ class LiveCallManagerTest {
         firstResponse.complete(Unit)
         runCurrent()
 
-        assertEquals(listOf(first.runtime), f.api.endTargets)
+        assertEquals(listOf<Session.RuntimeBinding?>(first.runtime), f.api.endTargets)
         assertTrue(f.api.ends.isEmpty(), "the new computer must not receive the old call ID")
         assertEquals(LiveCallPhase.STARTING, f.manager.state.value.phase)
         assertEquals("t2", f.manager.state.value.threadId)
