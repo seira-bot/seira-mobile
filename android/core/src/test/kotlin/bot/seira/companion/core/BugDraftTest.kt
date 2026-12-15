@@ -22,6 +22,7 @@ import okhttp3.mockwebserver.Dispatcher
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 import okhttp3.mockwebserver.RecordedRequest
+import okhttp3.mockwebserver.SocketPolicy
 
 class BugDraftTest {
     private val offer = BugOffer("draft_001", "member:7", "devs", "offer")
@@ -35,6 +36,7 @@ class BugDraftTest {
     @Volatile private var current = true
     @Volatile private var response = "saved"
     @Volatile private var error = 0
+    @Volatile private var disconnect = false
     @Volatile private var hold: String? = null
     private val started = CompletableDeferred<Unit>()
     private val release = CountDownLatch(1)
@@ -50,6 +52,9 @@ class BugDraftTest {
                 if (request.path == hold) {
                     started.complete(Unit)
                     release.await(TestWaits.ASYNC_MS, TimeUnit.MILLISECONDS)
+                }
+                if (request.method == "POST" && disconnect) {
+                    return MockResponse().setSocketPolicy(SocketPolicy.DISCONNECT_AFTER_REQUEST)
                 }
                 if (request.method == "POST" && error != 0) {
                     return MockResponse().setResponseCode(error).setHeader("Retry-After", "0")
@@ -146,6 +151,31 @@ class BugDraftTest {
         assertTrue(requests.all { it.getHeader("Cache-Control") == "no-store" })
         assertTrue(requests.all { it.getHeader("Authorization") == "Bearer device-token" })
         assertTrue(requests.none { it.path.orEmpty().contains("SYNTHETIC_MARKER") })
+    }
+
+    @Test
+    fun anotherReviewOfTheSameOfferCannotReuseConsent() = runBlocking {
+        val first = card()
+        val previous = preview(first)
+        first.close()
+        val next = card()
+        val shown = preview(next)
+        next.send(previous)
+        next.dismiss(previous)
+        first.send(previous)
+        assertTrue(requests.none { it.method == "POST" })
+        assertTrue(next.state.value === shown)
+    }
+
+    @Test
+    fun losingTheResponseDoesNotRepeatConsent() = runBlocking {
+        val card = card()
+        val shown = preview(card)
+        disconnect = true
+        card.send(shown)
+        assertIs<BugReviewState.Failed>(card.state.value)
+        card.send(shown)
+        assertEquals(1, requests.count { it.method == "POST" })
     }
 
     @Test

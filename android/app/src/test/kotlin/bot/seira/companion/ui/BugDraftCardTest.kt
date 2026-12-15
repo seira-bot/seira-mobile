@@ -4,6 +4,7 @@ import androidx.activity.ComponentActivity
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -34,6 +35,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowLog
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], qualifiers = "en-w393dp-h852dp-xxhdpi")
@@ -52,13 +54,18 @@ class BugDraftCardTest {
         server.shutdown()
     }
 
-    private fun mount(direct: Boolean = true, browser: Boolean = true, reader: String = "member:7") {
+    private fun mount(
+        direct: Boolean = true,
+        browser: Boolean = true,
+        reader: String = "member:7",
+        description: String = "Full synthetic report",
+    ): StateRestorationTester {
         val message = CompanionJson.decodeFromString<Message>(
             """{"id":"m","kind":"text","role":"user","at":1,"text":"Report this","bugOffer":{"id":"draft_001","for":"member:7","state":"offer","from":"devs"}}""",
         )
         val caller = bot().copy(messages = listOf(message))
         val form = "https://github.com/seira-bot/seira/issues/new?template=bug_report.yml&title=Example&version=2&what-happened=Short+copy"
-        fun draft(state: String) = """{"id":"draft_001","from":"devs","state":"$state","title":"Example","description":"Full synthetic report","diagnostics":"SYNTHETIC_MARKER","included":{"version":"2","platform":"test","activity":0},"direct":$direct,"formUrl":"$form","digest":"$digest"}"""
+        fun draft(state: String) = """{"id":"draft_001","from":"devs","state":"$state","title":"Example","description":"$description","diagnostics":"SYNTHETIC_MARKER","included":{"version":"2","platform":"test","activity":0},"direct":$direct,"formUrl":"$form","digest":"$digest"}"""
         server.dispatcher = object : Dispatcher() {
             override fun dispatch(request: RecordedRequest): MockResponse {
                 requests.add(request)
@@ -79,7 +86,8 @@ class BugDraftCardTest {
         )
         compose.runOnIdle { scene.session.connect() }
         compose.waitFor { scene.session.status.value is Session.Status.Live }
-        compose.setContent {
+        val restoration = StateRestorationTester(compose)
+        restoration.setContent {
             CompositionLocalProvider(
                 LocalCompanion provides scene.environment,
                 LocalConnectionPageOpener provides { url: URI -> forms.add(url); browser },
@@ -88,6 +96,7 @@ class BugDraftCardTest {
             }
         }
         compose.waitFor { requests.any { it.path == "/api/config" } }
+        return restoration
     }
 
     private fun visible(text: String) {
@@ -102,6 +111,35 @@ class BugDraftCardTest {
         visible("Full synthetic report")
         assertTrue(requests.none { it.method == "POST" })
         assertTrue(forms.isEmpty())
+    }
+
+    @Test
+    fun restoringTheCardDropsThePrivatePreviewAndDoesNotRepeatActions() {
+        val description = "Example ".repeat(1500) + "END_OF_REPORT"
+        ShadowLog.clear()
+        val restoration = mount(direct = false, description = description)
+        visible("Review")
+        compose.onNodeWithText("Review").performClick()
+        visible(description)
+        visible("Short copy")
+        visible("SYNTHETIC_MARKER")
+        restoration.emulateSavedInstanceStateRestore()
+        visible("Review")
+        compose.onAllNodesWithText("SYNTHETIC_MARKER").assertCountEquals(0)
+        assertEquals(1, requests.count { it.path == path })
+        assertTrue(requests.none { it.method == "POST" })
+        assertTrue(forms.isEmpty())
+        val markers = listOf("SYNTHETIC_MARKER", "END_OF_REPORT", "what-happened=Short+copy")
+        val logged = ShadowLog.getLogs().joinToString("\n") { "${it.tag} ${it.msg}" }
+        assertTrue(markers.none { it in logged })
+        val app = compose.activity.applicationContext
+        val stores = listOf(app.filesDir, app.cacheDir, app.noBackupFilesDir, app.dataDir.resolve("shared_prefs"))
+        for (root in stores) {
+            for (file in root.walkTopDown().filter { it.isFile }) {
+                val contents = file.readText()
+                assertTrue(markers.none { it in contents })
+            }
+        }
     }
 
     @Test
