@@ -61,7 +61,7 @@ struct ChatView: View {
     @AppStorage(PrefKey.advancedMode) private var advancedMode = false
     @State private var renamingThread = false
     @State private var renameText = ""
-    @State private var showingContext = false
+    @State private var contextSelection: ContextSelection?
     @State private var showingPlanUsage = false
     @ObservedObject private var planUsage = PlanUsageStore.shared
     /// Desktop's learn gate for this chat: skill authoring is on and an engine here can run agents.
@@ -69,7 +69,6 @@ struct ChatView: View {
     @State private var showingApprovalMode = false
     /// The runtime the + sheet's approval row was tapped on. The sheet is shown for it and for no other.
     @State private var approvalRuntime: RuntimeBinding?
-    @State private var compactPhase = CompactPhase.idle
     @State private var copiedNotice = false
     @State private var showingPhotoPicker = false
     @State private var showingFileImporter = false
@@ -378,6 +377,7 @@ struct ChatView: View {
             }
         }
         .onValueChange(of: threadId) { _ in
+            contextSelection = nil
             steering = false
             typingAnnounced = false
         }
@@ -443,14 +443,15 @@ struct ChatView: View {
         .sheet(item: $shareFile) { file in
             ActivityShareSheet(items: [file.url])
         }
-        .sheet(isPresented: $showingContext) {
-            if let meter = contextMeter {
-                ContextSheet(meter: meter, phase: compactPhase, canCompact: !current.busy, onCompact: compactContext)
+        .sheet(item: $contextSelection) { selection in
+            ContextSheet(selection: selection, session: session) {
+                contextSelection?.id == selection.id && selectedThreadId == selection.threadId
             }
         }
         .sheet(isPresented: $showingApprovalMode) { approvalModeSheet }
         // A new runtime retires the approval sheet that was open for the old one, as the mode chip does.
         .onValueChange(of: session.runtimeGeneration) { _ in
+            contextSelection = nil
             showingApprovalMode = false
             approvalRuntime = nil
         }
@@ -1317,23 +1318,8 @@ struct ChatView: View {
         case .teach: draft = ChatAdvanced.insertion(draft: draft, command: "/learn ")
         case .goal: draft = ChatAdvanced.insertion(draft: draft, command: "/goal ")
         case .context:
-            compactPhase = .idle
-            showingContext = true
-        }
-    }
-
-    private func compactContext() {
-        guard case let .bot(bot) = current else { return }
-        compactPhase = .working
-        Task {
-            if await session.compact(bot: bot) {
-                compactPhase = .done
-                Haptics.notification(.success)
-                try? await Task.sleep(nanoseconds: 900_000_000)
-                showingContext = false
-            } else {
-                compactPhase = .failed
-            }
+            guard let bot = currentBot, let meter = contextMeter, let binding = session.accessBinding() else { return }
+            contextSelection = ContextSelection(botId: bot.id, threadId: bot.threadId, meter: meter, binding: binding)
         }
     }
 
@@ -2754,8 +2740,18 @@ struct MessageRow: View, Equatable {
                 bubble(presentation)
             }
         case .compaction:
-            ReceiptChip(icon: "square.3.layers.3d", label: message.compaction?.chipText ?? message.text ?? "") {
-                selecting = SelectableText(text: message.compaction?.summary ?? message.text ?? "")
+            if message.compaction?.fresh == true {
+                VStack(spacing: 4) {
+                    Divider()
+                    Text("Fresh start").font(.headline)
+                    Text("Messages above this line aren't sent to the bot").font(.footnote)
+                }
+                .foregroundStyle(Color.seiraInk2)
+                .multilineTextAlignment(.center)
+            } else {
+                ReceiptChip(icon: "square.3.layers.3d", label: message.compaction?.chipText ?? message.text ?? "") {
+                    selecting = SelectableText(text: message.compaction?.summary ?? message.text ?? "")
+                }
             }
         case .screen:
             ScreenShot(message: message, actions: actions)

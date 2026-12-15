@@ -5,6 +5,8 @@ import XCTest
 private final class AdvancedRequestStub: URLProtocol {
     static var capturedRequest: URLRequest?
     static var capturedBody: Data?
+    static var reply = "{}"
+    static var status = 202
 
     override class func canInit(with request: URLRequest) -> Bool { true }
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
@@ -14,12 +16,12 @@ private final class AdvancedRequestStub: URLProtocol {
         Self.capturedBody = Self.readBody(from: request)
         let response = HTTPURLResponse(
             url: request.url!,
-            statusCode: 202,
+            statusCode: Self.status,
             httpVersion: "HTTP/1.1",
             headerFields: ["Content-Type": "application/json"]
         )!
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
-        client?.urlProtocol(self, didLoad: Data("{}".utf8))
+        client?.urlProtocol(self, didLoad: Data(Self.reply.utf8))
         client?.urlProtocolDidFinishLoading(self)
     }
 
@@ -50,6 +52,8 @@ final class AdvancedChatTests: XCTestCase {
         super.setUp()
         AdvancedRequestStub.capturedRequest = nil
         AdvancedRequestStub.capturedBody = nil
+        AdvancedRequestStub.reply = "{}"
+        AdvancedRequestStub.status = 202
         let configuration = URLSessionConfiguration.ephemeral
         configuration.protocolClasses = [AdvancedRequestStub.self]
         session = URLSession(configuration: configuration)
@@ -142,6 +146,86 @@ final class AdvancedChatTests: XCTestCase {
         XCTAssertEqual(AdvancedRequestStub.capturedRequest?.url?.path, "/api/bots/b/compact")
         XCTAssertEqual(AdvancedRequestStub.capturedRequest?.httpMethod, "POST")
         XCTAssertEqual(try sentBody()["threadId"] as? String, "thread-1")
+    }
+
+    func testContextAndFreshStartUseOnlyTheSelectedThread() async throws {
+        AdvancedRequestStub.status = 200
+        AdvancedRequestStub.reply = #"{"threadId":"t2","breakdown":{"tokens":790,"window":1000,"autoCompact":true,"categories":[{"id":"free_space","kind":"free","tokens":160},{"id":"compact_buffer","kind":"buffer","tokens":50},{"id":"messages","kind":"used","tokens":590},{"id":"skills","kind":"used","tokens":10},{"id":"system_prompt","kind":"used","tokens":40},{"id":"system_tools","kind":"used","tokens":15},{"id":"custom_agents","kind":"used","tokens":20},{"id":"mcp_tools","kind":"used","tokens":5},{"id":"mcp_instructions","kind":"used","tokens":10},{"id":"memory_files","kind":"used","tokens":10},{"id":"unknown","kind":"used","tokens":90}],"messages":{"toolCalls":3,"toolResults":99,"attachments":4,"assistant":280,"user":204}}}"#
+        let report = try await client.contextReport(botId: "b", threadId: "t2")
+        let breakdown = try XCTUnwrap(report.breakdown)
+        XCTAssertEqual(breakdown.percent, 79)
+        XCTAssertEqual(breakdown.autoCompact, true)
+        XCTAssertEqual(breakdown.rows.map(\.id), ContextRowID.allCases)
+        XCTAssertEqual(breakdown.rows.map(\.tokens), [40, 10, 30, 30, 102, 488, 90, 50, 160])
+        XCTAssertEqual(breakdown.rows.first { $0.id == .toolCalls }?.percent, 10.2)
+        XCTAssertEqual(AdvancedRequestStub.capturedRequest?.url?.path, "/api/bots/b/context")
+        XCTAssertEqual(AdvancedRequestStub.capturedRequest?.httpMethod, "POST")
+        XCTAssertEqual(try sentBody() as? [String: String], ["threadId": "t2"])
+        AdvancedRequestStub.reply = #"{"threadId":"t2","breakdown":null}"#
+        let supported = try await client.contextReport(botId: "b", threadId: "t2")
+        XCTAssertNil(supported.breakdown)
+        AdvancedRequestStub.reply = #"{"ok":true,"threadId":"t2","message":null}"#
+        try await client.startFresh(botId: "b", threadId: "t2")
+        XCTAssertEqual(AdvancedRequestStub.capturedRequest?.url?.path, "/api/bots/b/start-fresh")
+        XCTAssertEqual(AdvancedRequestStub.capturedRequest?.httpMethod, "POST")
+        XCTAssertEqual(try sentBody() as? [String: String], ["threadId": "t2"])
+    }
+
+    func testContextRequiresTheOriginalEndpoint() async throws {
+        AdvancedRequestStub.status = 307
+        AdvancedRequestStub.reply = #"{"threadId":"t2","breakdown":null}"#
+        do {
+            _ = try await client.contextReport(botId: "b", threadId: "t2")
+            XCTFail("A redirect cannot supply the context.")
+        } catch APIError.status(code: 307, message: _) {}
+    }
+
+    func testContextRejectsAnotherThreadAndOlderHosts() async {
+        AdvancedRequestStub.reply = #"{"threadId":"t2","breakdown":null}"#
+        do {
+            _ = try await client.contextReport(botId: "b", threadId: "wrong")
+            XCTFail("Another thread supplied the breakdown.")
+        } catch {}
+        AdvancedRequestStub.reply = #"{"ok":true,"threadId":"t2","message":null}"#
+        do {
+            try await client.startFresh(botId: "b", threadId: "wrong")
+            XCTFail("Another thread confirmed the request.")
+        } catch {}
+        AdvancedRequestStub.status = 404
+        do {
+            _ = try await client.contextReport(botId: "b", threadId: "t2")
+            XCTFail("The computer does not support this route.")
+        } catch {}
+        AdvancedRequestStub.status = 409
+        do {
+            try await client.startFresh(botId: "b", threadId: "t2")
+            XCTFail("The computer refused the request.")
+        } catch {}
+    }
+
+    func testContextRowsNeverEstimateOrDoubleCountTokens() throws {
+        let limited = try JSONDecoder().decode(ContextBreakdown.self, from: Data(#"{"tokens":5,"window":100,"categories":[{"id":"messages","kind":"used","tokens":5}],"messages":{"toolCalls":2,"toolResults":99}}"#.utf8))
+        XCTAssertEqual(limited.rows.map(\.id), [.toolCalls])
+        XCTAssertEqual(limited.rows.map(\.tokens), [5])
+        let empty = try JSONDecoder().decode(ContextBreakdown.self, from: Data(#"{"tokens":0,"window":100,"categories":[{"id":"free_space","kind":"free","tokens":100}]}"#.utf8))
+        XCTAssertTrue(empty.rows.isEmpty)
+    }
+
+    func testContextActionsFollowTheVisibleBranch() throws {
+        let message = try JSONDecoder().decode(Message.self, from: Data(#"{"id":"m","role":"bot","kind":"text","at":0}"#.utf8))
+        let divider = try JSONDecoder().decode(Message.self, from: Data(#"{"id":"d","role":"bot","kind":"compaction","at":1,"compaction":{"summary":"","tokensBefore":0,"fresh":true}}"#.utf8))
+        var summary = divider
+        summary.compaction = Compaction(summary: "Summary", tokensBefore: 7)
+        func state(_ messages: [Message], busy: Bool = false) -> ContextTarget {
+            ContextTarget(botId: "bot", threadId: "selected", busy: busy, messages: messages)
+        }
+        XCTAssertFalse(state([]).canStartFresh)
+        XCTAssertFalse(state([message], busy: true).canStartFresh)
+        XCTAssertFalse(state([message, divider]).canStartFresh)
+        XCTAssertFalse(state([message, summary]).canCompact)
+        XCTAssertTrue(state([message, summary]).canStartFresh)
+        XCTAssertTrue(state([divider, message]).canCompact)
+        XCTAssertTrue(state([message]).canStartFresh)
     }
 
     // MARK: Menu and chips

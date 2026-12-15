@@ -116,9 +116,8 @@ import bot.seira.companion.ui.chat.ChatMembersSheet
 import bot.seira.companion.ui.chat.ChatMenuItem
 import bot.seira.companion.ui.chat.ChatMenuRules
 import bot.seira.companion.ui.chat.ChatMenuSheet
-import bot.seira.companion.ui.chat.CompactPhase
 import bot.seira.companion.ui.chat.ComposerTool
-import bot.seira.companion.ui.chat.ContextSheet
+import bot.seira.companion.ui.chat.ContextPanel
 import bot.seira.companion.ui.chat.RenameThreadDialog
 import bot.seira.companion.ui.chat.composer.ComposerCommands
 import bot.seira.companion.ui.chat.DayKind
@@ -332,8 +331,7 @@ private fun LoadedChat(
     var modeShownFor by remember(threadId) { mutableStateOf<Session.RuntimeBinding?>(null) }
     val advanced by environment.chatPreferences.advancedMode.collectAsState()
     var renaming by remember(threadId) { mutableStateOf<RenameDraft?>(null) }
-    var showingContext by remember(threadId) { mutableStateOf(false) }
-    var compactPhase by remember(threadId) { mutableStateOf(CompactPhase.IDLE) }
+    var contextShownFor by remember(chatId, threadId) { mutableStateOf<Session.AccessBinding?>(null) }
     val clipboard = LocalClipboard.current
     val focusManager = LocalFocusManager.current
     val context = LocalContext.current
@@ -1413,8 +1411,7 @@ private fun LoadedChat(
                         ComposerTool.CONTEXT -> {
                             dictation.stop()
                             focusManager.clearFocus()
-                            compactPhase = CompactPhase.IDLE
-                            showingContext = true
+                            contextShownFor = session.accessBinding()
                         }
                     }
                 },
@@ -1683,27 +1680,20 @@ private fun LoadedChat(
         )
     }
 
-    if (showingContext && bot != null && contextMeter != null) {
-        ContextSheet(
-            meter = contextMeter,
-            phase = compactPhase,
-            canCompact = !chat.busy,
-            onCompact = {
-                compactPhase = CompactPhase.WORKING
-                scope.launch {
-                    val started = session.compact(bot)
-                    if (started) {
-                        compactPhase = CompactPhase.DONE
-                        haptics.play(HapticCue.SUCCESS)
-                        delay(COMPACT_CLOSE_MILLIS)
-                        showingContext = false
-                    } else {
-                        compactPhase = CompactPhase.FAILED
-                    }
-                }
-            },
-            onDismiss = { showingContext = false },
-        )
+    contextShownFor?.let { shown ->
+        if (bot != null && contextMeter != null) {
+            ContextPanel(
+                session = session,
+                binding = shown,
+                bot = bot,
+                messages = rawTranscript,
+                meter = contextMeter,
+                onSuccess = { haptics.play(HapticCue.SUCCESS) },
+                onDismiss = { contextShownFor = null },
+            )
+        } else {
+            LaunchedEffect(shown) { contextShownFor = null }
+        }
     }
 
     if (showingMembers && chat is Chat.RoomChat) {
@@ -1780,7 +1770,6 @@ private fun share(
 /** The title field of the rename dialog, with what the save is doing. */
 private data class RenameDraft(val title: String, val saving: Boolean = false, val failed: Boolean = false)
 
-private const val COMPACT_CLOSE_MILLIS = 900L
 private const val TRANSCRIPT_CLIP_LABEL = "Seira transcript"
 
 private val LOG_TOP_GAP = 12.dp

@@ -252,6 +252,7 @@ public struct FailedPlace: Codable, Hashable, Sendable {
 public struct Compaction: Codable, Hashable, Sendable {
     public var summary: String
     public var tokensBefore: Int
+    public var fresh: Bool?
     public init(summary: String, tokensBefore: Int) {
         self.summary = summary
         self.tokensBefore = tokensBefore

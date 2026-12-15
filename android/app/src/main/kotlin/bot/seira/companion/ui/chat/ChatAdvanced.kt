@@ -5,11 +5,14 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
@@ -20,6 +23,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -31,10 +38,14 @@ import bot.seira.companion.core.AiUsageRules
 import bot.seira.companion.core.Bot
 import bot.seira.companion.core.BotTask
 import bot.seira.companion.core.Chat
+import bot.seira.companion.core.ContextBreakdown
+import bot.seira.companion.core.ContextReport
+import bot.seira.companion.core.ContextRowId
 import bot.seira.companion.ui.theme.Seira
 import bot.seira.companion.ui.theme.SeiraMotion
 import bot.seira.companion.ui.theme.SeiraType
 import bot.seira.companion.ui.theme.seiraTween
+import java.text.NumberFormat
 import java.util.Locale
 import kotlin.math.roundToInt
 
@@ -114,6 +125,8 @@ internal const val CONTEXT_SHEET_TAG = "chat-context-sheet"
 internal const val CONTEXT_METER_TAG = "chat-context-meter"
 internal const val CONTEXT_METER_FILL_TAG = "chat-context-meter-fill"
 internal const val CONTEXT_COMPACT_TAG = "chat-context-compact"
+internal const val CONTEXT_FRESH_TAG = "chat-context-start-fresh"
+internal const val CONTEXT_FRESH_CONFIRM_TAG = "chat-context-start-fresh-confirm"
 internal const val SESSION_ALLOW_TAG = "approval-allow-session"
 
 @Composable
@@ -158,19 +171,27 @@ internal fun RenameThreadDialog(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun ContextSheet(
-    meter: ContextMeter,
+    meter: ContextMeter?,
     phase: CompactPhase,
     canCompact: Boolean,
     onCompact: () -> Unit,
     onDismiss: () -> Unit,
+    busy: Boolean = false,
+    report: ContextReport? = null,
+    canStartFresh: Boolean = false,
+    freshPending: Boolean = false,
+    freshFailed: Boolean = false,
+    onStartFresh: () -> Unit = {},
 ) {
     val colors = Seira.colors
+    var confirmFresh by remember(report, canStartFresh) { mutableStateOf(false) }
+    val idle = !freshPending && phase != CompactPhase.WORKING && phase != CompactPhase.DONE
     val fill = animateFloatAsState(
-        targetValue = meter.percent / 100f,
+        targetValue = (meter?.percent ?: 0) / 100f,
         animationSpec = seiraTween(SeiraMotion.SHEET),
         label = "context-fill",
     )
-    val percentLabel = stringResource(R.string.chat3_context_bar_a11y, meter.percent)
+    val percentLabel = meter?.let { stringResource(R.string.chat3_context_bar_a11y, it.percent) }
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
@@ -180,36 +201,43 @@ internal fun ContextSheet(
         modifier = Modifier.testTag(CONTEXT_SHEET_TAG),
     ) {
         Column(
-            modifier = Modifier.navigationBarsPadding().padding(horizontal = 20.dp).padding(bottom = 20.dp),
+            modifier = Modifier.navigationBarsPadding().verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp).padding(bottom = 20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text(stringResource(R.string.chat3_context_title), style = SeiraType.headline, color = colors.ink)
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(10.dp)
-                    .background(colors.control, CircleShape)
-                    .testTag(CONTEXT_METER_TAG)
-                    .semantics(mergeDescendants = true) { contentDescription = percentLabel },
-            ) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text(stringResource(R.string.chat3_context_title), style = SeiraType.headline, color = colors.ink)
+                if (meter != null) Text("${meter.percent}%", style = SeiraType.headline, color = colors.ink)
+            }
+            if (meter != null && percentLabel != null) {
                 Box(
                     modifier = Modifier
-                        .fillMaxWidth(fill.value.coerceIn(0f, 1f))
-                        .fillMaxHeight()
-                        .background(colors.primary, CircleShape)
-                        .testTag(CONTEXT_METER_FILL_TAG),
+                        .fillMaxWidth()
+                        .height(10.dp)
+                        .background(colors.control, CircleShape)
+                        .testTag(CONTEXT_METER_TAG)
+                        .semantics(mergeDescendants = true) { contentDescription = percentLabel },
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth(fill.value.coerceIn(0f, 1f))
+                            .fillMaxHeight()
+                            .background(colors.primary, CircleShape)
+                            .testTag(CONTEXT_METER_FILL_TAG),
+                    )
+                }
+                Text(
+                    stringResource(
+                        R.string.chat3_context_usage,
+                        ChatAdvanced.compactCount(meter.tokens),
+                        ChatAdvanced.compactCount(meter.window),
+                    ),
+                    style = SeiraType.caption,
+                    color = colors.ink3,
                 )
+                report?.breakdown?.let { ContextRows(it) }
             }
-            Text(
-                stringResource(
-                    R.string.chat3_context_usage,
-                    ChatAdvanced.compactCount(meter.tokens),
-                    ChatAdvanced.compactCount(meter.window),
-                ),
-                style = SeiraType.caption,
-                color = colors.ink3,
-            )
-            val enabled = canCompact && phase != CompactPhase.WORKING
+            val enabled = canCompact && idle
             ChatSheetRow(
                 icon = ChatIcons.Layers,
                 title = stringResource(R.string.chat3_context_compact),
@@ -217,14 +245,85 @@ internal fun ContextSheet(
                     CompactPhase.WORKING -> stringResource(R.string.chat3_context_compacting)
                     CompactPhase.DONE -> stringResource(R.string.chat3_context_compacted)
                     CompactPhase.FAILED -> stringResource(R.string.chat3_context_failed)
-                    CompactPhase.IDLE -> stringResource(
-                        if (canCompact) R.string.chat3_context_compact_sub else R.string.chat3_context_wait,
-                    )
+                    CompactPhase.IDLE -> when {
+                        busy -> stringResource(R.string.chat3_context_wait)
+                        canCompact -> stringResource(R.string.chat3_context_compact_sub)
+                        else -> null
+                    }
                 },
                 tag = CONTEXT_COMPACT_TAG,
                 enabled = enabled,
                 onClick = onCompact,
             )
+            if (report != null) {
+                ChatSheetRow(
+                    icon = ChatIcons.TextCursor,
+                    title = stringResource(R.string.chat3_context_fresh),
+                    subtitle = null,
+                    tag = CONTEXT_FRESH_TAG,
+                    enabled = canStartFresh && idle,
+                    onClick = { confirmFresh = true },
+                )
+                if (freshPending) androidx.compose.material3.LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                if (freshFailed) {
+                    Text(
+                        stringResource(R.string.mobile_something_went_wrong_8d886c0b),
+                        style = SeiraType.caption,
+                        color = colors.danger,
+                    )
+                }
+            }
         }
     }
+    if (confirmFresh && canStartFresh && idle && report != null) {
+        AlertDialog(
+            onDismissRequest = { confirmFresh = false },
+            title = { Text(stringResource(R.string.chat3_context_fresh)) },
+            text = { Text(stringResource(R.string.chat3_context_fresh_hint)) },
+            confirmButton = {
+                TextButton(
+                    modifier = Modifier.testTag(CONTEXT_FRESH_CONFIRM_TAG),
+                    onClick = {
+                        confirmFresh = false
+                        onStartFresh()
+                    },
+                ) { Text(stringResource(R.string.chat3_context_fresh), color = colors.danger) }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmFresh = false }) { Text(stringResource(R.string.chat3_rename_cancel)) }
+            },
+        )
+    }
+}
+
+@Composable
+private fun ContextRows(breakdown: ContextBreakdown) {
+    val rows = remember(breakdown) { breakdown.rows }
+    val colors = Seira.colors
+    val numbers = remember(Locale.getDefault()) { NumberFormat.getNumberInstance() }
+    for (row in rows) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(stringResource(row.id.label()), modifier = Modifier.weight(1f), style = SeiraType.caption, color = colors.ink)
+            Text(
+                "${numbers.format(row.tokens)} · ${numbers.format(row.percent)}%",
+                style = SeiraType.caption,
+                color = colors.ink3,
+            )
+        }
+    }
+    if (breakdown.autoCompact == true) {
+        Text(stringResource(R.string.chat3_context_provider), style = SeiraType.caption, color = colors.ink3)
+    }
+}
+
+private fun ContextRowId.label(): Int = when (this) {
+    ContextRowId.SYSTEM_PROMPT -> R.string.chat3_context_system_prompt
+    ContextRowId.MEMORY_FILES -> R.string.chat3_context_memory_files
+    ContextRowId.TOOLS -> R.string.chat3_context_tools
+    ContextRowId.SKILLS -> R.string.chat3_context_skills
+    ContextRowId.TOOL_CALLS -> R.string.chat3_context_tool_calls
+    ContextRowId.MESSAGES -> R.string.chat3_context_messages
+    ContextRowId.OTHER -> R.string.chat3_context_other
+    ContextRowId.RESERVED -> R.string.chat3_context_reserved
+    ContextRowId.FREE -> R.string.chat3_context_free
 }

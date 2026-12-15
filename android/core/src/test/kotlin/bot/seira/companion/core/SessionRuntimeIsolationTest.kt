@@ -432,6 +432,30 @@ class SessionRuntimeIsolationTest {
     }
 
     @Test
+    fun contextDiscardsAnOldAnswerAndNeverSendsAStaleConfirmation() = runTest {
+        val gate = Gate(status = 200, body = """{"threadId":"thread-1","breakdown":null}""")
+        val messages = listOf(Message("leaf", Message.Role.BOT, Message.Kind.TEXT, 1.0))
+        val bot = scout.copy(messages = messages)
+        val session = session(gate, Fleet(listOf(bot), emptyList()), live = true)
+        session.connect()
+        runCurrent()
+        assertEquals(Session.Status.Live, session.status.value)
+        val binding = requireNotNull(session.accessBinding())
+        val target = ContextTarget.from(bot.id, bot.threadId, false, messages)
+        val otherBranch = ContextTarget.from(bot.id, bot.threadId, false, listOf(messages.first().copy(id = "other")))
+        assertEquals(false, session.performContextAction(binding, otherBranch, ContextAction.START_FRESH))
+        assertEquals(0, gate.requests.get())
+        val reply = async { session.contextReport(binding, target) }
+        gate.awaitParked()
+        switchToPro(session)
+        gate.release()
+        assertNull(reply.await())
+        assertEquals(false, session.performContextAction(binding, target, ContextAction.START_FRESH))
+        assertEquals(1, gate.requests.get())
+        assertNull(session.actionError)
+    }
+
+    @Test
     fun aCompactAnsweredByTheOldComputerGivesTheOfflineValue() = runTest {
         val gate = Gate(status = 202, body = "{}")
         val session = session(gate)
@@ -569,7 +593,11 @@ class SessionRuntimeIsolationTest {
         assertEquals(pro, session.connection.value)
     }
 
-    private suspend fun TestScope.session(gate: Gate, fleet: Fleet = Fleet(emptyList(), emptyList())): Session {
+    private suspend fun TestScope.session(
+        gate: Gate,
+        fleet: Fleet = Fleet(emptyList(), emptyList()),
+        live: Boolean = false,
+    ): Session {
         val session = Session(
             scope = backgroundScope,
             connectionStore = RegistryStore(ConnectionRegistry(listOf(air, pro), air.id)),
@@ -577,8 +605,16 @@ class SessionRuntimeIsolationTest {
             onboardingStore = InMemoryOnboardingStore(),
             deviceNameProvider = { "Pixel" },
             clientFactory = { connection, token -> CompanionClient(connection, token, gate.http) },
-            eventsFn = { _, _, _ -> flow { awaitCancellation() } },
+            eventsFn = { _, _, _ ->
+                flow {
+                    if (live) emit(StreamFrame(Frame.Hello(cursor = "s:1", resumed = false), seq = 1))
+                    awaitCancellation()
+                }
+            },
             hydrateFn = { _, _ -> fleet },
+            instancesFn = { emptyList() },
+            metadataFn = { throw APIError.Status(404) },
+            liveCallFn = { null },
         )
         session.awaitRestored()
         return session

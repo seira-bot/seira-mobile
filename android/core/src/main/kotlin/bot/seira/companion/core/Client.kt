@@ -1257,6 +1257,48 @@ class CompanionClient(
         )
     }
 
+    private val contextClient by lazy {
+        actionClient.newBuilder().retryOnConnectionFailure(false)
+            .followRedirects(false).followSslRedirects(false).build()
+    }
+
+    private suspend fun contextRequest(
+        botId: String,
+        threadId: String,
+        action: String,
+        current: () -> Boolean,
+    ): RawResponse {
+        if (threadId.isBlank()) throw APIError.BadUrl
+        val base = makeRequest("POST", "/api/bots/${safeRouteId(botId)}/$action", body = jsonBody("threadId" to threadId))
+        val bytes = requireNotNull(base.body)
+        val request = base.newBuilder().post(object : RequestBody() {
+            override fun contentType() = bytes.contentType()
+            override fun contentLength() = bytes.contentLength()
+            override fun writeTo(sink: okio.BufferedSink) = bytes.writeTo(sink)
+            override fun isOneShot() = true
+        }).build()
+        ensureServerIdentity()
+        if (!current()) throw APIError.Transport("The conversation changed.")
+        val response = performUnchecked(request, contextClient)
+        check(response)
+        return response
+    }
+
+    suspend fun contextReport(botId: String, threadId: String, current: () -> Boolean = { true }): ContextReport {
+        val report = decodeResponse<ContextReport>(contextRequest(botId, threadId, "context", current))
+        if (report.threadId != threadId) throw APIError.Transport("The computer returned a different conversation.")
+        return report
+    }
+
+    suspend fun startFresh(botId: String, threadId: String, current: () -> Boolean = { true }) {
+        val result = decodeResponse<FreshStartReply>(contextRequest(botId, threadId, "start-fresh", current))
+        if (!result.ok || result.threadId != threadId) throw APIError.Transport("The computer did not confirm the new session.")
+    }
+
+    internal suspend fun compactSelected(botId: String, threadId: String, current: () -> Boolean) {
+        contextRequest(botId, threadId, "compact", current)
+    }
+
     /** Summarizes the older messages of a bot's thread. The computer answers 202 and works in the background. */
     suspend fun compact(botId: String, threadId: String? = null) {
         sendUnit(makeRequest("POST", "/api/bots/${segment(botId)}/compact", body = jsonBody("threadId" to threadId)))
@@ -1678,6 +1720,10 @@ class CompanionClient(
     ): T {
         val raw = perform(request, requestClient)
         check(raw)
+        return decodeResponse(raw)
+    }
+
+    private inline fun <reified T> decodeResponse(raw: RawResponse): T {
         return try {
             CompanionJson.decodeFromString(raw.data.toString(Charsets.UTF_8))
         } catch (error: SerializationException) {
