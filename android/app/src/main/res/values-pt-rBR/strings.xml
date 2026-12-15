@@ -904,4 +904,18 @@
     <string name="threads_filter_waiting">Aguardando você</string>
     <string name="thread_status_failed">Falhou</string>
     <string name="threads_empty">Nenhum tópico aqui</string>
+    <string name="chat3_context_system_prompt">Prompt do sistema</string>
+    <string name="chat3_context_memory_files">Arquivos de memória</string>
+    <string name="chat3_context_tools">Ferramentas</string>
+    <string name="chat3_context_skills">Habilidades e subagentes</string>
+    <string name="chat3_context_tool_calls">Chamadas de ferramentas e resultados</string>
+    <string name="chat3_context_messages">Mensagens</string>
+    <string name="chat3_context_other">Outros</string>
+    <string name="chat3_context_reserved">Reservado para compactação</string>
+    <string name="chat3_context_free">Espaço livre</string>
+    <string name="chat3_context_provider">O provedor compacta esta conversa automaticamente.</string>
+    <string name="chat3_context_fresh">Começar do zero</string>
+    <string name="chat3_context_fresh_hint">Inicia uma nova sessão para esta conversa. Todas as mensagens continuam visíveis, e as instruções, habilidades e memória do bot não mudam.</string>
+    <string name="chat3_context_divider">Novo começo</string>
+    <string name="chat3_context_divider_hint">As mensagens acima desta linha não são enviadas ao bot</string>
 </resources>

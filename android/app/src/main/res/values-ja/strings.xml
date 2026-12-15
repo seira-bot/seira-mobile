@@ -888,4 +888,18 @@
     <string name="threads_filter_waiting">返信待ち</string>
     <string name="thread_status_failed">失敗</string>
     <string name="threads_empty">ここにスレッドはありません</string>
+    <string name="chat3_context_system_prompt">システムプロンプト</string>
+    <string name="chat3_context_memory_files">メモリファイル</string>
+    <string name="chat3_context_tools">ツール</string>
+    <string name="chat3_context_skills">スキルとサブエージェント</string>
+    <string name="chat3_context_tool_calls">ツールの呼び出しと結果</string>
+    <string name="chat3_context_messages">メッセージ</string>
+    <string name="chat3_context_other">その他</string>
+    <string name="chat3_context_reserved">圧縮用の予約領域</string>
+    <string name="chat3_context_free">空き領域</string>
+    <string name="chat3_context_provider">プロバイダがこの会話を自動的に圧縮します。</string>
+    <string name="chat3_context_fresh">新しく始める</string>
+    <string name="chat3_context_fresh_hint">このチャットで新しいセッションを開始します。メッセージはすべて表示されたままです。ボットの指示、スキル、メモリは変わりません。</string>
+    <string name="chat3_context_divider">新しいセッション</string>
+    <string name="chat3_context_divider_hint">この線より上のメッセージはボットに送信されません</string>
 </resources>

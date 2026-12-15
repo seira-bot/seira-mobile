@@ -2907,6 +2907,47 @@ class Session(
         true
     }
 
+    private fun contextClient(binding: AccessBinding, target: ContextTarget): CompanionClient? {
+        val active = clientFor(binding) ?: return null
+        val state = _state.value
+        if (target.threadId in state.pendingEdits) return null
+        val bot = state.botForThread(target.threadId)?.takeIf { it.id == target.botId } ?: return null
+        val messages = state.visibleTranscript(bot.threadId)
+        if (bot.activeLeafId != null && bot.activeLeafId != messages.lastOrNull()?.id) return null
+        val current = ContextTarget.from(bot.id, bot.threadId, bot.busy == true, messages)
+        return active.takeIf { _status.value == Status.Live && current == target && isServing(binding) }
+    }
+
+    suspend fun contextReport(binding: AccessBinding, target: ContextTarget): ContextReport? {
+        val active = contextClient(binding, target) ?: return null
+        return try {
+            val reply = active.contextReport(target.botId, target.threadId) { contextClient(binding, target) === active }
+            currentCoroutineContext().ensureActive()
+            reply.takeIf { contextClient(binding, target) === active }
+        } catch (error: APIError) {
+            if (error.isUnauthorized && clientFor(binding) === active) binding.runtime.markUnauthorized()
+            null
+        }
+    }
+
+    suspend fun performContextAction(binding: AccessBinding, target: ContextTarget, action: ContextAction): Boolean {
+        if (!target.canStartFresh || (action == ContextAction.COMPACT && !target.canCompact)) return false
+        currentCoroutineContext().ensureActive()
+        val active = contextClient(binding, target) ?: return false
+        return try {
+            val current = { contextClient(binding, target) === active }
+            when (action) {
+                ContextAction.COMPACT -> active.compactSelected(target.botId, target.threadId, current)
+                ContextAction.START_FRESH -> active.startFresh(target.botId, target.threadId, current)
+            }
+            currentCoroutineContext().ensureActive()
+            clientFor(binding) === active
+        } catch (error: APIError) {
+            if (error.isUnauthorized && clientFor(binding) === active) binding.runtime.markUnauthorized()
+            false
+        }
+    }
+
     /** Starts a summary of the older messages in [forBot]'s thread. True when the computer took the request. */
     suspend fun compact(forBot: Bot, threadId: String? = forBot.threadId): Boolean = mutateTask(false) { client ->
         client.compact(forBot.id, threadId)

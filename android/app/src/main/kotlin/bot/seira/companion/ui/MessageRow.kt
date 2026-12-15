@@ -513,10 +513,17 @@ private fun MessageContent(
             FailedTurnActionRow(chat, message)
             WorksOnActions(chat, message)
         }
-        Message.Kind.COMPACTION -> ReceiptChip(
-            label = message.compaction?.chipText ?: message.text.orEmpty(),
-            detail = message.compaction?.summary ?: message.text.orEmpty(),
-        )
+        Message.Kind.COMPACTION -> if (message.compaction?.fresh == true) {
+            ReceiptChip(
+                label = stringResource(R.string.chat3_context_divider),
+                detail = stringResource(R.string.chat3_context_divider_hint),
+            )
+        } else {
+            ReceiptChip(
+                label = message.compaction?.chipText ?: message.text.orEmpty(),
+                detail = message.compaction?.summary ?: message.text.orEmpty(),
+            )
+        }
         Message.Kind.SCREEN -> ScreenShot(chat.threadId, message)
         // The turn's audit, as a chip that opens its sections. The activity
         // setting already dropped it when tool calls are hidden.

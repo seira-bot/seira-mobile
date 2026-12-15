@@ -281,6 +281,7 @@ data class FailedPlace(val state: String? = null)
 data class Compaction(
     val summary: String,
     val tokensBefore: Int,
+    val fresh: Boolean? = null,
 ) {
     val chipText: String
         get() = "Context compacted · ${"%,d".format(tokensBefore)} tokens summarised"

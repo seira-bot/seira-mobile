@@ -2385,6 +2385,43 @@ final class Session: ObservableObject {
         }
     }
 
+    func contextTarget(botId: String, threadId: String, binding: AccessBinding) -> ContextTarget? {
+        guard status == .live, isServing(binding), state.pendingEdits[threadId] == nil,
+              let bot = state.bot(forThread: threadId), bot.id == botId else { return nil }
+        let messages = state.visibleTranscript(forThread: threadId)
+        guard bot.activeLeafId == nil || bot.activeLeafId == messages.last?.id else { return nil }
+        return ContextTarget(botId: botId, threadId: threadId, busy: bot.busy == true, messages: messages)
+    }
+
+    func contextReport(for target: ContextTarget, binding: AccessBinding) async -> ContextReport? {
+        guard let client, !Task.isCancelled,
+              contextTarget(botId: target.botId, threadId: target.threadId, binding: binding) == target else { return nil }
+        do {
+            let result = try await client.contextReport(botId: target.botId, threadId: target.threadId)
+            guard !Task.isCancelled,
+                  contextTarget(botId: target.botId, threadId: target.threadId, binding: binding) == target else { return nil }
+            return result
+        } catch {
+            if (error as? APIError)?.isUnauthorized == true, isServing(binding) { status = .unauthorized }
+            return nil
+        }
+    }
+
+    func performContextAction(_ action: ContextAction, for target: ContextTarget, binding: AccessBinding) async -> Bool {
+        guard let client, !Task.isCancelled, target.canStartFresh, action != .compact || target.canCompact,
+              contextTarget(botId: target.botId, threadId: target.threadId, binding: binding) == target else { return false }
+        do {
+            switch action {
+            case .compact: try await client.compact(botId: target.botId, threadId: target.threadId)
+            case .startFresh: try await client.startFresh(botId: target.botId, threadId: target.threadId)
+            }
+            return !Task.isCancelled && isServing(binding)
+        } catch {
+            if (error as? APIError)?.isUnauthorized == true, isServing(binding) { status = .unauthorized }
+            return false
+        }
+    }
+
     /// Summarize the older messages of a bot's thread. True once the computer accepted the request.
     func compact(bot: Bot) async -> Bool {
         guard let client else { return false }

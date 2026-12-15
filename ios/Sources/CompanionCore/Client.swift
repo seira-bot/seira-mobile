@@ -2014,7 +2014,10 @@ public struct CompanionClient: Sendable {
     public func compact(botId: String, threadId: String? = nil) async throws {
         var body: [String: Any]?
         if let threadId { body = ["threadId": threadId] }
-        try await send(try makeRequest("POST", "/api/bots/\(botId)/compact", body: body))
+        guard Self.validRouteID(botId) else { throw APIError.badURL }
+        let request = try makeRequest("POST", "/api/bots/\(botId)/compact", body: body)
+        let (data, response) = try await perform(request, followRedirects: false)
+        try Self.check(response, data)
     }
 
     /// Remember a grant so the same tool stops asking. The harness decides
