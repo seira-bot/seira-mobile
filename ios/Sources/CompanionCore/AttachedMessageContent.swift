@@ -22,9 +22,7 @@ public struct DisplayedMessageAttachment: Hashable, Sendable {
         self.name = name
     }
 
-    /// What a file card promises: video and audio play in the viewer, the
-    /// rest preview. Read from the extension, the same signal the server
-    /// uses to pick the file's type (mimeFor in server/message-file.ts).
+    /// The file card uses the extension to select a media icon before download.
     public enum FileFamily: Sendable {
         case video, audio, document
     }

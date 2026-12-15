@@ -321,6 +321,14 @@ struct TranscriptAttachmentView: View {
         }
     }
 
+    private var fileHint: LocalizedStringKey {
+        if previewLoading { return "Opening…" }
+        if attachment.fileFamily == .document || (attachment.name as NSString).pathExtension.lowercased() == "webm" {
+            return "Tap to preview"
+        }
+        return "Tap to play"
+    }
+
     private var fileCard: some View {
         Button(action: openPreview) {
             HStack(spacing: 10) {
@@ -335,7 +343,7 @@ struct TranscriptAttachmentView: View {
                     Text(attachment.name)
                         .font(.system(size: 13, weight: .semibold))
                         .lineLimit(1)
-                    Text(previewLoading ? "Opening…" : attachment.fileFamily == .document ? "Tap to preview" : "Tap to play")
+                    Text(fileHint)
                         .font(.system(size: 11))
                         .foregroundStyle(ink.fileHint)
                 }
@@ -509,7 +517,7 @@ private enum TranscriptImageShapes {
 }
 
 struct FilePreviewItem: Identifiable {
-    enum Kind { case markdown, text, quickLook }
+    enum Kind { case markdown, text, quickLook, webM }
 
     let id = UUID()
     let url: URL
@@ -528,6 +536,10 @@ struct FilePreviewItem: Identifiable {
     var kind: Kind {
         let mime = contentType.lowercased()
         let suffix = url.pathExtension.lowercased()
+        let mediaType = mime.prefix { $0 != ";" }.trimmingCharacters(in: .whitespaces)
+        if mediaType == "video/webm" || mediaType == "audio/webm" || suffix == "webm" {
+            return .webM
+        }
         if mime == "text/markdown" || suffix == "md" || suffix == "markdown" {
             return .markdown
         }
@@ -589,6 +601,16 @@ struct FilePreviewView: View {
                             .padding(.vertical, 8)
                             .background(Color(uiColor: .systemBackground))
                     }
+                case .webM:
+                    VStack(spacing: 16) {
+                        Image(systemName: "square.and.arrow.up")
+                            .font(.largeTitle)
+                            .accessibilityHidden(true)
+                        Text("Use Share to open this file in an app that supports WebM.")
+                            .multilineTextAlignment(.center)
+                    }
+                    .padding()
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
                 case .quickLook:
                     QuickLookPreview(url: item.url)
                         .ignoresSafeArea(edges: .bottom)

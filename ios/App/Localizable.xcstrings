@@ -15338,6 +15338,34 @@
         }
       }
     },
+    "Use Share to open this file in an app that supports WebM.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gunakan Bagikan untuk membuka berkas ini di aplikasi yang mendukung WebM."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use Compartilhar para abrir este arquivo em um app compatível com WebM."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使用“共享”在支持 WebM 的应用中打开此文件。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使用「分享」在支援 WebM 的 App 中打開此檔案。"
+          }
+        }
+      }
+    },
     "Tap to play": {
       "localizations": {
         "id": {
