@@ -447,7 +447,10 @@ class SessionRuntimeIsolationTest {
         assertEquals(0, gate.requests.get())
         val reply = async { session.contextReport(binding, target) }
         gate.awaitParked()
-        switchToPro(session)
+        session.switchComputer(pro.id)
+        runCurrent()
+        assertEquals(Session.Status.Live, session.status.value)
+        assertEquals(pro.promoting(pro.orderedEndpoints.first()), session.connection.value)
         gate.release()
         assertNull(reply.await())
         assertEquals(false, session.performContextAction(binding, target, ContextAction.START_FRESH))
