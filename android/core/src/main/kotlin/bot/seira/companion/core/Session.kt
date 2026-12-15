@@ -2430,11 +2430,15 @@ class Session(
      * A 404 means the computer no longer runs that call. If the line here
      * still shows it running, a frame was missed: the line is read again
      * rather than guessed at, as the desktop and the iPhone do.
+     *
+     * With [expected], the request goes only to that computer: nothing is
+     * sent when the phone serves another one, so an old call id never
+     * reaches a new computer.
      */
-    suspend fun endLiveCall(callId: String): LiveCallState? {
-        val binding = runtimeBinding() ?: return null
+    suspend fun endLiveCall(callId: String, expected: RuntimeBinding? = null): LiveCallState? {
+        val binding = expected ?: runtimeBinding() ?: return null
         val ended = try {
-            liveCallRequest { it.endLiveCall(callId) }
+            liveCallRequest(expected) { it.endLiveCall(callId) }
         } catch (error: CancellationException) {
             throw error
         } catch (error: Exception) {

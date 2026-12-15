@@ -96,6 +96,10 @@ internal class WebRtcLiveCallTransport(context: Context) : LiveCallTransport {
         val audioSource = peerFactory.createAudioSource(MediaConstraints())
         source = audioSource
         val track = peerFactory.createAudioTrack("mic0", audioSource)
+        // WebRTC enables a new track. Media can start on WebRTC threads while
+        // the answer goes in, before the app checks the call's access, so the
+        // track stays off until the manager calls setMuted(false).
+        track.setEnabled(false)
         microphone = track
         connection.addTrack(track, listOf("omb"))
 

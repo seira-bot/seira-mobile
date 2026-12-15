@@ -260,6 +260,37 @@ class SessionLiveCallTest {
     }
 
     @Test
+    fun aHangUpForTheComputerThatThePhoneLeftReachesNoComputer() = runBlocking<Unit> {
+        val other = MockWebServer()
+        val otherRequests = ConcurrentLinkedQueue<RecordedRequest>()
+        other.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse {
+                otherRequests.add(request)
+                return json(200, """{"call":null}""")
+            }
+        }
+        other.start()
+        val session = session(otherConnection = Connection("other", "Other", "127.0.0.1", other.port))
+        try {
+            session.connect()
+            withTimeout(TestWaits.ASYNC_MS) { session.status.first { it is Session.Status.Live } }
+            val called = assertNotNull(session.runtimeBinding())
+            session.switchComputer("other")
+            withTimeout(TestWaits.ASYNC_MS) { session.connection.first { it?.id == "other" } }
+            withTimeout(TestWaits.ASYNC_MS) { session.status.first { it is Session.Status.Live } }
+
+            assertNull(session.endLiveCall("c1", called))
+
+            assertEquals(0, otherRequests.count { it.path == "/api/live/call/end" }, "the old call id never reaches the new computer")
+            assertEquals(0, requests.count { it.path == "/api/live/call/end" })
+            assertNull(session.actionErrorFlow.value)
+        } finally {
+            session.disconnect()
+            other.shutdown()
+        }
+    }
+
+    @Test
     fun endIsQuietWhenTheComputerNoLongerKnowsTheCall() = runBlocking {
         val session = session()
         try {

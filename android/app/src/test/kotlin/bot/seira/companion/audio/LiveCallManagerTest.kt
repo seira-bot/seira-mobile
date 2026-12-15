@@ -1083,6 +1083,58 @@ class LiveCallManagerTest {
         runCurrent()
         assertEquals(LiveCallPhase.IDLE, f.manager.state.value.phase, "a late channel does not make the call Live")
         assertEquals(listOf("c1"), f.api.ends)
+        assertEquals(listOf<Session.RuntimeBinding?>(answered.runtime), f.api.endTargets, "the hang-up names the call's own computer")
+    }
+
+    @Test
+    fun `the microphone stays disabled when access ends while the answer goes in`() = runTest {
+        val f = Fixture(this)
+        val applied = CompletableDeferred<Unit>()
+        f.transport.acceptGate = applied
+        val answered = Session.AccessBinding(f.api.served, 0)
+        f.manager.start("b1", "t1", "Ada", grant, answered.runtime, answered)
+        runCurrent()
+        // The person unmutes during setup: the track does not start.
+        f.manager.setMuted(true)
+        f.manager.setMuted(false)
+        assertNull(f.transport.muted, "no mute change reaches the track before the access check")
+        f.api.accessLosses = 1
+        applied.complete(Unit)
+        runCurrent()
+        assertEquals(LiveCallPhase.IDLE, f.manager.state.value.phase)
+        assertNull(f.transport.muted, "the track was never enabled")
+        assertEquals(1, f.transport.closes)
+    }
+
+    @Test
+    fun `a mute set during setup applies once the answer is in and access passes`() = runTest {
+        val f = Fixture(this)
+        val applied = CompletableDeferred<Unit>()
+        f.transport.acceptGate = applied
+        val answered = Session.AccessBinding(f.api.served, 0)
+        f.manager.start("b1", "t1", "Ada", grant, answered.runtime, answered)
+        runCurrent()
+        f.manager.setMuted(true)
+        assertNull(f.transport.muted)
+        applied.complete(Unit)
+        runCurrent()
+        assertEquals(true, f.transport.muted, "the track opens as the person set it: muted")
+        assertEquals(LiveCallPhase.STARTING, f.manager.state.value.phase)
+    }
+
+    @Test
+    fun `a hang-up after a switch of computers is not sent to the new computer`() = runTest {
+        val f = Fixture(this)
+        val called = f.api.served
+        f.manager.start("b1", "t1", "Ada", grant, called)
+        runCurrent()
+        f.goLive()
+        // The switch lands between the check and the request: the request still names the call's computer.
+        f.api.served = Session.RuntimeBinding("computer-2", 2)
+        f.manager.hangUp()
+        runCurrent()
+        assertEquals(listOf<Session.RuntimeBinding?>(called), f.api.endTargets)
+        assertTrue(f.api.ends.isEmpty(), "the old call id never reaches the new computer")
     }
 
     @Test
@@ -1397,6 +1449,16 @@ class LiveCallManagerTest {
         override suspend fun end(callId: String) {
             ends += callId
             endGate?.await()
+        }
+
+        /** The computer that each hang-up named, in order; null is the computer in use. */
+        val endTargets = mutableListOf<Session.RuntimeBinding?>()
+
+        /** As [Session.endLiveCall]: a hang-up for a computer that the phone left sends nothing. */
+        override suspend fun end(callId: String, expected: Session.RuntimeBinding?) {
+            endTargets += expected
+            if (expected != null && expected != served) return
+            end(callId)
         }
 
         companion object {

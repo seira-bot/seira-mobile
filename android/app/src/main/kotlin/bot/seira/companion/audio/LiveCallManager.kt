@@ -102,6 +102,13 @@ class LiveCallManager internal constructor(
     /** Our `oai-events` data channel is open. */
     private var channelOpen = false
 
+    /**
+     * The answer went in and the call's access passed the check after it: only
+     * now may the microphone track send. Until then mute changes stay in the
+     * snapshot, and the track stays disabled ([LiveCallTransport.offer]).
+     */
+    private var microphoneOpen = false
+
     /** The computer that the person called, kept for Try again; null means the one in use. */
     private var runtime: Session.RuntimeBinding? = null
 
@@ -233,14 +240,15 @@ class LiveCallManager internal constructor(
             delay(END_TIMEOUT_MS)
             finishEnding(callId)
         }
+        val expected = callRuntime()
         scope.launch {
-            api.end(callId)
+            api.end(callId, expected)
             finishEnding(callId)
         }
     }
 
     override fun setMuted(muted: Boolean) {
-        transport?.setMuted(muted)
+        if (microphoneOpen) transport?.setMuted(muted)
         _state.update { it.copy(muted = muted) }
     }
 
@@ -303,6 +311,7 @@ class LiveCallManager internal constructor(
         seenOnServer = false
         attached = false
         channelOpen = false
+        microphoneOpen = false
         audio.begin(speaker = target.speaker) {
             // Another app took the audio: the call ended, it did not drop.
             scope.launch { if (transport === media) endLocally(LiveCallRules.FOCUS_LOST_MESSAGE, tellComputer = true, canRetry = false) }
@@ -338,7 +347,7 @@ class LiveCallManager internal constructor(
         if (started is LiveCallStart.Started) lastCallId = started.call.callId
         if (transport === media && computerChanged()) {
             // Access ended while the computer created the session: close it, and start nothing.
-            if (started is LiveCallStart.Started) scope.launch { api.end(started.call.callId) }
+            if (started is LiveCallStart.Started) scope.launch { api.end(started.call.callId, callRuntime()) }
             leaveComputer()
             return
         }
@@ -349,7 +358,7 @@ class LiveCallManager internal constructor(
             // computer's echo of it reads as ours.
             if (started is LiveCallStart.Started) {
                 _state.update { if (!it.active && it.callId == null) it.copy(callId = started.call.callId) else it }
-                scope.launch { api.end(started.call.callId) }
+                scope.launch { api.end(started.call.callId, callRuntime()) }
             }
             return
         }
@@ -390,7 +399,7 @@ class LiveCallManager internal constructor(
                 } catch (_: Exception) {
                     if (transport === media) {
                         // The computer holds a session this phone can never use: release it.
-                        scope.launch { api.end(started.call.callId) }
+                        scope.launch { api.end(started.call.callId, callRuntime()) }
                         settle(LiveCallRules.AUDIO_FAILED_MESSAGE)
                     }
                     return
@@ -401,6 +410,8 @@ class LiveCallManager internal constructor(
                     endForLostAccess()
                     return
                 }
+                // The answered access passed: the microphone may send now, as the person set it.
+                microphoneOpen = true
                 media.setMuted(_state.value.muted)
                 goLiveIfReady()
             }
@@ -571,8 +582,12 @@ class LiveCallManager internal constructor(
         val sameComputer = (access?.runtime ?: runtime)?.let { api.isCurrent(it) } ?: false
         val held = _state.value.holdsMedia
         leaveComputer()
-        if (held && callId != null && sameComputer) scope.launch { api.end(callId) }
+        val expected = access?.runtime ?: runtime
+        if (held && callId != null && sameComputer) scope.launch { api.end(callId, expected) }
     }
+
+    /** The computer that the call started on; null is the computer in use. A hang-up goes only there. */
+    private fun callRuntime(): Session.RuntimeBinding? = access?.runtime ?: runtime
 
     /** [onLink] can report a switch late, or miss a short one. */
     private fun computerChanged(): Boolean =
@@ -602,7 +617,7 @@ class LiveCallManager internal constructor(
     private fun endLocally(notice: String, tellComputer: Boolean, canRetry: Boolean) {
         val callId = _state.value.callId
         releaseMedia(tellOpenAi = true)
-        if (tellComputer && callId != null) scope.launch { api.end(callId) }
+        if (tellComputer && callId != null) scope.launch { api.end(callId, callRuntime()) }
         _state.update { it.copy(phase = LiveCallPhase.ENDED, notice = notice, canRetry = canRetry) }
     }
 
@@ -613,6 +628,7 @@ class LiveCallManager internal constructor(
             background.stop()
         }
         continuedInBackground = false
+        microphoneOpen = false
         val media = transport
         transport = null
         if (media != null) {

@@ -30,6 +30,15 @@ interface LiveCallApi {
     suspend fun end(callId: String)
 
     /**
+     * [end] on the computer that [expected] names. Sends nothing when the phone does not
+     * serve [expected] any more; null is the computer in use. [Session] makes the check
+     * and the request one step, so a switch between them cannot change the receiver.
+     */
+    suspend fun end(callId: String, expected: Session.RuntimeBinding?) {
+        if (expected == null || isCurrent(expected)) end(callId)
+    }
+
+    /**
      * Counts every time access ended ([Session.accessGeneration]). A call answered with access
      * watches it until the call ends, because [link] can miss a short loss of access.
      */
@@ -66,6 +75,10 @@ internal class SessionLiveCallApi(private val session: Session) : LiveCallApi {
 
     override suspend fun end(callId: String) {
         session.endLiveCall(callId)
+    }
+
+    override suspend fun end(callId: String, expected: Session.RuntimeBinding?) {
+        session.endLiveCall(callId, expected)
     }
 
     override val accessGeneration: Flow<Int> = session.accessGeneration

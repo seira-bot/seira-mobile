@@ -34,14 +34,15 @@ interface LiveCallTransport {
      * Create the microphone track and the `oai-events` channel (before the
      * offer, as OpenAI requires), create the offer, gather ICE without
      * trickle, and return the local SDP. Waits at most [ICE_TIMEOUT_MS] for
-     * gathering; what has gathered by then is sent.
+     * gathering; what has gathered by then is sent. The microphone track
+     * starts disabled: no audio goes out until [setMuted] (false).
      */
     suspend fun offer(listener: Listener): String
 
     /** Apply OpenAI's answer, unchanged. Throws when the SDP is rejected. */
     suspend fun accept(answerSdp: String)
 
-    /** Local mute: the track stops sending; nothing is told to OpenAI. */
+    /** Local mute: the track stops or starts sending; nothing is told to OpenAI. The track is disabled until the first call with false. */
     fun setMuted(muted: Boolean)
 
     /** `{"type":"session.close"}` on the data channel — the one client event the harness allows. */
