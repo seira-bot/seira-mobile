@@ -427,6 +427,34 @@ class LiveCallManagerTest {
     }
 
     @Test
+    fun `late cleanup keeps the first runtime after a new call attempt`() = runTest {
+        val f = Fixture(this)
+        val firstResponse = CompletableDeferred<Unit>()
+        f.api.gate = firstResponse
+        val first = Session.AccessBinding(f.api.served, 0)
+        f.manager.start("b1", "t1", "Ada", grant, first.runtime, first)
+        runCurrent()
+        assertEquals(listOf(first), f.api.accessStarts)
+        f.manager.hangUp()
+
+        val second = Session.AccessBinding(Session.RuntimeBinding("computer-2", 2), 0)
+        f.api.served = second.runtime
+        f.api.gate = CompletableDeferred<Unit>()
+        f.manager.start("b2", "t2", "Bea", grant, second.runtime, second)
+        runCurrent()
+        assertEquals(listOf(first, second), f.api.accessStarts)
+
+        firstResponse.complete(Unit)
+        runCurrent()
+
+        assertEquals(listOf(first.runtime), f.api.endTargets)
+        assertTrue(f.api.ends.isEmpty(), "the new computer must not receive the old call ID")
+        assertEquals(LiveCallPhase.STARTING, f.manager.state.value.phase)
+        assertEquals("t2", f.manager.state.value.threadId)
+        assertNull(f.manager.state.value.callId)
+    }
+
+    @Test
     fun `hanging up while Connecting after the 201 says Hanging up too`() = runTest {
         val f = Fixture(this)
         f.manager.start("b1", "t1", "Ada", grant)

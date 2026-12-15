@@ -228,8 +228,9 @@ class LiveCallManager internal constructor(
     override fun hangUp() {
         val current = _state.value
         if (!current.holdsMedia) return
-        releaseMedia(tellOpenAi = true)
         val callId = current.callId
+        val expected = callRuntime()
+        releaseMedia(tellOpenAi = true)
         if (callId == null) {
             // A 201 that lands later is ended by [connect].
             _state.value = LiveCallSnapshot(speaker = preferences.speaker)
@@ -240,7 +241,6 @@ class LiveCallManager internal constructor(
             delay(END_TIMEOUT_MS)
             finishEnding(callId)
         }
-        val expected = callRuntime()
         scope.launch {
             api.end(callId, expected)
             finishEnding(callId)
@@ -334,9 +334,10 @@ class LiveCallManager internal constructor(
             leaveComputer()
             return
         }
+        val callAccess = access
+        val expected = callAccess?.runtime ?: runtime
         val started = try {
-            val callAccess = access
-            if (callAccess != null) api.start(botId, threadId, offer, callAccess) else api.start(botId, threadId, offer, runtime)
+            if (callAccess != null) api.start(botId, threadId, offer, callAccess) else api.start(botId, threadId, offer, expected)
         } catch (error: CancellationException) {
             throw error
         } catch (error: Exception) {
@@ -347,7 +348,7 @@ class LiveCallManager internal constructor(
         if (started is LiveCallStart.Started) lastCallId = started.call.callId
         if (transport === media && computerChanged()) {
             // Access ended while the computer created the session: close it, and start nothing.
-            if (started is LiveCallStart.Started) scope.launch { api.end(started.call.callId, callRuntime()) }
+            if (started is LiveCallStart.Started) scope.launch { api.end(started.call.callId, expected) }
             leaveComputer()
             return
         }
@@ -358,7 +359,7 @@ class LiveCallManager internal constructor(
             // computer's echo of it reads as ours.
             if (started is LiveCallStart.Started) {
                 _state.update { if (!it.active && it.callId == null) it.copy(callId = started.call.callId) else it }
-                scope.launch { api.end(started.call.callId, callRuntime()) }
+                scope.launch { api.end(started.call.callId, expected) }
             }
             return
         }
@@ -399,7 +400,7 @@ class LiveCallManager internal constructor(
                 } catch (_: Exception) {
                     if (transport === media) {
                         // The computer holds a session this phone can never use: release it.
-                        scope.launch { api.end(started.call.callId, callRuntime()) }
+                        scope.launch { api.end(started.call.callId, expected) }
                         settle(LiveCallRules.AUDIO_FAILED_MESSAGE)
                     }
                     return
@@ -579,10 +580,10 @@ class LiveCallManager internal constructor(
      */
     private fun endForLostAccess() {
         val callId = _state.value.callId
-        val sameComputer = (access?.runtime ?: runtime)?.let { api.isCurrent(it) } ?: false
+        val expected = callRuntime()
+        val sameComputer = expected?.let { api.isCurrent(it) } ?: false
         val held = _state.value.holdsMedia
         leaveComputer()
-        val expected = access?.runtime ?: runtime
         if (held && callId != null && sameComputer) scope.launch { api.end(callId, expected) }
     }
 
@@ -616,8 +617,9 @@ class LiveCallManager internal constructor(
      */
     private fun endLocally(notice: String, tellComputer: Boolean, canRetry: Boolean) {
         val callId = _state.value.callId
+        val expected = callRuntime()
         releaseMedia(tellOpenAi = true)
-        if (tellComputer && callId != null) scope.launch { api.end(callId, callRuntime()) }
+        if (tellComputer && callId != null) scope.launch { api.end(callId, expected) }
         _state.update { it.copy(phase = LiveCallPhase.ENDED, notice = notice, canRetry = canRetry) }
     }
 

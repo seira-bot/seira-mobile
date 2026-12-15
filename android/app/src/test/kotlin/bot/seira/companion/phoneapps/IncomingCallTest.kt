@@ -334,22 +334,36 @@ class IncomingCallTest {
     fun cancellingTheOldUnlockLeavesTheRescheduledCallRinging() {
         val keyguard = shadowOf(context.getSystemService(KeyguardManager::class.java))
         keyguard.setKeyguardLocked(true)
-        val center = ringInApp()
+        val center = center().apply { set("x") }
+        val apps = PhoneApps(
+            preferences = PhoneAppsPreferences(context),
+            reminders = center,
+            calendar = PhoneCalendar(context.contentResolver),
+            calendarGranted = { false },
+            notificationsOn = { true },
+            deviceName = { "Phone" },
+            appVersion = "1.0",
+        )
+        SeiraApp::class.java.getDeclaredField("phoneApps").apply { isAccessible = true }.set(context, apps)
+        now += 1
+        center.alertDue()
+        assertEquals(now, center.ringing.value?.due)
         val activity = answer()
         assertNull(center.ringing.value)
 
-        val newDue = System.currentTimeMillis()
-        center.update { all -> all.map { it.copy(due = newDue) } }
+        val newDue = now + 1
+        center.update { ReminderRules.change(it, "x", now) { call -> call.copy(due = newDue) } }
+        now = newDue
         center.alertDue()
-        val newRingEnd = ringEnds()
-        assertTrue(newRingEnd.isNotEmpty())
+        assertEquals(newDue, center.ringing.value?.due)
+        assertEquals(listOf(newDue + ReminderCenter.RING_MS), ringEnds())
 
         keyguard.setKeyguardLocked(true)
 
         assertEquals(newDue, center.ringing.value?.due)
         assertTrue(center.reminders.value.single().open)
         assertEquals(ReminderNotifications.CALLS, assertNotNull(shown("x")).channelId)
-        assertEquals(newRingEnd, ringEnds())
+        assertEquals(listOf(newDue + ReminderCenter.RING_MS), ringEnds())
         assertNull(IncomingCallAnswer.requests.value)
         assertTrue(activity.isFinishing)
     }
