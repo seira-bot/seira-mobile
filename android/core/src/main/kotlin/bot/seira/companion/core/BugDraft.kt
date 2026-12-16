@@ -178,13 +178,13 @@ class BugReview internal constructor(
                 }
                 if (!reviewed.direct) {
                     check(open?.invoke(checkNotNull(preview.form).url) == true)
-                    if (!withContext(Dispatchers.Default) { intendedReader() }) return@perform BugReviewState.Hidden
+                    return@perform BugReviewState.Result("opened", null)
                 }
                 val result = withContext(Dispatchers.Default) {
                     client.sendBugDraft(offer.id, checkNotNull(reviewed.digest), ::active)
                 }
                 check(result.matches(offer) && result.state in RESULTS)
-                check((result.state == "opened") == !reviewed.direct)
+                check(result.state != "opened")
                 BugReviewState.Result(result.state, result.issue)
             }
         } finally {

@@ -243,6 +243,7 @@ public struct BugReportFlow {
             guard let form = reviewed.form, await open(form.url), await visible() else {
                 throw ReportFailure.unavailable
             }
+            return .opened
         }
         try check()
         let bytes = try await request { try await client.reportRequest("POST", path + "/send", digest: digest) }
@@ -253,7 +254,6 @@ public struct BugReportFlow {
         case (.send, "sent"): return .sent
         case (.send, "saved"): return .saved
         case (.send, "joined"): return .joined
-        case (.openForm, "opened"): return .opened
         default: throw ReportFailure.unavailable
         }
     }

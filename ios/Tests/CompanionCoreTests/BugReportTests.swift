@@ -193,13 +193,13 @@ final class BugReportTests: XCTestCase {
         }
         XCTAssertNil(failure)
         XCTAssertFalse(ReportStub.requests.contains { $0.httpMethod == "POST" })
-        ReportStub.replies = [(200, reader), (200, draft), (200, reader), (200, reader), (200, try view("opened", form: url))]
+        ReportStub.replies = [(200, reader), (200, draft), (200, reader), (200, reader), (200, try view("sent"))]
         let opened = try await flow.confirm(.openForm, reviewed: review) { target in
             XCTAssertEqual(target.absoluteString, url)
             return true
         }
         XCTAssertEqual(opened, .opened)
-        XCTAssertEqual(ReportStub.requests.filter { $0.httpMethod == "POST" }.count, 1)
+        XCTAssertFalse(ReportStub.requests.contains { $0.httpMethod == "POST" })
     }
 
     @MainActor

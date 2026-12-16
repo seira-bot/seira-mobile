@@ -174,7 +174,7 @@ class BugDraftCardTest {
         compose.onNodeWithText("Open form").performScrollTo().performClick()
         visible("Form opened. Submit it on GitHub to publish.")
         assertEquals("github.com", forms.single().host)
-        assertEquals(1, requests.count { it.path == "$path/send" })
+        assertTrue(requests.none { it.method == "POST" })
     }
 
     @Test
