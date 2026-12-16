@@ -142,7 +142,7 @@ struct ContextSheet: View {
         ), presenting: confirmation) { selected in
             Button("Cancel", role: .cancel) {}
             Button("Start fresh", role: .destructive) { perform(.startFresh, for: selected) }
-                .disabled(current != selected || !selected.canStartFresh || operation != nil)
+                .disabled(current != selected || !selected.confirmsLeaf(report?.leafId) || operation != nil)
         } message: { _ in
             Text("Starts a new session for this chat. Every message stays visible, and the bot's instructions, skills and memory don't change.")
         }
@@ -162,7 +162,7 @@ struct ContextSheet: View {
         .buttonStyle(SeiraControlButtonStyle(height: 48))
         .disabled(current?.canCompact != true || operation != nil)
         .accessibilityIdentifier("context-compact")
-        if let current, loadedFor == current, report != nil {
+        if let current, loadedFor == current, current.confirmsLeaf(report?.leafId) {
             Button("Start fresh") { confirmation = current }
                 .frame(maxWidth: .infinity, minHeight: 44)
                 .disabled(!current.canStartFresh || operation != nil)
@@ -182,12 +182,13 @@ struct ContextSheet: View {
 
     private func perform(_ action: ContextAction, for selected: ContextTarget) {
         guard operation == nil, isSelected(), target == selected else { return }
-        if action == .startFresh, loadedFor != selected || report == nil { return }
+        let leafId = report?.leafId
+        if action == .startFresh, loadedFor != selected || !selected.confirmsLeaf(leafId) { return }
         phase = action == .compact ? .working : .idle
         freshFailed = false
         operation = Task { @MainActor in
             guard !Task.isCancelled, isSelected() else { return }
-            let accepted = await session.performContextAction(action, for: selected, binding: selection.binding)
+            let accepted = await session.performContextAction(action, for: selected, binding: selection.binding, leafId: leafId)
             guard !Task.isCancelled, isSelected(), session.isServing(selection.binding) else { return }
             guard accepted else {
                 if action == .compact { phase = .failed } else { freshFailed = true }

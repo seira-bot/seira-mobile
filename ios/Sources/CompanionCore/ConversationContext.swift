@@ -3,13 +3,15 @@ import Foundation
 public struct ContextReport: Decodable, Sendable {
     public let threadId: String
     public let breakdown: ContextBreakdown?
+    public let leafId: String?
 
-    private enum CodingKeys: String, CodingKey { case threadId, breakdown }
+    private enum CodingKeys: String, CodingKey { case threadId, breakdown, leafId }
 
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         threadId = try container.decode(String.self, forKey: .threadId)
         breakdown = try container.decode(ContextBreakdown?.self, forKey: .breakdown)
+        leafId = try container.decodeIfPresent(String.self, forKey: .leafId)
     }
 }
 
@@ -93,6 +95,11 @@ public struct ContextTarget: Equatable, Sendable {
     public let threadId: String
     public let busy: Bool
     private let leaf: String?
+
+    public func confirmsLeaf(_ leafId: String?) -> Bool {
+        guard let leafId, !leafId.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return false }
+        return canStartFresh && leaf == leafId
+    }
     private let fresh: Bool
     public let compacted: Bool
 
@@ -122,11 +129,12 @@ extension CompanionClient {
         return report
     }
 
-    public func startFresh(botId: String, threadId: String) async throws {
+    public func startFresh(botId: String, threadId: String, leafId: String) async throws {
         guard Self.validRouteID(botId), !threadId.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
             throw APIError.badURL
         }
-        let request = try makeRequest("POST", "/api/bots/\(botId)/start-fresh", body: ["threadId": threadId])
+        guard !leafId.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw APIError.badURL }
+        let request = try makeRequest("POST", "/api/bots/\(botId)/start-fresh", body: ["threadId": threadId, "leafId": leafId])
         let reply = try await send(request, as: FreshStartReply.self, followRedirects: false)
         guard reply.ok, reply.threadId == threadId else { throw APIError.transport("The computer did not confirm the new session.") }
     }

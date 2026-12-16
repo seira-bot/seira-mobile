@@ -3003,7 +3003,7 @@ class Session(
         }
     }
 
-    suspend fun performContextAction(binding: AccessBinding, target: ContextTarget, action: ContextAction): Boolean {
+    suspend fun performContextAction(binding: AccessBinding, target: ContextTarget, action: ContextAction, leafId: String? = null): Boolean {
         if (!target.canStartFresh || (action == ContextAction.COMPACT && !target.canCompact)) return false
         currentCoroutineContext().ensureActive()
         val active = contextClient(binding, target) ?: return false
@@ -3011,7 +3011,10 @@ class Session(
             val current = { contextClient(binding, target) === active }
             when (action) {
                 ContextAction.COMPACT -> active.compactSelected(target.botId, target.threadId, current)
-                ContextAction.START_FRESH -> active.startFresh(target.botId, target.threadId, current)
+                ContextAction.START_FRESH -> {
+                    if (leafId == null || !target.confirmsLeaf(leafId)) return false
+                    active.startFresh(target.botId, target.threadId, leafId, current)
+                }
             }
             currentCoroutineContext().ensureActive()
             clientFor(binding) === active

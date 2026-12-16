@@ -165,10 +165,10 @@ final class AdvancedChatTests: XCTestCase {
         let supported = try await client.contextReport(botId: "b", threadId: "t2")
         XCTAssertNil(supported.breakdown)
         AdvancedRequestStub.reply = #"{"ok":true,"threadId":"t2","message":null}"#
-        try await client.startFresh(botId: "b", threadId: "t2")
+        try await client.startFresh(botId: "b", threadId: "t2", leafId: "m1")
         XCTAssertEqual(AdvancedRequestStub.capturedRequest?.url?.path, "/api/bots/b/start-fresh")
         XCTAssertEqual(AdvancedRequestStub.capturedRequest?.httpMethod, "POST")
-        XCTAssertEqual(try sentBody() as? [String: String], ["threadId": "t2"])
+        XCTAssertEqual(try sentBody() as? [String: String], ["threadId": "t2", "leafId": "m1"])
     }
 
     func testContextRequiresTheOriginalEndpoint() async throws {
@@ -188,7 +188,7 @@ final class AdvancedChatTests: XCTestCase {
         } catch {}
         AdvancedRequestStub.reply = #"{"ok":true,"threadId":"t2","message":null}"#
         do {
-            try await client.startFresh(botId: "b", threadId: "wrong")
+            try await client.startFresh(botId: "b", threadId: "wrong", leafId: "m1")
             XCTFail("Another thread confirmed the request.")
         } catch {}
         AdvancedRequestStub.status = 404
@@ -198,7 +198,7 @@ final class AdvancedChatTests: XCTestCase {
         } catch {}
         AdvancedRequestStub.status = 409
         do {
-            try await client.startFresh(botId: "b", threadId: "t2")
+            try await client.startFresh(botId: "b", threadId: "t2", leafId: "m1")
             XCTFail("The computer refused the request.")
         } catch {}
     }
@@ -226,6 +226,9 @@ final class AdvancedChatTests: XCTestCase {
         XCTAssertTrue(state([message, summary]).canStartFresh)
         XCTAssertTrue(state([divider, message]).canCompact)
         XCTAssertTrue(state([message]).canStartFresh)
+        XCTAssertTrue(state([message]).confirmsLeaf("m"))
+        XCTAssertFalse(state([message]).confirmsLeaf("other"))
+        XCTAssertFalse(state([message]).confirmsLeaf(nil))
     }
 
     // MARK: Menu and chips

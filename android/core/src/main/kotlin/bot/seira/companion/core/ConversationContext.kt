@@ -4,7 +4,7 @@ import kotlinx.serialization.Serializable
 import kotlin.math.roundToInt
 
 @Serializable
-data class ContextReport(val threadId: String, val breakdown: ContextBreakdown?)
+data class ContextReport(val threadId: String, val breakdown: ContextBreakdown?, val leafId: String? = null)
 
 @Serializable
 internal data class FreshStartReply(val threadId: String, val ok: Boolean)
@@ -79,6 +79,7 @@ data class ContextTarget private constructor(
     val compacted: Boolean,
 ) {
     val canStartFresh: Boolean get() = !busy && leaf != null && !fresh
+    fun confirmsLeaf(leafId: String?): Boolean = canStartFresh && !leafId.isNullOrBlank() && leaf == leafId
     val canCompact: Boolean get() = canStartFresh && !compacted
 
     companion object {

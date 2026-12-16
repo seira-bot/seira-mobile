@@ -1267,9 +1267,12 @@ class CompanionClient(
         threadId: String,
         action: String,
         current: () -> Boolean,
+        leafId: String? = null,
     ): RawResponse {
         if (threadId.isBlank()) throw APIError.BadUrl
-        val base = makeRequest("POST", "/api/bots/${safeRouteId(botId)}/$action", body = jsonBody("threadId" to threadId))
+        val body = if (leafId == null) jsonBody("threadId" to threadId)
+        else jsonBody("threadId" to threadId, "leafId" to leafId)
+        val base = makeRequest("POST", "/api/bots/${safeRouteId(botId)}/$action", body = body)
         val bytes = requireNotNull(base.body)
         val request = base.newBuilder().post(object : RequestBody() {
             override fun contentType() = bytes.contentType()
@@ -1290,8 +1293,9 @@ class CompanionClient(
         return report
     }
 
-    suspend fun startFresh(botId: String, threadId: String, current: () -> Boolean = { true }) {
-        val result = decodeResponse<FreshStartReply>(contextRequest(botId, threadId, "start-fresh", current))
+    suspend fun startFresh(botId: String, threadId: String, leafId: String, current: () -> Boolean = { true }) {
+        if (leafId.isBlank()) throw APIError.BadUrl
+        val result = decodeResponse<FreshStartReply>(contextRequest(botId, threadId, "start-fresh", current, leafId))
         if (!result.ok || result.threadId != threadId) throw APIError.Transport("The computer did not confirm the new session.")
     }
 

@@ -50,12 +50,13 @@ internal fun ContextPanel(
 
     fun perform(action: ContextAction) {
         if (freshPending || phase == CompactPhase.WORKING || phase == CompactPhase.DONE) return
-        if (action == ContextAction.START_FRESH && report == null) return
+        val leafId = report?.leafId
+        if (action == ContextAction.START_FRESH && !target.confirmsLeaf(leafId)) return
         freshPending = action == ContextAction.START_FRESH
         phase = if (freshPending) CompactPhase.IDLE else CompactPhase.WORKING
         freshFailed = false
         scope.launch {
-            val accepted = session.performContextAction(binding, target, action)
+            val accepted = session.performContextAction(binding, target, action, leafId)
             if (!session.isServing(binding)) return@launch
             if (!accepted) {
                 if (freshPending) {
@@ -86,7 +87,7 @@ internal fun ContextPanel(
         onDismiss = onDismiss,
         busy = target.busy,
         report = report,
-        canStartFresh = live && target.canStartFresh,
+        canStartFresh = live && target.confirmsLeaf(report?.leafId),
         freshPending = freshPending,
         freshFailed = freshFailed,
         onStartFresh = { perform(ContextAction.START_FRESH) },

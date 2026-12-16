@@ -41,11 +41,12 @@ class SessionAllowCompactTest {
         assertEquals(listOf(40L, 10L, 30L, 30L, 102L, 488L, 90L, 50L, 160L), breakdown.rows.map { it.tokens })
         assertEquals(10.2, breakdown.rows[4].percent)
         assertEquals(null, client.contextReport("b1", "t2").breakdown)
-        client.startFresh("b1", "t2")
+        client.startFresh("b1", "t2", "m1")
         for (route in listOf("context", "context", "start-fresh")) {
             val request = server.takeRequest()
             assertEquals("POST /api/bots/b1/$route", "${request.method} ${request.path}")
-            assertEquals("""{"threadId":"t2"}""", request.body.readUtf8())
+            val body = if (route == "start-fresh") """{"threadId":"t2","leafId":"m1"}""" else """{"threadId":"t2"}"""
+            assertEquals(body, request.body.readUtf8())
         }
     }
 
@@ -56,14 +57,14 @@ class SessionAllowCompactTest {
         server.enqueue(reply("""{"ok":true,"threadId":"t2"}"""))
         kotlin.test.assertFailsWith<APIError> { client.contextReport("b1", "t2") }
         assertEquals(1, server.requestCount)
-        kotlin.test.assertFailsWith<APIError> { client.startFresh("b1", "t2") }
+        kotlin.test.assertFailsWith<APIError> { client.startFresh("b1", "t2", "m1") }
         assertEquals(2, server.requestCount)
     }
 
     @Test
     fun aStaleConfirmationCannotReachTheComputer() = runBlocking {
         server.enqueue(reply("""{"ok":true,"threadId":"t2"}"""))
-        kotlin.test.assertFailsWith<APIError> { client.startFresh("b1", "t2") { false } }
+        kotlin.test.assertFailsWith<APIError> { client.startFresh("b1", "t2", "m1") { false } }
         assertEquals(0, server.requestCount)
     }
 
@@ -74,9 +75,9 @@ class SessionAllowCompactTest {
         server.enqueue(MockResponse().setResponseCode(404))
         server.enqueue(MockResponse().setResponseCode(409))
         kotlin.test.assertFailsWith<APIError> { client.contextReport("b1", "wrong") }
-        kotlin.test.assertFailsWith<APIError> { client.startFresh("b1", "wrong") }
+        kotlin.test.assertFailsWith<APIError> { client.startFresh("b1", "wrong", "m1") }
         kotlin.test.assertFailsWith<APIError> { client.contextReport("b1", "t2") }
-        kotlin.test.assertFailsWith<APIError> { client.startFresh("b1", "t2") }
+        kotlin.test.assertFailsWith<APIError> { client.startFresh("b1", "t2", "m1") }
         assertEquals(4, server.requestCount)
     }
 
@@ -103,6 +104,9 @@ class SessionAllowCompactTest {
         assertTrue(state(message, summary).canStartFresh)
         assertTrue(state(divider, message).canCompact)
         assertTrue(state(message).canStartFresh)
+        assertTrue(state(message).confirmsLeaf("m"))
+        assertFalse(state(message).confirmsLeaf("other"))
+        assertFalse(state(message).confirmsLeaf(null))
     }
 
     private fun card(allowSession: Boolean?, tool: String? = "Bash", answered: String? = null) = OptionCard(

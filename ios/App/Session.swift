@@ -2421,13 +2421,15 @@ final class Session: ObservableObject {
         }
     }
 
-    func performContextAction(_ action: ContextAction, for target: ContextTarget, binding: AccessBinding) async -> Bool {
+    func performContextAction(_ action: ContextAction, for target: ContextTarget, binding: AccessBinding, leafId: String? = nil) async -> Bool {
         guard let client, !Task.isCancelled, target.canStartFresh, action != .compact || target.canCompact,
               contextTarget(botId: target.botId, threadId: target.threadId, binding: binding) == target else { return false }
         do {
             switch action {
             case .compact: try await client.compact(botId: target.botId, threadId: target.threadId)
-            case .startFresh: try await client.startFresh(botId: target.botId, threadId: target.threadId)
+            case .startFresh:
+                guard let leafId, target.confirmsLeaf(leafId) else { return false }
+                try await client.startFresh(botId: target.botId, threadId: target.threadId, leafId: leafId)
             }
             return !Task.isCancelled && isServing(binding)
         } catch {
