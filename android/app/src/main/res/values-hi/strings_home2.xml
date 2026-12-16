@@ -18,7 +18,7 @@
     <string name="home2_menu_new_bot">यहाँ नया बॉट</string>
     <string name="home2_department_delete">विभाग हटाएँ</string>
     <string name="home2_department_delete_confirm">%1$s विभाग हटाएँ?</string>
-    <string name="home2_department_delete_info">विभाग और उसके साझा निर्देश हटा दिए जाते हैं। इसे वापस नहीं किया जा सकता।</string>
+    <string name="home2_department_delete_info">इस विभाग के बॉट और समूह चैट विभाग से बाहर चले जाते हैं और उनकी बातचीत बनी रहती है। विभाग और उसके साझा निर्देश हटा दिए जाते हैं। इसे वापस नहीं किया जा सकता।</string>
     <string name="home2_add_bots_title">%1$s में बॉट जोड़ें</string>
     <string name="home2_add_bots_save">सहेजें</string>
     <string name="home2_add_bots_saving">सहेजा जा रहा है</string>

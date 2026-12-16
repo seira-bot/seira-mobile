@@ -18,7 +18,7 @@
     <string name="home2_menu_new_bot">Nouveau bot ici</string>
     <string name="home2_department_delete">Supprimer le département</string>
     <string name="home2_department_delete_confirm">Supprimer le département %1$s ?</string>
-    <string name="home2_department_delete_info">Le département et ses instructions partagées sont supprimés. Cette action est irréversible.</string>
+    <string name="home2_department_delete_info">Les bots et les discussions de groupe de ce département en sont retirés et conservent leurs conversations. Le département et ses instructions partagées sont supprimés. Cette action est irréversible.</string>
     <string name="home2_add_bots_title">Ajouter des bots à %1$s</string>
     <string name="home2_add_bots_save">Enregistrer</string>
     <string name="home2_add_bots_saving">Enregistrement</string>

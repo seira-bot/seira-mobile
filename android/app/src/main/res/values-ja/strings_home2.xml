@@ -18,7 +18,7 @@
     <string name="home2_menu_new_bot">ここに新しいボット</string>
     <string name="home2_department_delete">部署を削除</string>
     <string name="home2_department_delete_confirm">部署 %1$s を削除しますか？</string>
-    <string name="home2_department_delete_info">部署と共有の指示は削除されます。取り消せません。</string>
+    <string name="home2_department_delete_info">この部署のボットとグループチャットは部署の外に移動し、会話は保持されます。 部署と共有の指示は削除されます。取り消せません。</string>
     <string name="home2_add_bots_title">%1$sにボットを追加</string>
     <string name="home2_add_bots_save">保存</string>
     <string name="home2_add_bots_saving">保存中</string>

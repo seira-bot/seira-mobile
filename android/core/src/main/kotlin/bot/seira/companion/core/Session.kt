@@ -2311,7 +2311,7 @@ class Session(
 
     suspend fun deleteSection(name: String, expected: AccessBinding): Boolean {
         val activeClient = synchronized(runtimeLock) {
-            if (!canAdminister) return false
+            if (_connection.value?.canDeleteDepartment != true) return false
             clientFor(expected)
         } ?: return false
         return try {

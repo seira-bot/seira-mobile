@@ -18,7 +18,7 @@
     <string name="home2_menu_new_bot">여기에 새 봇 만들기</string>
     <string name="home2_department_delete">부서 삭제</string>
     <string name="home2_department_delete_confirm">%1$s 부서를 삭제할까요?</string>
-    <string name="home2_department_delete_info">부서와 공유 지침은 삭제돼요. 되돌릴 수 없어요.</string>
+    <string name="home2_department_delete_info">이 부서의 봇과 그룹 채팅은 부서 밖으로 이동하고 대화는 그대로 유지돼요. 부서와 공유 지침은 삭제돼요. 되돌릴 수 없어요.</string>
     <string name="home2_add_bots_title">%1$s에 봇 추가</string>
     <string name="home2_add_bots_save">저장</string>
     <string name="home2_add_bots_saving">저장 중</string>

@@ -496,7 +496,7 @@ internal fun ChatsScreen(
         )
     }
 
-    val canDeleteDepartment = connection?.canAdminister == true && status == Session.Status.Live &&
+    val canDeleteDepartment = connection?.canDeleteDepartment == true && status == Session.Status.Live &&
         menuAccess?.let(session::isServing) == true
     menuFor?.let { department ->
         DepartmentMenuSheet(

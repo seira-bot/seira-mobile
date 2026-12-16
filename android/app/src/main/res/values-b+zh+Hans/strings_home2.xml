@@ -18,7 +18,7 @@
     <string name="home2_menu_new_bot">在此新建机器人</string>
     <string name="home2_department_delete">删除部门</string>
     <string name="home2_department_delete_confirm">要删除 %1$s 部门吗？</string>
-    <string name="home2_department_delete_info">部门及其共享指示会被删除，且无法复原。</string>
+    <string name="home2_department_delete_info">该部门中的机器人和群聊会移出该部门，并保留对话记录。 部门及其共享指示会被删除，且无法复原。</string>
     <string name="home2_add_bots_title">添加机器人到%1$s</string>
     <string name="home2_add_bots_save">保存</string>
     <string name="home2_add_bots_saving">正在保存</string>
