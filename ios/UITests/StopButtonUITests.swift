@@ -13,7 +13,7 @@ final class StopButtonUITests: XCTestCase {
         XCTAssertTrue(app.buttons["composer-stop"].waitForExistence(timeout: 5), "Forge is working in the preview")
         recordScreenshot("Stop beside the composer while Forge works", in: app)
 
-        app.buttons["Back"].tap()
+        app.returnFromChatToHome()
         open("Pixel", in: app)
         XCTAssertTrue(app.descendants(matching: .any)["message-input"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["composer-stop"].exists, "an idle bot has nothing to stop")
@@ -51,7 +51,7 @@ final class StopButtonUITests: XCTestCase {
             app.launch()
         }
         // The app reopens the last chat; start from the roster either way.
-        if app.buttons["Back"].waitForExistence(timeout: 2) { app.buttons["Back"].tap() }
+        if app.buttons["Back"].waitForExistence(timeout: 2) { app.returnFromChatToHome() }
         return app
     }
 

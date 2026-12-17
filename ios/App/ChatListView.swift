@@ -91,7 +91,7 @@ struct ChatListView: View {
         NavigationStack(path: $detailPath) {
             SeiraWall()
                 .toolbar(.hidden, for: .navigationBar)
-                .navigationDestination(for: Chat.self) { ChatView(chat: $0) }
+                .navigationDestination(for: ThreadRoute.self) { threadPage($0, in: $detailPath) }
                 .navigationDestination(for: HomeRoute.self) { route in
                     routePage(route).environment(\.returnToChats, { resetNavigation() })
                         .environment(\.openChat, { show($0) })
@@ -99,7 +99,7 @@ struct ChatListView: View {
                 .task {
                     if detailPath.isEmpty,
                        let first = homeChief ?? session.state.bots.first(where: { $0.hidden != true }) {
-                        detailPath.append(Chat.bot(first))
+                        show(Chat.bot(first))
                     }
                 }
         }
@@ -109,12 +109,34 @@ struct ChatListView: View {
     }
 
     /// Opens a chat or page: over the list on a phone, on the right of iPhone Duo open.
-    private func show<Value: Hashable>(_ value: Value) {
+    private func show(_ value: HomeRoute) {
         if duoForm == .open {
             detailPath = NavigationPath()
             detailPath.append(value)
         } else {
             path.append(value)
+        }
+    }
+
+    private func show(_ chat: Chat, replacingStack: Bool = false) {
+        let stack = duoForm == .open ? $detailPath : $path
+        var next = replacingStack || duoForm == .open ? NavigationPath() : stack.wrappedValue
+        let drafts = ThreadDrafts()
+        for page in ThreadPage.opening(chat) {
+            next.append(ThreadRoute(page: page, drafts: drafts))
+        }
+        stack.wrappedValue = next
+    }
+
+    @ViewBuilder
+    private func threadPage(_ route: ThreadRoute, in stack: Binding<NavigationPath>) -> some View {
+        switch route.page {
+        case let .chat(chat):
+            ChatView(chat: chat, drafts: route.drafts)
+        case let .list(owner):
+            ThreadListPage(owner: owner) { selected in
+                stack.wrappedValue.append(ThreadRoute(page: .chat(selected), drafts: route.drafts))
+            }
         }
     }
 
@@ -151,7 +173,7 @@ struct ChatListView: View {
             .equatable()
             .background(SeiraWall())
             .toolbar(.hidden, for: .navigationBar)
-            .navigationDestination(for: Chat.self) { ChatView(chat: $0) }
+            .navigationDestination(for: ThreadRoute.self) { threadPage($0, in: $path) }
             .navigationDestination(for: HomeRoute.self) { route in
                 routePage(route).environment(\.returnToChats, { resetNavigation() })
                     .environment(\.openChat, { show($0) })
@@ -162,7 +184,7 @@ struct ChatListView: View {
             }
             .onValueChange(of: session.notificationChat) { chat in
                 guard let chat else { return }
-                show(chat)
+                show(chat, replacingStack: true)
                 session.consumeNotificationChat()
             }
             // The computer moved to another workspace: a chat of the old one has no meaning here.
@@ -178,7 +200,7 @@ struct ChatListView: View {
             }
             .task {
                 if let chat = session.notificationChat {
-                    show(chat)
+                    show(chat, replacingStack: true)
                     session.consumeNotificationChat()
                 }
                 if let chat = session.pendingChat {
@@ -784,7 +806,7 @@ struct ChatListView: View {
     // MARK: - Rooms
 
     private func roomRow(_ room: Room, home: HomeContext) -> some View {
-        NavigationLink(value: Chat.room(room)) {
+        Button { show(Chat.room(room)) } label: {
             HomeRoomRow(
                 room: room,
                 members: members(of: room),

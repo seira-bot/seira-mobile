@@ -16,7 +16,7 @@ final class TextFilePreviewUITests: XCTestCase {
         app.launch()
         let card = app.buttons["File: long-lines.txt"]
         if !card.waitForExistence(timeout: 3) {
-            if app.buttons["Back"].exists { app.buttons["Back"].tap() }
+            if app.buttons["Back"].exists { app.returnFromChatToHome() }
             let row = app.buttons["chat-row.preview-text"]
             XCTAssertTrue(row.waitForExistence(timeout: 10))
             row.tap()

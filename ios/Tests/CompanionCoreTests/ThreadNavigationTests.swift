@@ -526,6 +526,87 @@ final class ThreadNavigationTests: XCTestCase {
         XCTAssertEqual(state.unreadCount, 0, "An unread internal run cannot mark an unknown visible thread unread.")
     }
 
+    func testBackAndPlusThreadsExposeOneListBelowTheChat() {
+        let chat = Chat.bot(makeBot(tasks: [task("current"), task("other")]))
+        var pages = ThreadPage.opening(chat)
+        XCTAssertEqual(pages.popLast(), .chat(chat))
+        XCTAssertEqual(pages, [.list(chat)])
+        var state = CompanionState()
+        if case let .bot(bot) = chat { state.bots = [bot] }
+        guard let next = chat.selectingThread("other", in: state) else { return XCTFail("Missing sibling") }
+        pages.append(.chat(next))
+        XCTAssertEqual(pages.popLast(), .chat(next))
+        XCTAssertEqual(pages.popLast(), .list(chat))
+        XCTAssertTrue(pages.isEmpty)
+    }
+
+    func testRoomWithTasksGetsAListButDirectAndLegacyRoomsDoNot() {
+        var room = Room(
+            id: "room", threadId: "current", name: "Channel", memberIds: ["bot"],
+            defaultResponder: GroupResponder(kind: "all"), bulletin: "", unread: false, createdAt: 1
+        )
+        XCTAssertEqual(ThreadPage.opening(.room(room)), [.chat(.room(room))])
+        room.tasks = [task("current"), task("next")]
+        XCTAssertEqual(ThreadPage.opening(.room(room)), [.list(.room(room)), .chat(.room(room))])
+        var state = CompanionState()
+        state.rooms = [room]
+        let target = NotificationTarget(botId: "bot", threadId: "next")
+        XCTAssertEqual(target?.listedOwner(in: state), .room(room))
+        XCTAssertNil(Chat.room(room).selectingThread("next", in: state))
+        state.rooms[0].threadId = "next"
+        XCTAssertEqual(Chat.room(room).selectingThread("next", in: state)?.threadId, "next")
+        room.dm = true
+        XCTAssertEqual(ThreadPage.opening(.room(room)), [.chat(.room(room))])
+        XCTAssertTrue(Chat.room(room).listedThreads.isEmpty)
+    }
+
+    func testNotificationCannotOpenAnUnknownThreadOrAnotherBotsThread() throws {
+        var state = CompanionState()
+        state.bots = [makeBot(tasks: [task("current"), task("other")])]
+        for (botId, threadId) in [("bot", "absent"), ("absent", "other")] {
+            let target = try XCTUnwrap(NotificationTarget(botId: botId, threadId: threadId))
+            XCTAssertNil(target.listedOwner(in: state))
+        }
+        let target = try XCTUnwrap(NotificationTarget(botId: "bot", threadId: "other"))
+        let owner = try XCTUnwrap(target.listedOwner(in: state))
+        let selected = try XCTUnwrap(owner.selectingThread(target.threadId, in: state))
+        XCTAssertEqual(selected.threadId, "other")
+        XCTAssertEqual(ThreadPage.opening(selected), [.list(selected), .chat(selected)])
+        state.bots[0].tasks = [task("current")]
+        XCTAssertNil(owner.selectingThread(target.threadId, in: state))
+    }
+
+    func testFilterCountsUseTheSameWaitingWorkingAndFailedStatesAsRows() {
+        var waiting = task("waiting")
+        waiting.activity = "waiting-on-you"
+        waiting.busy = true
+        waiting.archivedAt = 0
+        var closed = task("closed")
+        closed.closedBy = ThreadCloser(botId: "bot", name: "Scout", at: 1)
+        var working = task("working")
+        working.activity = "working"
+        working.archivedAt = 0
+        var archived = task("archived")
+        archived.archivedAt = 0
+        var hidden = task("routine")
+        hidden.routineRunId = "internal"
+        let failures = ["failed", "error", "blocked"].map { activity -> BotTask in
+            var failed = task(activity)
+            failed.activity = activity
+            failed.busy = true
+            return failed
+        }
+        let chat = Chat.bot(makeBot(tasks: [task("current"), waiting, working, closed, archived, hidden] + failures))
+        let listed = chat.listedThreads
+        XCTAssertEqual(listed.map { ThreadStatus($0) }, [.idle, .waiting, .working, .idle, .idle, .failed, .failed, .failed])
+        XCTAssertEqual(listed.filter(ThreadFilter.active.includes).count, 6)
+        XCTAssertEqual(listed.filter(ThreadFilter.waiting.includes).map(\.threadId), ["waiting"])
+        XCTAssertEqual(listed.filter(ThreadFilter.done.includes).map(\.threadId), ["closed", "archived"])
+        for filter in ThreadFilter.allCases {
+            XCTAssertEqual(listed.lazy.filter(filter.includes).count, listed.filter(filter.includes).count)
+        }
+    }
+
     private func makeBot(tasks: [BotTask]? = nil) -> Bot {
         Bot(
             id: "bot", threadId: "current", name: "Scout", title: "Researcher",

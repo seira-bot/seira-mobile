@@ -54,7 +54,7 @@ final class MentionPickerUITests: XCTestCase {
         }
         // The app reopens the last chat; start from the roster either way.
         dismissAlert(in: app)
-        if app.buttons["Back"].waitForExistence(timeout: 2) { app.buttons["Back"].tap() }
+        if app.buttons["Back"].waitForExistence(timeout: 2) { app.returnFromChatToHome() }
         return app
     }
 

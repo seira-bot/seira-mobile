@@ -315,6 +315,66 @@ final class SessionRuntimeIsolationTests: XCTestCase {
         XCTAssertEqual(session.state.bot(scout.id)?.hidden, true)
     }
 
+    func testNewBotThreadOpensAnEmptyChatAboveItsList() async throws {
+        var state = CompanionState()
+        state.bots = [scout]
+        let session = Session()
+        session.adoptRuntimeForTesting(connection: air, client: client(for: air), state: state)
+        let reply = botReply.replacingOccurrences(of: "thread-1", with: "new-thread")
+        GateProtocol.configure(status: 200, body: reply, holdsRequests: false)
+        let result = await session.selectOrCreateThread(nil, in: .bot(scout))
+        let created = try XCTUnwrap(result)
+        XCTAssertEqual(created.id, scout.id)
+        XCTAssertEqual(created.threadId, "new-thread")
+        XCTAssertTrue(session.state.visibleTranscript(forThread: created.threadId).isEmpty)
+        XCTAssertEqual(ThreadPage.opening(created), [.list(created), .chat(created)])
+        XCTAssertEqual(GateProtocol.paths, ["/api/bots/bot-1/tasks"])
+    }
+
+    func testNewRoomThreadUsesTheSharedSelectionAndRejectsBusyRooms() async throws {
+        let json = #"""
+        {"id":"group","threadId":"original","name":"Channel","memberIds":["bot-1"],
+         "defaultResponder":{"kind":"all"},"bulletin":"","unread":false,"createdAt":1,"tasks":[]}
+        """#
+        let room = try JSONDecoder().decode(Room.self, from: Data(json.utf8))
+        var state = CompanionState()
+        state.rooms = [room]
+        state.rooms[0].busyBotId = scout.id
+        let session = Session()
+        session.adoptRuntimeForTesting(connection: air, client: client(for: air), state: state)
+        let reply = "{\"group\":" + json.replacingOccurrences(of: "original", with: "next") + "}"
+        GateProtocol.configure(status: 200, body: reply, holdsRequests: false)
+        let busy = await session.selectOrCreateThread(nil, in: .room(room))
+        XCTAssertNil(busy)
+        XCTAssertTrue(GateProtocol.paths.isEmpty)
+        state.rooms = [room]
+        session.adoptRuntimeForTesting(connection: air, client: client(for: air), state: state)
+        let result = await session.selectOrCreateThread(nil, in: .room(room))
+        let created = try XCTUnwrap(result)
+        XCTAssertEqual(created.id, room.id)
+        XCTAssertEqual(created.threadId, "next")
+        XCTAssertTrue(session.state.visibleTranscript(forThread: created.threadId).isEmpty)
+        XCTAssertEqual(GateProtocol.paths, ["/api/groups/group/tasks"])
+    }
+
+    func testNotificationSelectsAKnownBotSiblingWithoutSwitchingTheHost() async throws {
+        var state = CompanionState()
+        var bot = scout
+        let json = #"[{"threadId":"other","title":"Sibling","createdAt":2}]"#
+        bot.tasks = try JSONDecoder().decode([BotTask].self, from: Data(json.utf8))
+        state.bots = [bot]
+        let session = Session()
+        session.adoptRuntimeForTesting(connection: air, client: client(for: air), state: state)
+        GateProtocol.configure(status: 404, body: "{}", holdsRequests: false)
+        let target = try XCTUnwrap(NotificationTarget(botId: bot.id, threadId: "other"))
+        await session.openNotification(target)
+        let opened = try XCTUnwrap(session.notificationChat)
+        XCTAssertEqual(opened.threadId, "other")
+        XCTAssertEqual(ThreadPage.opening(opened), [.list(opened), .chat(opened)])
+        XCTAssertEqual(session.state.bot(bot.id)?.threadId, "thread-1")
+        XCTAssertTrue(GateProtocol.paths.isEmpty)
+    }
+
     // MARK: - Harness
 
     /// Pairs a new `Session` with the air computer, parks the call's request,

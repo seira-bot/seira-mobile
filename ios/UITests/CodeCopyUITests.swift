@@ -16,7 +16,7 @@ final class CodeCopyUITests: XCTestCase {
             "-companion.onboarding.notificationsSeen", "YES",
         ]
         app.launch()
-        if app.buttons["Back"].waitForExistence(timeout: 3) { app.buttons["Back"].tap() }
+        if app.buttons["Back"].waitForExistence(timeout: 3) { app.returnFromChatToHome() }
         let row = app.buttons["chat-row.preview-iris"]
         XCTAssertTrue(row.waitForExistence(timeout: 10), "Iris on the roster")
         let input = app.descendants(matching: .any)["message-input"]

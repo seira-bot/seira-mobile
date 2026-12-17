@@ -4,11 +4,59 @@ import XCTest
 /// paired computer, message sends, or server mutations are involved.
 final class ThreadNavigationUITests: XCTestCase {
     @MainActor
+    func testPlusThreadsAndBackPreserveTheDraftAndUseOneList() {
+        let app = launchPreview()
+        openGmail(in: app)
+        assertThread("Triage Gmail", in: app)
+        let input = app.descendants(matching: .any).matching(identifier: "message-input").firstMatch
+        input.tap()
+        input.typeText("Gmail draft only")
+        app.buttons["More"].tap()
+        let threads = app.buttons["chat-add.tasks"]
+        XCTAssertTrue(threads.waitForExistence(timeout: 5))
+        if !threads.isHittable { app.swipeUp() }
+        threads.tap()
+        let active = app.buttons["thread-filter.active"]
+        XCTAssertTrue(active.waitForExistence(timeout: 5))
+        XCTAssertTrue(active.label.contains("3"))
+        XCTAssertFalse(app.buttons["thread-list-row.preview-routine"].exists)
+        app.buttons["thread-filter.waiting"].tap()
+        XCTAssertTrue(app.staticTexts["No threads in this filter."].waitForExistence(timeout: 5))
+        active.tap()
+        app.buttons["thread-list-row.preview-icloud"].tap()
+        assertThread("Triage iCloud", in: app)
+        XCTAssertNotEqual(input.value as? String, "Gmail draft only")
+        app.buttons["Back"].tap()
+        let gmail = app.buttons["thread-list-row.preview-gmail"]
+        XCTAssertTrue(gmail.waitForExistence(timeout: 5))
+        gmail.tap()
+        assertThread("Triage Gmail", in: app)
+        XCTAssertEqual(input.value as? String, "Gmail draft only")
+        app.returnFromChatToHome()
+        XCTAssertTrue(app.buttons["chat-row.preview-pepper"].waitForExistence(timeout: 5))
+    }
+
+    @MainActor
+    func testOfflineCreationKeepsTheListAndManageActionAvailable() {
+        let app = launchPreview()
+        openGmail(in: app)
+        assertThread("Triage Gmail", in: app)
+        app.buttons["Back"].tap()
+        let create = app.buttons["thread-list-new"]
+        XCTAssertTrue(create.waitForExistence(timeout: 5))
+        create.tap()
+        XCTAssertTrue(app.staticTexts["thread-list-error"].waitForExistence(timeout: 5))
+        XCTAssertTrue(create.isEnabled)
+        app.buttons["thread-list-manage"].tap()
+        XCTAssertTrue(app.buttons["select-threads"].waitForExistence(timeout: 5))
+    }
+
+    @MainActor
     func testReopeningBotRemembersSelectedThreadAcrossAppLaunches() {
         let app = launchPreview()
         openGmail(in: app)
         selectThread("preview-icloud", title: "Triage iCloud", in: app)
-        app.buttons["Back"].tap()
+        app.returnFromChatToHome()
         app.buttons["chat-row.preview-pepper"].tap()
         recordScreenshot("Bot reopened after choosing iCloud", in: app)
         assertThread("Triage iCloud", in: app)
@@ -78,7 +126,7 @@ final class ThreadNavigationUITests: XCTestCase {
         XCTAssertTrue(transcriptContains("I am reviewing iCloud here", in: app))
         XCTAssertFalse(transcriptContains("I’m reviewing Gmail here", in: app))
 
-        app.buttons["Back"].tap()
+        app.returnFromChatToHome()
         XCTAssertTrue(app.buttons["threads-toggle.preview-pepper"].waitForExistence(timeout: 5))
         app.buttons["thread.preview-gmail"].tap()
         assertThread("Triage Gmail", in: app)
@@ -267,7 +315,7 @@ final class ThreadNavigationUITests: XCTestCase {
         app.buttons["Done"].tap()
         assertThread("Triage Gmail", in: app)
         XCTAssertTrue(transcriptContains("I’m reviewing Gmail here", in: app))
-        app.buttons["Back"].tap()
+        app.returnFromChatToHome()
         // One thread is left, so the opened list holds only that thread.
         XCTAssertTrue(app.buttons["chat-row.preview-pepper"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["thread.preview-gmail"].waitForExistence(timeout: 5))

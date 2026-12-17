@@ -132,7 +132,7 @@ struct BotThreadTree: View, Equatable {
     private func threadLinks(_ tasks: [BotTask]) -> some View {
         ForEach(tasks, id: \.threadId) { task in
             if let projected = bot.projected(forThread: task.threadId) {
-                NavigationLink(value: Chat.bot(projected)) {
+                Button { open(.bot(projected)) } label: {
                     BotThreadRow(task: task, queued: heldThreadIds.contains(task.threadId))
                         .padding(.vertical, 8)
                         .frame(minHeight: 44)

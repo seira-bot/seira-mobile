@@ -266,7 +266,7 @@ struct CompactBotEntry: View, Equatable {
     private func threadLines(_ tasks: [BotTask], bot: Bot) -> some View {
         ForEach(tasks, id: \.threadId) { task in
             if let projected = bot.projected(forThread: task.threadId) {
-                NavigationLink(value: Chat.bot(projected)) {
+                Button { open(.bot(projected)) } label: {
                     CompactThreadLine(task: task, queued: queuedThreadIds.contains(task.threadId), today: today)
                 }
                 .buttonStyle(.plain)

@@ -31,7 +31,7 @@ final class ImageAttachmentLayoutUITests: XCTestCase {
         ]
         app.launch()
         // The app reopens the last chat; start from the roster either way.
-        if app.buttons["Back"].waitForExistence(timeout: 3) { app.buttons["Back"].tap() }
+        if app.buttons["Back"].waitForExistence(timeout: 3) { app.returnFromChatToHome() }
         let row = app.buttons["chat-row.preview-iris"]
         XCTAssertTrue(row.waitForExistence(timeout: 10), "Iris on the roster")
         let input = app.descendants(matching: .any)["message-input"]

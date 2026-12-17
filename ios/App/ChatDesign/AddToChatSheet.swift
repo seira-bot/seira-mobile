@@ -235,6 +235,7 @@ private struct SheetRow: View {
         .buttonStyle(.plain)
         .disabled(action.disabled)
         .opacity(action.disabled ? 0.45 : 1)
+        .accessibilityIdentifier("chat-add.\(action.id)")
         .feedback(.selection, trigger: taps)
     }
 }

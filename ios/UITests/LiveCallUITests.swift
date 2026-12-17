@@ -404,7 +404,7 @@ final class LiveCallUITests: XCTestCase {
         startCall(app)
         let start = app.buttons["live-call-start"]
 
-        app.buttons["Back"].tap()
+        app.returnFromChatToHome()
         let room = app.buttons["chat-row.preview-room"]
         XCTAssertTrue(room.waitForExistence(timeout: 5))
         room.tap()

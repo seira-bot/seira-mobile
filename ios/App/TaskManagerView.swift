@@ -491,6 +491,9 @@ struct TaskManagerView: View {
                 showError("Couldn't create the thread. Try again when the current reply finishes.")
                 return
             }
+            if let live = session.state.rooms.first(where: { $0.id == room.id }) {
+                onSelectThread(live.threadId)
+            }
         }
         dismiss()
     }
@@ -510,6 +513,7 @@ struct TaskManagerView: View {
                     return
                 }
             }
+            onSelectThread(task.threadId)
         }
         dismiss()
     }

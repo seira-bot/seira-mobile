@@ -3,6 +3,27 @@
 Use disposable simulators and synthetic data. Do not pair these checks with
 the user's running desktop or mutate their conversations.
 
+## Chat and thread list
+
+Use an isolated computer with a test bot and a test room.
+Use a signed test build on an iPhone for notification delivery.
+Record the revision, iOS version and results in the pull request.
+
+1. Tap a bot tile in Simple mode. Check the last chat.
+2. Tap Back. Check the thread list. Swipe from the left edge. Check Home.
+3. Repeat in Advanced mode with a room. Use the swipe first and Back second.
+4. Open a thread from the Home chevron. Enter a draft. Tap + and then Threads.
+5. Compare the Active, Waiting on me and Done counts with their rows.
+   Check the waiting, working and failure pills. Check the time and the last loaded message.
+6. Check that a closed thread with work in progress stays active.
+   Open another thread. Return to the first thread. Check the draft.
+7. Open Manage threads. Select a thread. Check the title in the chat.
+8. Use New thread for a bot and a room. Check that each new chat starts empty.
+   Check that a busy room prevents a change to another thread.
+9. Open a notification for a sibling thread. Check its owner, the chat and the two Back steps.
+   Try a deleted thread. Check that no chat opens.
+10. Open a direct message. Verify that Back returns directly to Home.
+
 ## Core and existing server contract
 
 From `ios/`, run `swift test`. Thread navigation cases cover folder order,

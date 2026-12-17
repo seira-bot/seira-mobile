@@ -19,6 +19,24 @@ import ImageIO
 import UIKit
 import AVFoundation
 
+struct ThreadRoute: Hashable {
+    let page: ThreadPage
+    let drafts: ThreadDrafts
+}
+
+final class ThreadDrafts: Hashable {
+    struct Snapshot {
+        var text = ""
+        var attachments: [PendingMessageAttachment] = []
+        var error: String?
+    }
+
+    var entries: [String: Snapshot] = [:]
+
+    static func == (lhs: ThreadDrafts, rhs: ThreadDrafts) -> Bool { lhs === rhs }
+    func hash(into hasher: inout Hasher) { hasher.combine(ObjectIdentifier(self)) }
+}
+
 struct ChatView: View {
     let chat: Chat
     @State private var selectedThreadId: String
@@ -76,12 +94,8 @@ struct ChatView: View {
     @State private var showingCamera = false
     @State private var selectedPhotos: [PhotosPickerItem] = []
     @State private var attachments: [PendingMessageAttachment] = []
-    private struct ComposerSnapshot {
-        var text = ""
-        var attachments: [PendingMessageAttachment] = []
-        var error: String?
-    }
-    @State private var threadDrafts: [String: ComposerSnapshot] = [:]
+    private let drafts: ThreadDrafts
+    @State private var parked = true
     @State private var preparingAttachments = false
     @State private var sendingMessage = false
     @State private var steering = false
@@ -118,8 +132,9 @@ struct ChatView: View {
     @AppStorage(PrefKey.activityDetail) private var activityDetail = ActivityDetail.phoneDefault.rawValue
     @AppStorage(PrefKey.quickReplies) private var quickReplies = ""
 
-    init(chat: Chat) {
+    init(chat: Chat, drafts: ThreadDrafts) {
         self.chat = chat
+        self.drafts = drafts
         _selectedThreadId = State(initialValue: chat.threadId)
     }
 
@@ -348,8 +363,6 @@ struct ChatView: View {
         .navigationBarBackButtonHidden(true)
         // Hiding the bar above also disarms the system edge-swipe back
         // gesture, which is wired to the bar's navigation controller.
-        // Re-arm it so a rightward swipe from the left edge pops back to
-        // Home, the way the rest of iOS behaves.
         .background(SwipeBackBridge())
         .navigationDestination(isPresented: $showingComputer) {
             if case let .bot(bot) = current { ComputerView(bot: bot) }
@@ -382,7 +395,15 @@ struct ChatView: View {
             typingAnnounced = false
         }
         .task(id: steering) { await expireSteering() }
+        .onAppear {
+            if parked {
+                restoreDraft(threadId)
+                parked = false
+            }
+        }
         .onDisappear {
+            saveDraft(threadId)
+            parked = true
             dictation.stop()
             resetFilePreview()
             cancelThreadOpen()
@@ -1097,15 +1118,22 @@ struct ChatView: View {
         if unread { Task { await session.markRead(readChat) } }
     }
 
-    /// The local task picker changed threads: park this one's draft, bring
-    /// back the next one's, and drop what belonged to the old thread.
-    private func switchThread(from previous: String, to next: String) {
-        dictation.stop()
-        threadDrafts[previous] = ComposerSnapshot(text: draft, attachments: attachments, error: attachmentError)
-        let restored = threadDrafts.removeValue(forKey: next) ?? ComposerSnapshot()
+    private func saveDraft(_ id: String) {
+        drafts.entries[id] = ThreadDrafts.Snapshot(text: draft, attachments: attachments, error: attachmentError)
+    }
+
+    private func restoreDraft(_ id: String) {
+        let restored = drafts.entries.removeValue(forKey: id) ?? ThreadDrafts.Snapshot()
         draft = restored.text
         attachments = restored.attachments
         attachmentError = restored.error
+    }
+
+    private func switchThread(from previous: String, to next: String) {
+        dictation.stop()
+        guard !parked else { return }
+        saveDraft(previous)
+        restoreDraft(next)
         selectedPhotos = []
         showCommandHUD = false
         showingPlus = false
@@ -1539,7 +1567,7 @@ struct ChatView: View {
             out.append(AddToChatAction(
                 id: "tasks", systemImage: "square.stack", title: "Threads",
                 subtitle: "Switch, rename or remove one"
-            ) { showingTasks = true })
+            ) { dismiss() })
             out.append(AddToChatAction(
                 id: "settings", systemImage: "gearshape", title: "Bot settings",
                 subtitle: "Model, profile, voice and notifications"
@@ -1550,7 +1578,7 @@ struct ChatView: View {
                 icon3D: "Icons3D/cloud-desktop"
             ) { showingComputer = true })
         }
-        if case let .room(room) = current, room.dm != true {
+        if case let .room(room) = current, current.supportsTasks {
             out.append(AddToChatAction(
                 id: "task", systemImage: "plus.square.on.square", title: "New thread",
                 subtitle: "Start a fresh conversation in \(room.name)",
@@ -1560,7 +1588,7 @@ struct ChatView: View {
             out.append(AddToChatAction(
                 id: "tasks", systemImage: "square.stack", title: "Threads",
                 subtitle: "Switch, rename or remove one"
-            ) { showingTasks = true })
+            ) { dismiss() })
         }
         out.append(AddToChatAction(
             id: "share", systemImage: "doc.plaintext", title: "Share transcript",
@@ -1742,15 +1770,15 @@ struct ChatView: View {
             sendingMessage = false
             guard sent else {
                 let failure = session.actionError ?? "Couldn't send this message. Try again."
-                if threadId == chatAtSend.threadId { attachmentError = failure }
-                else { threadDrafts[chatAtSend.threadId]?.error = failure }
+                if !parked && threadId == chatAtSend.threadId { attachmentError = failure }
+                else { drafts.entries[chatAtSend.threadId]?.error = failure }
                 session.actionError = nil
                 return
             }
-            if threadId != chatAtSend.threadId {
-                if threadDrafts[chatAtSend.threadId]?.text == draftAtSend { threadDrafts[chatAtSend.threadId]?.text = "" }
-                if threadDrafts[chatAtSend.threadId]?.attachments.map(\.id) == outgoingAttachments.map(\.id) {
-                    threadDrafts[chatAtSend.threadId]?.attachments = []
+            if parked || threadId != chatAtSend.threadId {
+                if drafts.entries[chatAtSend.threadId]?.text == draftAtSend { drafts.entries[chatAtSend.threadId]?.text = "" }
+                if drafts.entries[chatAtSend.threadId]?.attachments.map(\.id) == outgoingAttachments.map(\.id) {
+                    drafts.entries[chatAtSend.threadId]?.attachments = []
                 }
                 return
             }
@@ -1825,12 +1853,12 @@ struct ChatView: View {
                 try AttachmentPolicy.validate(existingAttachments + imported + [candidate])
                 imported.append(candidate)
             }
-            if threadId == importingThread { attachments.append(contentsOf: imported) }
-            else { threadDrafts[importingThread, default: ComposerSnapshot()].attachments.append(contentsOf: imported) }
+            if !parked && threadId == importingThread { attachments.append(contentsOf: imported) }
+            else { drafts.entries[importingThread, default: ThreadDrafts.Snapshot()].attachments.append(contentsOf: imported) }
             Haptics.selection()
         } catch {
-            if threadId == importingThread { attachmentError = error.localizedDescription }
-            else { threadDrafts[importingThread]?.error = error.localizedDescription }
+            if !parked && threadId == importingThread { attachmentError = error.localizedDescription }
+            else { drafts.entries[importingThread]?.error = error.localizedDescription }
         }
     }
 
@@ -1848,12 +1876,12 @@ struct ChatView: View {
         )
         do {
             try AttachmentPolicy.validate(existingAttachments + [candidate])
-            if threadId == importingThread { attachments.append(candidate) }
-            else { threadDrafts[importingThread, default: ComposerSnapshot()].attachments.append(candidate) }
+            if !parked && threadId == importingThread { attachments.append(candidate) }
+            else { drafts.entries[importingThread, default: ThreadDrafts.Snapshot()].attachments.append(candidate) }
             Haptics.selection()
         } catch {
-            if threadId == importingThread { attachmentError = error.localizedDescription }
-            else { threadDrafts[importingThread]?.error = error.localizedDescription }
+            if !parked && threadId == importingThread { attachmentError = error.localizedDescription }
+            else { drafts.entries[importingThread]?.error = error.localizedDescription }
         }
     }
 
@@ -1891,12 +1919,12 @@ struct ChatView: View {
                 try AttachmentPolicy.validate(existingAttachments + imported + [candidate])
                 imported.append(candidate)
             }
-            if threadId == importingThread { attachments.append(contentsOf: imported) }
-            else { threadDrafts[importingThread, default: ComposerSnapshot()].attachments.append(contentsOf: imported) }
+            if !parked && threadId == importingThread { attachments.append(contentsOf: imported) }
+            else { drafts.entries[importingThread, default: ThreadDrafts.Snapshot()].attachments.append(contentsOf: imported) }
             Haptics.selection()
         } catch {
-            if threadId == importingThread { attachmentError = error.localizedDescription }
-            else { threadDrafts[importingThread]?.error = error.localizedDescription }
+            if !parked && threadId == importingThread { attachmentError = error.localizedDescription }
+            else { drafts.entries[importingThread]?.error = error.localizedDescription }
         }
     }
 
@@ -2027,14 +2055,14 @@ struct ChatView: View {
         let chat = current
         Task {
             guard await session.cancelQueued(send, threadId: targetThread, in: chat) else { return }
-            if threadId == targetThread {
+            if !parked && threadId == targetThread {
                 draft = send.editDraft(keeping: draft)
                 composerFocused = true
             } else {
                 // The person switched tasks while the cancel was in flight.
-                var snapshot = threadDrafts[targetThread] ?? ComposerSnapshot()
+                var snapshot = drafts.entries[targetThread] ?? ThreadDrafts.Snapshot()
                 snapshot.text = send.editDraft(keeping: snapshot.text)
-                threadDrafts[targetThread] = snapshot
+                drafts.entries[targetThread] = snapshot
             }
         }
     }
