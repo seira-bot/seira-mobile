@@ -63,6 +63,7 @@ final class Session: ObservableObject {
     var canArchiveBots: Bool {
         status == .live && canAdminister && pairedWithServer && archiveAccess.map(isServing) == true
     }
+    var canDeleteDepartment: Bool { status == .live && pairedWithServer && canAdminister }
     var canChangeVoiceEngine: Bool { connection?.canChangeVoiceEngine ?? false }
     /// Paired with a server directly rather than through the companion
     /// sidecar: see `Connection.pairedWithServer`.
@@ -2491,6 +2492,19 @@ final class Session: ObservableObject {
         } catch {
             if reportsError { report(error, for: binding) }
             return nil
+        }
+    }
+
+    func deleteSection(name: String, expected: AccessBinding) async -> Bool {
+        guard canDeleteDepartment, isServing(expected) else { return false }
+        do {
+            let sections = try await withClient { try await $0.deleteSection(name: name) }
+            guard !Task.isCancelled, isServing(expected) else { return false }
+            state.setDeclaredSections(sections)
+            return true
+        } catch {
+            if !Task.isCancelled, isServing(expected) { actionError = error.localizedDescription }
+            return false
         }
     }
 
