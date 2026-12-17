@@ -91,7 +91,7 @@ class ConnectedAppsLazyListTest {
             }
         }
         compose.waitFor {
-            compose.onAllNodesWithTag(CONNECTOR_CARD_TAG).fetchSemanticsNodes().isNotEmpty()
+            asked("/api/connectors/catalog") > 0 && asked("/api/connectors/connected") > 0 && composedCards() > 0
         }
         compose.waitForIdle()
     }
@@ -111,8 +111,8 @@ class ConnectedAppsLazyListTest {
     @Test
     fun `typing filters the list and asks the computer for nothing more`() {
         show()
-        val catalogBefore = asked("/api/connectors/catalog")
-        val connectedBefore = asked("/api/connectors/connected")
+        assertEquals(1, asked("/api/connectors/catalog"))
+        assertEquals(1, asked("/api/connectors/connected"))
 
         compose.onNode(hasSetTextAction()).performTextInput("app499")
         compose.waitForIdle()
@@ -120,7 +120,7 @@ class ConnectedAppsLazyListTest {
         assertEquals(1, composedCards())
         compose.onNodeWithText("App 499").assertExists()
         compose.onNodeWithText("App 0").assertDoesNotExist()
-        assertEquals(catalogBefore, asked("/api/connectors/catalog"))
-        assertEquals(connectedBefore, asked("/api/connectors/connected"))
+        assertEquals(1, asked("/api/connectors/catalog"))
+        assertEquals(1, asked("/api/connectors/connected"))
     }
 }

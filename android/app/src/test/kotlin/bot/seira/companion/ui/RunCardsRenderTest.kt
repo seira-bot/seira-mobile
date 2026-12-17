@@ -35,6 +35,7 @@ import bot.seira.companion.waitFor
 import kotlin.test.assertEquals
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.test.StandardTestDispatcher
 import okhttp3.mockwebserver.Dispatcher
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
@@ -53,7 +54,8 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @OptIn(ExperimentalTestApi::class)
 class RunCardsRenderTest {
-    @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
+    @get:Rule
+    val compose = createAndroidComposeRule<ComponentActivity>(effectContext = StandardTestDispatcher())
 
     private lateinit var server: MockWebServer
     private lateinit var scene: WiringScene
@@ -148,14 +150,6 @@ class RunCardsRenderTest {
     private fun spoken(id: String, text: String, at: Double) =
         Message(id, Message.Role.USER, Message.Kind.TEXT, at, text = text, via = "call", callId = "call-1")
 
-    // The task list comes over a real socket, so the main looper needs a turn after each poll.
-    private fun awaitText(text: String) {
-        compose.waitFor {
-            Thread.sleep(25)
-            compose.onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty()
-        }
-    }
-
     private fun text(res: Int, vararg args: Any) = context.getString(res, *args)
 
     private fun absent(text: String) =
@@ -220,19 +214,19 @@ class RunCardsRenderTest {
         val opened = mutableListOf<ThreadRef>()
         show(burst("running", mapOf("done" to 1, "running" to 1, "queued" to 1), total = 3), openThread = { opened += it })
         compose.onNodeWithText(text(R.string.chat_burst_show_tasks)).performClick()
-        awaitText("Invoice April")
+        compose.waitFor {
+            compose.onNodeWithText(text(R.string.chat_burst_error_action)).assertDoesNotExist()
+            compose.onAllNodes(hasText("Invoice April")).fetchSemanticsNodes().isNotEmpty()
+        }
         compose.onNodeWithText(text(R.string.chat_burst_tasks_title)).assertIsDisplayed()
         compose.onNodeWithText("Invoice March").assertIsDisplayed()
         compose.onNodeWithText("Invoice April").assertIsDisplayed()
         compose.onNodeWithText("Invoice May").assertIsDisplayed()
 
+        compose.onNode(hasContentDescription(text(R.string.chat_burst_row_open, "Invoice May"))).assertDoesNotExist()
         compose.onNode(hasContentDescription(text(R.string.chat_burst_row_open, "Invoice April"))).performClick()
         compose.waitForIdle()
         assertEquals(listOf(ThreadRef("bot-1", "thread-child-2", "Invoice April")), opened)
-        assertEquals(
-            0,
-            compose.onAllNodes(hasContentDescription(text(R.string.chat_burst_row_open, "Invoice May"))).fetchSemanticsNodes().size,
-        )
     }
 
     @Test
