@@ -2,7 +2,9 @@ package bot.seira.companion.ui
 
 import androidx.compose.runtime.Immutable
 import bot.seira.companion.core.ActivityDetail
+import bot.seira.companion.core.BotTask
 import bot.seira.companion.core.Chat
+import bot.seira.companion.core.ChatTarget
 import bot.seira.companion.core.CompanionState
 import bot.seira.companion.core.Message
 import bot.seira.companion.core.OptionCard
@@ -13,6 +15,7 @@ import bot.seira.companion.core.label
 import bot.seira.companion.core.previewLine
 import bot.seira.companion.core.rosterPreview
 import bot.seira.companion.core.takeLastCharacters
+import bot.seira.companion.core.target
 import bot.seira.companion.core.visibleTasks
 
 /**
@@ -36,6 +39,31 @@ internal data class ChatUpdate(
     val card: OptionCard? = null,
 ) {
     val id: String get() = chat.conversationId
+}
+
+private const val WAITING_ON_YOU = "waiting-on-you"
+
+internal fun CompanionState.waitingCount(): Int {
+    val waiting = mutableSetOf<ChatTarget>()
+    for (threadId in pendingApprovals.mapTo(mutableSetOf(), PendingApproval::threadId)) {
+        ThreadResolution.chatOrNull(this, threadId)?.let { waiting += it.target }
+    }
+    for (bot in bots) {
+        if (bot.hidden == true) continue
+        val tasks = bot.tasks
+        if (tasks == null) {
+            if (bot.activity == WAITING_ON_YOU) waiting += ChatTarget.Bot(bot.id, bot.threadId)
+            continue
+        }
+        val firstByThread = mutableMapOf<String, BotTask>()
+        for (task in tasks) {
+            val first = firstByThread.getOrPut(task.threadId) { task }
+            if (task.routineRunId != null) continue
+            val activity = first.activity ?: if (task.threadId == bot.threadId) bot.activity else null
+            if (activity == WAITING_ON_YOU) waiting += ChatTarget.Bot(bot.id, task.threadId)
+        }
+    }
+    return waiting.size
 }
 
 /**
@@ -77,7 +105,7 @@ internal fun CompanionState.updates(pending: List<PendingApproval>, detail: Acti
             if (!seen.add(chat.conversationId)) continue
             val held = pendingQueued[conversation.threadId]?.size ?: 0
             when {
-                conversation.activity == "waiting-on-you" ->
+                conversation.activity == WAITING_ON_YOU ->
                     out += ChatUpdate(chat, UpdateKind.NEEDS_YOU, "Waiting on you")
                 held > 0 ->
                     out += ChatUpdate(

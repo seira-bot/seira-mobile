@@ -45,7 +45,6 @@ import bot.seira.companion.ui.HomeTab
 import bot.seira.companion.ui.LocalCompanion
 import bot.seira.companion.ui.NewSectionSheet
 import bot.seira.companion.ui.TactileAction
-import bot.seira.companion.ui.UpdateKind
 import bot.seira.companion.ui.UpdatesSheet
 import bot.seira.companion.ui.computerStatusPhrase
 import bot.seira.companion.ui.play
@@ -54,9 +53,9 @@ import bot.seira.companion.ui.theme.Seira
 import bot.seira.companion.ui.theme.SeiraMotion
 import bot.seira.companion.ui.theme.rememberReducedMotion
 import bot.seira.companion.ui.theme.seiraTween
-import bot.seira.companion.ui.updates
 import bot.seira.companion.ui.usage.PlanUsageRules
 import bot.seira.companion.ui.usage.PlanUsageSheet
+import bot.seira.companion.ui.waitingCount
 
 @Composable
 internal fun HomeShell(navigator: CompanionNavigator, callsEnabled: Boolean = BuildConfig.LIVE_CALLS) {
@@ -67,7 +66,6 @@ internal fun HomeShell(navigator: CompanionNavigator, callsEnabled: Boolean = Bu
     val state by session.state.collectAsState()
     val status by session.status.collectAsState()
     val connection by session.connection.collectAsState()
-    val activityDetail by environment.chatPreferences.activityDetail.collectAsState()
     val advanced by environment.chatPreferences.advancedMode.collectAsState()
     val reduced = rememberReducedMotion()
     val density = LocalDensity.current
@@ -96,10 +94,8 @@ internal fun HomeShell(navigator: CompanionNavigator, callsEnabled: Boolean = Bu
         label = "home-drawer",
     )
 
-    val waiting = remember(state, activityDetail) {
-        state.updates(activityDetail).count { it.kind == UpdateKind.NEEDS_YOU }
-    }
-    val departments = remember(state.sidebarSections) {
+    val waiting = remember(state) { state.waitingCount() }
+    val departments = remember(state.bots, state.rooms, state.declaredSections) {
         state.sidebarSections.map { DrawerDepartment(it.name, it.chiefs.size + it.bots.size) }
     }
     val sectionFilter = navigator.sectionFilter

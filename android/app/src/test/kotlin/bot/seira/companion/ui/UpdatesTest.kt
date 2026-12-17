@@ -26,6 +26,69 @@ import kotlin.test.assertTrue
  */
 class UpdatesTest {
     @Test
+    fun `the badge counts the same conversations as Needs you across all activity settings`() {
+        val state = CompanionState(
+            bots = listOf(
+                bot().copy(
+                    activity = "waiting-on-you",
+                    tasks = listOf(
+                        BotTask("thread-bot-1", "Selected", 0.0),
+                        BotTask("second", "Second", 1.0, activity = "waiting-on-you"),
+                        BotTask("third", "Third", 2.0, unread = true),
+                        BotTask("third", "Duplicate", 2.0, activity = "waiting-on-you"),
+                        BotTask("other", "Hidden", 2.0, activity = "working", routineRunId = "other-run"),
+                        BotTask("other", "Visible", 2.0, activity = "waiting-on-you"),
+                        BotTask("run", "Run", 3.0, activity = "waiting-on-you", routineRunId = "run-id"),
+                    ),
+                ),
+                bot("legacy").copy(activity = "waiting-on-you"),
+                bot("hidden").copy(hidden = true, activity = "waiting-on-you"),
+                bot("hidden-ask").copy(hidden = true),
+                bot("empty").copy(activity = "waiting-on-you", tasks = emptyList()),
+                bot("busy", busy = true).copy(unread = true),
+                bot("overridden").copy(
+                    activity = "waiting-on-you",
+                    tasks = listOf(BotTask("thread-overridden", "Selected", 0.0, activity = "working")),
+                ),
+            ),
+            rooms = listOf(room(), room("reading").copy(unread = true)),
+            messages = mapOf(
+                "second" to listOf(options("a", pendingCard()), options("b", pendingCard(), 2.0)),
+                "thread-hidden-ask" to listOf(options("c", pendingCard())),
+                "thread-room-1" to listOf(options("d", pendingCard())),
+            ),
+        )
+
+        assertEquals(5, state.waitingCount())
+        for (detail in ActivityDetail.entries) {
+            assertEquals(state.updates(detail).count { it.kind == UpdateKind.NEEDS_YOU }, state.waitingCount())
+        }
+    }
+
+    @Test
+    fun `the badge visits sibling tasks a bounded number of times without reading streams`() {
+        var reads = 0
+        val tasks = object : AbstractList<BotTask>() {
+            override val size = 64
+            override fun get(index: Int): BotTask {
+                reads++
+                val activity = if (index % 4 == 0) "waiting-on-you" else "working"
+                return BotTask("task-$index", "Task", 0.0, activity = activity, busy = true)
+            }
+        }
+        val streams = object : Map<String, String> by emptyMap<String, String>() {
+            override fun get(key: String): String = error("Unexpected preview for $key")
+        }
+        val state = CompanionState(
+            bots = listOf(bot().copy(threadId = "task-0", tasks = tasks)),
+            streaming = streams,
+        )
+
+        assertEquals(16, state.waitingCount())
+        assertTrue(reads <= 2 * tasks.size, "Read $reads task entries")
+    }
+
+    @Test
     fun `a bot that is idle and read is not an update`() {
         val state = CompanionState(
             bots = listOf(bot()),
