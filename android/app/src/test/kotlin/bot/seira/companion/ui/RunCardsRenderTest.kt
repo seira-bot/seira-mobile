@@ -255,6 +255,9 @@ class RunCardsRenderTest {
             spoken("s4", "Last, the support macros", 6.0),
         )
         show(callMessage(), history = lines)
+        compose.waitFor {
+            compose.onAllNodes(hasText("Let us plan the launch")).fetchSemanticsNodes().isNotEmpty()
+        }
         compose.onNodeWithText("Let us plan the launch").assertIsDisplayed()
         absent("Last, the support macros")
 
