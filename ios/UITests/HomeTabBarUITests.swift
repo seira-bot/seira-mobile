@@ -47,13 +47,27 @@ final class HomeTabBarUITests: XCTestCase {
     }
 
     @MainActor
-    private func launchPreview() -> XCUIApplication {
+    func testFeatureRequestAppearsInBothHomeMenus() {
+        for advanced in [false, true] {
+            let app = launchPreview(advanced: advanced)
+            let menu = app.buttons["home-menu"]
+            XCTAssertTrue(menu.waitForExistence(timeout: 5))
+            menu.tap()
+            let request = app.buttons["home-menu-feature-request"]
+            XCTAssertTrue(request.waitForExistence(timeout: 5))
+            XCTAssertTrue(request.isEnabled)
+            XCTAssertTrue(request.label.contains("Request a feature"))
+        }
+    }
+
+    @MainActor
+    private func launchPreview(advanced: Bool = true) -> XCUIApplication {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.terminate()
         app.launchArguments = [
             "-store-preview", "-threads-preview",
-            "-companion.prefs.advancedMode", "YES",
+            "-companion.prefs.advancedMode", advanced ? "YES" : "NO",
             "-AppleLanguages", "(en)", "-AppleLocale", "en_US",
             "-companion.prefs.islandIntro", "never",
             "-companion.onboarding.welcomeSeen", "YES",

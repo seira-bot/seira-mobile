@@ -1,0 +1,6 @@
+Buka daftar lengkap percakapan untuk bot atau ruang.
+Salin blok kode dari balasan dengan sekali ketuk.
+Cek pemakaian paket AI di menu samping.
+Baca PDF, atur pemenggalan baris teks, dan putar video yang didukung di Seira.
+Periksa isi laporan masalah sebelum mengirimnya.
+Di mode Advanced, gunakan templat dan lihat riwayat perubahan bot.
