@@ -1,5 +1,12 @@
 import Foundation
 
+public enum HomeLinks {
+    public static func requestFeature(open: (URL) -> Void) {
+        guard let ideas = URL(string: "https://github.com/seira-bot/seira/discussions/categories/ideas") else { return }
+        open(ideas)
+    }
+}
+
 public enum HomeSearchFilter: String, CaseIterable, Sendable {
     case all, messages, bots, groups, routines
 

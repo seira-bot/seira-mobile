@@ -2,6 +2,17 @@ import XCTest
 @testable import CompanionCore
 
 final class HomeLogicTests: XCTestCase {
+    func testRequestFeatureOpensOnlyThePublicIdeasCategory() throws {
+        var opened: [URL] = []
+        HomeLinks.requestFeature { opened.append($0) }
+        XCTAssertEqual(opened.count, 1)
+        let destination = try XCTUnwrap(opened.first)
+        XCTAssertEqual(destination.absoluteString, "https://github.com/seira-bot/seira/discussions/categories/ideas")
+        XCTAssertNil(destination.query)
+        XCTAssertNil(destination.fragment)
+        XCTAssertNil(destination.user)
+    }
+
     private func makeBot(_ id: String, name: String, title: String = "Helper", hidden: Bool? = nil) -> Bot {
         var bot = Bot(
             id: id, threadId: "\(id)-thread", name: name, title: title,
