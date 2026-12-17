@@ -31,7 +31,7 @@ struct ChatListView: View {
     @State private var addingBotsTo: HomeDepartmentTarget?
     @State private var newBotIn: HomeDepartmentTarget?
     @State private var confirmingDepartmentDeletion: DepartmentDeletion?
-    @State private var deletingDepartment = false
+    @State private var pendingDepartmentDeletions = PendingDepartmentDeletions()
     @State private var showingWorkspaces = false
     @State private var showingNewBot = false
     @State private var showingNewRoutine = false
@@ -194,7 +194,9 @@ struct ChatListView: View {
                 managingThreads = nil
                 changingLook = nil
             }
-            .onValueChange(of: session.accessBinding()) { _ in
+            .onValueChange(of: departmentDeleteAccess) { current in
+                guard let target = confirmingDepartmentDeletion,
+                      !DepartmentDeletionAccess.keepsDialog(for: target.access, current: current) else { return }
                 confirmingDepartmentDeletion = nil
             }
             .confirmationDialog(
@@ -680,7 +682,7 @@ struct ChatListView: View {
         case .department:
             let name = group.name ?? ""
             let target = HomeDepartmentTarget(name: name)
-            let deleteAccess = session.canDeleteDepartment ? session.accessBinding() : nil
+            let deleteAccess = departmentDeleteAccess
             HomeGroupHeader(title: name, folded: folded, toggle: toggle, waiting: waiting) {
                 DepartmentMenuButton(
                     department: name,
@@ -870,8 +872,13 @@ struct ChatListView: View {
         showingNewSection = true
     }
 
+    /// The access a department deletion may use now. Nil when the pairing is not live or has no admin scope.
+    private var departmentDeleteAccess: AccessBinding? {
+        DepartmentDeletionAccess.current(canDelete: session.canDeleteDepartment, binding: session.accessBinding())
+    }
+
     private func departmentDeleteAction(_ name: String, access: AccessBinding?) -> (() -> Void)? {
-        guard !name.isEmpty, !deletingDepartment, let access else { return nil }
+        guard !name.isEmpty, let access, !pendingDepartmentDeletions.isPending(for: access) else { return nil }
         return {
             guard session.canDeleteDepartment, session.isServing(access) else { return }
             Haptics.selection()
@@ -880,10 +887,10 @@ struct ChatListView: View {
     }
 
     private func deleteDepartment(_ target: DepartmentDeletion) {
-        guard !deletingDepartment else { return }
-        deletingDepartment = true
+        guard session.canDeleteDepartment, session.isServing(target.access),
+              let request = pendingDepartmentDeletions.begin(for: target.access) else { return }
         Task {
-            defer { deletingDepartment = false }
+            defer { pendingDepartmentDeletions.finish(request, for: target.access) }
             if await session.deleteSection(name: target.name, expected: target.access),
                session.isServing(target.access) {
                 Haptics.success()
