@@ -1,6 +1,62 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "Request a feature": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usulkan fitur"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sugerir um recurso"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "建议新功能"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "建議新功能"
+          }
+        }
+      }
+    },
+    "Request a feature. Opens the Ideas page on GitHub in your browser.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usulkan fitur. Membuka halaman Ideas di GitHub lewat browser kamu."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sugerir um recurso. Abre a página de ideias no GitHub no navegador."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "建议新功能。在浏览器中打开 GitHub 上的想法页面。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "建議新功能。在瀏覽器中開啟 GitHub 上的想法頁面。"
+          }
+        }
+      }
+    },
     "Send report": {
       "localizations": {
         "id": {

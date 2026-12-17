@@ -51,6 +51,7 @@ enum HomeNewAction: Hashable {
 
 /// The floating bar over every home tab: the computer and its pages on the left, new things and Settings on the right.
 struct HomeTopBar: View {
+    @Environment(\.openURL) private var openURL
     @EnvironmentObject private var session: Session
     @ObservedObject var workspaces: WorkspacePickerModel
     let openWorkspaces: () -> Void
@@ -128,6 +129,15 @@ struct HomeTopBar: View {
                 }
             }
             planUsageSection
+            Section {
+                Button {
+                    HomeLinks.requestFeature { openURL($0) }
+                } label: {
+                    Label("Request a feature", systemImage: "lightbulb")
+                }
+                .accessibilityLabel("Request a feature. Opens the Ideas page on GitHub in your browser.")
+                .accessibilityIdentifier("home-menu-feature-request")
+            }
         } label: {
             HStack(spacing: 9) {
                 Circle()
