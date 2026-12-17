@@ -34,6 +34,7 @@ class SessionAllowCompactTest {
         server.enqueue(reply("""{"threadId":"t2","breakdown":null}"""))
         server.enqueue(reply("""{"ok":true,"threadId":"t2","message":null}"""))
         val report = client.contextReport("b1", "t2")
+        assertEquals(null, report.leafId)
         val breakdown = requireNotNull(report.breakdown)
         assertEquals(79, breakdown.percent)
         assertTrue(breakdown.autoCompact == true)
@@ -48,6 +49,32 @@ class SessionAllowCompactTest {
             val body = if (route == "start-fresh") """{"threadId":"t2","leafId":"m1"}""" else """{"threadId":"t2"}"""
             assertEquals(body, request.body.readUtf8())
         }
+    }
+
+    @Test
+    fun capturedContextSuppliesTheLeafForFreshStart() = runBlocking {
+        server.enqueue(reply(fixtureText("context")))
+        server.enqueue(MockResponse().setResponseCode(409))
+        server.enqueue(reply(fixtureText("start-fresh")))
+        val report = client.contextReport("b1", "fixture-thread-1")
+        val leaf = requireNotNull(report.leafId)
+        assertEquals("fixture-leaf-2", leaf)
+        val breakdown = requireNotNull(report.breakdown)
+        assertEquals(5, breakdown.percent)
+        assertEquals(false, breakdown.autoCompact)
+        assertEquals(listOf(150L, 350L, 9500L), breakdown.rows.map { it.tokens })
+        val stale = kotlin.test.assertFailsWith<APIError.Status> {
+            client.startFresh("b1", report.threadId, "old-leaf")
+        }
+        assertEquals(409, stale.code)
+        assertEquals(2, server.requestCount)
+        client.startFresh("b1", report.threadId, leaf)
+        assertEquals(3, server.requestCount)
+        server.takeRequest()
+        server.takeRequest()
+        val sent = CompanionJson.parseToJsonElement(server.takeRequest().body.readUtf8()).jsonObject
+        assertEquals(leaf, sent.getValue("leafId").jsonPrimitive.content)
+        assertEquals(report.threadId, sent.getValue("threadId").jsonPrimitive.content)
     }
 
     @Test

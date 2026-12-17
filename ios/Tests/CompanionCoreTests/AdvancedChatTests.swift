@@ -152,6 +152,7 @@ final class AdvancedChatTests: XCTestCase {
         AdvancedRequestStub.status = 200
         AdvancedRequestStub.reply = #"{"threadId":"t2","breakdown":{"tokens":790,"window":1000,"autoCompact":true,"categories":[{"id":"free_space","kind":"free","tokens":160},{"id":"compact_buffer","kind":"buffer","tokens":50},{"id":"messages","kind":"used","tokens":590},{"id":"skills","kind":"used","tokens":10},{"id":"system_prompt","kind":"used","tokens":40},{"id":"system_tools","kind":"used","tokens":15},{"id":"custom_agents","kind":"used","tokens":20},{"id":"mcp_tools","kind":"used","tokens":5},{"id":"mcp_instructions","kind":"used","tokens":10},{"id":"memory_files","kind":"used","tokens":10},{"id":"unknown","kind":"used","tokens":90}],"messages":{"toolCalls":3,"toolResults":99,"attachments":4,"assistant":280,"user":204}}}"#
         let report = try await client.contextReport(botId: "b", threadId: "t2")
+        XCTAssertNil(report.leafId)
         let breakdown = try XCTUnwrap(report.breakdown)
         XCTAssertEqual(breakdown.percent, 79)
         XCTAssertEqual(breakdown.autoCompact, true)
@@ -169,6 +170,32 @@ final class AdvancedChatTests: XCTestCase {
         XCTAssertEqual(AdvancedRequestStub.capturedRequest?.url?.path, "/api/bots/b/start-fresh")
         XCTAssertEqual(AdvancedRequestStub.capturedRequest?.httpMethod, "POST")
         XCTAssertEqual(try sentBody() as? [String: String], ["threadId": "t2", "leafId": "m1"])
+    }
+
+    func testCapturedContextSuppliesTheLeafForFreshStart() async throws {
+        func reply(_ name: String) throws -> String {
+            let url = try XCTUnwrap(Bundle.module.url(forResource: name, withExtension: "json", subdirectory: "Fixtures"))
+            return try String(contentsOf: url, encoding: .utf8)
+        }
+        AdvancedRequestStub.status = 200
+        AdvancedRequestStub.reply = try reply("context")
+        let report = try await client.contextReport(botId: "b", threadId: "fixture-thread-1")
+        let leaf = try XCTUnwrap(report.leafId)
+        XCTAssertEqual(leaf, "fixture-leaf-2")
+        let breakdown = try XCTUnwrap(report.breakdown)
+        XCTAssertEqual(breakdown.percent, 5)
+        XCTAssertEqual(breakdown.autoCompact, false)
+        XCTAssertEqual(breakdown.rows.map(\.tokens), [150, 350, 9500])
+        AdvancedRequestStub.status = 409
+        AdvancedRequestStub.reply = "{}"
+        do {
+            try await client.startFresh(botId: "b", threadId: report.threadId, leafId: "old-leaf")
+            XCTFail("The server refused the stale confirmation.")
+        } catch APIError.status(code: 409, message: _) {}
+        AdvancedRequestStub.status = 200
+        AdvancedRequestStub.reply = try reply("start-fresh")
+        try await client.startFresh(botId: "b", threadId: report.threadId, leafId: leaf)
+        XCTAssertEqual(try sentBody() as? [String: String], ["threadId": report.threadId, "leafId": leaf])
     }
 
     func testContextRequiresTheOriginalEndpoint() async throws {

@@ -1,0 +1,25 @@
+{
+  "threadId": "fixture-thread-1",
+  "leafId": "fixture-leaf-2",
+  "breakdown": {
+    "tokens": 500,
+    "window": 10000,
+    "categories": [
+      {
+        "id": "messages",
+        "kind": "used",
+        "tokens": 500
+      },
+      {
+        "id": "free_space",
+        "kind": "free",
+        "tokens": 9500
+      }
+    ],
+    "messages": {
+      "toolCalls": 50,
+      "toolResults": 100
+    },
+    "autoCompact": false
+  }
+}
