@@ -402,6 +402,120 @@ final class SessionRuntimeIsolationTests: XCTestCase {
         XCTAssertNil(run.session.actionError)
     }
 
+    // MARK: - deleteSection
+
+    private let serverAir = Connection(
+        id: "server-air", name: "Server Air", host: "air.local", port: 8799,
+        serverEnvironmentId: "env-air", serverScopes: ["admin"]
+    )
+    private let serverPro = Connection(
+        id: "server-pro", name: "Server Pro", host: "pro.local", port: 8799,
+        serverEnvironmentId: "env-pro", serverScopes: ["admin"]
+    )
+    private let sectionsLeft = #"{"sections":["Ops"]}"#
+
+    func testDeleteSectionControlReplacesTheSections() async {
+        let run = await drive(status: 200, body: sectionsLeft, from: serverAir, to: serverPro, switching: false) { session in
+            await session.deleteSection(name: "Research", expected: session.accessBinding()!)
+        }
+        XCTAssertTrue(run.result)
+        XCTAssertEqual(GateProtocol.paths, ["/api/sidebar-sections"])
+        XCTAssertEqual(run.session.state.declaredSections, ["Ops"])
+    }
+
+    func testDeleteSectionControlMarksTheSameAccessUnauthorizedOn401() async {
+        let run = await drive(status: 401, body: oldComputerError, from: serverAir, to: serverPro, switching: false) { session in
+            await session.deleteSection(name: "Research", expected: session.accessBinding()!)
+        }
+        XCTAssertFalse(run.result)
+        XCTAssertEqual(run.session.status, .unauthorized)
+    }
+
+    func testDeleteSectionLateSuccessDoesNotReplaceTheNewComputersSections() async {
+        let run = await drive(status: 200, body: sectionsLeft, from: serverAir, to: serverPro, switching: true) { session in
+            await session.deleteSection(name: "Research", expected: session.accessBinding()!)
+        }
+        XCTAssertFalse(run.result)
+        XCTAssertTrue(run.session.state.declaredSections.isEmpty, "the old computer's sections must not appear on the new one")
+        XCTAssertNil(run.session.actionError)
+    }
+
+    func testDeleteSectionLateFailureShowsNothingOnTheNewComputer() async {
+        let run = await drive(status: 500, body: oldComputerError, from: serverAir, to: serverPro, switching: true) { session in
+            await session.deleteSection(name: "Research", expected: session.accessBinding()!)
+        }
+        XCTAssertFalse(run.result)
+        XCTAssertNil(run.session.actionError)
+        XCTAssertEqual(run.session.status, .live)
+    }
+
+    func testDeleteSectionLate401DoesNotEndAccessThatRecoveredOnTheSamePairing() async {
+        let run = await drive(
+            status: 401, body: oldComputerError, from: serverAir, to: serverPro, switching: false,
+            whileParked: { session in
+                // Access ends and comes back on the same pairing ID and runtime generation.
+                session.setStatusForTesting(.unauthorized)
+                session.setStatusForTesting(.live)
+            }
+        ) { session in
+            await session.deleteSection(name: "Research", expected: session.accessBinding()!)
+        }
+        XCTAssertFalse(run.result)
+        XCTAssertEqual(run.session.status, .live, "a 401 of the earlier access must not end the recovered access")
+        XCTAssertNil(run.session.actionError)
+    }
+
+    func testDeleteSectionLateSuccessAfterAccessRecoveredDoesNotReplaceTheSections() async {
+        let run = await drive(
+            status: 200, body: sectionsLeft, from: serverAir, to: serverPro, switching: false,
+            whileParked: { session in
+                session.setStatusForTesting(.unauthorized)
+                session.setStatusForTesting(.live)
+            }
+        ) { session in
+            await session.deleteSection(name: "Research", expected: session.accessBinding()!)
+        }
+        XCTAssertFalse(run.result)
+        XCTAssertTrue(run.session.state.declaredSections.isEmpty)
+    }
+
+    func testDeleteSectionSendsNothingWhenLiveStatusEndedBeforeConfirmation() async {
+        GateProtocol.configure(status: 200, body: sectionsLeft)
+        let session = Session()
+        session.adoptRuntimeForTesting(connection: serverAir, client: client(for: serverAir))
+        let access = session.accessBinding()!
+        session.setStatusForTesting(.connecting)
+        let deleted = await session.deleteSection(name: "Research", expected: access)
+        XCTAssertFalse(deleted)
+        XCTAssertFalse(session.canDeleteDepartment)
+        XCTAssertTrue(GateProtocol.paths.isEmpty, "no DELETE may leave the phone while the pairing is not live")
+    }
+
+    func testDeleteSectionSendsNothingWithoutAdminScope() async {
+        GateProtocol.configure(status: 200, body: sectionsLeft)
+        let client = Connection(
+            id: "server-client", name: "Server Client", host: "air.local", port: 8799,
+            serverEnvironmentId: "env-air", serverScopes: ["client"]
+        )
+        let session = Session()
+        session.adoptRuntimeForTesting(connection: client, client: self.client(for: client))
+        let deleted = await session.deleteSection(name: "Research", expected: session.accessBinding()!)
+        XCTAssertFalse(deleted)
+        XCTAssertFalse(session.canDeleteDepartment)
+        XCTAssertTrue(GateProtocol.paths.isEmpty)
+    }
+
+    func testDeleteSectionSendsNothingAfterAComputerChangeBeforeConfirmation() async {
+        GateProtocol.configure(status: 200, body: sectionsLeft)
+        let session = Session()
+        session.adoptRuntimeForTesting(connection: serverAir, client: client(for: serverAir))
+        let access = session.accessBinding()!
+        session.adoptRuntimeForTesting(connection: serverPro, client: client(for: serverPro))
+        let deleted = await session.deleteSection(name: "Research", expected: access)
+        XCTAssertFalse(deleted)
+        XCTAssertTrue(GateProtocol.paths.isEmpty)
+    }
+
     // MARK: - Harness
 
     /// Pairs a new `Session` with the air computer, parks the call's request,
@@ -409,17 +523,23 @@ final class SessionRuntimeIsolationTests: XCTestCase {
     private func drive<T>(
         status: Int,
         body: String,
+        from first: Connection? = nil,
+        to second: Connection? = nil,
         switching: Bool,
+        whileParked: (@MainActor (Session) -> Void)? = nil,
         _ call: @escaping @MainActor (Session) async -> T
     ) async -> (result: T, session: Session) {
+        let first = first ?? air
+        let second = second ?? pro
         GateProtocol.configure(status: status, body: body)
         let session = Session()
-        session.adoptRuntimeForTesting(connection: air, client: client(for: air))
+        session.adoptRuntimeForTesting(connection: first, client: client(for: first))
         let pending = Task { @MainActor in await call(session) }
         let parked = await GateProtocol.awaitParked()
         XCTAssertTrue(parked, "the call never sent its request")
+        whileParked?(session)
         if switching {
-            session.adoptRuntimeForTesting(connection: pro, client: client(for: pro))
+            session.adoptRuntimeForTesting(connection: second, client: client(for: second))
         }
         GateProtocol.releaseAll()
         let result = await pending.value

@@ -264,11 +264,17 @@ struct DepartmentMenuButton: View {
     let department: String
     let addBots: () -> Void
     let newBot: () -> Void
+    let delete: (() -> Void)?
 
     var body: some View {
         Menu {
             Button(action: addBots) { Label { Text("Add bots") } icon: { SeiraIcon.plus.menuImage() } }
             Button(action: newBot) { Label { Text("New bot here") } icon: { SeiraIcon.user.menuImage() } }
+            if let delete {
+                Button(role: .destructive, action: delete) {
+                    Label("Delete department", systemImage: "trash")
+                }
+            }
         } label: {
             SeiraGlyph(icon: .more, size: 21)
                 .foregroundStyle(Color.seiraInk3)
