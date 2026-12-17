@@ -17,6 +17,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -42,6 +43,7 @@ import bot.seira.companion.core.ContextBreakdown
 import bot.seira.companion.core.ContextReport
 import bot.seira.companion.core.ContextRowId
 import bot.seira.companion.ui.theme.Seira
+import bot.seira.companion.ui.theme.SeiraIcons
 import bot.seira.companion.ui.theme.SeiraMotion
 import bot.seira.companion.ui.theme.SeiraType
 import bot.seira.companion.ui.theme.seiraTween
@@ -257,14 +259,14 @@ internal fun ContextSheet(
             )
             if (report != null) {
                 ChatSheetRow(
-                    icon = ChatIcons.TextCursor,
+                    icon = SeiraIcons.PenSquare,
                     title = stringResource(R.string.chat3_context_fresh),
                     subtitle = null,
                     tag = CONTEXT_FRESH_TAG,
                     enabled = canStartFresh && idle,
                     onClick = { confirmFresh = true },
                 )
-                if (freshPending) androidx.compose.material3.LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                if (freshPending) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
                 if (freshFailed) {
                     Text(
                         stringResource(R.string.mobile_something_went_wrong_8d886c0b),
@@ -290,7 +292,7 @@ internal fun ContextSheet(
                 ) { Text(stringResource(R.string.chat3_context_fresh), color = colors.danger) }
             },
             dismissButton = {
-                TextButton(onClick = { confirmFresh = false }) { Text(stringResource(R.string.chat3_rename_cancel)) }
+                TextButton(onClick = { confirmFresh = false }) { Text(stringResource(R.string.bot_action_cancel)) }
             },
         )
     }

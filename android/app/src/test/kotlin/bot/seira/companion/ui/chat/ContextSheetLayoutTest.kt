@@ -1,6 +1,8 @@
 package bot.seira.companion.ui.chat
 
 import androidx.activity.ComponentActivity
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
@@ -14,7 +16,9 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
 import androidx.compose.ui.unit.width
+import bot.seira.companion.R
 import bot.seira.companion.core.ContextReport
+import bot.seira.companion.core.ContextTarget
 import bot.seira.companion.ui.CompanionTheme
 import org.junit.Rule
 import org.junit.Test
@@ -69,8 +73,40 @@ class ContextSheetLayoutTest {
         compose.onNodeWithText("42%").assertIsDisplayed()
         compose.onNodeWithTag(CONTEXT_FRESH_TAG).performScrollTo().performClick()
         compose.runOnIdle { assertEquals(0, starts) }
+        compose.onNodeWithText(compose.activity.getString(R.string.bot_action_cancel)).performClick()
+        compose.onNodeWithTag(CONTEXT_FRESH_CONFIRM_TAG).assertDoesNotExist()
+        compose.runOnIdle { assertEquals(0, starts) }
+        compose.onNodeWithTag(CONTEXT_FRESH_TAG).performScrollTo().performClick()
         compose.onNodeWithTag(CONTEXT_FRESH_CONFIRM_TAG).performClick()
         compose.runOnIdle { assertEquals(1, starts) }
+    }
+
+    @Test
+    fun compactFeedbackBelongsToOneTarget() {
+        val thread = mutableStateOf("first")
+        lateinit var phase: MutableState<CompactPhase>
+        compose.setContent {
+            val target = ContextTarget.from("bot", thread.value, false, emptyList())
+            val current = rememberCompactPhase(target)
+            phase = current
+            CompanionTheme(darkTheme = false) {
+                ContextSheet(
+                    meter = ContextMeter(40, 80_000, 200_000),
+                    phase = current.value,
+                    canCompact = true,
+                    onCompact = {},
+                    onDismiss = {},
+                )
+            }
+        }
+        val first = compose.runOnIdle { phase }
+        compose.runOnIdle { first.value = CompactPhase.FAILED }
+        val failure = compose.activity.getString(R.string.chat3_context_failed)
+        compose.onNodeWithText(failure).assertIsDisplayed()
+        compose.runOnIdle { thread.value = "second" }
+        compose.onNodeWithText(failure).assertDoesNotExist()
+        compose.runOnIdle { first.value = CompactPhase.DONE }
+        compose.runOnIdle { assertEquals(CompactPhase.IDLE, phase.value) }
     }
 
     @Test

@@ -18,6 +18,10 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 @Composable
+internal fun rememberCompactPhase(target: ContextTarget) =
+    remember(target) { mutableStateOf(CompactPhase.IDLE) }
+
+@Composable
 internal fun ContextPanel(
     session: Session,
     binding: Session.AccessBinding,
@@ -39,7 +43,7 @@ internal fun ContextPanel(
     }
     val live = status == Session.Status.Live
     var report by remember(binding, target, live) { mutableStateOf<ContextReport?>(null) }
-    var phase by remember { mutableStateOf(CompactPhase.IDLE) }
+    var phase by rememberCompactPhase(target)
     var freshPending by remember { mutableStateOf(false) }
     var freshFailed by remember(target) { mutableStateOf(false) }
     val scope = rememberCoroutineScope()

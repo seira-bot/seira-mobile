@@ -1682,15 +1682,17 @@ private fun LoadedChat(
 
     contextShownFor?.let { shown ->
         if (bot != null && contextMeter != null) {
-            ContextPanel(
-                session = session,
-                binding = shown,
-                bot = bot,
-                messages = rawTranscript,
-                meter = contextMeter,
-                onSuccess = { haptics.play(HapticCue.SUCCESS) },
-                onDismiss = { contextShownFor = null },
-            )
+            key(shown, bot.id, bot.threadId) {
+                ContextPanel(
+                    session = session,
+                    binding = shown,
+                    bot = bot,
+                    messages = rawTranscript,
+                    meter = contextMeter,
+                    onSuccess = { haptics.play(HapticCue.SUCCESS) },
+                    onDismiss = { contextShownFor = null },
+                )
+            }
         } else {
             LaunchedEffect(shown) { contextShownFor = null }
         }
