@@ -63,6 +63,7 @@ struct AddToChatSheet: View {
                     rowCard(more)
                 }
             }
+            .accessibilityIdentifier("chat-add-actions")
             .frame(maxHeight: maxHeight - 90)
         }
         .padding(.top, 8)

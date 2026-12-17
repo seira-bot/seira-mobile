@@ -2340,6 +2340,7 @@ struct ChatView: View {
         .feedback(.selection, trigger: showingPlus)
         .disabled(preparingAttachments || sendingMessage)
         .accessibilityLabel(showingPlus ? "Close" : "More")
+        .accessibilityIdentifier("composer-plus")
     }
 
     private var commandButton: some View {

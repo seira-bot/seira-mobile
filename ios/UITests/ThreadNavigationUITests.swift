@@ -11,10 +11,14 @@ final class ThreadNavigationUITests: XCTestCase {
         let input = app.descendants(matching: .any).matching(identifier: "message-input").firstMatch
         input.tap()
         input.typeText("Gmail draft only")
-        app.buttons["More"].tap()
+        app.buttons["composer-plus"].tap()
+        let sheet = app.scrollViews["chat-add-actions"]
+        XCTAssertTrue(sheet.waitForExistence(timeout: 10))
         let threads = app.buttons["chat-add.tasks"]
-        XCTAssertTrue(threads.waitForExistence(timeout: 5))
-        if !threads.isHittable { app.swipeUp() }
+        for _ in 0..<4 where !threads.exists || !threads.isHittable {
+            sheet.swipeUp(velocity: .slow)
+        }
+        XCTAssertTrue(threads.isHittable)
         threads.tap()
         let active = app.buttons["thread-filter.active"]
         XCTAssertTrue(active.waitForExistence(timeout: 5))
@@ -23,7 +27,9 @@ final class ThreadNavigationUITests: XCTestCase {
         app.buttons["thread-filter.waiting"].tap()
         XCTAssertTrue(app.staticTexts["No threads in this filter."].waitForExistence(timeout: 5))
         active.tap()
-        app.buttons["thread-list-row.preview-icloud"].tap()
+        let icloud = app.buttons["thread-list-row.preview-icloud"]
+        XCTAssertTrue(icloud.waitForExistence(timeout: 10))
+        icloud.tap()
         assertThread("Triage iCloud", in: app)
         XCTAssertNotEqual(input.value as? String, "Gmail draft only")
         app.buttons["Back"].tap()

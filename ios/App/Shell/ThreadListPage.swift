@@ -155,9 +155,21 @@ struct ThreadListPage: View {
     }
 
     private func perform(_ id: String?) {
-        guard request == nil else { return }
-        let runtime = session.currentRuntimeBinding()
+        guard request == nil, visible, let owner = current else { return }
         error = nil
+        if let id, owner.isBot || id == owner.threadId {
+            guard let selected = owner.localThread(id, in: session.state) else {
+                error = "Could not open the thread. Try again."
+                return
+            }
+            open(selected)
+            return
+        }
+        let runtime = session.currentRuntimeBinding()
+        guard session.isCurrent(runtime) else {
+            error = id == nil ? "Could not create the thread. Try again." : "Could not open the thread. Try again."
+            return
+        }
         request = Task { @MainActor in
             defer { request = nil }
             guard !Task.isCancelled, session.isCurrent(runtime), let chat = current else { return }

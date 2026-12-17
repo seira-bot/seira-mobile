@@ -607,6 +607,21 @@ final class ThreadNavigationTests: XCTestCase {
         }
     }
 
+    func testLocalThreadUsesOnlyTheCurrentListOfVisibleThreads() {
+        var state = CompanionState()
+        var hidden = task("routine")
+        hidden.routineRunId = "internal"
+        let bot = makeBot(tasks: [task("current"), task("sibling"), hidden])
+        let owner = Chat.bot(bot)
+        state.bots = [bot]
+        XCTAssertEqual(owner.localThread("sibling", in: state)?.threadId, "sibling")
+        XCTAssertNil(owner.localThread("routine", in: state))
+        XCTAssertNil(owner.localThread("unknown", in: state))
+        state.bots = [makeBot(tasks: [task("current")])]
+        XCTAssertNil(owner.localThread("sibling", in: state))
+        XCTAssertEqual(state.bot(bot.id)?.threadId, "current")
+    }
+
     private func makeBot(tasks: [BotTask]? = nil) -> Bot {
         Bot(
             id: "bot", threadId: "current", name: "Scout", title: "Researcher",

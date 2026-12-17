@@ -45,6 +45,18 @@ extension Chat {
         }
     }
 
+    public func localThread(_ id: String, in state: CompanionState) -> Chat? {
+        guard let selected = selectingThread(id, in: state) else { return nil }
+        switch selected {
+        case let .bot(bot):
+            guard let live = state.bot(bot.id),
+                  Chat.bot(live).listedThreads.contains(where: { $0.threadId == id }) else { return nil }
+        case .room:
+            guard selected.supportsTasks else { return nil }
+        }
+        return selected
+    }
+
     public func selectingThread(_ id: String, in state: CompanionState) -> Chat? {
         switch self {
         case let .bot(bot):

@@ -2759,10 +2759,7 @@ final class Session: ObservableObject {
         switch owner {
         case let .bot(bot):
             guard let live = state.bot(bot.id) else { return nil }
-            if let id {
-                guard Chat.bot(live).listedThreads.contains(where: { $0.threadId == id }) else { return nil }
-                return owner.selectingThread(id, in: state)
-            }
+            if let id { return owner.localThread(id, in: state) }
             guard let created = await createTask(for: live, title: nil),
                   created.id == bot.id, created.threadId != live.threadId else { return nil }
             return owner.selectingThread(created.threadId, in: state)
