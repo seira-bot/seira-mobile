@@ -576,6 +576,28 @@ final class ThreadNavigationTests: XCTestCase {
         XCTAssertNil(owner.selectingThread(target.threadId, in: state))
     }
 
+    func testNotificationRejectsHiddenRoutineRunsEvenWhenCurrent() throws {
+        var state = CompanionState()
+        var hidden = task("run")
+        hidden.routineRunId = "internal"
+        let bot = makeBot(tasks: [task("current"), hidden])
+        state.bots = [bot]
+        let target = try XCTUnwrap(NotificationTarget(botId: bot.id, threadId: hidden.threadId))
+        XCTAssertNil(target.listedOwner(in: state))
+        state.bots[0].threadId = hidden.threadId
+        XCTAssertNil(target.listedOwner(in: state))
+    }
+
+    func testNotificationUsesTheDefaultThreadOnlyWhenTheBotOmitsItsTaskList() throws {
+        var state = CompanionState()
+        let bot = makeBot()
+        state.bots = [bot]
+        let target = try XCTUnwrap(NotificationTarget(botId: bot.id, threadId: bot.threadId))
+        XCTAssertEqual(target.listedOwner(in: state), .bot(bot))
+        state.bots[0].tasks = []
+        XCTAssertNil(target.listedOwner(in: state))
+    }
+
     func testFilterCountsUseTheSameWaitingWorkingAndFailedStatesAsRows() {
         var waiting = task("waiting")
         waiting.activity = "waiting-on-you"

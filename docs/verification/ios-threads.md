@@ -23,6 +23,13 @@ Record the revision, iOS version and results in the pull request.
 9. Open a notification for a sibling thread. Check its owner, the chat and the two Back steps.
    Try a deleted thread. Check that no chat opens.
 10. Open a direct message. Verify that Back returns directly to Home.
+11. Delay a send in the test environment. Include a test attachment.
+    Return to the list. Reopen the chat. Verify that Send stays disabled until the request ends.
+    Complete the send. Check for one message and an empty composer.
+12. Repeat the test. Change the text while the send is in progress.
+    Check that the new text remains after success.
+    Simulate a failure. Check that the draft and attachment remain available for another attempt.
+13. Open a notification for a hidden routine run. Check that the app keeps the current screen.
 
 ## Core and existing server contract
 

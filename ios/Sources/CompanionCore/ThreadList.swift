@@ -35,11 +35,15 @@ public enum ThreadListDestination: Hashable, Sendable {
     }
 }
 
+private extension Bot {
+    var threadsForList: [BotTask] { tasks == nil ? [legacyThread] : visibleTasks }
+}
+
 extension Chat {
     public var listedThreads: [BotTask] {
         switch self {
         case let .bot(bot):
-            return threadsInListOrder(bot.tasks == nil ? [bot.legacyThread] : bot.visibleTasks)
+            return threadsInListOrder(bot.threadsForList)
         case let .room(room):
             return supportsTasks ? threadsInListOrder(room.tasks ?? []) : []
         }
@@ -50,7 +54,7 @@ extension Chat {
         switch selected {
         case let .bot(bot):
             guard let live = state.bot(bot.id),
-                  Chat.bot(live).listedThreads.contains(where: { $0.threadId == id }) else { return nil }
+                  live.threadsForList.contains(where: { $0.threadId == id }) else { return nil }
         case .room:
             guard selected.supportsTasks else { return nil }
         }
@@ -77,7 +81,8 @@ extension NotificationTarget {
         }) {
             return .room(room)
         }
-        guard let bot = state.bot(botId), bot.projected(forThread: threadId) != nil else { return nil }
+        guard let bot = state.bot(botId),
+              bot.threadsForList.contains(where: { $0.threadId == threadId }) else { return nil }
         return .bot(bot)
     }
 }

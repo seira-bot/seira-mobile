@@ -16,6 +16,7 @@ struct ChatListView: View {
     /// cannot push without a tap, and a new bot appearing silently at the
     /// bottom of the roster is a poor answer to pressing +.
     @State private var path = NavigationPath()
+    @State private var draftScope = ThreadDraftScope()
     /// The right side of iPhone Duo open: the chat or page picked on the left.
     @State private var detailPath = NavigationPath()
     @State private var duoForm = DuoForm.none
@@ -121,7 +122,7 @@ struct ChatListView: View {
     private func show(_ chat: Chat, replacingStack: Bool = false) {
         let stack = duoForm == .open ? $detailPath : $path
         var next = replacingStack || duoForm == .open ? NavigationPath() : stack.wrappedValue
-        let drafts = ThreadDrafts()
+        let drafts = draftScope.drafts(for: session.currentRuntimeBinding())
         for page in ThreadListDestination.opening(chat) {
             next.append(ThreadRoute(page: page, drafts: drafts))
         }
