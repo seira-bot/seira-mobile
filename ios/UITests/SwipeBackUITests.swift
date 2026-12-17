@@ -5,20 +5,13 @@ import XCTest
 /// account, no paired computer, no server mutations.
 final class SwipeBackUITests: XCTestCase {
     @MainActor
-    func testEdgeSwipePopsConversationBackToHome() {
+    func testEdgeSwipesReturnToTheThreadListThenHome() {
         let app = launchPreview()
         openConversation(in: app)
         recordScreenshot("Conversation before edge swipe", in: app)
 
-        edgeSwipeUntilPopped(in: app)
-
-        // The chevron of a bot's row only exists on Home, so this is the
-        // proof the swipe performed a pop rather than a sideways scroll.
-        XCTAssertTrue(
-            app.buttons["row-threads-toggle.preview-pepper"].waitForExistence(timeout: 10),
-            "an edge swipe on a conversation should pop back to Home"
-        )
-        recordScreenshot("Home after edge swipe", in: app)
+        swipeBackToHome(in: app)
+        recordScreenshot("Home after both edge swipes", in: app)
     }
 
     @MainActor
@@ -44,42 +37,28 @@ final class SwipeBackUITests: XCTestCase {
     func testBackToBackSwipePopsKeepTheStackHealthy() {
         let app = launchPreview()
 
-        // Two full cycles. The second one matters as much as the first: the
-        // recognizer's delegate stays armed while the stack sits at its root,
-        // and the classic failure of re-arming this gesture is a stack that
-        // no longer pushes or pops. (A raw edge drag started on the roster
-        // itself lands on real content — rows that open threads — so the
-        // root guard is proven by cycling, not by dragging across Home.)
-        openConversation(in: app)
-        edgeSwipeUntilPopped(in: app)
-        XCTAssertTrue(app.buttons["row-threads-toggle.preview-pepper"].waitForExistence(timeout: 10))
-
-        openConversation(in: app)
-        edgeSwipeUntilPopped(in: app)
-        XCTAssertTrue(
-            app.buttons["row-threads-toggle.preview-pepper"].waitForExistence(timeout: 10),
-            "the second swipe pop should land on Home exactly like the first"
-        )
-        recordScreenshot("Home after two back-to-back swipe pops", in: app)
+        for _ in 0..<2 {
+            openConversation(in: app)
+            swipeBackToHome(in: app)
+        }
+        recordScreenshot("Home after two visits", in: app)
     }
 
-    // MARK: - Harness (same shape as ThreadNavigationUITests)
-
-    /// The system recognizer is a screen-edge pan: the drag has to start
-    /// inside the left bezel zone to be seen as a back swipe at all, travel
-    /// far enough to carry the interactive transition past its cancel
-    /// threshold, and release cleanly. Synthesized drags occasionally lose
-    /// that race on a loaded runner, so one deliberate retry is attempted —
-    /// the same accommodation launchPreview already makes for a prewarmed
-    /// simulator scene. Without the fix in the app, every attempt fails and
-    /// the caller's assertion still goes red.
     @MainActor
-    private func edgeSwipeUntilPopped(in app: XCUIApplication) {
-        let header = app.buttons["chat-menu"]
+    private func swipeBackToHome(in app: XCUIApplication) {
+        swipeBack(to: app.buttons["thread-list-back"], in: app)
+        assertGone(app.buttons["chat-menu"], in: app)
+        swipeBack(to: app.buttons["row-threads-toggle.preview-pepper"], in: app)
+        assertGone(app.buttons["thread-list-back"], in: app)
+    }
+
+    @MainActor
+    private func swipeBack(to destination: XCUIElement, in app: XCUIApplication) {
         for _ in 0..<2 {
             edgeSwipe(in: app)
-            if !header.waitForExistence(timeout: 3) { return }
+            if destination.waitForExistence(timeout: 5) { return }
         }
+        XCTFail("The edge swipe did not reveal \(destination).")
     }
 
     @MainActor
