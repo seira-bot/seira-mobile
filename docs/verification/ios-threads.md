@@ -91,18 +91,20 @@ Check on iPhone and iPad:
    then its Email folder. Each visible thread opens directly; the
    routine run is absent. Check working, queued and unread labels.
 2. Search by folder and thread name, then clear the search.
-3. Enter an unsent draft in Gmail, switch to iCloud through the thread-name
-   pill, and return. iCloud must not inherit Gmail's draft; Gmail must retain
-   it. With the opening island animation enabled, use the separate Threads
-   button in the top bar to open the same picker and switch again.
-   Return to the roster and tap Pepper's main row: it must reopen the last
-   selected thread. Terminate and relaunch the fixture app and repeat. An
-   explicit sidebar thread link must still open that exact thread.
+3. Enter an unsent draft in Gmail. Tap + and then Threads.
+   Open iCloud. Check that the input does not contain the Gmail draft.
+   Go back to the list. Open Gmail. Check the original draft.
+   With the opening island animation enabled, open All threads from the chat menu.
+   Select another thread. Return to Home. Tap the main row for Pepper.
+   Check that the last selected thread opens again.
+   Restart the app and repeat the check.
+   Select a specific thread on Home. Check that the app opens that thread.
    `BotThreadSelectionTests` separately check durable storage, per-computer
    and per-bot isolation, deleted-thread fallback, and unchanged room behavior.
 4. Open Updates. Active sibling threads must have distinct entries and titles.
-5. In the thread picker, attempt creation while offline. The sheet must stay
-   open and show an error. Failed renames must retain the entered title.
+5. Go offline. Open a listed bot thread. Go back to the list.
+   Tap New thread. Check the error and confirm that the list stays open.
+   Open Manage threads. Check that a failed rename keeps the entered title.
 6. Select two idle threads for deletion, confirm the count, and check that the
    current working thread and its transcript remain. Repeat with the synthetic
    second-delete failure: only the first thread disappears and the remaining
@@ -110,12 +112,13 @@ Check on iPhone and iPad:
 
 Keep the `.xcresult` bundle and screenshots as evidence. Shut down and remove
 only the disposable simulators you created.
-The `iOS thread UI` workflow (`.github/workflows/ios-thread-ui.yml`) runs
-`scripts/verify-ios-thread-navigation-ci.sh` nightly, after main pushes that
-touch `ios/`, and by hand from the Actions tab. It creates fresh iPhone and iPad
-simulators, runs only this offline UI fixture, deletes those exact simulators,
-and uploads both `.xcresult` bundles with screenshots as a short-lived artifact.
-PR CI runs the Swift tests and the simulator build only.
+
+For a focused iPhone check, start the [iOS workflow](../../.github/workflows/ios.yml) on the branch under review.
+Select `ui_tests`. Set `ui_test_classes` to `ThreadNavigationUITests SwipeBackUITests`.
+The workflow creates a simulator and removes it after the run.
+It keeps screenshots for seven days. If the UI tests fail, it also keeps the result bundle.
+Pull request checks run the unit tests and build the UI tests.
+Start the UI tests separately.
 
 The offline UI checks do **not** prove real-device pairing, HTTPS/Tailscale,
 live network reconnects, dictation or attachment uploads. Validate those with
