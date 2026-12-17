@@ -16,7 +16,7 @@ final class ThreadDraftsTests: XCTestCase {
         first.text = "send once"
         drafts["chat"].attachments = [file()]
         drafts["chat"].reply = ReplyTarget(id: "original", text: "prompt", who: "Scout")
-        let pending = try XCTUnwrap(drafts.beginSend(in: "chat", quoting: true))
+        let pending = try XCTUnwrap(drafts.beginSend(in: "chat", quoting: true, current: runtime))
 
         drafts.composer(for: "other").text = "other draft"
         let next = scope.drafts(for: runtime)
@@ -24,7 +24,7 @@ final class ThreadDraftsTests: XCTestCase {
         XCTAssertTrue(first === reopened)
         XCTAssertTrue(drafts["chat"].sending)
         XCTAssertFalse(drafts["other"].sending)
-        XCTAssertNil(next.beginSend(in: "chat", quoting: false))
+        XCTAssertNil(next.beginSend(in: "chat", quoting: false, current: runtime))
 
         drafts.finish(pending, error: nil)
         XCTAssertFalse(drafts["chat"].sending)
@@ -36,10 +36,11 @@ final class ThreadDraftsTests: XCTestCase {
 
     func testNewRuntimeDoesNotReusePendingDraftsOrAttachments() async throws {
         let scope = ThreadDraftScope()
-        let old = scope.drafts(for: RuntimeBinding(generation: 1, connectionID: "test"))
+        let runtime = RuntimeBinding(generation: 1, connectionID: "test")
+        let old = scope.drafts(for: runtime)
         old.composer(for: "chat").text = "first"
         old["chat"].attachments = [file()]
-        let pending = try XCTUnwrap(old.beginSend(in: "chat", quoting: false))
+        let pending = try XCTUnwrap(old.beginSend(in: "chat", quoting: false, current: runtime))
         let current = scope.drafts(for: RuntimeBinding(generation: 2, connectionID: "test"))
         XCTAssertTrue(current.composer(for: "chat").text.isEmpty)
         XCTAssertTrue(current["chat"].attachments.isEmpty)
@@ -50,12 +51,32 @@ final class ThreadDraftsTests: XCTestCase {
         XCTAssertEqual(current.composer(for: "chat").text, "second")
     }
 
+    func testOpenDraftRequiresBothTheOriginalPairingAndGeneration() async throws {
+        let runtime = RuntimeBinding(generation: 1, connectionID: "first")
+        let drafts = ThreadDrafts(runtime: runtime)
+        let attachment = file()
+        drafts.composer(for: "chat").text = "private draft"
+        drafts["chat"].attachments = [attachment]
+        for other in [
+            RuntimeBinding(generation: 1, connectionID: "second"),
+            RuntimeBinding(generation: 2, connectionID: "first"),
+            RuntimeBinding(generation: 1, connectionID: nil)
+        ] {
+            XCTAssertNil(drafts.beginSend(in: "chat", quoting: false, current: other))
+            XCTAssertFalse(drafts["chat"].sending)
+        }
+        XCTAssertEqual(drafts.composer(for: "chat").text, "private draft")
+        XCTAssertEqual(drafts["chat"].attachments, [attachment])
+        XCTAssertNotNil(drafts.beginSend(in: "chat", quoting: false, current: runtime))
+    }
+
     func testSuccessRetainsNewEditsEvenWhenTheFinalTextMatches() async throws {
-        let drafts = ThreadDrafts()
+        let runtime = RuntimeBinding(generation: 1, connectionID: "test")
+        let drafts = ThreadDrafts(runtime: runtime)
         drafts.composer(for: "chat").text = "again"
         drafts["chat"].attachments = [file()]
         drafts["chat"].reply = ReplyTarget(id: "a", text: "first", who: "Scout")
-        let pending = try XCTUnwrap(drafts.beginSend(in: "chat", quoting: true))
+        let pending = try XCTUnwrap(drafts.beginSend(in: "chat", quoting: true, current: runtime))
 
         let reopened = drafts.composer(for: "chat")
         reopened.text = "changed"
@@ -71,18 +92,19 @@ final class ThreadDraftsTests: XCTestCase {
     }
 
     func testFailurePreservesTheDraftAndALateSuccessCannotClearTheRetry() async throws {
-        let drafts = ThreadDrafts()
+        let runtime = RuntimeBinding(generation: 1, connectionID: "test")
+        let drafts = ThreadDrafts(runtime: runtime)
         let attachment = file()
         drafts["chat"].attachments = [attachment]
         drafts.composer(for: "chat").text = "first"
-        let pending = try XCTUnwrap(drafts.beginSend(in: "chat", quoting: false))
+        let pending = try XCTUnwrap(drafts.beginSend(in: "chat", quoting: false, current: runtime))
         drafts.composer(for: "chat").text = "edited"
         drafts.finish(pending, error: "offline")
         XCTAssertEqual(drafts["chat"].error, "offline")
         XCTAssertNil(drafts["other"].error)
         XCTAssertEqual(drafts["chat"].attachments, [attachment])
 
-        let retry = try XCTUnwrap(drafts.beginSend(in: "chat", quoting: false))
+        let retry = try XCTUnwrap(drafts.beginSend(in: "chat", quoting: false, current: runtime))
         drafts.finish(pending, error: nil)
         XCTAssertTrue(drafts["chat"].sending)
         XCTAssertNil(drafts["chat"].error)

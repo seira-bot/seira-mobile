@@ -27,13 +27,11 @@ struct ThreadRoute: Hashable {
 @MainActor
 final class ThreadDraftScope {
     private weak var active: ThreadDrafts?
-    private var runtime: RuntimeBinding?
 
     func drafts(for binding: RuntimeBinding) -> ThreadDrafts {
-        if runtime == binding, let active { return active }
-        let drafts = ThreadDrafts()
+        if let active, active.runtime == binding { return active }
+        let drafts = ThreadDrafts(runtime: binding)
         active = drafts
-        runtime = binding
         return drafts
     }
 }
@@ -58,6 +56,12 @@ final class ThreadDrafts: ObservableObject, Hashable {
         fileprivate let replyID: String?
     }
 
+    let runtime: RuntimeBinding
+
+    init(runtime: RuntimeBinding) {
+        self.runtime = runtime
+    }
+
     @Published private var deliveries: [String: Delivery] = [:]
     private var composers: [String: ComposerDraft] = [:]
 
@@ -73,7 +77,8 @@ final class ThreadDrafts: ObservableObject, Hashable {
         return composer
     }
 
-    func beginSend(in thread: String, quoting: Bool) -> Submission? {
+    func beginSend(in thread: String, quoting: Bool, current: RuntimeBinding) -> Submission? {
+        guard runtime.isCurrent(against: current) else { return nil }
         var delivery = self[thread]
         guard !delivery.sending, !delivery.preparing else { return nil }
         let submission = Submission(
@@ -1750,12 +1755,13 @@ struct ChatView: View {
     private func steerQueued(pendingApproval: Bool) -> (() -> Void)? {
         guard current.busy, !pendingApproval, let first = heldSends.first else { return nil }
         return {
+            let runtime = drafts.runtime
+            guard session.isCurrent(runtime) else { return }
             steering = true
             dictation.stop()
             Haptics.impact(.medium)
             let target = current
             let thread = threadId
-            let runtime = session.currentRuntimeBinding()
             Task {
                 guard session.isCurrent(runtime) else { return }
                 let result = await session.steerQueued(first, threadId: thread, in: target)
@@ -1794,9 +1800,11 @@ struct ChatView: View {
         let quoted = outgoing.clearsReply
         let text = outgoing.text
         guard !text.isEmpty || !outgoingAttachments.isEmpty,
-              let submission = drafts.beginSend(in: chatAtSend.threadId, quoting: quoted)
+              let submission = drafts.beginSend(
+                in: chatAtSend.threadId, quoting: quoted, current: session.currentRuntimeBinding()
+              )
         else { return }
-        let runtime = session.currentRuntimeBinding()
+        let runtime = drafts.runtime
         showCommandHUD = false
         showingPlus = false
         // Sending is the one time the transcript goes to its end even when
@@ -2098,7 +2106,9 @@ struct ChatView: View {
         let targetThread = threadId
         let chat = current
         Task {
-            guard await session.cancelQueued(send, threadId: targetThread, in: chat) else { return }
+            guard session.isCurrent(drafts.runtime),
+                  await session.cancelQueued(send, threadId: targetThread, in: chat),
+                  session.isCurrent(drafts.runtime) else { return }
             let composer = drafts.composer(for: targetThread)
             composer.text = send.editDraft(keeping: composer.text)
             if !parked && threadId == targetThread { composerFocused = true }
@@ -2136,7 +2146,12 @@ struct ChatView: View {
                     sends: heldSends, steer: steerQueued(pendingApproval: snapshot.hasPendingApproval),
                     steering: steering, edit: editQueued
                 ) { send in
-                    Task { await session.cancelQueued(send, threadId: threadId, in: current) }
+                    let thread = threadId
+                    let chat = current
+                    Task {
+                        guard session.isCurrent(drafts.runtime) else { return }
+                        await session.cancelQueued(send, threadId: thread, in: chat)
+                    }
                 }
                 .transition(.move(edge: .bottom).combined(with: .opacity))
             }

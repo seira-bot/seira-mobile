@@ -375,6 +375,33 @@ final class SessionRuntimeIsolationTests: XCTestCase {
         XCTAssertTrue(GateProtocol.paths.isEmpty)
     }
 
+    func testOpenChatCannotSubmitItsDraftAfterAComputerSwitch() async {
+        let session = Session()
+        session.adoptRuntimeForTesting(connection: air, client: client(for: air))
+        let scope = ThreadDraftScope()
+        let route = ThreadRoute(page: .chat(.bot(scout)), drafts: scope.drafts(for: session.currentRuntimeBinding()))
+        route.drafts.composer(for: scout.threadId).text = "private draft"
+
+        session.adoptRuntimeForTesting(connection: pro, client: client(for: pro))
+        let current = session.currentRuntimeBinding()
+        XCTAssertNil(route.drafts.beginSend(in: scout.threadId, quoting: false, current: current))
+        XCTAssertTrue(scope.drafts(for: current).composer(for: scout.threadId).text.isEmpty)
+        XCTAssertTrue(GateProtocol.paths.isEmpty)
+    }
+
+    func testComputerSwitchDuringUploadStopsFurtherUploadsAndTheMessage() async {
+        let reply = #"{"path":"files/a.txt","name":"a.txt","mime":"text/plain","bytes":1}"#
+        let files = ["a.txt", "b.txt"].map { name in
+            PendingMessageAttachment(id: UUID(), data: Data([1]), name: name, mime: "text/plain", kind: .file)
+        }
+        let run = await drive(status: 200, body: reply, switching: true) { session in
+            await session.send(text: "private draft", attachments: files, to: .bot(self.scout))
+        }
+        XCTAssertFalse(run.result)
+        XCTAssertEqual(GateProtocol.paths, ["/api/files"])
+        XCTAssertNil(run.session.actionError)
+    }
+
     // MARK: - Harness
 
     /// Pairs a new `Session` with the air computer, parks the call's request,

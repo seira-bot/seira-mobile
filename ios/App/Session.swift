@@ -1804,8 +1804,7 @@ final class Session: ObservableObject {
             actionError = "This computer is offline."
             return false
         }
-        let connectionID = client.connection.id
-        let runtime = runtimeGeneration
+        let runtime = bindRuntime()
         actionError = nil
         do {
             try AttachmentPolicy.validate(attachments)
@@ -1820,9 +1819,11 @@ final class Session: ObservableObject {
                 do {
                     capable = try await client.imageCapableInstanceIDsIfVisible()
                 } catch APIError.status(code: 404, message: _) {
+                    guard isCurrent(runtime) else { return false }
                     actionError = "Update Seira on this computer before sending images."
                     return false
                 }
+                guard isCurrent(runtime) else { return false }
                 if let capable, !imageSupported(by: chat, capableInstances: capable) {
                     actionError = imageCompatibilityMessage(for: chat)
                     return false
@@ -1844,6 +1845,7 @@ final class Session: ObservableObject {
             var uploaded: [SharedAttachmentReference] = []
             uploaded.reserveCapacity(attachments.count)
             for attachment in attachments {
+                guard isCurrent(runtime) else { return false }
                 try Task.checkCancellation()
                 let mime = AttachmentPolicy.normalizedMIME(attachment.mime)
                 switch attachment.kind {
@@ -1879,11 +1881,12 @@ final class Session: ObservableObject {
                 urls: [],
                 attachments: uploaded
             )
+            guard isCurrent(runtime) else { return false }
             let receipt = try await client.send(text: message, to: destination, sendId: sendID)
             // The send succeeded on the computer it was addressed to, so the
             // draft clears either way. Its queue row belongs to that computer,
             // and must not be drawn on one selected mid-upload.
-            if runtimeGeneration == runtime, self.client?.connection.id == connectionID {
+            if isCurrent(runtime) {
                 rememberQueuedSend(from: receipt, text: trimmed.isEmpty ? message : trimmed)
                 if attachments.isEmpty, case let .bot(bot) = chat { onPersonSent?(trimmed, bot) }
                 attachmentSendIDs.removeValue(forKey: draftKey)
@@ -1893,12 +1896,12 @@ final class Session: ObservableObject {
         } catch is CancellationError {
             return false
         } catch let error as APIError where error.isUnauthorized {
-            guard runtimeGeneration == runtime else { return false }
+            guard isCurrent(runtime) else { return false }
             status = .unauthorized
             actionError = error.localizedDescription
             return false
         } catch {
-            guard runtimeGeneration == runtime else { return false }
+            guard isCurrent(runtime) else { return false }
             actionError = error.localizedDescription
             return false
         }

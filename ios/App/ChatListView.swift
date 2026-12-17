@@ -131,12 +131,15 @@ struct ChatListView: View {
 
     @ViewBuilder
     private func threadPage(_ route: ThreadRoute, in stack: Binding<NavigationPath>) -> some View {
-        switch route.page {
-        case let .chat(chat):
-            ChatView(chat: chat, drafts: route.drafts)
-        case let .list(owner):
-            ThreadListPage(owner: owner) { selected in
-                stack.wrappedValue.append(ThreadRoute(page: .chat(selected), drafts: route.drafts))
+        if route.drafts.runtime == session.currentRuntimeBinding() {
+            switch route.page {
+            case let .chat(chat):
+                ChatView(chat: chat, drafts: route.drafts)
+            case let .list(owner):
+                ThreadListPage(owner: owner) { selected in
+                    guard route.drafts.runtime == session.currentRuntimeBinding() else { return }
+                    stack.wrappedValue.append(ThreadRoute(page: .chat(selected), drafts: route.drafts))
+                }
             }
         }
     }
@@ -179,6 +182,11 @@ struct ChatListView: View {
                 routePage(route).environment(\.returnToChats, { resetNavigation() })
                     .environment(\.openChat, { show($0) })
             }
+            .onValueChange(of: session.currentRuntimeBinding()) { _ in
+                resetNavigation()
+                managingThreads = nil
+                changingLook = nil
+            }
             .onValueChange(of: router.briefingRequest) { _ in
                 resetNavigation()
                 show(HomeRoute.briefing)
@@ -187,12 +195,6 @@ struct ChatListView: View {
                 guard let chat else { return }
                 show(chat, replacingStack: true)
                 session.consumeNotificationChat()
-            }
-            // The computer moved to another workspace: a chat of the old one has no meaning here.
-            .onValueChange(of: session.workspaceEpoch) { _ in
-                resetNavigation()
-                managingThreads = nil
-                changingLook = nil
             }
             .onValueChange(of: session.pendingChat) { chat in
                 guard let chat else { return }
