@@ -377,9 +377,9 @@ struct ChatView: View {
             }
         }
         .onValueChange(of: threadId) { _ in
-            contextSelection = nil
             steering = false
             typingAnnounced = false
+            contextSelection = nil
         }
         .task(id: steering) { await expireSteering() }
         .onDisappear {
