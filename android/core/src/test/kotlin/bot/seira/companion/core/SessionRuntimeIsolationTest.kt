@@ -433,6 +433,29 @@ class SessionRuntimeIsolationTest {
     }
 
     @Test
+    fun startFreshSendsOnlyTheConfirmedLeafOfTheCurrentBranch() = runTest {
+        val gate = Gate(status = 200, body = """{"threadId":"thread-1","ok":true}""")
+        gate.release()
+        val messages = listOf(Message("leaf", Message.Role.BOT, Message.Kind.TEXT, 1.0))
+        val bot = scout.copy(messages = messages, activeLeafId = "leaf")
+        val session = session(gate, Fleet(listOf(bot), emptyList()), live = true)
+        session.connect()
+        runCurrent()
+        val binding = requireNotNull(session.accessBinding())
+        val target = ContextTarget.from(bot.id, bot.threadId, false, messages)
+
+        for (leafId in listOf(null, "", " ", "other")) {
+            assertEquals(false, session.performContextAction(binding, target, ContextAction.START_FRESH, leafId))
+        }
+        assertEquals(0, gate.requests.get())
+        assertTrue(session.performContextAction(binding, target, ContextAction.START_FRESH, leafId = "leaf"))
+        assertEquals(1, gate.requests.get())
+        val sent = CompanionJson.parseToJsonElement(gate.bodies.single()).jsonObject
+        assertEquals(bot.threadId, sent.getValue("threadId").jsonPrimitive.content)
+        assertEquals("leaf", sent.getValue("leafId").jsonPrimitive.content)
+    }
+
+    @Test
     fun contextNeedsTheActiveBranchToBeLoaded() = runTest {
         val gate = Gate(status = 409, body = "{}")
         gate.release()
@@ -444,9 +467,9 @@ class SessionRuntimeIsolationTest {
         assertEquals(Session.Status.Live, session.status.value)
         val binding = requireNotNull(session.accessBinding())
         val target = ContextTarget.from(bot.id, bot.threadId, false, messages)
-        assertTrue(target.canStartFresh)
+        assertTrue(target.confirmsLeaf("old"))
         assertNull(session.contextReport(binding, target))
-        assertEquals(false, session.performContextAction(binding, target, ContextAction.START_FRESH))
+        assertEquals(false, session.performContextAction(binding, target, ContextAction.START_FRESH, leafId = "old"))
         assertEquals(0, gate.requests.get())
     }
 
@@ -464,9 +487,9 @@ class SessionRuntimeIsolationTest {
         try {
             val visible = session.state.value.visibleTranscript(bot.threadId)
             val target = ContextTarget.from(bot.id, bot.threadId, false, visible)
-            assertTrue(target.canStartFresh)
-            assertTrue(bot.threadId in session.state.value.pendingEdits)
-            assertEquals(false, session.performContextAction(binding, target, ContextAction.START_FRESH))
+            val pendingLeaf = session.state.value.pendingEdits.getValue(bot.threadId).placeholderId
+            assertTrue(target.confirmsLeaf(pendingLeaf))
+            assertEquals(false, session.performContextAction(binding, target, ContextAction.START_FRESH, leafId = pendingLeaf))
             assertEquals(1, gate.requests.get())
         } finally {
             gate.release()
@@ -476,7 +499,7 @@ class SessionRuntimeIsolationTest {
 
     @Test
     fun contextDiscardsAnOldAnswerAndNeverSendsAStaleConfirmation() = runTest {
-        val gate = Gate(status = 200, body = """{"threadId":"thread-1","breakdown":null}""")
+        val gate = Gate(status = 200, body = """{"threadId":"thread-1","leafId":"leaf","breakdown":null}""")
         val messages = listOf(Message("leaf", Message.Role.BOT, Message.Kind.TEXT, 1.0))
         val bot = scout.copy(messages = messages)
         val session = session(gate, Fleet(listOf(bot), emptyList()), live = true)
@@ -486,7 +509,8 @@ class SessionRuntimeIsolationTest {
         val binding = requireNotNull(session.accessBinding())
         val target = ContextTarget.from(bot.id, bot.threadId, false, messages)
         val otherBranch = ContextTarget.from(bot.id, bot.threadId, false, listOf(messages.first().copy(id = "other")))
-        assertEquals(false, session.performContextAction(binding, otherBranch, ContextAction.START_FRESH))
+        assertTrue(otherBranch.confirmsLeaf("other"))
+        assertEquals(false, session.performContextAction(binding, otherBranch, ContextAction.START_FRESH, leafId = "other"))
         assertEquals(0, gate.requests.get())
         val reply = async { session.contextReport(binding, target) }
         gate.awaitParked()
@@ -496,7 +520,8 @@ class SessionRuntimeIsolationTest {
         assertEquals(pro.promoting(pro.orderedEndpoints.first()), session.connection.value)
         gate.release()
         assertNull(reply.await())
-        assertEquals(false, session.performContextAction(binding, target, ContextAction.START_FRESH))
+        assertTrue(target.confirmsLeaf("leaf"))
+        assertEquals(false, session.performContextAction(binding, target, ContextAction.START_FRESH, leafId = "leaf"))
         assertEquals(1, gate.requests.get())
         assertNull(session.actionError)
     }
