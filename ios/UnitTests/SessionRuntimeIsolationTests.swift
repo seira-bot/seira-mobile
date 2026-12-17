@@ -327,7 +327,7 @@ final class SessionRuntimeIsolationTests: XCTestCase {
         XCTAssertEqual(created.id, scout.id)
         XCTAssertEqual(created.threadId, "new-thread")
         XCTAssertTrue(session.state.visibleTranscript(forThread: created.threadId).isEmpty)
-        XCTAssertEqual(ThreadPage.opening(created), [.list(created), .chat(created)])
+        XCTAssertEqual(ThreadListDestination.opening(created), [.list(created), .chat(created)])
         XCTAssertEqual(GateProtocol.paths, ["/api/bots/bot-1/tasks"])
     }
 
@@ -370,7 +370,7 @@ final class SessionRuntimeIsolationTests: XCTestCase {
         await session.openNotification(target)
         let opened = try XCTUnwrap(session.notificationChat)
         XCTAssertEqual(opened.threadId, "other")
-        XCTAssertEqual(ThreadPage.opening(opened), [.list(opened), .chat(opened)])
+        XCTAssertEqual(ThreadListDestination.opening(opened), [.list(opened), .chat(opened)])
         XCTAssertEqual(session.state.bot(bot.id)?.threadId, "thread-1")
         XCTAssertTrue(GateProtocol.paths.isEmpty)
     }

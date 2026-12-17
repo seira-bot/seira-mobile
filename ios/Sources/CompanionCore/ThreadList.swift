@@ -26,7 +26,7 @@ public enum ThreadFilter: String, CaseIterable, Sendable {
     }
 }
 
-public enum ThreadPage: Hashable, Sendable {
+public enum ThreadListDestination: Hashable, Sendable {
     case list(Chat)
     case chat(Chat)
 

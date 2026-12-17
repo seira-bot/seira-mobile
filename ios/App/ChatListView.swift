@@ -122,7 +122,7 @@ struct ChatListView: View {
         let stack = duoForm == .open ? $detailPath : $path
         var next = replacingStack || duoForm == .open ? NavigationPath() : stack.wrappedValue
         let drafts = ThreadDrafts()
-        for page in ThreadPage.opening(chat) {
+        for page in ThreadListDestination.opening(chat) {
             next.append(ThreadRoute(page: page, drafts: drafts))
         }
         stack.wrappedValue = next

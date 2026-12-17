@@ -20,7 +20,7 @@ import UIKit
 import AVFoundation
 
 struct ThreadRoute: Hashable {
-    let page: ThreadPage
+    let page: ThreadListDestination
     let drafts: ThreadDrafts
 }
 

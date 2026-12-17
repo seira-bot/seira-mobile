@@ -528,7 +528,7 @@ final class ThreadNavigationTests: XCTestCase {
 
     func testBackAndPlusThreadsExposeOneListBelowTheChat() {
         let chat = Chat.bot(makeBot(tasks: [task("current"), task("other")]))
-        var pages = ThreadPage.opening(chat)
+        var pages = ThreadListDestination.opening(chat)
         XCTAssertEqual(pages.popLast(), .chat(chat))
         XCTAssertEqual(pages, [.list(chat)])
         var state = CompanionState()
@@ -545,9 +545,9 @@ final class ThreadNavigationTests: XCTestCase {
             id: "room", threadId: "current", name: "Channel", memberIds: ["bot"],
             defaultResponder: GroupResponder(kind: "all"), bulletin: "", unread: false, createdAt: 1
         )
-        XCTAssertEqual(ThreadPage.opening(.room(room)), [.chat(.room(room))])
+        XCTAssertEqual(ThreadListDestination.opening(.room(room)), [.chat(.room(room))])
         room.tasks = [task("current"), task("next")]
-        XCTAssertEqual(ThreadPage.opening(.room(room)), [.list(.room(room)), .chat(.room(room))])
+        XCTAssertEqual(ThreadListDestination.opening(.room(room)), [.list(.room(room)), .chat(.room(room))])
         var state = CompanionState()
         state.rooms = [room]
         let target = NotificationTarget(botId: "bot", threadId: "next")
@@ -556,7 +556,7 @@ final class ThreadNavigationTests: XCTestCase {
         state.rooms[0].threadId = "next"
         XCTAssertEqual(Chat.room(room).selectingThread("next", in: state)?.threadId, "next")
         room.dm = true
-        XCTAssertEqual(ThreadPage.opening(.room(room)), [.chat(.room(room))])
+        XCTAssertEqual(ThreadListDestination.opening(.room(room)), [.chat(.room(room))])
         XCTAssertTrue(Chat.room(room).listedThreads.isEmpty)
     }
 
@@ -571,7 +571,7 @@ final class ThreadNavigationTests: XCTestCase {
         let owner = try XCTUnwrap(target.listedOwner(in: state))
         let selected = try XCTUnwrap(owner.selectingThread(target.threadId, in: state))
         XCTAssertEqual(selected.threadId, "other")
-        XCTAssertEqual(ThreadPage.opening(selected), [.list(selected), .chat(selected)])
+        XCTAssertEqual(ThreadListDestination.opening(selected), [.list(selected), .chat(selected)])
         state.bots[0].tasks = [task("current")]
         XCTAssertNil(owner.selectingThread(target.threadId, in: state))
     }
