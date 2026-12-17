@@ -78,6 +78,11 @@ struct TranscriptActions: Equatable {
     private var liveChat: Chat? { router.liveChat?() }
 
     @MainActor
+    func reportFlow(_ scope: BugReportScope) -> BugReportFlow? {
+        session.reportFlow(scope) { [weak router] in router?.liveChat?().threadId == scope.thread }
+    }
+
+    @MainActor
     private func navigate(_ request: TranscriptNavigation) { router.navigate?(request) }
 
     // MARK: Navigation
@@ -321,6 +326,8 @@ struct TranscriptRowContext: Equatable {
     /// This phone may ask the computer to continue a turn at the limit reset.
     let limitResetAllowed: Bool
     let credentials: CredentialAccess
+    let reportAccess: AccessBinding?
+    let reportGeneration: Int
     /// The bot's profile for avatars, in a bot chat; nil in a room.
     let faceBot: Bot?
     let isChief: Bool

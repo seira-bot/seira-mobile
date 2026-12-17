@@ -16,6 +16,9 @@
     <string name="home2_working">Работает</string>
     <string name="home2_menu_add_bots">Добавить ботов</string>
     <string name="home2_menu_new_bot">Новый бот здесь</string>
+    <string name="home2_department_delete">Удалить отдел</string>
+    <string name="home2_department_delete_confirm">Удалить отдел %1$s?</string>
+    <string name="home2_department_delete_info">Боты и групповые чаты этого отдела будут перемещены за его пределы, а их переписка сохранится. Отдел и его общие инструкции будут удалены. Это действие нельзя отменить.</string>
     <string name="home2_add_bots_title">Добавить ботов в отдел «%1$s»</string>
     <string name="home2_add_bots_save">Сохранить</string>
     <string name="home2_add_bots_saving">Сохранение</string>

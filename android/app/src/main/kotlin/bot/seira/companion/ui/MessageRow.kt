@@ -249,6 +249,8 @@ fun MessageRow(
                 runRef = runRef,
             )
 
+            if (!isPendingEdit && message.bugOffer != null) BugDraftCard(session, chat.threadId, message)
+
             if (!isPendingEdit && MessageActionRules.showsRow(message) && copyText != null) {
                 MessageActionRow(
                     onCopy = {

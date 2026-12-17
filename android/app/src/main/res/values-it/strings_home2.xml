@@ -16,6 +16,9 @@
     <string name="home2_working">In lavorazione</string>
     <string name="home2_menu_add_bots">Aggiungi bot</string>
     <string name="home2_menu_new_bot">Nuovo bot qui</string>
+    <string name="home2_department_delete">Elimina reparto</string>
+    <string name="home2_department_delete_confirm">Eliminare il reparto %1$s?</string>
+    <string name="home2_department_delete_info">I bot e le chat di gruppo di questo reparto vengono spostati fuori dal reparto e conservano le loro conversazioni. Il reparto e le sue istruzioni condivise vengono eliminati. Non si può annullare.</string>
     <string name="home2_add_bots_title">Aggiungi bot a %1$s</string>
     <string name="home2_add_bots_save">Salva</string>
     <string name="home2_add_bots_saving">Salvataggio in corso</string>

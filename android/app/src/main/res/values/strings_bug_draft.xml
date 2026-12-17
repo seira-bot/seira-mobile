@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bug_draft_repository" translatable="false">github.com/seira-bot/seira</string>
+    <string name="bug_draft_title">Bug report draft</string>
+    <string name="bug_draft_public">This report will be public on GitHub.</string>
+    <string name="bug_draft_same">This adds to an existing report.</string>
+    <string name="bug_draft_diagnostics">Diagnostics</string>
+    <string name="bug_draft_summary">Version %1$s · %2$s · Activity entries %3$d</string>
+    <string name="bug_draft_form">Your browser receives the fields below. They may be shorter than the report. Submit on GitHub to publish.</string>
+    <string name="bug_draft_send">Send report</string>
+    <string name="bug_draft_open">Open form</string>
+    <string name="bug_draft_failed">Review the report again before you continue.</string>
+    <string name="bug_draft_saved">Queued on the computer. It will send the report later.</string>
+    <string name="bug_draft_sent">Report sent.</string>
+    <string name="bug_draft_joined">Added to an existing report.</string>
+    <string name="bug_draft_opened">Form opened. Submit it on GitHub to publish.</string>
+</resources>

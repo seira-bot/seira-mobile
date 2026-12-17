@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bug_draft_title">不具合報告の下書き</string>
+    <string name="bug_draft_public">この報告は GitHub で公開されます。</string>
+    <string name="bug_draft_same">既存の報告に追加されます。</string>
+    <string name="bug_draft_diagnostics">診断情報</string>
+    <string name="bug_draft_summary">バージョン %1$s · %2$s · アクティビティ %3$d 件</string>
+    <string name="bug_draft_form">ブラウザに以下の項目を渡します。内容が短縮されている場合があります。公開するには GitHub で送信してください。</string>
+    <string name="bug_draft_send">報告を送信</string>
+    <string name="bug_draft_open">フォームを開く</string>
+    <string name="bug_draft_failed">続ける前にもう一度報告を確認してください。</string>
+    <string name="bug_draft_saved">コンピュータで送信待ちです。後で送信されます。</string>
+    <string name="bug_draft_sent">報告を送信しました。</string>
+    <string name="bug_draft_joined">既存の報告に追加しました。</string>
+    <string name="bug_draft_opened">フォームを開きました。公開するには GitHub で送信してください。</string>
+</resources>

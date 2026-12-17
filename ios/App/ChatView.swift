@@ -816,6 +816,8 @@ struct ChatView: View {
                 status: session.status,
                 resetGeneration: session.credentialEntryResetGeneration
             ),
+            reportAccess: session.status == .live ? session.accessBinding() : nil,
+            reportGeneration: session.reportGeneration,
             faceBot: bot?.avatarFace,
             isChief: bot?.chiefOfStaff == true
         )
@@ -2557,6 +2559,14 @@ struct MessageRow: View, Equatable {
         let presentation = MessagePresentations.of(message)
         VStack(alignment: message.role == .user ? .trailing : .leading, spacing: 6) {
             content(presentation)
+
+            if let offer = message.bugOffer, let access = context.reportAccess {
+                let scope = BugReportScope(
+                    access: access, generation: context.reportGeneration, reset: context.credentials.resetGeneration,
+                    thread: context.threadId, message: message.id, offer: offer
+                )
+                BugReportCard(scope: scope, actions: actions).id(scope)
+            }
 
             if message.isViaCall {
                 // spoken on a Live call and transcribed; the label says why

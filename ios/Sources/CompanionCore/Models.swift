@@ -369,6 +369,7 @@ public struct Message: Codable, Hashable, Identifiable, Sendable {
     public var turnId: String?
     public var turnTerminal: Bool?
     public var card: OptionCard?
+    public var bugOffer: BugOffer?
     public var secret: SecretRequestCardData?
     /// `kind == .signin`: the website sign-in a bot asks for, patched in place as it moves.
     public var signIn: SignInRequestCardData?

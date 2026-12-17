@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bug_draft_title">Rascunho do relatório de erro</string>
+    <string name="bug_draft_public">Este relatório será público no GitHub.</string>
+    <string name="bug_draft_same">Ele será adicionado a um relatório existente.</string>
+    <string name="bug_draft_diagnostics">Diagnóstico</string>
+    <string name="bug_draft_summary">Versão %1$s · %2$s · Registros de atividade %3$d</string>
+    <string name="bug_draft_form">O navegador receberá os campos abaixo. Eles podem estar abreviados. Envie o formulário no GitHub para publicar.</string>
+    <string name="bug_draft_send">Enviar relatório</string>
+    <string name="bug_draft_open">Abrir formulário</string>
+    <string name="bug_draft_failed">Revise o relatório novamente antes de continuar.</string>
+    <string name="bug_draft_saved">Na fila do computador. O envio será feito mais tarde.</string>
+    <string name="bug_draft_sent">Relatório enviado.</string>
+    <string name="bug_draft_joined">Adicionado a um relatório existente.</string>
+    <string name="bug_draft_opened">Formulário aberto. Envie-o no GitHub para publicar.</string>
+</resources>

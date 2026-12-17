@@ -37,6 +37,7 @@ import okio.Buffer
 class SessionRuntimeIsolationTest {
     private val air = Connection(id = "air", name = "MacBook Air", host = "air.local", port = 8810)
     private val pro = Connection(id = "pro", name = "MacBook Pro", host = "pro.local", port = 8810)
+    private val adminServer = air.copy(serverEnvironmentId = "server", serverScopes = listOf("admin"))
 
     private val scout = Bot(
         id = "bot-1",
@@ -501,6 +502,66 @@ class SessionRuntimeIsolationTest {
     }
 
     @Test
+    fun departmentDeleteSendsNoRequestFromDesktopOrNonAdminServerPairings() = runTest {
+        for (connection in listOf(air, adminServer.copy(serverScopes = listOf("read")))) {
+            val gate = Gate(status = 200, body = """{"sections":[]}""")
+            val session = session(gate, active = connection)
+            val access = requireNotNull(session.accessBinding())
+            gate.release()
+
+            assertEquals(false, session.deleteSection("Ops", access))
+            assertEquals(0, gate.requests.get())
+        }
+    }
+
+    @Test
+    fun aDepartmentDeleteConfirmedAfterSwitchDoesNotReachEitherComputer() = runTest {
+        val gate = Gate(status = 200, body = """{"sections":[]}""")
+        val otherServer = pro.copy(serverEnvironmentId = "other-server", serverScopes = listOf("admin"))
+        val session = session(gate, active = adminServer, other = otherServer)
+        val access = session.accessBinding()!!
+        session.activateComputer(otherServer.id)
+        assertEquals(otherServer, session.connection.value)
+        gate.release()
+
+        assertEquals(false, session.deleteSection("Ops", access))
+        assertEquals(0, gate.requests.get())
+    }
+
+    @Test
+    fun aDepartmentDeleteReplyFromTheOldComputerDoesNotReplaceTheNewList() = runTest {
+        val gate = Gate(status = 200, body = """{"sections":["Old computer only"]}""")
+        val session = session(gate, active = adminServer)
+        val access = session.accessBinding()!!
+
+        val result = async { session.deleteSection("Ops", access) }
+        gate.awaitParked()
+        switchToPro(session)
+        gate.release()
+
+        assertEquals(false, result.await())
+        assertTrue(session.state.value.declaredSections.isEmpty())
+    }
+
+    @Test
+    fun aDepartmentDeleteRefusalKeepsTheListAndShowsTheServerMessage() = runTest {
+        val gate = Gate(status = 403, body = """{"error":"Only the computer can delete this department."}""")
+        val session = session(
+            gate,
+            Fleet(listOf(scout), emptyList(), sections = listOf("Ops")),
+            active = adminServer,
+        )
+        session.openNotification(requireNotNull(NotificationTarget.from(scout.id, scout.threadId)))
+        assertEquals(listOf("Ops"), session.state.value.declaredSections)
+        val access = session.accessBinding()!!
+        gate.release()
+
+        assertEquals(false, session.deleteSection("Ops", access))
+        assertEquals(listOf("Ops"), session.state.value.declaredSections)
+        assertEquals("Only the computer can delete this department.", session.actionError)
+    }
+
+    @Test
     fun aCompactAnsweredByTheOldComputerGivesTheOfflineValue() = runTest {
         val gate = Gate(status = 202, body = "{}")
         val session = session(gate)
@@ -642,10 +703,12 @@ class SessionRuntimeIsolationTest {
         gate: Gate,
         fleet: Fleet = Fleet(emptyList(), emptyList()),
         live: Boolean = false,
+        active: Connection = air,
+        other: Connection = pro,
     ): Session {
         val session = Session(
             scope = backgroundScope,
-            connectionStore = RegistryStore(ConnectionRegistry(listOf(air, pro), air.id)),
+            connectionStore = RegistryStore(ConnectionRegistry(listOf(active, other), active.id)),
             tokenStore = Tokens(mapOf(air.id to "air-token", pro.id to "pro-token")),
             onboardingStore = InMemoryOnboardingStore(),
             deviceNameProvider = { "Pixel" },

@@ -16,6 +16,9 @@
     <string name="home2_working">Çalışıyor</string>
     <string name="home2_menu_add_bots">Bot ekle</string>
     <string name="home2_menu_new_bot">Buraya yeni bot</string>
+    <string name="home2_department_delete">Departmanı sil</string>
+    <string name="home2_department_delete_confirm">%1$s departmanı silinsin mi?</string>
+    <string name="home2_department_delete_info">Bu departmandaki botlar ve grup sohbetleri departmanın dışına taşınır ve konuşmaları korunur. Departman ve paylaşılan talimatları silinir. Bu işlem geri alınamaz.</string>
     <string name="home2_add_bots_title">%1$s departmanına bot ekle</string>
     <string name="home2_add_bots_save">Kaydet</string>
     <string name="home2_add_bots_saving">Kaydediliyor</string>

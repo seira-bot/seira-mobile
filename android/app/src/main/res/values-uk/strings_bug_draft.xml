@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bug_draft_title">Чернетка звіту про помилку</string>
+    <string name="bug_draft_public">Звіт буде загальнодоступним на GitHub.</string>
+    <string name="bug_draft_same">Він доповнить наявний звіт.</string>
+    <string name="bug_draft_diagnostics">Діагностика</string>
+    <string name="bug_draft_summary">Версія %1$s · %2$s · Записів активності %3$d</string>
+    <string name="bug_draft_form">Браузер отримає наведені нижче поля. Їхній вміст може бути скорочено. Для публікації надішліть форму на GitHub.</string>
+    <string name="bug_draft_send">Надіслати звіт</string>
+    <string name="bug_draft_open">Відкрити форму</string>
+    <string name="bug_draft_failed">Перш ніж продовжити, ще раз перевірте звіт.</string>
+    <string name="bug_draft_saved">Звіт у черзі на комп’ютері. Його буде надіслано пізніше.</string>
+    <string name="bug_draft_sent">Звіт надіслано.</string>
+    <string name="bug_draft_joined">Додано до наявного звіту.</string>
+    <string name="bug_draft_opened">Форму відкрито. Для публікації надішліть її на GitHub.</string>
+</resources>

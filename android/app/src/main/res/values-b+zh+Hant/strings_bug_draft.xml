@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bug_draft_title">錯誤報告草稿</string>
+    <string name="bug_draft_public">這份報告將在 GitHub 上公開。</string>
+    <string name="bug_draft_same">內容將新增至現有報告。</string>
+    <string name="bug_draft_diagnostics">診斷資訊</string>
+    <string name="bug_draft_summary">版本 %1$s · %2$s · 活動記錄 %3$d 筆</string>
+    <string name="bug_draft_form">瀏覽器將收到以下欄位。內容可能已縮短。請在 GitHub 上提交表單以發佈報告。</string>
+    <string name="bug_draft_send">傳送報告</string>
+    <string name="bug_draft_open">開啟表單</string>
+    <string name="bug_draft_failed">請重新檢閱報告後再繼續。</string>
+    <string name="bug_draft_saved">已在電腦上排入佇列，稍後將傳送報告。</string>
+    <string name="bug_draft_sent">報告已傳送。</string>
+    <string name="bug_draft_joined">已新增至現有報告。</string>
+    <string name="bug_draft_opened">表單已開啟。請在 GitHub 上提交以發佈報告。</string>
+</resources>
