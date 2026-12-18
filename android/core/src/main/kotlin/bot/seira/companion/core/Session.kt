@@ -3414,6 +3414,8 @@ class Session(
         return true
     }
 
+    fun launchRetryLast(chat: Chat.BotChat): Job = scope.launch { retryLast(chat) }
+
     /** Ask the computer to continue this turn when the limit resets. A 403 hides the action. */
     suspend fun continueAtReset(chat: Chat.BotChat): Boolean {
         val (activeClient, binding) = bound() ?: return false
@@ -3431,6 +3433,8 @@ class Session(
             false
         }
     }
+
+    fun launchContinueAtReset(chat: Chat.BotChat): Job = scope.launch { continueAtReset(chat) }
 
     suspend fun uploadAvatar(
         data: ByteArray,
@@ -3935,6 +3939,7 @@ class Session(
             val leaf = activeClient.setActiveBranch(forBot.id, to.id, forBot.threadId)
             binding.commit { it.apply(Frame.Thread(forBot.threadId, leaf)) }
         } catch (error: Throwable) {
+            if (error is kotlinx.coroutines.CancellationException) throw error
             binding.reportError(error.message)
         }
     }
@@ -3947,6 +3952,7 @@ class Session(
             if (!binding.stillCurrent()) return null
             ExportedTranscript(exported.data, exported.filename, exported.contentType)
         } catch (error: Throwable) {
+            if (error is kotlinx.coroutines.CancellationException) throw error
             binding.reportError(error.message)
             null
         }
@@ -3964,6 +3970,7 @@ class Session(
                 binding.reportError(error.message)
             }
         } catch (error: Throwable) {
+            if (error is kotlinx.coroutines.CancellationException) throw error
             if (!quietly) binding.reportError(error.message)
         }
     }

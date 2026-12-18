@@ -12,6 +12,7 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import bot.seira.companion.core.Bot
@@ -24,7 +25,11 @@ import bot.seira.companion.core.StreamFrame
 import bot.seira.companion.core.Frame
 import bot.seira.companion.core.ToolActivity
 import bot.seira.companion.waitFor
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.flow
 import okhttp3.mockwebserver.Dispatcher
@@ -50,6 +55,7 @@ class FailedTurnActionRowTest {
     private lateinit var server: MockWebServer
     private lateinit var scene: WiringScene
     private var modelListStatus = 200
+    private var onEdit: ((RecordedRequest) -> MockResponse)? = null
 
     private fun failure(tool: ToolActivity) = Message("f1", Message.Role.BOT, Message.Kind.ACTIVITY, 3.0, tool = tool)
     private val overloaded = ToolActivity(name = "error: Claude is overloaded right now.", ok = false)
@@ -65,6 +71,8 @@ class FailedTurnActionRowTest {
                 request.path == "/api/instances" ->
                     json(if (modelListStatus == 200) """{"instances":[]}""" else """{"error":"forbidden"}""", modelListStatus)
                 request.path == "/api/live/call" -> json("""{"call":null}""")
+                request.method == "POST" && request.path?.endsWith("/edit") == true ->
+                    onEdit?.invoke(request) ?: json("{}")
                 request.path?.startsWith("/api/threads/") == true -> json("""{"messages":[],"hasMore":false}""")
                 else -> MockResponse().setResponseCode(404)
             }
@@ -145,6 +153,28 @@ class FailedTurnActionRowTest {
     fun anOlderFailureShowsNothing() {
         show(overloaded, Message("u2", Message.Role.USER, Message.Kind.TEXT, 4.0, text = "again"))
         assertEquals(0, compose.onAllNodes(androidx.compose.ui.test.hasText("Try again")).fetchSemanticsNodes().size)
+    }
+
+    @Test
+    fun clickingTryAgainCompletesEvenAfterRowLeavesComposition() {
+        val editSeen = CountDownLatch(1)
+        val releaseEdit = CountDownLatch(1)
+        onEdit = {
+            editSeen.countDown()
+            releaseEdit.await(5, TimeUnit.SECONDS)
+            json("{}")
+        }
+        show(overloaded)
+
+        compose.onNodeWithText("Try again").performClick()
+        assertTrue(editSeen.await(5, TimeUnit.SECONDS))
+        compose.waitFor {
+            compose.onAllNodes(androidx.compose.ui.test.hasText("Try again")).fetchSemanticsNodes().isEmpty()
+        }
+
+        releaseEdit.countDown()
+        compose.waitFor { scene.session.state.value.pendingEdits.isEmpty() }
+        assertNull(scene.session.actionError)
     }
 
     private fun json(body: String, code: Int = 200): MockResponse = MockResponse()
