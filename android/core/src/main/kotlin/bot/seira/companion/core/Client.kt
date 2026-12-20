@@ -1866,8 +1866,11 @@ class CompanionClient(
     private fun check(response: RawResponse) {
         if (response.code in 200..299) return
         val text = response.data.toString(Charsets.UTF_8)
-        val message = runCatching { CompanionJson.decodeFromString<APIErrorBody>(text).error }.getOrNull()
-            ?: runCatching { CompanionJson.decodeFromString<DataErrorBody>(text).error.message }.getOrNull()
+        val message = runCatching { CompanionJson.decodeFromString<APIErrorBody>(text).displayMessage }.getOrNull()
+            ?: runCatching {
+                val body = CompanionJson.decodeFromString<DataErrorBody>(text)
+                APIErrorBody(body.error.message, body.errorCode).displayMessage
+            }.getOrNull()
         throw APIError.Status(response.code, message)
     }
 

@@ -2114,7 +2114,16 @@ public struct APIErrorBody: Codable, Sendable {
     /// The data routes answer `{"error":{"code","message"}}`; the others a plain string.
     public var code: String?
 
-    private enum CodingKeys: String, CodingKey { case error }
+    public var errorCode: String?
+
+    var displayMessage: String {
+        guard let errorCode,
+              errorCode.range(of: #"\ASEI-[A-Z]+-[1-5][0-9]{2}\z"#, options: .regularExpression) != nil,
+              !error.contains(errorCode) else { return error }
+        return "\(error) (\(errorCode))"
+    }
+
+    private enum CodingKeys: String, CodingKey { case error, errorCode }
 
     private struct Detail: Decodable {
         var code: String?
@@ -2128,6 +2137,7 @@ public struct APIErrorBody: Codable, Sendable {
 
     public init(from decoder: Decoder) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)
+        errorCode = try? values.decode(String.self, forKey: .errorCode)
         if let text = try? values.decode(String.self, forKey: .error) {
             error = text
             code = nil
@@ -2141,6 +2151,7 @@ public struct APIErrorBody: Codable, Sendable {
     public func encode(to encoder: Encoder) throws {
         var values = encoder.container(keyedBy: CodingKeys.self)
         try values.encode(error, forKey: .error)
+        try values.encodeIfPresent(errorCode, forKey: .errorCode)
     }
 }
 

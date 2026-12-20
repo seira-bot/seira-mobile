@@ -1573,7 +1573,15 @@ data class RoutineRunAvailability(
 }
 
 @Serializable
-data class APIErrorBody(val error: String)
+data class APIErrorBody(val error: String, val errorCode: JsonElement? = null) {
+    val displayMessage: String
+        get() {
+            val code = (errorCode as? JsonPrimitive)?.contentOrNull ?: return error
+            return if (refusalCode.matches(code) && code !in error) "$error ($code)" else error
+        }
+}
+
+private val refusalCode = Regex("SEI-[A-Z]+-[1-5][0-9]{2}")
 
 /** The bot an app came from. [name] is empty once that bot is gone. */
 @Serializable

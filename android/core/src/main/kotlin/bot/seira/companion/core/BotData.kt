@@ -17,7 +17,7 @@ data class DataError(
 )
 
 @Serializable
-internal data class DataErrorBody(val error: DataError)
+internal data class DataErrorBody(val error: DataError, val errorCode: JsonElement? = null)
 
 @Serializable
 data class DataColumn(

@@ -825,7 +825,7 @@ public struct CompanionClient: Sendable {
     static func check(_ response: URLResponse, _ data: Data) throws {
         guard let http = response as? HTTPURLResponse else { return }
         guard !(200...299).contains(http.statusCode) else { return }
-        let message = try? JSONDecoder().decode(APIErrorBody.self, from: data).error
+        let message = try? JSONDecoder().decode(APIErrorBody.self, from: data).displayMessage
         throw APIError.status(code: http.statusCode, message: message)
     }
 
