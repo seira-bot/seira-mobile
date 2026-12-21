@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="published_apps_title">Yayımlanan uygulamalar</string>
+    <string name="published_apps_title">Estates</string>
     <string name="published_apps_empty_title">Henüz yayımlanan bir şey yok</string>
     <string name="published_apps_empty_body">Botlarınızın çevrimiçi yaptığı siteler ve uygulamalar burada görünür. Bir bottan site veya uygulama yapıp yayımlamasını isteyin.</string>
     <string name="published_apps_load_failed">Yayımlanan uygulamalarınız yüklenemedi.</string>

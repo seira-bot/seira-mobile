@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="published_apps_title">已发布的应用</string>
+    <string name="published_apps_title">Estates</string>
     <string name="published_apps_empty_title">尚未发布任何内容</string>
     <string name="published_apps_empty_body">你的机器人发布到网上的网站和应用会显示在这里。请让机器人创建网站或应用并发布。</string>
     <string name="published_apps_load_failed">无法加载你已发布的应用。</string>

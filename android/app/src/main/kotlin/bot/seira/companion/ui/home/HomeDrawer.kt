@@ -91,7 +91,7 @@ internal data class DrawerState(
     val canAdminister: Boolean,
     /** The plans that report usage. Empty hides the usage card. */
     val planRings: List<PlanRing> = emptyList(),
-    /** Published apps shows in Advanced mode only. */
+    /** Estates (formerly Published apps) shows in Advanced mode only. */
     val showPublishedApps: Boolean = false,
     /** Archived bots, counted only when the drawer offers them: Advanced mode, admin pairing. */
     val archivedBots: Int = 0,

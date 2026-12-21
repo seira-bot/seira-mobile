@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="published_apps_title">प्रकाशित ऐप्स</string>
+    <string name="published_apps_title">Estates</string>
     <string name="published_apps_empty_title">अभी तक कुछ प्रकाशित नहीं हुआ</string>
     <string name="published_apps_empty_body">आपके बॉट जो साइट और ऐप ऑनलाइन डालते हैं, वे यहाँ दिखते हैं। किसी बॉट से साइट या ऐप बनाकर प्रकाशित करने को कहें।</string>
     <string name="published_apps_load_failed">आपके प्रकाशित ऐप्स लोड नहीं हो सके।</string>

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="published_apps_title">已發布的應用程式</string>
+    <string name="published_apps_title">Estates</string>
     <string name="published_apps_empty_title">尚未發布任何內容</string>
     <string name="published_apps_empty_body">你的機器人發布到網路上的網站和應用程式會顯示在這裡。請讓機器人建立網站或應用程式並發布。</string>
     <string name="published_apps_load_failed">無法載入你已發布的應用程式。</string>

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="published_apps_title">Опубліковані застосунки</string>
+    <string name="published_apps_title">Estates</string>
     <string name="published_apps_empty_title">Ще нічого не опубліковано</string>
     <string name="published_apps_empty_body">Тут з’являються сайти й застосунки, які ваші боти викладають у мережу. Попросіть бота створити сайт або застосунок і опублікувати його.</string>
     <string name="published_apps_load_failed">Не вдалося завантажити опубліковані застосунки.</string>

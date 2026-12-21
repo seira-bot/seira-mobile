@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="published_apps_title">Veröffentlichte Apps</string>
+    <string name="published_apps_title">Estates</string>
     <string name="published_apps_empty_title">Noch nichts veröffentlicht</string>
     <string name="published_apps_empty_body">Websites und Apps, die deine Bots online stellen, erscheinen hier. Bitte einen Bot, eine Website oder App zu bauen und zu veröffentlichen.</string>
     <string name="published_apps_load_failed">Deine veröffentlichten Apps konnten nicht geladen werden.</string>

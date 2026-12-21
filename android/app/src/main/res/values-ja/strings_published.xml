@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="published_apps_title">公開したアプリ</string>
+    <string name="published_apps_title">Estates</string>
     <string name="published_apps_empty_title">まだ何も公開されていません</string>
     <string name="published_apps_empty_body">ボットが公開したサイトやアプリがここに表示されます。ボットにサイトやアプリを作って公開するよう頼んでください。</string>
     <string name="published_apps_load_failed">公開したアプリを読み込めませんでした。</string>

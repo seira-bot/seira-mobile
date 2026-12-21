@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="published_apps_title">App pubblicate</string>
+    <string name="published_apps_title">Estates</string>
     <string name="published_apps_empty_title">Ancora niente di pubblicato</string>
     <string name="published_apps_empty_body">Qui compaiono i siti e le app che i tuoi bot mettono online. Chiedi a un bot di creare un sito o un’app e di pubblicarlo.</string>
     <string name="published_apps_load_failed">Impossibile caricare le tue app pubblicate.</string>
