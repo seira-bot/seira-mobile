@@ -936,18 +936,4 @@
     <string name="threads_filter_waiting">Ждут меня</string>
     <string name="thread_status_failed">Ошибка</string>
     <string name="threads_empty">Здесь нет тредов</string>
-    <string name="chat3_context_system_prompt">Системные инструкции</string>
-    <string name="chat3_context_memory_files">Файлы памяти</string>
-    <string name="chat3_context_tools">Инструменты</string>
-    <string name="chat3_context_skills">Навыки и субагенты</string>
-    <string name="chat3_context_tool_calls">Вызовы инструментов и результаты</string>
-    <string name="chat3_context_messages">Сообщения</string>
-    <string name="chat3_context_other">Прочее</string>
-    <string name="chat3_context_reserved">Резерв для сжатия</string>
-    <string name="chat3_context_free">Свободное место</string>
-    <string name="chat3_context_provider">Провайдер автоматически сжимает этот разговор.</string>
-    <string name="chat3_context_fresh">Начать заново</string>
-    <string name="chat3_context_fresh_hint">Начнётся новый сеанс в этом чате. Все сообщения останутся видны. Инструкции, навыки и память бота не изменятся.</string>
-    <string name="chat3_context_divider">Новый сеанс</string>
-    <string name="chat3_context_divider_hint">Сообщения выше этой линии не отправляются боту</string>
 </resources>

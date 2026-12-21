@@ -888,18 +888,4 @@
     <string name="threads_filter_waiting">Đang chờ tôi</string>
     <string name="thread_status_failed">Thất bại</string>
     <string name="threads_empty">Chưa có chủ đề nào</string>
-    <string name="chat3_context_system_prompt">Lời nhắc hệ thống</string>
-    <string name="chat3_context_memory_files">Tệp bộ nhớ</string>
-    <string name="chat3_context_tools">Công cụ</string>
-    <string name="chat3_context_skills">Kỹ năng và tác nhân phụ</string>
-    <string name="chat3_context_tool_calls">Lệnh gọi công cụ và kết quả</string>
-    <string name="chat3_context_messages">Tin nhắn</string>
-    <string name="chat3_context_other">Khác</string>
-    <string name="chat3_context_reserved">Dành cho việc nén</string>
-    <string name="chat3_context_free">Dung lượng trống</string>
-    <string name="chat3_context_provider">Nhà cung cấp tự động nén cuộc trò chuyện này.</string>
-    <string name="chat3_context_fresh">Bắt đầu lại</string>
-    <string name="chat3_context_fresh_hint">Bắt đầu phiên mới cho cuộc trò chuyện này. Mọi tin nhắn vẫn hiển thị. Chỉ dẫn, kỹ năng và bộ nhớ của bot không thay đổi.</string>
-    <string name="chat3_context_divider">Phiên mới</string>
-    <string name="chat3_context_divider_hint">Các tin nhắn phía trên đường này không được gửi cho bot</string>
 </resources>

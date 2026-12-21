@@ -26,4 +26,18 @@
     <string name="chat3_context_wait">Attendez la fin de la réponse.</string>
     <string name="chat3_context_failed">Impossible de compacter cette conversation. Réessayez.</string>
     <string name="chat3_allow_session">Autoriser pour cette session</string>
+    <string name="chat3_context_system_prompt">Instructions système</string>
+    <string name="chat3_context_memory_files">Fichiers de mémoire</string>
+    <string name="chat3_context_tools">Outils</string>
+    <string name="chat3_context_skills">Compétences et sous-agents</string>
+    <string name="chat3_context_tool_calls">Appels aux outils et résultats</string>
+    <string name="chat3_context_messages">Messages</string>
+    <string name="chat3_context_other">Autres</string>
+    <string name="chat3_context_reserved">Réservé à la compression</string>
+    <string name="chat3_context_free">Espace libre</string>
+    <string name="chat3_context_provider">Le fournisseur compresse automatiquement cette conversation.</string>
+    <string name="chat3_context_fresh">Repartir de zéro</string>
+    <string name="chat3_context_fresh_hint">Démarre une nouvelle session dans cette discussion. Les messages restent visibles. Les instructions, les compétences et la mémoire du bot restent intactes.</string>
+    <string name="chat3_context_divider">Nouvelle session</string>
+    <string name="chat3_context_divider_hint">Les messages au-dessus de cette ligne ne sont pas envoyés au bot</string>
 </resources>

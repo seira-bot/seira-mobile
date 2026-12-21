@@ -290,8 +290,6 @@ struct ChatView: View {
         let messages: [Message]
         let rows: [TranscriptRow]
         let hasCodeActivity: Bool
-        /// The chips the server put on the last bot line (`suggestedReplies`), cleaned.
-        let suggestedReplies: [SuggestedReply]
         let versions: [String?: [Message]]
         /// At Hidden, what a working bot has said so far in this turn: left
         /// out of the transcript and shown as one grey status line instead.
@@ -327,7 +325,6 @@ struct ChatView: View {
             messages: messages,
             rows: WorkFold.rows(shown, detail: detail),
             hasCodeActivity: QuickReplyContext.hasCodeActivity(messages),
-            suggestedReplies: SuggestedReplies.forTranscript(messages),
             versions: session.state.userMessageVersions(inThread: threadId),
             live: live,
             hasPendingApproval: messages.contains { $0.card?.isPending == true },
@@ -391,12 +388,20 @@ struct ChatView: View {
         return snapshot.live.latest
     }
 
-    /// The composer's chip row: the chips of the server for this conversation first, then the chips as edited in Settings.
-    /// The stock code chips wait for code activity here.
+    /// The suggested next message (seira#1657): the prompts on the bot's last line while it is idle and nothing waits on
+    /// the person. The field shows the first in grey and Space takes it; the rest are rows inside the composer card.
+    private var nextMessages: [String] {
+        let snapshot = transcriptSnapshot
+        guard !snapshot.hasPendingApproval, !snapshot.lastTurnFailed else { return [] }
+        return NextMessage.choices(snapshot.messages, busy: current.busy)
+    }
+
+    /// The composer's chip row: the chips as edited in Settings. The server's suggestions are the next message in the
+    /// field now, not chips. The stock code chips wait for code activity here.
     private var storedChips: [ActionChipItem] {
         let snapshot = transcriptSnapshot
         let saved = StoredChips.chips(quickReplies, codeActivity: snapshot.hasCodeActivity)
-        return SuggestedReplies.composerChips(server: snapshot.suggestedReplies, saved: saved).enumerated().map { index, chip in
+        return SuggestedReplies.composerChips(server: [], saved: saved).enumerated().map { index, chip in
             ActionChipItem(
                 id: "chip.\(index).\(chip.prompt)",
                 title: chip.title,
@@ -1735,6 +1740,7 @@ struct ChatView: View {
         if dictation.isListening { return String(localized: "Listening…") }
         if let asker = composerQuestion?.asker { return String(localized: "Answer \(asker)…") }
         if current.busy { return engineCanSteer ? String(localized: "Sends into this turn") : String(localized: "Sends after this turn") }
+        if attachments.isEmpty, let suggestion = nextMessages.first { return String(localized: "\(suggestion)  ␣ Space") }
         return String(localized: "Message \(current.name)")
     }
 
@@ -2325,18 +2331,28 @@ struct ChatView: View {
     /// A round glass +, the glass field, and a round glass call beside it, as three pieces of one bar.
     private func composerBar(_ text: Binding<String>) -> some View {
         let typed = canSend(text.wrappedValue)
+        let others = text.wrappedValue.isEmpty && attachments.isEmpty
+            ? Array(nextMessages.dropFirst().prefix(NextMessage.othersMax)) : []
         return GlassGroup(spacing: 8) {
             HStack(alignment: .bottom, spacing: 8) {
                 plusButton
-                HStack(alignment: .bottom, spacing: 2) {
-                    commandButton
-                    composerField(text)
-                    // Stop sits in the bar while the turn runs, as it does on the
-                    // desktop. The Interrupt action under + was the only way
-                    // before, and rooms had none at all.
-                    if current.canStop { stopButton }
-                    if !typed { dictationButton }
-                    if typed { sendButton(canSend: true) }
+                VStack(alignment: .leading, spacing: 0) {
+                    if !others.isEmpty {
+                        NextMessageRows(choices: others) { choice in
+                            text.wrappedValue = choice
+                            composerFocused = true
+                        }
+                    }
+                    HStack(alignment: .bottom, spacing: 2) {
+                        commandButton
+                        composerField(text)
+                        // Stop sits in the bar while the turn runs, as it does on the
+                        // desktop. The Interrupt action under + was the only way
+                        // before, and rooms had none at all.
+                        if current.canStop { stopButton }
+                        if !typed { dictationButton }
+                        if typed { sendButton(canSend: true) }
+                    }
                 }
                 .padding(.leading, 10)
                 .padding(.trailing, 3)
@@ -2422,6 +2438,11 @@ struct ChatView: View {
                     && !preparingAttachments && !sendingMessage
             )
             .onValueChange(of: text.wrappedValue) { value in
+                // Space in the empty field takes the suggested next message; the person still presses Send.
+                if let suggestion = NextMessage.spaceFills(previous: "", next: value, choices: nextMessages) {
+                    text.wrappedValue = suggestion
+                    return
+                }
                 withAnimation(.easeInOut(duration: 0.15)) {
                     showCommandHUD = SlashCommands.opensOnDraft(value)
                 }
@@ -4399,5 +4420,32 @@ private struct MentionPicker: View {
         .padding(.horizontal, 4)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Mention someone")
+    }
+}
+
+/// The other suggested next messages, as plain rows inside the composer card above the field (seira#1657).
+private struct NextMessageRows: View {
+    let choices: [String]
+    let onPick: (String) -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            ForEach(choices, id: \.self) { choice in
+                Button { onPick(choice) } label: {
+                    Text(choice)
+                        .font(.seira(15))
+                        .foregroundStyle(Color.seiraInk2)
+                        .lineLimit(1)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.vertical, 9)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Text("Use suggestion: \(choice)"))
+                .accessibilityIdentifier("composer-suggestion-other")
+            }
+        }
+        .padding(.top, 4)
+        .padding(.trailing, 8)
     }
 }

@@ -26,4 +26,18 @@
     <string name="chat3_context_wait">Warte, bis die Antwort fertig ist.</string>
     <string name="chat3_context_failed">Diese Unterhaltung konnte nicht komprimiert werden. Versuche es noch einmal.</string>
     <string name="chat3_allow_session">Für diese Sitzung erlauben</string>
+    <string name="chat3_context_system_prompt">Systemprompt</string>
+    <string name="chat3_context_memory_files">Speicherdateien</string>
+    <string name="chat3_context_tools">Werkzeuge</string>
+    <string name="chat3_context_skills">Skills und Unteragenten</string>
+    <string name="chat3_context_tool_calls">Werkzeugaufrufe und Ergebnisse</string>
+    <string name="chat3_context_messages">Nachrichten</string>
+    <string name="chat3_context_other">Sonstiges</string>
+    <string name="chat3_context_reserved">Für die Komprimierung reserviert</string>
+    <string name="chat3_context_free">Freier Platz</string>
+    <string name="chat3_context_provider">Der Anbieter komprimiert diese Unterhaltung automatisch.</string>
+    <string name="chat3_context_fresh">Neu anfangen</string>
+    <string name="chat3_context_fresh_hint">Startet eine neue Sitzung für diesen Chat. Alle Nachrichten bleiben sichtbar. Anweisungen, Skills und Gedächtnis des Bots bleiben erhalten.</string>
+    <string name="chat3_context_divider">Neustart</string>
+    <string name="chat3_context_divider_hint">Nachrichten oberhalb dieser Linie werden nicht an den Bot gesendet</string>
 </resources>

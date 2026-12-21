@@ -26,4 +26,18 @@
     <string name="chat3_context_wait">Poczekaj, aż odpowiedź się skończy.</string>
     <string name="chat3_context_failed">Nie udało się skompresować tej rozmowy. Spróbuj ponownie.</string>
     <string name="chat3_allow_session">Zezwól w tej sesji</string>
+    <string name="chat3_context_system_prompt">Instrukcje systemowe</string>
+    <string name="chat3_context_memory_files">Pliki pamięci</string>
+    <string name="chat3_context_tools">Narzędzia</string>
+    <string name="chat3_context_skills">Umiejętności i podagenci</string>
+    <string name="chat3_context_tool_calls">Wywołania narzędzi i wyniki</string>
+    <string name="chat3_context_messages">Wiadomości</string>
+    <string name="chat3_context_other">Inne</string>
+    <string name="chat3_context_reserved">Zarezerwowane na kompresję</string>
+    <string name="chat3_context_free">Wolne miejsce</string>
+    <string name="chat3_context_provider">Dostawca automatycznie kompresuje tę rozmowę.</string>
+    <string name="chat3_context_fresh">Zacznij od nowa</string>
+    <string name="chat3_context_fresh_hint">Rozpoczyna nową sesję na tym czacie. Wszystkie wiadomości pozostają widoczne. Instrukcje, umiejętności i pamięć bota nie zmieniają się.</string>
+    <string name="chat3_context_divider">Nowa sesja</string>
+    <string name="chat3_context_divider_hint">Wiadomości powyżej tej linii nie są wysyłane do bota</string>
 </resources>

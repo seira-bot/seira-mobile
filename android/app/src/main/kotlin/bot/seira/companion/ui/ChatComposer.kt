@@ -10,6 +10,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -79,6 +80,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import bot.seira.companion.R
+import bot.seira.companion.core.NextMessage
 import bot.seira.companion.core.Bot
 import bot.seira.companion.core.MentionChoice
 import bot.seira.companion.core.PendingMessageAttachment
@@ -212,6 +214,8 @@ internal fun ChatComposer(
     onSelectCommand: (SlashCommand) -> Unit,
     chips: List<PredictiveChip>,
     onSelectChip: (PredictiveChip) -> Unit,
+    /** The suggested next messages, most likely first: the first shows in the empty field, the rest above it. */
+    suggestions: List<String> = emptyList(),
     attachments: List<PendingMessageAttachment>,
     sending: Boolean,
     preparing: Boolean,
@@ -394,12 +398,25 @@ internal fun ChatComposer(
             ))
         }
         val pillShape = RoundedCornerShape(COMPOSER_RADIUS)
-        Row(
+        val suggestion = suggestions.firstOrNull()
+            ?.takeIf { draft.isEmpty() && attachments.isEmpty() && accessory != ComposerAccessory.HUD && !dictationListening }
+        val useSuggestion: (String) -> Unit = { text ->
+            field = TextFieldValue(text, TextRange(text.length))
+            onDraftChange(text)
+            runCatching { fieldFocus.requestFocus() }
+        }
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .seiraShadow(pillShape)
                 .background(colors.composer, pillShape)
                 .padding(COMPOSER_PADDING),
+        ) {
+        if (suggestion != null && suggestions.size > 1) {
+            NextMessageOthers(suggestions.drop(1).take(NextMessage.OTHERS_MAX), onPick = useSuggestion)
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(0.dp),
             verticalAlignment = Alignment.Bottom,
         ) {
@@ -417,7 +434,9 @@ internal fun ChatComposer(
                     .heightIn(min = MIN_TOUCH_TARGET)
                     .padding(start = 10.dp, end = 4.dp, top = 12.dp, bottom = 12.dp),
             ) {
-                if (draft.isEmpty()) {
+                if (suggestion != null) {
+                    NextMessageHint(suggestion, onUse = { useSuggestion(suggestion) })
+                } else if (draft.isEmpty()) {
                     Text(
                         text = hint,
                         style = SeiraType.body,
@@ -428,7 +447,12 @@ internal fun ChatComposer(
                 }
                 BasicTextField(
                     value = fieldValue,
-                    onValueChange = { next ->
+                    onValueChange = onValueChange@{ next ->
+                        val filled = suggestion?.let { NextMessage.spaceFills(draft, next.text, suggestions) }
+                        if (filled != null) {
+                            useSuggestion(filled)
+                            return@onValueChange
+                        }
                         field = next
                         if (next.text != draft) onDraftChange(next.text)
                     },
@@ -566,6 +590,64 @@ internal fun ChatComposer(
                     }
                 }
             }
+        }
+        }
+    }
+}
+
+/** The first suggestion in grey where the empty field's hint stands, with the key that takes it. Screen readers can take it with a tap. */
+@Composable
+private fun NextMessageHint(text: String, onUse: () -> Unit) {
+    val colors = Seira.colors
+    val label = stringResource(R.string.composer_suggestion_use_a11y, text)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(role = Role.Button, onClick = onUse)
+            .semantics { contentDescription = label }
+            .testTag("composer-suggestion"),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = text,
+            style = SeiraType.body,
+            color = colors.ink3,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f, fill = false),
+        )
+        Text(
+            text = stringResource(R.string.composer_suggestion_space),
+            fontSize = 11.sp,
+            color = colors.ink3,
+            modifier = Modifier
+                .border(1.dp, colors.ink3.copy(alpha = 0.4f), RoundedCornerShape(6.dp))
+                .padding(horizontal = 6.dp, vertical = 1.dp),
+        )
+    }
+}
+
+/** The other suggestions, as plain rows inside the composer card, above the field. */
+@Composable
+private fun NextMessageOthers(choices: List<String>, onPick: (String) -> Unit) {
+    val colors = Seira.colors
+    Column(modifier = Modifier.fillMaxWidth().padding(start = 50.dp, end = 8.dp, top = 6.dp, bottom = 2.dp)) {
+        choices.forEach { choice ->
+            val label = stringResource(R.string.composer_suggestion_use_a11y, choice)
+            Text(
+                text = choice,
+                fontSize = 14.sp,
+                color = colors.ink2,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(role = Role.Button) { onPick(choice) }
+                    .semantics { contentDescription = label }
+                    .padding(vertical = 8.dp)
+                    .testTag("composer-suggestion-other"),
+            )
         }
     }
 }

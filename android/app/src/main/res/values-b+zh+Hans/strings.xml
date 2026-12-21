@@ -888,18 +888,4 @@
     <string name="threads_filter_waiting">等我处理</string>
     <string name="thread_status_failed">失败</string>
     <string name="threads_empty">这里没有线程</string>
-    <string name="chat3_context_system_prompt">系统提示词</string>
-    <string name="chat3_context_memory_files">记忆文件</string>
-    <string name="chat3_context_tools">工具</string>
-    <string name="chat3_context_skills">技能和子代理</string>
-    <string name="chat3_context_tool_calls">工具调用和结果</string>
-    <string name="chat3_context_messages">消息</string>
-    <string name="chat3_context_other">其他</string>
-    <string name="chat3_context_reserved">压缩预留空间</string>
-    <string name="chat3_context_free">可用空间</string>
-    <string name="chat3_context_provider">服务提供商会自动压缩此对话。</string>
-    <string name="chat3_context_fresh">重新开始</string>
-    <string name="chat3_context_fresh_hint">为此对话开启新会话。所有消息仍然可见，机器人的指令、技能和记忆不会改变。</string>
-    <string name="chat3_context_divider">新会话</string>
-    <string name="chat3_context_divider_hint">不会将此线上方的消息发送给机器人</string>
 </resources>

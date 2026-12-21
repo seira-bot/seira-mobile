@@ -64,7 +64,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
@@ -92,6 +91,7 @@ import bot.seira.companion.core.ChatTarget
 import bot.seira.companion.core.LocalMessageLink
 import bot.seira.companion.core.PendingMessageAttachment
 import bot.seira.companion.core.QueuedSend
+import bot.seira.companion.core.NextMessage
 import bot.seira.companion.core.QuickReplyContext
 import bot.seira.companion.core.SuggestedReplies
 import bot.seira.companion.core.CompanionState
@@ -589,20 +589,10 @@ private fun LoadedChat(
     var revealedTurnMessageId by remember(threadId) { mutableStateOf<String?>(null) }
     val codeActivity = remember(rawTranscript) { QuickReplyContext.hasCodeActivity(rawTranscript) }
     val suggestedReplies = remember(rawTranscript) { SuggestedReplies.forTranscript(rawTranscript) }
-    val chipResources = LocalContext.current.resources
-    val chipConfiguration = LocalConfiguration.current
-    val predictiveChips = remember(quickReplies, codeActivity, suggestedReplies, rawTranscript, chat.busy, chipConfiguration) {
-        val savedList = QuickReplyContext.chips(quickReplies, codeActivity)
-        val savedCodeChips = savedList.any { it.id == "default.diff" || it.id == "default.tests" }
-        val contextChips = ComposerSuggestions.suggest(rawTranscript, working = chat.busy, savedCodeChips = savedCodeChips)
-            .map { it.toChip(chipResources) }
+    val predictiveChips = remember(quickReplies, codeActivity, suggestedReplies) {
         PredictiveChip.row(
-            ComposerSuggestions.row(
-                server = SuggestedReplies.composerChips(suggestedReplies, emptyList()),
-                context = contextChips,
-                saved = SuggestedReplies.composerChips(emptyList(), savedList)
-                    .filterNot { c -> suggestedReplies.any { it.prompt.trim().equals(c.prompt.trim(), true) } },
-            ),
+            SuggestedReplies.composerChips(emptyList(), QuickReplyContext.chips(quickReplies, codeActivity))
+                .filterNot { c -> suggestedReplies.any { it.prompt.trim().equals(c.prompt.trim(), true) } },
         )
     }
     val streaming = state.streaming[threadId]
@@ -634,6 +624,9 @@ private fun LoadedChat(
         ComposerAccessories.hasPendingApproval(rawTranscript)
     }
     val lastTurnFailed = remember(rawTranscript) { FailedTurnActions.lastTurnFailed(rawTranscript) }
+    val nextMessages = remember(rawTranscript, chat.busy, pendingApproval, lastTurnFailed) {
+        if (pendingApproval || lastTurnFailed) emptyList() else NextMessage.choices(rawTranscript, chat.busy)
+    }
     // The one open question a typed line answers. A bot blocked on its
     // question never reads a line steered into its turn, so while exactly one
     // question waits (and nothing is attached) Send answers it instead.
@@ -1372,6 +1365,7 @@ private fun LoadedChat(
                 ),
                 commands = commands,
                 chips = predictiveChips,
+                suggestions = nextMessages,
                 plusOpen = showingPlus,
                 dictationListening = dictationListening,
                 dictationLocked = dictationLocked,

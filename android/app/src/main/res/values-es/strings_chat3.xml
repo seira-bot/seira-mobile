@@ -26,4 +26,18 @@
     <string name="chat3_context_wait">Espera a que termine la respuesta.</string>
     <string name="chat3_context_failed">No se pudo compactar esta conversación. Inténtalo de nuevo.</string>
     <string name="chat3_allow_session">Permitir en esta sesión</string>
+    <string name="chat3_context_system_prompt">Instrucciones del sistema</string>
+    <string name="chat3_context_memory_files">Archivos de memoria</string>
+    <string name="chat3_context_tools">Herramientas</string>
+    <string name="chat3_context_skills">Habilidades y subagentes</string>
+    <string name="chat3_context_tool_calls">Llamadas a herramientas y resultados</string>
+    <string name="chat3_context_messages">Mensajes</string>
+    <string name="chat3_context_other">Otros</string>
+    <string name="chat3_context_reserved">Reservado para compactar</string>
+    <string name="chat3_context_free">Espacio libre</string>
+    <string name="chat3_context_provider">El proveedor compacta esta conversación automáticamente.</string>
+    <string name="chat3_context_fresh">Empezar de nuevo</string>
+    <string name="chat3_context_fresh_hint">Inicia una sesión nueva en este chat. Todos los mensajes siguen visibles. Las instrucciones, habilidades y memoria del bot no cambian.</string>
+    <string name="chat3_context_divider">Nueva sesión</string>
+    <string name="chat3_context_divider_hint">Los mensajes anteriores a esta línea no se envían al bot</string>
 </resources>

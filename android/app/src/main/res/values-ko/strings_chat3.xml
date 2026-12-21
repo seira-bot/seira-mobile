@@ -26,4 +26,18 @@
     <string name="chat3_context_wait">답변이 끝날 때까지 기다리세요.</string>
     <string name="chat3_context_failed">이 대화를 압축하지 못했어요. 다시 시도하세요.</string>
     <string name="chat3_allow_session">이 세션 동안 허용</string>
+    <string name="chat3_context_system_prompt">시스템 프롬프트</string>
+    <string name="chat3_context_memory_files">메모리 파일</string>
+    <string name="chat3_context_tools">도구</string>
+    <string name="chat3_context_skills">스킬 및 하위 에이전트</string>
+    <string name="chat3_context_tool_calls">도구 호출 및 결과</string>
+    <string name="chat3_context_messages">메시지</string>
+    <string name="chat3_context_other">기타</string>
+    <string name="chat3_context_reserved">압축용 예약 공간</string>
+    <string name="chat3_context_free">남은 공간</string>
+    <string name="chat3_context_provider">제공업체가 이 대화를 자동으로 압축합니다.</string>
+    <string name="chat3_context_fresh">새로 시작</string>
+    <string name="chat3_context_fresh_hint">이 채팅에서 새 세션을 시작합니다. 모든 메시지는 계속 표시되며 봇의 지침, 스킬 및 메모리는 변경되지 않습니다.</string>
+    <string name="chat3_context_divider">새 세션</string>
+    <string name="chat3_context_divider_hint">이 선 위의 메시지는 봇에 전송되지 않습니다</string>
 </resources>

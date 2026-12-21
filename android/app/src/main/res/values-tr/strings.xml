@@ -904,18 +904,4 @@
     <string name="threads_filter_waiting">Beni bekleyenler</string>
     <string name="thread_status_failed">Başarısız</string>
     <string name="threads_empty">Burada konu yok</string>
-    <string name="chat3_context_system_prompt">Sistem istemi</string>
-    <string name="chat3_context_memory_files">Bellek dosyaları</string>
-    <string name="chat3_context_tools">Araçlar</string>
-    <string name="chat3_context_skills">Beceriler ve alt ajanlar</string>
-    <string name="chat3_context_tool_calls">Araç çağrıları ve sonuçları</string>
-    <string name="chat3_context_messages">Mesajlar</string>
-    <string name="chat3_context_other">Diğer</string>
-    <string name="chat3_context_reserved">Sıkıştırma için ayrılan alan</string>
-    <string name="chat3_context_free">Boş alan</string>
-    <string name="chat3_context_provider">Sağlayıcı bu konuşmayı otomatik olarak sıkıştırır.</string>
-    <string name="chat3_context_fresh">Yeniden başla</string>
-    <string name="chat3_context_fresh_hint">Bu sohbet için yeni bir oturum başlatır. Tüm mesajlar görünür kalır. Botun talimatları, becerileri ve belleği değişmez.</string>
-    <string name="chat3_context_divider">Yeni oturum</string>
-    <string name="chat3_context_divider_hint">Bu çizginin üzerindeki mesajlar bota gönderilmez</string>
 </resources>

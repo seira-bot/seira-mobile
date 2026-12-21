@@ -26,4 +26,18 @@
     <string name="chat3_context_wait">Зачекайте, доки відповідь закінчиться.</string>
     <string name="chat3_context_failed">Не вдалося стиснути цю розмову. Спробуйте ще раз.</string>
     <string name="chat3_allow_session">Дозволити в цій сесії</string>
+    <string name="chat3_context_system_prompt">Системні інструкції</string>
+    <string name="chat3_context_memory_files">Файли пам’яті</string>
+    <string name="chat3_context_tools">Інструменти</string>
+    <string name="chat3_context_skills">Навички й підагенти</string>
+    <string name="chat3_context_tool_calls">Виклики інструментів і результати</string>
+    <string name="chat3_context_messages">Повідомлення</string>
+    <string name="chat3_context_other">Інше</string>
+    <string name="chat3_context_reserved">Резерв для стиснення</string>
+    <string name="chat3_context_free">Вільне місце</string>
+    <string name="chat3_context_provider">Постачальник автоматично стискає цю розмову.</string>
+    <string name="chat3_context_fresh">Почати заново</string>
+    <string name="chat3_context_fresh_hint">Розпочнеться новий сеанс у цьому чаті. Усі повідомлення залишаться видимими. Інструкції, навички й пам’ять бота не зміняться.</string>
+    <string name="chat3_context_divider">Новий сеанс</string>
+    <string name="chat3_context_divider_hint">Повідомлення над цією лінією не надсилаються боту</string>
 </resources>
