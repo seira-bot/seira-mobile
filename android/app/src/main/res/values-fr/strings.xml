@@ -904,4 +904,12 @@
     <string name="threads_filter_waiting">Attend ma réponse</string>
     <string name="thread_status_failed">Échec</string>
     <string name="threads_empty">Aucun fil ici</string>
+    <string name="room_thread_title">Fil</string>
+    <string name="room_thread_back">Retour au salon</string>
+    <string name="room_thread_reply_hint">Répondre dans le fil</string>
+    <string name="room_thread_missing">Ce message n’est pas chargé.</string>
+    <plurals name="room_thread_replies">
+        <item quantity="one">%1$d réponse</item>
+        <item quantity="other">%1$d réponses</item>
+    </plurals>
 </resources>

@@ -888,4 +888,11 @@
     <string name="threads_filter_waiting">Đang chờ tôi</string>
     <string name="thread_status_failed">Thất bại</string>
     <string name="threads_empty">Chưa có chủ đề nào</string>
+    <string name="room_thread_title">Luồng</string>
+    <string name="room_thread_back">Quay lại phòng</string>
+    <string name="room_thread_reply_hint">Trả lời trong luồng</string>
+    <string name="room_thread_missing">Tin nhắn này chưa được tải.</string>
+    <plurals name="room_thread_replies">
+        <item quantity="other">%1$d phản hồi</item>
+    </plurals>
 </resources>

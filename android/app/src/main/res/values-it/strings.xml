@@ -904,4 +904,12 @@
     <string name="threads_filter_waiting">In attesa di me</string>
     <string name="thread_status_failed">Non riuscito</string>
     <string name="threads_empty">Nessun thread qui</string>
+    <string name="room_thread_title">Conversazione</string>
+    <string name="room_thread_back">Torna alla stanza</string>
+    <string name="room_thread_reply_hint">Rispondi nella conversazione</string>
+    <string name="room_thread_missing">Questo messaggio non è caricato.</string>
+    <plurals name="room_thread_replies">
+        <item quantity="one">%1$d risposta</item>
+        <item quantity="other">%1$d risposte</item>
+    </plurals>
 </resources>

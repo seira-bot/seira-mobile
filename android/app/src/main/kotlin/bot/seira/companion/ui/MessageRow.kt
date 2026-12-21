@@ -135,6 +135,9 @@ import bot.seira.companion.core.DownloadedFile
 import bot.seira.companion.core.Message
 import bot.seira.companion.core.OptionCard
 import bot.seira.companion.core.ThreadRef
+import bot.seira.companion.ui.chat.LocalRoomThreadPills
+import bot.seira.companion.ui.chat.RoomThreadPill
+import bot.seira.companion.ui.chat.RoomThreadRules
 import bot.seira.companion.core.UserBubbleTint
 import bot.seira.companion.core.ToolActivity
 import bot.seira.companion.core.forTask
@@ -248,6 +251,12 @@ fun MessageRow(
                 openThread = openThread,
                 runRef = runRef,
             )
+
+            val threadPills = LocalRoomThreadPills.current
+            val threadReplies = threadPills?.let { RoomThreadRules.pillCount(message, it.loaded) } ?: 0
+            if (threadPills != null && threadReplies > 0) {
+                RoomThreadPill(count = threadReplies, onClick = { threadPills.open(message.id) })
+            }
 
             if (!isPendingEdit && message.bugOffer != null) BugDraftCard(session, chat.threadId, message)
 

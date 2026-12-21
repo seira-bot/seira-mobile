@@ -394,6 +394,12 @@ data class Message(
     val taskSuggestions: JsonElement? = null,
     @Serializable(with = BugOfferSerializer::class)
     val bugOffer: BugOffer? = null,
+    /** Rooms: the root message of the thread this line replies in. Absent outside any thread. */
+    val threadRootId: String? = null,
+    /** Rooms: a thread reply the person also sent to the room, so the room shows it too. */
+    val alsoInRoom: Boolean? = null,
+    /** Rooms: on a thread's root message, how many lines its thread holds. Absent means no thread. */
+    val replyCount: Int? = null,
 ) {
     @Serializable(with = MessageKindSerializer::class)
     enum class Kind {

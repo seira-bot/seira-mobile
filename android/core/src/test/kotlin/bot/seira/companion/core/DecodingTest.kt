@@ -184,6 +184,30 @@ class DecodingTest {
     }
 
     @Test
+    fun decodesRoomThreadFields() {
+        val page = decodeFixture<ThreadPage>("room-thread-page")
+        val (root, reply, copied, plain) = page.messages
+        assertEquals(2, root.replyCount)
+        assertNull(root.threadRootId)
+        assertEquals(root.id, reply.threadRootId)
+        assertNull(reply.alsoInRoom)
+        assertNull(reply.replyCount)
+        assertEquals(root.id, copied.threadRootId)
+        assertEquals(true, copied.alsoInRoom)
+        assertNull(plain.threadRootId)
+        assertNull(plain.replyCount)
+    }
+
+    @Test
+    fun aPageWithoutThreadFieldsHasNoThread() {
+        decodeFixture<ThreadPage>("thread-page").messages.forEach { message ->
+            assertNull(message.threadRootId)
+            assertNull(message.alsoInRoom)
+            assertNull(message.replyCount)
+        }
+    }
+
+    @Test
     fun decodesAnOptionsCard() {
         val message = decodeFixture<Message>("options-card")
         assertEquals(Message.Kind.OPTIONS, message.kind)

@@ -1206,12 +1206,13 @@ class CompanionClient(
         text: String,
         threadId: String? = null,
         replyToId: String? = null,
+        threadRootId: String? = null,
     ): SendReceipt =
         sendForReceipt(
             makeRequest(
                 "POST",
                 "/api/groups/${segment(groupId)}/messages",
-                body = jsonBody("text" to text, "threadId" to threadId, "replyToId" to replyToId),
+                body = jsonBody("text" to text, "threadId" to threadId, "replyToId" to replyToId, "threadRootId" to threadRootId),
             ),
         )
 
@@ -1255,6 +1256,7 @@ class CompanionClient(
         to: MessageDestination,
         sendId: String,
         replyToId: String? = null,
+        threadRootId: String? = null,
     ): SendReceipt {
         val route = when (to) {
             is MessageDestination.Bot -> "/api/bots/${safeRouteId(to.id)}/messages"
@@ -1269,6 +1271,7 @@ class CompanionClient(
                 put("threadId", to.threadId)
                 put("sendId", sendId)
                 replyToId?.let { put("replyToId", it) }
+                if (to is MessageDestination.Room) threadRootId?.let { put("threadRootId", it) }
             },
         ))
     }

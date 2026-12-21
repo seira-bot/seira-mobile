@@ -904,4 +904,12 @@
     <string name="threads_filter_waiting">Beni bekleyenler</string>
     <string name="thread_status_failed">Başarısız</string>
     <string name="threads_empty">Burada konu yok</string>
+    <string name="room_thread_title">Konu</string>
+    <string name="room_thread_back">Odaya dön</string>
+    <string name="room_thread_reply_hint">Konuda yanıtla</string>
+    <string name="room_thread_missing">Bu mesaj yüklenmedi.</string>
+    <plurals name="room_thread_replies">
+        <item quantity="one">%1$d yanıt</item>
+        <item quantity="other">%1$d yanıt</item>
+    </plurals>
 </resources>

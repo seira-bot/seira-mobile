@@ -936,4 +936,14 @@
     <string name="threads_filter_waiting">Чекають на мене</string>
     <string name="thread_status_failed">Помилка</string>
     <string name="threads_empty">Тут немає тредів</string>
+    <string name="room_thread_title">Гілка</string>
+    <string name="room_thread_back">Назад до кімнати</string>
+    <string name="room_thread_reply_hint">Відповісти в гілці</string>
+    <string name="room_thread_missing">Це повідомлення не завантажено.</string>
+    <plurals name="room_thread_replies">
+        <item quantity="one">%1$d відповідь</item>
+        <item quantity="few">%1$d відповіді</item>
+        <item quantity="many">%1$d відповідей</item>
+        <item quantity="other">%1$d відповіді</item>
+    </plurals>
 </resources>

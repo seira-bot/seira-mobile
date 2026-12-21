@@ -904,4 +904,12 @@
     <string name="threads_filter_waiting">Wartet auf mich</string>
     <string name="thread_status_failed">Fehlgeschlagen</string>
     <string name="threads_empty">Hier gibt es keine Threads</string>
+    <string name="room_thread_title">Thread</string>
+    <string name="room_thread_back">Zurück zum Raum</string>
+    <string name="room_thread_reply_hint">Im Thread antworten</string>
+    <string name="room_thread_missing">Diese Nachricht ist nicht geladen.</string>
+    <plurals name="room_thread_replies">
+        <item quantity="one">%1$d Antwort</item>
+        <item quantity="other">%1$d Antworten</item>
+    </plurals>
 </resources>

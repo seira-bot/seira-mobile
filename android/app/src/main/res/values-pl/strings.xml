@@ -936,4 +936,14 @@
     <string name="threads_filter_waiting">Czeka na mnie</string>
     <string name="thread_status_failed">Nie powiodło się</string>
     <string name="threads_empty">Brak wątków</string>
+    <string name="room_thread_title">Wątek</string>
+    <string name="room_thread_back">Wróć do pokoju</string>
+    <string name="room_thread_reply_hint">Odpowiedz w wątku</string>
+    <string name="room_thread_missing">Ta wiadomość nie jest wczytana.</string>
+    <plurals name="room_thread_replies">
+        <item quantity="one">%1$d odpowiedź</item>
+        <item quantity="few">%1$d odpowiedzi</item>
+        <item quantity="many">%1$d odpowiedzi</item>
+        <item quantity="other">%1$d odpowiedzi</item>
+    </plurals>
 </resources>

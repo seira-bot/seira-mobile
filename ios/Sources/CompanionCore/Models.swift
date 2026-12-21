@@ -416,6 +416,12 @@ public struct Message: Codable, Hashable, Identifiable, Sendable {
     public var digest: TurnDigest?
     /// The "Tasks I could help with" card (`TaskSuggestions`). Decoding never fails the line.
     public var taskSuggestions: TaskSuggestionsCard?
+    /// Rooms: the root message of the thread this line replies in. Absent outside any thread.
+    public var threadRootId: String?
+    /// Rooms: a thread reply the person also sent to the room, so the room shows it too.
+    public var alsoInRoom: Bool?
+    /// Rooms: on a thread's root message, how many lines its thread holds. Absent means no thread.
+    public var replyCount: Int?
 
     public var date: Date { Date(timeIntervalSince1970: at / 1000) }
 

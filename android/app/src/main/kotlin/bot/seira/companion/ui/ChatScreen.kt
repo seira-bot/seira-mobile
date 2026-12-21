@@ -23,6 +23,9 @@ import bot.seira.companion.ui.theme.Seira
 import androidx.compose.ui.res.stringResource
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.AnimatedVisibility
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -53,6 +56,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -108,6 +112,9 @@ import bot.seira.companion.core.target
 import bot.seira.companion.core.ModelSelection
 import bot.seira.companion.core.transcriptRows
 import bot.seira.companion.ui.chat.ChatAdvanced
+import bot.seira.companion.ui.chat.RoomThreadRules
+import bot.seira.companion.ui.chat.RoomThreadPills
+import bot.seira.companion.ui.chat.LocalRoomThreadPills
 import bot.seira.companion.ui.chat.ChatDaySeparators
 import bot.seira.companion.ui.chat.ChatFindBar
 import bot.seira.companion.ui.chat.ChatFindRules
@@ -564,11 +571,19 @@ private fun LoadedChat(
     val live = remember(rawTranscript, activityDetail, chat.busy) {
         liveNarration(rawTranscript, chat.busy, activityDetail)
     }
-    val transcript = remember(rawTranscript, activityDetail, live) {
+    val isRoom = chat is Chat.RoomChat
+    // A room shows a thread reply only when it was also sent to the room; the rest live in the thread view.
+    fun roomLines(lines: List<Message>): List<Message> =
+        if (isRoom) lines.filter(RoomThreadRules::shownInRoom) else lines
+    val transcript = remember(rawTranscript, activityDetail, live, isRoom) {
         WorkFold.rows(
-            if (live.hiddenIds.isEmpty()) rawTranscript else rawTranscript.filterNot { it.id in live.hiddenIds },
+            roomLines(if (live.hiddenIds.isEmpty()) rawTranscript else rawTranscript.filterNot { it.id in live.hiddenIds }),
             activityDetail,
         )
+    }
+    var openThreadRoot by rememberSaveable(threadId) { mutableStateOf<String?>(null) }
+    val threadPills = remember(rawTranscript, isRoom) {
+        if (isRoom) RoomThreadPills(RoomThreadRules.loadedReplies(rawTranscript)) { openThreadRoot = it } else null
     }
     var expandedTurns by remember(threadId) { mutableStateOf(emptySet<String>()) }
     var replyTarget by remember(threadId) { mutableStateOf<ReplyTarget?>(null) }
@@ -1127,12 +1142,17 @@ private fun LoadedChat(
     }
     BackHandler(enabled = !showingPlus && !hudOpen && finding) { closeFind() }
     BackHandler(enabled = !showingPlus && !hudOpen && !finding) { leaveToRoster() }
+    fun closeRoomThread() {
+        focusManager.clearFocus()
+        openThreadRoot = null
+    }
 
     // A swipe across the conversation is the platform's back gesture carried
     // to the body of the screen — one exit chain, so the pill, the system's
     // back, and the swipe can never disagree about what leaving means.
     fun backBySwipe() {
         when {
+            openThreadRoot != null -> closeRoomThread()
             showingPlus -> showingPlus = false
             hudOpen -> closeHud()
             finding -> closeFind()
@@ -1163,6 +1183,7 @@ private fun LoadedChat(
         CompositionLocalProvider(
             LocalFindHighlights provides findHighlights,
             LocalReplyHandler provides replyHandler,
+            LocalRoomThreadPills provides threadPills,
         ) {
         LazyColumn(
             state = listState,
@@ -1194,7 +1215,7 @@ private fun LoadedChat(
                                     if (anchor == null) return@launch
                                     val fresh = session.state.value
                                     val freshRows = WorkFold.rows(
-                                        fresh.visibleTranscript(threadId),
+                                        roomLines(fresh.visibleTranscript(threadId)),
                                         activityDetail,
                                     )
                                     val index = freshRows.indexOfFirst { row ->
@@ -1535,6 +1556,29 @@ private fun LoadedChat(
                 }
             },
         )
+
+        if (chat is Chat.RoomChat) {
+            // Kept through the slide out, after the thread has closed.
+            val lastRoot = remember(threadId) { mutableStateOf<String?>(null) }
+            SideEffect { openThreadRoot?.let { lastRoot.value = it } }
+            AnimatedVisibility(
+                visible = openThreadRoot != null,
+                enter = slideInHorizontally { it },
+                exit = slideOutHorizontally { it },
+            ) {
+                (openThreadRoot ?: lastRoot.value)?.let { rootId ->
+                    RoomThreadView(
+                        chat = chat,
+                        rootId = rootId,
+                        messages = rawTranscript,
+                        onBack = ::closeRoomThread,
+                        openLink = ::openLink,
+                        openAttachment = ::openAttachment,
+                        openThread = ::openThread,
+                    )
+                }
+            }
+        }
     }
 
     val shownFor = modeShownFor
@@ -1775,7 +1819,7 @@ private val LOG_BOTTOM_GAP = 24.dp
 private val LOG_BOTTOM_FALLBACK = 140.dp
 private const val LOAD_EARLIER_KEY = "companion.loadEarlier"
 private const val LIVE_BUBBLE_KEY = "companion.live"
-private val CHAT_CONTENT_MAX_WIDTH = 840.dp
+internal val CHAT_CONTENT_MAX_WIDTH = 840.dp
 
 /** `itemsIndexed` with the message id as the key — one call site, one helper. */
 private fun androidx.compose.foundation.lazy.LazyListScope.itemsIndexedKeyed(

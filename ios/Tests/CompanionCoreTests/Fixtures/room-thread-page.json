@@ -1,0 +1,41 @@
+{
+  "messages": [
+    {
+      "id": "7c1f4a52-0b3e-4f7a-9d61-2e8a5c3b9f10",
+      "at": 1786742441223,
+      "role": "user",
+      "kind": "text",
+      "text": "room fixture message 1",
+      "replyCount": 2
+    },
+    {
+      "id": "b4e9d2a8-61c7-4c35-8f0e-93a1d7e6c242",
+      "at": 1786742441225,
+      "parentId": "7c1f4a52-0b3e-4f7a-9d61-2e8a5c3b9f10",
+      "role": "user",
+      "kind": "text",
+      "text": "room fixture thread reply 1",
+      "threadRootId": "7c1f4a52-0b3e-4f7a-9d61-2e8a5c3b9f10"
+    },
+    {
+      "id": "e2a7c913-5d48-4b0f-a6c2-1f9b3e8d7a55",
+      "at": 1786742441227,
+      "parentId": "b4e9d2a8-61c7-4c35-8f0e-93a1d7e6c242",
+      "role": "bot",
+      "kind": "text",
+      "text": "room fixture thread reply 2",
+      "from": { "botId": "f0c3b8e1-2a74-4d69-b5e0-7c1d9a4f3e28", "name": "Fixture Bot", "color": "green" },
+      "threadRootId": "7c1f4a52-0b3e-4f7a-9d61-2e8a5c3b9f10",
+      "alsoInRoom": true
+    },
+    {
+      "id": "3d8b6f04-9e21-47c5-b3a9-5c0e7f2d1b86",
+      "at": 1786742441229,
+      "parentId": "e2a7c913-5d48-4b0f-a6c2-1f9b3e8d7a55",
+      "role": "user",
+      "kind": "text",
+      "text": "room fixture message 2"
+    }
+  ],
+  "hasMore": false
+}

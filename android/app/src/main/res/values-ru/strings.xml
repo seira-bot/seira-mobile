@@ -936,4 +936,14 @@
     <string name="threads_filter_waiting">Ждут меня</string>
     <string name="thread_status_failed">Ошибка</string>
     <string name="threads_empty">Здесь нет тредов</string>
+    <string name="room_thread_title">Ветка</string>
+    <string name="room_thread_back">Назад в комнату</string>
+    <string name="room_thread_reply_hint">Ответить в ветке</string>
+    <string name="room_thread_missing">Это сообщение не загружено.</string>
+    <plurals name="room_thread_replies">
+        <item quantity="one">%1$d ответ</item>
+        <item quantity="few">%1$d ответа</item>
+        <item quantity="many">%1$d ответов</item>
+        <item quantity="other">%1$d ответа</item>
+    </plurals>
 </resources>

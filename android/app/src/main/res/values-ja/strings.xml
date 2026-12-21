@@ -888,4 +888,11 @@
     <string name="threads_filter_waiting">返信待ち</string>
     <string name="thread_status_failed">失敗</string>
     <string name="threads_empty">ここにスレッドはありません</string>
+    <string name="room_thread_title">スレッド</string>
+    <string name="room_thread_back">ルームに戻る</string>
+    <string name="room_thread_reply_hint">スレッドで返信</string>
+    <string name="room_thread_missing">このメッセージは読み込まれていません。</string>
+    <plurals name="room_thread_replies">
+        <item quantity="other">%1$d 件の返信</item>
+    </plurals>
 </resources>

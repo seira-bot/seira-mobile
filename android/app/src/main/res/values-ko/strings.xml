@@ -888,4 +888,11 @@
     <string name="threads_filter_waiting">내 답변 대기</string>
     <string name="thread_status_failed">실패</string>
     <string name="threads_empty">여기에는 스레드가 없습니다</string>
+    <string name="room_thread_title">스레드</string>
+    <string name="room_thread_back">방으로 돌아가기</string>
+    <string name="room_thread_reply_hint">스레드에 답장</string>
+    <string name="room_thread_missing">이 메시지는 불러오지 않았습니다.</string>
+    <plurals name="room_thread_replies">
+        <item quantity="other">답장 %1$d개</item>
+    </plurals>
 </resources>
