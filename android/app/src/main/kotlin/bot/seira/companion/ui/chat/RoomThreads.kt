@@ -35,6 +35,8 @@ internal object RoomThreadRules {
         val counts = HashMap<String, Int>()
         for (message in messages) {
             val root = message.threadRootId ?: continue
+            // The same lines the thread view lists, so the pill and the view agree.
+            if (message.kind !in THREAD_LINE_KINDS) continue
             counts[root] = (counts[root] ?: 0) + 1
         }
         return counts

@@ -106,7 +106,10 @@ internal fun RoomThreadView(
         val text = draft.trim()
         if (text.isEmpty() || root == null) return
         draft = ""
-        scope.launch { session.send(text, chat, threadRootId = rootId) }
+        scope.launch {
+            // Keep the words when the send fails, as the main composer does.
+            if (!session.send(text, emptyList(), chat, threadRootId = rootId) && draft.isBlank()) draft = text
+        }
     }
 
     Column(

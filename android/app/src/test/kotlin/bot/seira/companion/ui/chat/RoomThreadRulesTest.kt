@@ -72,6 +72,16 @@ class RoomThreadRulesTest {
     }
 
     @Test
+    fun `the pill counts only the lines the thread view lists`() {
+        val messages = listOf(
+            line("root"),
+            line("r1", root = "root"),
+            line("step", root = "root", kind = Message.Kind.ACTIVITY),
+        )
+        assertEquals(1, RoomThreadRules.pillCount(messages[0], RoomThreadRules.loadedReplies(messages)))
+    }
+
+    @Test
     fun `a root that is not loaded leaves the thread without one`() {
         assertNull(RoomThreadRules.lines(listOf(line("r1", root = "root")), "root").root)
     }
