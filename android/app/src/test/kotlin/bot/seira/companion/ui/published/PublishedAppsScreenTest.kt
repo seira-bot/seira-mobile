@@ -139,13 +139,13 @@ class PublishedAppsScreenTest {
     @Test
     fun anEmptyListSaysSo() {
         show(PublishedAppsList())
-        compose.onNodeWithText("Nothing published yet").assertIsDisplayed()
+        compose.onNodeWithText("No Estates yet").assertIsDisplayed()
     }
 
     @Test
     fun aFailedFirstReadSaysSo() {
         show(null, failed = true)
-        compose.onNodeWithText("Your published apps couldn't be loaded.").assertIsDisplayed()
+        compose.onNodeWithText("Your Estates couldn't be loaded.").assertIsDisplayed()
     }
 
     @Test
