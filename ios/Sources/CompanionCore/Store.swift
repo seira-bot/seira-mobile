@@ -957,6 +957,10 @@ public struct CompanionState: Sendable {
 
     private mutating func replace(at index: Int, with message: Message, in threadId: String) {
         let old = transcripts[threadId]![index]
+        var message = message
+        // The computer counts a thread's replies only when it builds a page,
+        // so a patch to the root (a reaction) arrives without the count.
+        if message.replyCount == nil { message.replyCount = old.replyCount }
         transcripts[threadId]![index] = message
         if message.card?.isPending == true {
             pendingCardThreads.insert(threadId)

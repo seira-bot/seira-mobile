@@ -6,6 +6,7 @@ struct MessageActionsSheet: View {
     let reactions: [String]
     let onReact: ((String) -> Void)?
     let onReply: (() -> Void)?
+    var onReplyInThread: (() -> Void)? = nil
     let onCopy: (() -> Void)?
     let onSelectText: (() -> Void)?
     let onEdit: (() -> Void)?
@@ -37,6 +38,9 @@ struct MessageActionsSheet: View {
             }
             if let onReply {
                 row("arrowshape.turn.up.left", "Reply", id: "message-sheet.reply", action: onReply)
+            }
+            if let onReplyInThread {
+                row("bubble.left.and.bubble.right", "Reply in thread", id: "message-sheet.reply-thread", action: onReplyInThread)
             }
             if let onCopy {
                 row("doc.on.doc", "Copy", id: "message-sheet.copy", action: onCopy)

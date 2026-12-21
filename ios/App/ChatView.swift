@@ -141,6 +141,8 @@ struct ChatView: View {
     @State private var showingProfile = false
     @State private var showingModel = false
     @State private var showingMembers = false
+    /// The room thread on screen over the room, full screen.
+    @State private var roomThread: RoomThreadTarget?
     @State private var finding = false
     @State private var findQuery = ""
     @State private var findIndex = 0
@@ -267,8 +269,11 @@ struct ChatView: View {
         }
     }
 
+    /// The visible branch. A room leaves out its threads' replies, which
+    /// its thread view shows.
     private var messages: [Message] {
-        session.state.visibleTranscript(forThread: threadId)
+        let branch = session.state.visibleTranscript(forThread: threadId)
+        return chat.isBot ? branch : RoomThreads.roomLines(branch)
     }
 
     /// The composer's text, for ChatView's own actions (send, switch
@@ -305,6 +310,8 @@ struct ChatView: View {
         let retryOfferId: String?
         /// The message "Try again" sends again.
         let retryMessage: Message?
+        /// In a room: the loaded replies of each thread, by root id.
+        let threadReplies: [String: Int]
     }
 
     /// Reused while the thread, its messages, the bot's busy flag and the
@@ -332,7 +339,8 @@ struct ChatView: View {
             switchModelOfferId: switchModelOfferMessageId(in: messages),
             worksOnNoticeId: WorksOnChoice.noticeMessageId(in: messages),
             retryOfferId: retryOfferMessageId(in: messages),
-            retryMessage: lastUserMessage(in: messages)
+            retryMessage: lastUserMessage(in: messages),
+            threadReplies: chat.isBot ? [:] : RoomThreads.loadedReplies(all)
         )
         snapshotMemo.remember(snapshot, for: key, messages: messages, all: all)
         return snapshot
@@ -433,6 +441,7 @@ struct ChatView: View {
             ScrollViewReader { proxy in
                 transcriptScrollView(proxy: proxy, snapshot: snapshot)
             }
+            .modifier(RoomThreadCover(target: $roomThread, roomId: chat.isBot ? nil : chat.id))
             .id(threadId)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
 
@@ -744,6 +753,7 @@ struct ChatView: View {
             versions: snapshot.versions,
             findHits: finding ? Set(ChatFindRules.hits(snapshot.messages, query: findQuery)) : [],
             findCurrent: finding ? currentFindId(snapshot) : nil,
+            threadReplies: snapshot.threadReplies,
             actions: actions
         )
         // VStack, not LazyVStack. A lazy stack does not know how
@@ -875,6 +885,7 @@ struct ChatView: View {
         let versions: [String?: [Message]]
         let findHits: Set<String>
         let findCurrent: String?
+        let threadReplies: [String: Int]
         let actions: TranscriptActions
     }
 
@@ -933,9 +944,11 @@ struct ChatView: View {
         var versions: [Message] = []
         var routineRun: ThreadRef?
         var revealed: String?
+        var threadReplies = 0
         switch row {
         case let .message(message):
             if message.role == .user, message.kind == .text { versions = shared.versions[message.parentId] ?? [] }
+            threadReplies = RoomThreads.replyCount(of: message, loaded: shared.threadReplies)
             if message.kind == .routineRun, let card = message.routineRun {
                 routineRun = session.state.routineExecutionRef(for: card)
             }
@@ -953,6 +966,7 @@ struct ChatView: View {
             versions: versions,
             isPendingEdit: shared.pendingEditId == row.id,
             routineRun: routineRun,
+            threadReplies: threadReplies,
             context: shared.context,
             revealedMessageId: revealed,
             findMark: findMark(of: row, shared: shared),
@@ -991,6 +1005,9 @@ struct ChatView: View {
                 )
                 composerFocused = true
             }
+        case let .roomThread(target):
+            composerFocused = false
+            roomThread = target
         }
     }
 
@@ -2633,6 +2650,8 @@ struct MessageRow: View, Equatable {
     /// thread list. Nil (the run was deleted, or the phone holds no bot
     /// owning it) means no button.
     var routineRun: ThreadRef? = nil
+    /// In a room: the replies in this line's thread. Above zero shows the pill.
+    var threadReplies = 0
     let context: TranscriptRowContext
     let actions: TranscriptActions
     @State private var editingText = ""
@@ -2649,6 +2668,7 @@ struct MessageRow: View, Equatable {
     static func == (lhs: Self, rhs: Self) -> Bool {
         lhs.message == rhs.message && lhs.versions == rhs.versions && lhs.endsRun == rhs.endsRun
             && lhs.isPendingEdit == rhs.isPendingEdit && lhs.routineRun == rhs.routineRun
+            && lhs.threadReplies == rhs.threadReplies
             && lhs.context == rhs.context && lhs.actions == rhs.actions
     }
 
@@ -2692,6 +2712,8 @@ struct MessageRow: View, Equatable {
                 reactionButtons(reactions)
             }
 
+            roomThreadLinks
+
 
             if versions.count > 1, let index = versions.firstIndex(where: { $0.id == message.id }), context.isBot {
                 versionSwitcher(at: index)
@@ -2721,6 +2743,34 @@ struct MessageRow: View, Equatable {
         .sheet(item: $digest) { DigestSheet(summary: $0) }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("message-\(message.id)")
+    }
+
+    /// A room line's thread: the pill on a root with replies, the way back on a room copy.
+    @ViewBuilder private var roomThreadLinks: some View {
+        if !context.isBot {
+            if threadReplies > 0 {
+                RoomThreadPill(rootId: message.id, count: threadReplies) {
+                    actions.openRoomThread(rootId: message.id)
+                }
+            }
+            if message.alsoInRoom == true, let root = message.threadRootId {
+                RoomThreadCopyLink(rootId: root) { actions.openRoomThread(rootId: root) }
+            }
+        }
+    }
+
+    /// "Reply in thread" on a room line the computer accepts as a thread's start.
+    private var replyInThread: (() -> Void)? {
+        guard !context.isBot, !isPendingEdit, RoomThreads.canReplyInThread(message) else { return nil }
+        let root = RoomThreads.rootId(for: message)
+        let actions = actions
+        // After the actions sheet has gone: one presentation at a time.
+        return {
+            Task { @MainActor in
+                try? await Task.sleep(nanoseconds: 400_000_000)
+                actions.openRoomThread(rootId: root, focusesReply: true)
+            }
+        }
     }
 
     private func reactionButtons(_ reactions: [Reaction]) -> some View {
@@ -2773,6 +2823,7 @@ struct MessageRow: View, Equatable {
                 Task { await actions.react(to: message, emoji: emoji) }
             },
             onReply: hasText ? { actions.reply(messageId: message.id) } : nil,
+            onReplyInThread: replyInThread,
             onCopy: hasText ? { PlatformBridge.copyToPasteboard(visibleText) } : nil,
             onSelectText: hasText ? {
                 Task {

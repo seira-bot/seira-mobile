@@ -31,6 +31,25 @@ Record the revision, iOS version and results in the pull request.
     Simulate a failure. Check that the draft and attachment remain available for another attempt.
 13. Open a notification for a hidden routine run. Check that the app keeps the current screen.
 
+## Room threads
+
+Use a test room on an isolated computer that sends `threadRootId` and
+`replyCount` on room pages.
+
+1. Long-press a room message. Tap Reply in thread. Check the full-screen thread
+   view: Back to room, the message pinned at the top, no replies, and the reply
+   box with the keyboard up.
+2. Send a reply with Also send to room off. Check the reply in the thread and
+   not in the room. Tap Back to room. Check the pill "1 reply" under the message.
+3. Open the thread from the pill. Turn on Also send to room and send. Check that
+   the room shows the reply with "Replied in a thread", and that the toggle is
+   off again. Tap that line. Check that the same thread opens.
+4. Pair with a computer without room threads. Check that the room shows no
+   pills and that every message still shows.
+
+`swift test --filter RoomThreadsTests` covers decoding, the room filter, the
+pill count and the send body.
+
 ## Core and existing server contract
 
 From `ios/`, run `swift test`. Thread navigation cases cover folder order,

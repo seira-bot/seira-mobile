@@ -1791,6 +1791,22 @@ final class Session: ObservableObject {
         rememberQueuedSend(from: receipt, text: text)
     }
 
+    /// A reply in one of a room's threads. Nil once the computer took it,
+    /// else the words to show under the reply box.
+    func sendThreadReply(_ text: String, in room: Room, rootId: String, alsoInRoom: Bool) async -> String? {
+        guard let client else { return APIError.transport("Not connected to a computer.").localizedDescription }
+        let binding = bindRuntime()
+        do {
+            try await client.send(text: text, toRoom: room.id, threadRootId: rootId, alsoInRoom: alsoInRoom)
+            return nil
+        } catch let error as APIError where error.isUnauthorized {
+            if isCurrent(binding) { status = .unauthorized }
+            return error.localizedDescription
+        } catch {
+            return error.localizedDescription
+        }
+    }
+
     /// Send a composer draft with app-owned attachments. The destination
     /// includes the exact active thread at tap time, so neither a desktop task
     /// switch nor an upload delay can move the message elsewhere. Callers only
