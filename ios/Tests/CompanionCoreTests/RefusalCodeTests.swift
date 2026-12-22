@@ -25,4 +25,23 @@ final class RefusalCodeTests: XCTestCase {
             }
         }
     }
+
+    func testACapturedServerRefusalShowsItsCode() throws {
+        let response = try XCTUnwrap(HTTPURLResponse(
+            url: URL(string: "https://example.com")!, statusCode: 401, httpVersion: nil, headerFields: nil
+        ))
+        let url = try XCTUnwrap(
+            Bundle.module.url(forResource: "pair-code-wrong", withExtension: "json", subdirectory: "Fixtures")
+                ?? Bundle.module.url(forResource: "pair-code-wrong", withExtension: "json")
+        )
+        XCTAssertThrowsError(try CompanionClient.check(response, Data(contentsOf: url))) { error in
+            guard case APIError.status(_, let message) = error else { return XCTFail("not a status error") }
+            XCTAssertEqual(message, "pairing code is wrong or has expired; create a new one on the server (SEI-AUTH-101)")
+        }
+    }
+
+    func testAnErrorCodeAfterTheAdminScopeSentenceStillHidesTheBoard() {
+        let error = APIError.status(code: 403, message: "forbidden: this session lacks the admin scope (SEI-AUTH-299)")
+        XCTAssertEqual(BoardAnswer(error: error), .unavailable)
+    }
 }

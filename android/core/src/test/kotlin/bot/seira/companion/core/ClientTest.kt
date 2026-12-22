@@ -668,6 +668,13 @@ class ClientTest {
     }
 
     @Test
+    fun aCapturedServerRefusalShowsItsCode() = runBlocking {
+        server.enqueue(json(fixtureText("pair-code-wrong"), 401))
+        val failure = assertFailsWith<APIError.Status> { client.fleet() }
+        assertEquals("pairing code is wrong or has expired; create a new one on the server (SEI-AUTH-101)", failure.serverMessage)
+    }
+
+    @Test
     fun opaqueIdsCannotReshapeTheRoute() = runBlocking {
         server.enqueue(json("""{"ok":true}"""))
         client.markBotRead("../../evil")

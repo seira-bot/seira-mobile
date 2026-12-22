@@ -165,7 +165,7 @@ public enum BoardAnswer: Equatable, Sendable {
         }
         switch code {
         case 404: self = .unavailable
-        case 403: self = message == "forbidden: this session lacks the admin scope" ? .unavailable : .refused
+        case 403: self = message?.hasPrefix("forbidden: this session lacks the admin scope") == true ? .unavailable : .refused
         default: self = .failed
         }
     }

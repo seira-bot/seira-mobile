@@ -152,7 +152,7 @@ sealed interface BoardAnswer {
         fun of(error: Throwable): BoardAnswer = when {
             error !is APIError.Status -> Failed
             error.code == 404 -> Unavailable
-            error.code == 403 -> if (error.serverMessage == ADMIN_ONLY) Unavailable else Refused
+            error.code == 403 -> if (error.serverMessage?.startsWith(ADMIN_ONLY) == true) Unavailable else Refused
             else -> Failed
         }
     }

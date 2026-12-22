@@ -154,6 +154,14 @@ class BoardTest {
     }
 
     @Test
+    fun anErrorCodeAfterTheAdminScopeSentenceStillHidesTheBoard() = runTest {
+        val session = session()
+        server.enqueue(json("""{"error":"forbidden: this session lacks the admin scope","errorCode":"SEI-AUTH-299"}""", 403))
+        session.loadBoard()
+        assertFalse(session.board.value.isOffered)
+    }
+
+    @Test
     fun noPermissionShowsInPlaceAndDropsTheCards() = runTest {
         val session = session()
         server.enqueue(fixture("board"))

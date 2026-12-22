@@ -1,0 +1,6 @@
+{
+  "error": "pairing code is wrong or has expired; create a new one on the server",
+  "errorKey": "serverError.pair.codeWrong",
+  "errorCode": "SEI-AUTH-101",
+  "code": "pairing_code_wrong"
+}
