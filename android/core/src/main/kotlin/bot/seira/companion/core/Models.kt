@@ -646,6 +646,8 @@ data class Bot(
     val chiefOfStaff: Boolean? = null,
     /** Set on the workspace's built-in bot, which is hidden from the sidebar instead of archived. */
     val defaultBot: JsonElement? = null,
+    /** The person took the built-in bot off the sidebar. It keeps working. */
+    val sidebarHidden: Boolean? = null,
     /** Set once a team holds or has taken the bot. Such a bot is not listed under Archived bots. */
     val movedTo: JsonElement? = null,
     /** ask, auto, full, or custom; null when paired to an older harness. */
@@ -676,6 +678,13 @@ data class Bot(
     /** The wire name of the reply style, when the computer sends it; see [ReplyStyle.wire]. */
     val replyStyle: String? = null,
 )
+
+val Bot.isDefaultBot: Boolean
+    get() = defaultBot != null && defaultBot != JsonNull
+
+/** Only the built-in bot can be off the sidebar; the server refuses the field on any other bot. */
+val Bot.isOffSidebar: Boolean
+    get() = isDefaultBot && sidebarHidden == true
 
 /** Project only task-local controls; the original fleet record stays profile-global. */
 fun Bot.forTask(requestedThreadId: String): Bot? {

@@ -58,4 +58,9 @@
     <string name="bot_action_delete_all_missing">已不存在：%1$d 個。</string>
     <string name="bot_action_delete_all_error">提前停止：%1$s</string>
     <string name="bot_action_cancel">取消</string>
+    <string name="bot_action_hide_from_sidebar">從側邊欄隱藏</string>
+    <string name="bot_action_show_in_sidebar">在側邊欄顯示 %1$s</string>
+    <string name="bot_action_sidebar_hint">你的助手。隱藏後仍會繼續工作，搜尋也找得到它。</string>
+    <string name="bot_action_done_hidden">%1$s 已從側邊欄隱藏。</string>
+    <string name="bot_action_done_shown">%1$s 已顯示在側邊欄。</string>
 </resources>

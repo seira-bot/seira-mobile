@@ -63,6 +63,17 @@ class BotActionRulesTest {
     }
 
     @Test
+    fun `only the built-in bot can leave the sidebar, for any pairing`() {
+        val builtIn = bot("t0").copy(defaultBot = CompanionJson.parseToJsonElement("{}"))
+        for (admin in listOf(false, true)) {
+            assertTrue(BotAction.SIDEBAR in BotActionRules.visible(builtIn, canAdminister = admin))
+            assertTrue(BotAction.SIDEBAR in BotActionRules.visible(builtIn.copy(sidebarHidden = true), canAdminister = admin))
+            assertFalse(BotAction.SIDEBAR in BotActionRules.visible(bot("t1"), canAdminister = admin))
+            assertFalse(BotAction.SIDEBAR in BotActionRules.visible(bot("t1").copy(sidebarHidden = true), canAdminister = admin))
+        }
+    }
+
+    @Test
     fun `an admin sees only the supported bot actions`() {
         val bot = bot("t1", tasks = listOf(task("t1"), task("t2")).joinToString(","))
         assertEquals(

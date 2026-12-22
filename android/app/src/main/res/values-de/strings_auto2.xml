@@ -58,4 +58,9 @@
     <string name="bot_action_delete_all_missing">Schon weg: %1$d.</string>
     <string name="bot_action_delete_all_error">Vorzeitig gestoppt: %1$s</string>
     <string name="bot_action_cancel">Abbrechen</string>
+    <string name="bot_action_hide_from_sidebar">Aus der Seitenleiste ausblenden</string>
+    <string name="bot_action_show_in_sidebar">%1$s in der Seitenleiste zeigen</string>
+    <string name="bot_action_sidebar_hint">Dein Helfer. Ausgeblendet arbeitet er weiter, und die Suche findet ihn trotzdem.</string>
+    <string name="bot_action_done_hidden">%1$s ist aus der Seitenleiste ausgeblendet.</string>
+    <string name="bot_action_done_shown">%1$s ist in der Seitenleiste.</string>
 </resources>

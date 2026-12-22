@@ -50,6 +50,7 @@ import bot.seira.companion.core.BotDepartments
 import bot.seira.companion.core.ChatTarget
 import bot.seira.companion.core.PauseState
 import bot.seira.companion.core.Session
+import bot.seira.companion.core.isOffSidebar
 import bot.seira.companion.ui.HapticCue
 import bot.seira.companion.ui.LocalCompanion
 import bot.seira.companion.ui.rememberHaptics
@@ -105,6 +106,8 @@ internal fun BotActionsGroup(bot: Bot, onOpenChat: (ChatTarget) -> Unit = {}) {
     val resumedDone = stringResource(R.string.bot_action_done_resumed)
     val pausedAllDone = stringResource(R.string.bot_action_done_paused_all)
     val resumedAllDone = stringResource(R.string.bot_action_done_resumed_all)
+    val offSidebar = bot.isOffSidebar
+    val sidebarDone = stringResource(if (offSidebar) R.string.bot_action_done_shown else R.string.bot_action_done_hidden, bot.name)
     val archivedDone = stringResource(R.string.archive_done, bot.name)
 
     LaunchedEffect(answerTick) {
@@ -178,6 +181,11 @@ internal fun BotActionsGroup(bot: Bot, onOpenChat: (ChatTarget) -> Unit = {}) {
                         if (everyBotPaused) R.string.bot_action_resume_all else R.string.bot_action_pause_all,
                     )
                     BotAction.COPY_ID -> stringResource(R.string.auto2_copy_id)
+                    BotAction.SIDEBAR -> if (offSidebar) {
+                        stringResource(R.string.bot_action_show_in_sidebar, bot.name)
+                    } else {
+                        stringResource(R.string.bot_action_hide_from_sidebar)
+                    }
                     BotAction.ARCHIVE -> stringResource(R.string.archive_action)
                     BotAction.DELETE_ALL -> stringResource(R.string.bot_action_delete_all)
                 }
@@ -190,6 +198,7 @@ internal fun BotActionsGroup(bot: Bot, onOpenChat: (ChatTarget) -> Unit = {}) {
                         held -> stringResource(if (everyBotPaused) R.string.bot_action_held_all else R.string.bot_action_held_department)
                         noArchive == ArchiveBlock.CHIEF -> stringResource(R.string.archive_blocked_chief)
                         noArchive == ArchiveBlock.LAST -> stringResource(R.string.archive_blocked_last)
+                        action == BotAction.SIDEBAR -> stringResource(R.string.bot_action_sidebar_hint)
                         else -> null
                     },
                     enabled = !busy && !held && noArchive == null,
@@ -229,6 +238,7 @@ internal fun BotActionsGroup(bot: Bot, onOpenChat: (ChatTarget) -> Unit = {}) {
                                 haptics.play(HapticCue.SELECT)
                                 say(copiedDone)
                             }
+                            BotAction.SIDEBAR -> change(sidebarDone) { session.setSidebarHidden(bot.id, hidden = !offSidebar) }
                             BotAction.ARCHIVE -> archiveAccess = session.accessBinding()
                             BotAction.DELETE_ALL -> confirmingDeleteAll = true
                         }

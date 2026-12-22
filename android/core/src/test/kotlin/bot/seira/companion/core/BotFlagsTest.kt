@@ -48,6 +48,28 @@ class BotFlagsClientTest {
     }
 
     @Test
+    fun hidingAndShowingSendOnlySidebarHiddenAndThePairedHeader() = runBlocking {
+        for (hidden in listOf(true, false)) {
+            server.enqueue(
+                MockResponse().setResponseCode(200).setHeader("Content-Type", "application/json").setBody(
+                    """{"bot":{"id":"bot-1","threadId":"t1","name":"Seira","title":"","description":"",
+                        "notifications":true,"color":"chrome","unread":false,"createdAt":1.0,
+                        "defaultBot":{},"sidebarHidden":$hidden,
+                        "modelSelection":{"instanceId":"codex","model":"m"}}}""",
+                ),
+            )
+            val bot = client.setSidebarHidden("bot-1", hidden)
+            val request = server.takeRequest()
+            assertEquals("PATCH", request.method)
+            assertEquals("/api/bots/bot-1", request.path)
+            assertEquals("1", request.getHeader("x-seira-companion"))
+            assertEquals("""{"sidebarHidden":$hidden}""", request.body.readUtf8())
+            assertEquals(hidden, bot.sidebarHidden)
+            assertEquals(hidden, bot.isOffSidebar)
+        }
+    }
+
+    @Test
     fun markUnreadSendsOnlyUnread() = runBlocking {
         server.enqueue(botBody())
         client.setBotFlags("bot-1", unread = true)

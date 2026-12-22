@@ -3116,6 +3116,20 @@ final class Session: ObservableObject {
         }
     }
 
+    /// Takes the built-in bot off the sidebar or puts it back. True only when the computer's answer shows the change:
+    /// a computer shared by another person answers 200 and leaves the field as it was.
+    func setSidebarHidden(botId: String, hidden: Bool) async -> Bool {
+        guard let client else { return false }
+        let binding = bindRuntime()
+        do {
+            let updated = try await client.setSidebarHidden(botId: botId, hidden: hidden)
+            guard commit(.bot(updated), for: binding) else { return false }
+            return (updated.sidebarHidden == true) == hidden
+        } catch {
+            return false
+        }
+    }
+
     /// Marks every unread conversation of one bot read, one request for each.
     /// True only after every request succeeds; a partial failure reloads the bot.
     func markAllRead(botId: String) async -> Bool {

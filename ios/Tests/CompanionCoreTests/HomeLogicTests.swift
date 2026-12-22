@@ -45,6 +45,13 @@ final class HomeLogicTests: XCTestCase {
         XCTAssertTrue(HomeSearch.bots(bots, query: "  ").isEmpty)
     }
 
+    func testBotSearchStillFindsADefaultBotOffTheSidebar() {
+        var seira = makeBot("s", name: "Seira")
+        seira.defaultBot = .object([:])
+        seira.sidebarHidden = true
+        XCTAssertEqual(HomeSearch.bots([seira], query: "sei").map(\.id), ["s"])
+    }
+
     func testEveryOptionShowsItsOwnText() {
         let card = OptionCard(
             title: "Run?", subtitle: "", options: ["Always allow", "Allow once", "Deny"],

@@ -1,7 +1,7 @@
 import Foundation
 
 public enum BotAction: Hashable, Sendable {
-    case newThread, pin, markUnread, markAllRead, move, pause, pauseAll, copyID, archive, deleteAll
+    case newThread, pin, markUnread, markAllRead, move, pause, pauseAll, copyID, sidebar, archive, deleteAll
 }
 
 /// Why Archive is off, in desktop's words.
@@ -25,8 +25,8 @@ public enum BotActionRules {
         var actions: [BotAction] = [.newThread, .pin, .markUnread, .markAllRead, .move]
         if canAdminister, pause != nil { actions += [.pause, .pauseAll] }
         if !bot.threadId.isEmpty { actions.append(.copyID) }
-        // The built-in bot is hidden from the sidebar on desktop, never archived.
-        if canAdminister, !isDefault(bot) { actions.append(.archive) }
+        // The built-in bot is hidden from the sidebar, never archived.
+        if isDefault(bot) { actions.append(.sidebar) } else if canAdminister { actions.append(.archive) }
         if canAdminister, deletableThreads(bot).count >= 2 { actions.append(.deleteAll) }
         return actions
     }
@@ -37,6 +37,9 @@ public enum BotActionRules {
     public static func isChief(_ bot: Bot) -> Bool { bot.chiefOfStaff == true }
 
     public static func isDefault(_ bot: Bot) -> Bool { bot.defaultBot != nil && bot.defaultBot != .null }
+
+    /// Only the built-in bot can be off the sidebar; the server refuses the field on any other bot.
+    public static func isOffSidebar(_ bot: Bot) -> Bool { isDefault(bot) && bot.sidebarHidden == true }
 
     /// Desktop keeps a Chief of Staff and the last active bot out of the archive.
     public static func archiveBlock(_ bot: Bot, bots: [Bot]) -> ArchiveBlock? {

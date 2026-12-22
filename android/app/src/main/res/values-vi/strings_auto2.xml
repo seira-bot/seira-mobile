@@ -58,4 +58,9 @@
     <string name="bot_action_delete_all_missing">Đã bị xóa trước đó: %1$d.</string>
     <string name="bot_action_delete_all_error">Đã dừng sớm: %1$s</string>
     <string name="bot_action_cancel">Hủy</string>
+    <string name="bot_action_hide_from_sidebar">Ẩn khỏi thanh bên</string>
+    <string name="bot_action_show_in_sidebar">Hiện %1$s trên thanh bên</string>
+    <string name="bot_action_sidebar_hint">Trợ lý của bạn. Khi ẩn, nó vẫn làm việc và tìm kiếm vẫn thấy nó.</string>
+    <string name="bot_action_done_hidden">%1$s đã được ẩn khỏi thanh bên.</string>
+    <string name="bot_action_done_shown">%1$s đang ở trên thanh bên.</string>
 </resources>

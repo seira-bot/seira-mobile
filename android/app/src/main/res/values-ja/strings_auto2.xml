@@ -58,4 +58,9 @@
     <string name="bot_action_delete_all_missing">すでに存在しないもの：%1$d件。</string>
     <string name="bot_action_delete_all_error">途中で停止しました：%1$s</string>
     <string name="bot_action_cancel">キャンセル</string>
+    <string name="bot_action_hide_from_sidebar">サイドバーから隠す</string>
+    <string name="bot_action_show_in_sidebar">%1$s をサイドバーに表示</string>
+    <string name="bot_action_sidebar_hint">あなたのアシスタントです。非表示にしても動き続け、検索で見つけられます。</string>
+    <string name="bot_action_done_hidden">%1$s をサイドバーから隠しました。</string>
+    <string name="bot_action_done_shown">%1$s をサイドバーに表示しました。</string>
 </resources>

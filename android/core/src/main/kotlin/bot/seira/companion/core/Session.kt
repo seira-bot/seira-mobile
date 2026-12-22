@@ -3274,6 +3274,23 @@ class Session(
     }
 
     /**
+     * Take the built-in bot off the sidebar or put it back. True only when the
+     * computer's answer shows the change: a computer shared by another person
+     * answers 200 and leaves the field as it was.
+     */
+    suspend fun setSidebarHidden(botId: String, hidden: Boolean): Boolean {
+        val (activeClient, binding) = bound() ?: return false
+        return try {
+            val updated = activeClient.setSidebarHidden(botId, hidden)
+            currentCoroutineContext().ensureActive()
+            binding.commit { it.apply(Frame.Bot(updated)) } && (updated.sidebarHidden == true) == hidden
+        } catch (error: Throwable) {
+            if (error is kotlinx.coroutines.CancellationException) throw error
+            false
+        }
+    }
+
+    /**
      * Mark every unread conversation of one bot read, one request for each.
      * True only after every request succeeds; a partial failure reloads the bot.
      */

@@ -17,6 +17,7 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import okhttp3.MediaType.Companion.toMediaType
@@ -355,6 +356,34 @@ class SessionRuntimeIsolationTest {
         assertTrue(session.state.value.bots.isEmpty(), "the old computer's bot must not appear on the new one")
         assertNull(session.approvalMode(scout, "thread-1"), "no approval level of the old computer may show on the new one")
         assertNull(session.actionError)
+    }
+
+    private val builtIn = scout.copy(defaultBot = JsonObject(emptyMap()))
+
+    @Test
+    fun hidingTheDefaultBotCommitsTheAnswer() = runTest {
+        val gate = Gate(status = 200, body = """{"bot":${CompanionJson.encodeToString(builtIn.copy(sidebarHidden = true))}}""")
+        val session = session(gate)
+
+        val result = async { session.setSidebarHidden("bot-1", hidden = true) }
+        gate.awaitParked()
+        gate.release()
+
+        assertEquals(true, result.await())
+        assertEquals(true, session.state.value.bot("bot-1")?.isOffSidebar)
+    }
+
+    @Test
+    fun hidingFailsWhenTheComputerLeavesTheFieldAsItWas() = runTest {
+        val gate = Gate(status = 200, body = """{"bot":${CompanionJson.encodeToString(builtIn)}}""")
+        val session = session(gate)
+
+        val result = async { session.setSidebarHidden("bot-1", hidden = true) }
+        gate.awaitParked()
+        gate.release()
+
+        assertEquals(false, result.await())
+        assertEquals(false, session.state.value.bot("bot-1")?.isOffSidebar)
     }
 
     @Test

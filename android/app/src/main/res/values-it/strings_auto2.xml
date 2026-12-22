@@ -58,4 +58,9 @@
     <string name="bot_action_delete_all_missing">Già sparite: %1$d.</string>
     <string name="bot_action_delete_all_error">Interrotto in anticipo: %1$s</string>
     <string name="bot_action_cancel">Annulla</string>
+    <string name="bot_action_hide_from_sidebar">Nascondi dalla barra laterale</string>
+    <string name="bot_action_show_in_sidebar">Mostra %1$s nella barra laterale</string>
+    <string name="bot_action_sidebar_hint">Il tuo aiutante. Nascosto, continua a lavorare e la ricerca lo trova comunque.</string>
+    <string name="bot_action_done_hidden">%1$s non è nella barra laterale.</string>
+    <string name="bot_action_done_shown">%1$s è nella barra laterale.</string>
 </resources>

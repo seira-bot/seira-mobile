@@ -58,4 +58,9 @@
     <string name="bot_action_delete_all_missing">Already gone: %1$d.</string>
     <string name="bot_action_delete_all_error">Stopped early: %1$s</string>
     <string name="bot_action_cancel">Cancel</string>
+    <string name="bot_action_hide_from_sidebar">Hide from sidebar</string>
+    <string name="bot_action_show_in_sidebar">Show %1$s in the sidebar</string>
+    <string name="bot_action_sidebar_hint">Your helper. Hidden, it keeps working and search still finds it.</string>
+    <string name="bot_action_done_hidden">%1$s is off the sidebar.</string>
+    <string name="bot_action_done_shown">%1$s is in the sidebar.</string>
 </resources>

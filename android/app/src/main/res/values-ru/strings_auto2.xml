@@ -58,4 +58,9 @@
     <string name="bot_action_delete_all_missing">Уже отсутствовали: %1$d.</string>
     <string name="bot_action_delete_all_error">Остановлено раньше времени: %1$s</string>
     <string name="bot_action_cancel">Отмена</string>
+    <string name="bot_action_hide_from_sidebar">Скрыть с боковой панели</string>
+    <string name="bot_action_show_in_sidebar">Показать %1$s на боковой панели</string>
+    <string name="bot_action_sidebar_hint">Ваш помощник. Скрытый, он продолжает работать, и поиск всё равно его находит.</string>
+    <string name="bot_action_done_hidden">%1$s нет на боковой панели.</string>
+    <string name="bot_action_done_shown">%1$s на боковой панели.</string>
 </resources>

@@ -62,12 +62,13 @@ struct BotActionsSection: View {
 
     private func row(_ action: BotAction) -> some View {
         let note = self.note(for: action)
+        let subtitle = note ?? hint(for: action)
         return Button { run(action) } label: {
             VStack(alignment: .leading, spacing: 2) {
                 Text(title(for: action))
                     .foregroundStyle(action == .deleteAll ? Color.seiraBad : Color.seiraInk)
-                if let note {
-                    Text(note)
+                if let subtitle {
+                    Text(subtitle)
                         .font(.footnote)
                         .foregroundStyle(Color.seiraInk2)
                 }
@@ -147,6 +148,10 @@ struct BotActionsSection: View {
         return nil
     }
 
+    private func hint(for action: BotAction) -> LocalizedStringKey? {
+        action == .sidebar ? "Your helper. Hidden, it keeps working and search still finds it." : nil
+    }
+
     private var heldNote: LocalizedStringKey {
         everyBotPaused ? "Paused with every bot: resume every bot" : "Paused with its department: resume the department"
     }
@@ -161,6 +166,8 @@ struct BotActionsSection: View {
         case .markAllRead: return "Mark all conversations as read"
         case .move: return "Move to department"
         case .copyID: return "Copy conversation ID"
+        case .sidebar:
+            return BotActionRules.isOffSidebar(bot) ? "Show \(bot.name) in the sidebar" : "Hide from sidebar"
         case .archive: return "Archive"
         case .deleteAll: return "Delete all threads…"
         }
@@ -187,6 +194,11 @@ struct BotActionsSection: View {
             UIPasteboard.general.string = bot.threadId
             Haptics.selection()
             say("Copied", failed: false)
+        case .sidebar:
+            let hide = !BotActionRules.isOffSidebar(bot)
+            let done: String.LocalizationValue = hide
+                ? "\(bot.name) is off the sidebar." : "\(bot.name) is in the sidebar."
+            change(done) { await session.setSidebarHidden(botId: bot.id, hidden: hide) }
         case .archive:
             archiveRuntime = session.currentRuntimeBinding()
             confirmingArchive = true

@@ -9,6 +9,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.serialization.json.JsonObject
 
 class SearchRulesTest {
     private val bots = listOf(
@@ -30,6 +31,12 @@ class SearchRulesTest {
         assertTrue(SearchRules.bots(bots, "secret").isEmpty())
         assertTrue(SearchRules.bots(bots, "  ").isEmpty())
         assertTrue(SearchRules.groups(rooms, "").isEmpty())
+    }
+
+    @Test
+    fun `a default bot off the sidebar is still found`() {
+        val seira = bot("seira").copy(defaultBot = JsonObject(emptyMap()), sidebarHidden = true)
+        assertEquals(listOf("seira"), SearchRules.bots(bots + seira, "sei").map(Bot::id))
     }
 
     @Test

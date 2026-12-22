@@ -682,6 +682,8 @@ public struct Bot: Codable, Hashable, Identifiable, Sendable {
     public var chiefOfStaff: Bool?
     /// Set on the workspace's built-in bot, which is hidden from the sidebar instead of archived.
     public var defaultBot: JSONValue?
+    /// The person took the built-in bot off the sidebar. It keeps working.
+    public var sidebarHidden: Bool?
     /// Set once a team holds or has taken the bot. Such a bot is not listed under Archived bots.
     public var movedTo: JSONValue?
     /// ask, auto, full, or custom. Missing on older harnesses; autoApprove

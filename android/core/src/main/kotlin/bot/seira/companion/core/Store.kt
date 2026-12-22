@@ -225,6 +225,10 @@ data class CompanionState(
     fun withDeclaredSections(names: List<String>): CompanionState =
         copy(declaredSections = names.mapNotNull { sectionName(it) }.distinct())
 
+    /** The fleet as the chat list shows it: Advanced mode leaves out a built-in bot that is off the sidebar. */
+    fun listed(advanced: Boolean): CompanionState =
+        if (advanced && bots.any(Bot::isOffSidebar)) copy(bots = bots.filterNot(Bot::isOffSidebar)) else this
+
     val unsectionedChief: Bot?
         get() = bots.firstOrNull {
             it.hidden != true && it.chiefOfStaff == true && sectionName(it.section) == null
