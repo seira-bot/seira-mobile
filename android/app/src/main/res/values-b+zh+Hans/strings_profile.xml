@@ -33,6 +33,12 @@
         <item quantity="other">%1$d 个工具</item>
     </plurals>
     <string name="profile_model_note">服务商账号和 API 密钥保留在你的电脑上。默认由模型自行选择。</string>
+    <string name="profile_backup_models">这个机器人的备用模型</string>
+    <string name="profile_backup_models_none">无</string>
+    <string name="profile_keep_warm">保持提示缓存活跃</string>
+    <string name="profile_keep_warm_follow">与设置一致（%1$s）</string>
+    <string name="profile_keep_warm_on">开启</string>
+    <string name="profile_keep_warm_off">关闭</string>
     <string name="profile_reply_style">回复风格</string>
     <string name="profile_reply_default">默认</string>
     <string name="profile_reply_conversational">对话式</string>

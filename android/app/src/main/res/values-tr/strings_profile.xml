@@ -34,6 +34,12 @@
         <item quantity="other">%1$d araç</item>
     </plurals>
     <string name="profile_model_note">Sağlayıcı hesapları ve API anahtarları bilgisayarında kalır. Varsayılan, seçimi modele bırakır.</string>
+    <string name="profile_backup_models">Bu botun yedek modelleri</string>
+    <string name="profile_backup_models_none">Yok</string>
+    <string name="profile_keep_warm">İstem önbelleğini sıcak tut</string>
+    <string name="profile_keep_warm_follow">Ayarlarla aynı (%1$s)</string>
+    <string name="profile_keep_warm_on">Açık</string>
+    <string name="profile_keep_warm_off">Kapalı</string>
     <string name="profile_reply_style">Yanıt tarzı</string>
     <string name="profile_reply_default">Varsayılan</string>
     <string name="profile_reply_conversational">Sohbet havasında</string>

@@ -30,17 +30,21 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import bot.seira.companion.R
 import bot.seira.companion.core.Bot
+import bot.seira.companion.core.BotModelSettings
 import bot.seira.companion.core.BotOverview
 import bot.seira.companion.core.BotOverviewGrant
 import bot.seira.companion.core.BotOverviewGrantLevel
 import bot.seira.companion.core.BotSkill
 import bot.seira.companion.core.Chat
 import bot.seira.companion.core.ChatTarget
+import bot.seira.companion.core.ConfigStatus
 import bot.seira.companion.core.Instance
+import bot.seira.companion.core.KeepWarmChoice
 import bot.seira.companion.core.ModelSelection
 import bot.seira.companion.core.ReplyStyle
 import bot.seira.companion.core.SystemPromptPreview
@@ -91,6 +95,7 @@ internal fun SettingsTab(
     var instanceId by rememberSaveable(bot.id) { mutableStateOf(bot.modelSelection.instanceId) }
     var modelId by rememberSaveable(bot.id) { mutableStateOf(bot.modelSelection.model) }
     var effort by rememberSaveable(bot.id) { mutableStateOf(bot.modelSelection.effort.orEmpty()) }
+    var config by remember(bot.id) { mutableStateOf<ConfigStatus?>(null) }
     val modelDraft = ModelSelection(instanceId, modelId, effort.ifEmpty { null })
     val currentTask = bot.forTask(bot.threadId)
 
@@ -101,6 +106,10 @@ internal fun SettingsTab(
         val loaded = session.botSkills(bot)
         if (loaded == null) session.actionError = null
         skills = loaded
+    }
+
+    LaunchedEffect(bot.id, advancedMode) {
+        if (advancedMode) config = session.configStatus()
     }
 
     val styles = listOf(ReplyStyle.DEFAULT, ReplyStyle.CONVERSATIONAL)
@@ -187,6 +196,28 @@ internal fun SettingsTab(
                     }
                 },
             )
+        }
+        if (advancedMode) {
+            BotModelSettings.backups(bot, session.canAdminister)?.let { backups ->
+                CardDivider()
+                ComputerSetting(
+                    title = stringResource(R.string.profile_backup_models),
+                    lines = if (backups.isEmpty()) {
+                        listOf(stringResource(R.string.profile_backup_models_none))
+                    } else {
+                        backups.mapIndexed { index, backup -> "${index + 1}. ${BotModelSettings.label(backup, instances)}" }
+                    },
+                    modifier = Modifier.testTag("profile-backup-models"),
+                )
+            }
+            BotModelSettings.keepWarm(bot, config)?.let { choice ->
+                CardDivider()
+                ComputerSetting(
+                    title = stringResource(R.string.profile_keep_warm),
+                    lines = listOf(keepWarmLabel(choice)),
+                    modifier = Modifier.testTag("profile-keep-warm"),
+                )
+            }
         }
     }
 
@@ -386,6 +417,30 @@ internal fun SettingsTab(
             },
         )
     }
+}
+
+@Composable
+private fun ComputerSetting(title: String, lines: List<String>, modifier: Modifier = Modifier) {
+    val colors = Seira.colors
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .semantics(mergeDescendants = true) {}
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        Text(text = title, style = SeiraType.bodyMedium, color = colors.ink)
+        lines.forEach { Text(text = it, style = SeiraType.callout, color = colors.ink2) }
+        Text(text = stringResource(R.string.chat_works_on_forbidden), style = SeiraType.callout, color = colors.ink3)
+    }
+}
+
+@Composable
+private fun keepWarmLabel(choice: KeepWarmChoice): String = when (choice) {
+    KeepWarmChoice.FOLLOWS_ON -> stringResource(R.string.profile_keep_warm_follow, stringResource(R.string.profile_keep_warm_on))
+    KeepWarmChoice.FOLLOWS_OFF -> stringResource(R.string.profile_keep_warm_follow, stringResource(R.string.profile_keep_warm_off))
+    KeepWarmChoice.ON -> stringResource(R.string.profile_keep_warm_on)
+    KeepWarmChoice.OFF -> stringResource(R.string.profile_keep_warm_off)
 }
 
 @Composable

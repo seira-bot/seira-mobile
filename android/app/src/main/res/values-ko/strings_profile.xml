@@ -33,6 +33,12 @@
         <item quantity="other">도구 %1$d개</item>
     </plurals>
     <string name="profile_model_note">제공업체 계정과 API 키는 컴퓨터에 남습니다. 기본값은 모델이 선택합니다.</string>
+    <string name="profile_backup_models">이 봇의 백업 모델</string>
+    <string name="profile_backup_models_none">없음</string>
+    <string name="profile_keep_warm">프롬프트 캐시 유지</string>
+    <string name="profile_keep_warm_follow">설정과 동일(%1$s)</string>
+    <string name="profile_keep_warm_on">켜짐</string>
+    <string name="profile_keep_warm_off">꺼짐</string>
     <string name="profile_reply_style">답변 스타일</string>
     <string name="profile_reply_default">기본</string>
     <string name="profile_reply_conversational">대화체</string>

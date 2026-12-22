@@ -33,6 +33,12 @@
         <item quantity="other">%1$d công cụ</item>
     </plurals>
     <string name="profile_model_note">Tài khoản nhà cung cấp và khóa API ở lại trên máy tính của bạn. Mặc định để mô hình tự chọn.</string>
+    <string name="profile_backup_models">Mô hình dự phòng cho bot này</string>
+    <string name="profile_backup_models_none">Không có</string>
+    <string name="profile_keep_warm">Giữ ấm bộ nhớ đệm prompt</string>
+    <string name="profile_keep_warm_follow">Theo Cài đặt (%1$s)</string>
+    <string name="profile_keep_warm_on">Bật</string>
+    <string name="profile_keep_warm_off">Tắt</string>
     <string name="profile_reply_style">Phong cách trả lời</string>
     <string name="profile_reply_default">Mặc định</string>
     <string name="profile_reply_conversational">Hội thoại</string>

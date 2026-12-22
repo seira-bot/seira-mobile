@@ -36,6 +36,12 @@
         <item quantity="other">%1$d інструменту</item>
     </plurals>
     <string name="profile_model_note">Облікові записи провайдерів і ключі API залишаються на вашому комп’ютері. За замовчуванням модель обирає сама.</string>
+    <string name="profile_backup_models">Запасні моделі для цього бота</string>
+    <string name="profile_backup_models_none">Немає</string>
+    <string name="profile_keep_warm">Підтримувати кеш промптів прогрітим</string>
+    <string name="profile_keep_warm_follow">Як у налаштуваннях (%1$s)</string>
+    <string name="profile_keep_warm_on">Увімк.</string>
+    <string name="profile_keep_warm_off">Вимк.</string>
     <string name="profile_reply_style">Стиль відповідей</string>
     <string name="profile_reply_default">За замовчуванням</string>
     <string name="profile_reply_conversational">Розмовний</string>

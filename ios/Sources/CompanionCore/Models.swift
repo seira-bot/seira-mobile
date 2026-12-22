@@ -715,6 +715,10 @@ public struct Bot: Codable, Hashable, Identifiable, Sendable {
     public var soul: String?
     /// `default` or `conversational`. Older computers omit it, and a newer one may add values.
     public var replyStyle: String?
+    /// The backup models in order. Raw, so an unknown shape cannot fail the bot; read it through `BotModelSettings`.
+    public var fallback: JSONValue?
+    /// true or false overrides the workspace, absent follows it. Raw like `fallback`.
+    public var cacheKeepWarm: JSONValue?
 
     /// Routine results are ordinary tasks; only their per-run executions are hidden.
     public var visibleTasks: [BotTask] {
@@ -1714,6 +1718,8 @@ public struct ConfigStatus: Codable, Sendable {
     public var phoneWorksOn: Bool?
     /// Feature switches. Absent on an older computer.
     public var features: ConfigFeatures?
+    /// The workspace's prompt-cache setting. Raw, so an unknown shape cannot fail the config; read it through `BotModelSettings`.
+    public var cacheKeepWarm: JSONValue?
 
     /// Whether synthesis is available on the paired computer. Deliberately
     /// provider-neutral: under ElevenLabs this is a key on file, while under
