@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="board_title">보드</string>
+    <string name="board_column_todo">할 일</string>
+    <string name="board_column_working">작업 중</string>
+    <string name="board_column_needs_you">응답 필요</string>
+    <string name="board_column_done">완료</string>
+    <string name="board_column_empty">여기에는 아무것도 없어요</string>
+    <string name="board_empty">봇에게 맡긴 작업이 여기에 표시됩니다.</string>
+    <string name="board_state_queued">대기 중</string>
+    <string name="board_state_running">작업 중</string>
+    <string name="board_state_waiting_teammate">팀원 대기 중</string>
+    <string name="board_state_needs_input">질문이 있어요</string>
+    <string name="board_state_waiting_on_you">내 응답 대기 중</string>
+    <string name="board_state_failed">문제가 발생했어요</string>
+    <string name="board_state_completed">완료됨</string>
+    <string name="board_state_closed">닫힘</string>
+    <string name="board_state_closed_by">%1$s 님이 닫음</string>
+    <string name="board_state_open">봇을 기다리는 중</string>
+    <string name="board_state_scheduled">예약됨</string>
+    <string name="board_state_unassigned">봇이 필요해요</string>
+    <string name="board_untitled">제목 없는 스레드</string>
+    <string name="board_load_failed">보드를 불러오지 못했습니다.</string>
+    <string name="board_not_allowed">이 휴대폰은 보드를 볼 권한이 없습니다.</string>
+</resources>

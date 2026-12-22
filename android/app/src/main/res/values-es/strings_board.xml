@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="board_title">Tablero</string>
+    <string name="board_column_todo">Por hacer</string>
+    <string name="board_column_working">En curso</string>
+    <string name="board_column_needs_you">Te necesita</string>
+    <string name="board_column_done">Hecho</string>
+    <string name="board_column_empty">No hay nada aquí</string>
+    <string name="board_empty">Aquí aparece el trabajo que les das a los bots.</string>
+    <string name="board_state_queued">En cola</string>
+    <string name="board_state_running">Trabajando</string>
+    <string name="board_state_waiting_teammate">Esperando a un compañero</string>
+    <string name="board_state_needs_input">Te hizo una pregunta</string>
+    <string name="board_state_waiting_on_you">Esperando tu respuesta</string>
+    <string name="board_state_failed">Tuvo un problema</string>
+    <string name="board_state_completed">Terminado</string>
+    <string name="board_state_closed">Cerrado</string>
+    <string name="board_state_closed_by">Cerrado por %1$s</string>
+    <string name="board_state_open">Esperando a un bot</string>
+    <string name="board_state_scheduled">Programado</string>
+    <string name="board_state_unassigned">Necesita un bot</string>
+    <string name="board_untitled">Hilo sin título</string>
+    <string name="board_load_failed">No se pudo cargar el tablero.</string>
+    <string name="board_not_allowed">Este teléfono no tiene permiso para ver el tablero.</string>
+</resources>

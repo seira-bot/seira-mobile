@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="board_title">Доска</string>
+    <string name="board_column_todo">К выполнению</string>
+    <string name="board_column_working">В работе</string>
+    <string name="board_column_needs_you">Нужны вы</string>
+    <string name="board_column_done">Готово</string>
+    <string name="board_column_empty">Здесь пусто</string>
+    <string name="board_empty">Здесь появляется работа, которую вы поручаете ботам.</string>
+    <string name="board_state_queued">В очереди</string>
+    <string name="board_state_running">В работе</string>
+    <string name="board_state_waiting_teammate">Ждём коллегу</string>
+    <string name="board_state_needs_input">Есть вопрос к вам</string>
+    <string name="board_state_waiting_on_you">Ждём вас</string>
+    <string name="board_state_failed">Возникла проблема</string>
+    <string name="board_state_completed">Завершено</string>
+    <string name="board_state_closed">Закрыто</string>
+    <string name="board_state_closed_by">Закрыто: %1$s</string>
+    <string name="board_state_open">Ждёт бота</string>
+    <string name="board_state_scheduled">Запланировано</string>
+    <string name="board_state_unassigned">Нужен бот</string>
+    <string name="board_untitled">Ветка без названия</string>
+    <string name="board_load_failed">Не удалось загрузить доску.</string>
+    <string name="board_not_allowed">Этому телефону не разрешено просматривать доску.</string>
+</resources>

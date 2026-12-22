@@ -46,6 +46,7 @@ import bot.seira.companion.core.BriefingRules
 import bot.seira.companion.core.BriefingView
 import bot.seira.companion.core.Routine
 import bot.seira.companion.core.RoutineRun
+import bot.seira.companion.core.Session
 import bot.seira.companion.ui.ApprovalAnswers
 import bot.seira.companion.ui.CompanionNavigator
 import bot.seira.companion.ui.Destination
@@ -56,13 +57,22 @@ import bot.seira.companion.ui.home.inbox.InboxDecisions
 import bot.seira.companion.ui.home.inbox.InboxNews
 import bot.seira.companion.ui.home.inbox.NewsItem
 import bot.seira.companion.ui.home.inbox.TitleSegment
+import bot.seira.companion.ui.home.inbox.boardItems
 import bot.seira.companion.ui.localizedMobileCopy
 import bot.seira.companion.ui.localizedUpdateLine
 import bot.seira.companion.ui.theme.Seira
 import bot.seira.companion.ui.updates
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
-/** The Inbox tab: what waits for your answer, then the news. */
+/** The shortest time between two reads of an open Board. */
+private const val BOARD_REREAD_MS = 2_000L
+
+/** The Inbox tab: what waits for your answer, then the news. Next to it, the Board, when the computer has one. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun InboxTab(navigator: CompanionNavigator) {
@@ -87,19 +97,38 @@ internal fun InboxTab(navigator: CompanionNavigator) {
     }
     LaunchedEffect(Unit) { reload() }
 
+    val board by session.board.collectAsState()
+    val status by session.status.collectAsState()
+    val runtime by session.runtimeEpoch.collectAsState()
+    val onBoard = navigator.boardOpen && board.isOffered
+    LaunchedEffect(status == Session.Status.Live, runtime) { session.loadBoard() }
+    LaunchedEffect(onBoard, runtime) {
+        if (!onBoard) return@LaunchedEffect
+        // The stream carries no Board frame. Work that starts, stops or asks replaces these lists.
+        session.state
+            .map { it.bots to it.rooms }
+            .distinctUntilChanged { old, new -> old.first === new.first && old.second === new.second }
+            .drop(1)
+            .conflate()
+            .collect {
+                session.loadBoard()
+                delay(BOARD_REREAD_MS)
+            }
+    }
+
     val updates = remember(state, activityDetail) { state.updates(activityDetail) }
     val decisions = remember(updates) { InboxDecisions.decisions(updates) }
     val news = remember(updates, routines, runs) {
         InboxNews.build(updates, routines, runs, System.currentTimeMillis())
     }
-    val now = remember(news) { System.currentTimeMillis() }
+    val now = remember(news, board) { System.currentTimeMillis() }
 
     PullToRefreshBox(
         isRefreshing = refreshing,
         onRefresh = {
             scope.launch {
                 refreshing = true
-                reload()
+                if (onBoard) session.loadBoard() else reload()
                 refreshing = false
             }
         },
@@ -113,14 +142,33 @@ internal fun InboxTab(navigator: CompanionNavigator) {
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             item(key = "title") {
-                Row(modifier = Modifier.fillMaxWidth()) {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                     TitleSegment(
                         label = stringResource(R.string.shell_tab_inbox),
-                        selected = true,
-                        onClick = null,
+                        selected = !onBoard,
+                        onClick = { navigator.showBoard(false) }.takeIf { board.isOffered },
                         tag = "inbox-title",
                     )
+                    if (board.isOffered) {
+                        TitleSegment(
+                            label = stringResource(R.string.board_title),
+                            selected = onBoard,
+                            onClick = { navigator.showBoard(true) },
+                            tag = "inbox-segment-board",
+                        )
+                    }
                 }
+            }
+
+            if (onBoard) {
+                boardItems(
+                    board = board,
+                    state = state,
+                    now = now,
+                    onRetry = { scope.launch { session.loadBoard() } },
+                    onOpen = navigator::open,
+                )
+                return@LazyColumn
             }
 
             if (BriefingRules.showsEntry(briefing)) {

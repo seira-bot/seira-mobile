@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="board_title">看板</string>
+    <string name="board_column_todo">待辦</string>
+    <string name="board_column_working">進行中</string>
+    <string name="board_column_needs_you">需要你處理</string>
+    <string name="board_column_done">已完成</string>
+    <string name="board_column_empty">這裡什麼都沒有</string>
+    <string name="board_empty">你交給機器人的工作會顯示在這裡。</string>
+    <string name="board_state_queued">排隊中</string>
+    <string name="board_state_running">正在處理</string>
+    <string name="board_state_waiting_teammate">等待隊友回覆</string>
+    <string name="board_state_needs_input">向你提了問題</string>
+    <string name="board_state_waiting_on_you">等待你處理</string>
+    <string name="board_state_failed">遇到了問題</string>
+    <string name="board_state_completed">已完成</string>
+    <string name="board_state_closed">已關閉</string>
+    <string name="board_state_closed_by">由%1$s關閉</string>
+    <string name="board_state_open">等待機器人</string>
+    <string name="board_state_scheduled">已排程</string>
+    <string name="board_state_unassigned">需要機器人</string>
+    <string name="board_untitled">未命名的對話</string>
+    <string name="board_load_failed">無法載入看板。</string>
+    <string name="board_not_allowed">此手機沒有檢視看板的權限。</string>
+</resources>

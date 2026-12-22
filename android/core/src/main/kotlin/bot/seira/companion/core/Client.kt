@@ -707,6 +707,8 @@ class CompanionClient(
         )
     }
 
+    suspend fun board(): BoardView = send(makeRequest("GET", "/api/board"))
+
     suspend fun publishedApps(): PublishedAppsList = send(makeRequest("GET", "/api/published-apps"))
 
     /** Takes one published app down for good. The computer's "gone" means it is already deleted. */

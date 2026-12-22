@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="board_title">Board</string>
+    <string name="board_column_todo">To do</string>
+    <string name="board_column_working">Working</string>
+    <string name="board_column_needs_you">Needs you</string>
+    <string name="board_column_done">Done</string>
+    <string name="board_column_empty">Nothing here</string>
+    <string name="board_empty">Work you hand to bots shows up here.</string>
+    <string name="board_state_queued">Queued</string>
+    <string name="board_state_running">Working</string>
+    <string name="board_state_waiting_teammate">Waiting for a teammate</string>
+    <string name="board_state_needs_input">Asked you something</string>
+    <string name="board_state_waiting_on_you">Waiting on you</string>
+    <string name="board_state_failed">Ran into a problem</string>
+    <string name="board_state_completed">Finished</string>
+    <string name="board_state_closed">Closed</string>
+    <string name="board_state_closed_by">Closed by %1$s</string>
+    <string name="board_state_open">Waiting for a bot</string>
+    <string name="board_state_scheduled">Scheduled</string>
+    <string name="board_state_unassigned">Needs a bot</string>
+    <string name="board_untitled">Untitled thread</string>
+    <string name="board_load_failed">Couldn\'t load the Board.</string>
+    <string name="board_not_allowed">This phone has no permission to see the Board.</string>
+</resources>

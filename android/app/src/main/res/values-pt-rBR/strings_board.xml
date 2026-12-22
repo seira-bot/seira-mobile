@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="board_title">Quadro</string>
+    <string name="board_column_todo">A fazer</string>
+    <string name="board_column_working">Em andamento</string>
+    <string name="board_column_needs_you">Precisa de você</string>
+    <string name="board_column_done">Concluído</string>
+    <string name="board_column_empty">Nada aqui</string>
+    <string name="board_empty">O trabalho que você passa aos bots aparece aqui.</string>
+    <string name="board_state_queued">Na fila</string>
+    <string name="board_state_running">Trabalhando</string>
+    <string name="board_state_waiting_teammate">Aguardando um colega</string>
+    <string name="board_state_needs_input">Fez uma pergunta a você</string>
+    <string name="board_state_waiting_on_you">Aguardando você</string>
+    <string name="board_state_failed">Teve um problema</string>
+    <string name="board_state_completed">Finalizado</string>
+    <string name="board_state_closed">Fechado</string>
+    <string name="board_state_closed_by">Fechado por %1$s</string>
+    <string name="board_state_open">Aguardando um bot</string>
+    <string name="board_state_scheduled">Agendado</string>
+    <string name="board_state_unassigned">Precisa de um bot</string>
+    <string name="board_untitled">Conversa sem título</string>
+    <string name="board_load_failed">Não foi possível carregar o quadro.</string>
+    <string name="board_not_allowed">Este telefone não tem permissão para ver o quadro.</string>
+</resources>

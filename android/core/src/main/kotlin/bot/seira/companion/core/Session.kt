@@ -228,6 +228,15 @@ class Session(
     private val _archiveAccess = MutableStateFlow<AccessBinding?>(null)
     val archiveAccess: StateFlow<AccessBinding?> = _archiveAccess.asStateFlow()
 
+    private val _board = MutableStateFlow(BoardState())
+
+    /** The Board of the active computer. A change of runtime starts it over. */
+    val board: StateFlow<BoardState> = _board.asStateFlow()
+
+    /** Numbers the Board reads, so an older read that ends late does not replace a newer one. Guarded by [runtimeLock]. */
+    private var boardReads = 0
+    private var boardCommitted = 0
+
     private val _runtimeEpoch = MutableStateFlow(0)
 
     /**
@@ -283,6 +292,7 @@ class Session(
     /** Moves the epoch on. Call only inside [runtimeLock], together with the change that retires the runtime. */
     private fun retireRuntimeLocked() {
         _archiveAccess.value = null
+        _board.value = BoardState()
         _runtimeEpoch.value += 1
     }
 
@@ -3743,6 +3753,25 @@ class Session(
             if (error is kotlinx.coroutines.CancellationException) throw error
             binding.reportError(error.message)
             RoutinesResponse(emptyList(), emptyList())
+        }
+    }
+
+    /** Reads the Board into [board]. A failure shows there, with no action error. */
+    suspend fun loadBoard() {
+        val (activeClient, binding) = bound() ?: return
+        val read = synchronized(runtimeLock) { ++boardReads }
+        val answer = try {
+            BoardAnswer.View(activeClient.board())
+        } catch (error: Throwable) {
+            if (error is CancellationException) throw error
+            if (error is APIError && error.isUnauthorized) binding.markUnauthorized()
+            BoardAnswer.of(error)
+        }
+        currentCoroutineContext().ensureActive()
+        synchronized(runtimeLock) {
+            if (!binding.isCurrentLocked() || read < boardCommitted) return
+            boardCommitted = read
+            _board.update { it.after(answer) }
         }
     }
 

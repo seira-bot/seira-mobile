@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="board_title">Bảng</string>
+    <string name="board_column_todo">Cần làm</string>
+    <string name="board_column_working">Đang làm</string>
+    <string name="board_column_needs_you">Cần bạn</string>
+    <string name="board_column_done">Xong</string>
+    <string name="board_column_empty">Không có gì ở đây</string>
+    <string name="board_empty">Công việc bạn giao cho bot sẽ hiện ở đây.</string>
+    <string name="board_state_queued">Đang xếp hàng</string>
+    <string name="board_state_running">Đang làm việc</string>
+    <string name="board_state_waiting_teammate">Đang chờ đồng đội</string>
+    <string name="board_state_needs_input">Đã hỏi bạn một điều</string>
+    <string name="board_state_waiting_on_you">Đang chờ bạn</string>
+    <string name="board_state_failed">Gặp sự cố</string>
+    <string name="board_state_completed">Đã hoàn tất</string>
+    <string name="board_state_closed">Đã đóng</string>
+    <string name="board_state_closed_by">%1$s đã đóng</string>
+    <string name="board_state_open">Đang chờ một bot</string>
+    <string name="board_state_scheduled">Đã lên lịch</string>
+    <string name="board_state_unassigned">Cần một bot</string>
+    <string name="board_untitled">Luồng chưa có tên</string>
+    <string name="board_load_failed">Không tải được Bảng.</string>
+    <string name="board_not_allowed">Điện thoại này không được phép xem Bảng.</string>
+</resources>

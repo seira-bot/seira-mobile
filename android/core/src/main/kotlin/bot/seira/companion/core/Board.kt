@@ -1,0 +1,184 @@
+package bot.seira.companion.core
+
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.SerializationException
+import kotlinx.serialization.descriptors.SerialDescriptor
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonDecoder
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.decodeFromJsonElement
+
+/** The four columns of the Board, in the order it shows them. */
+enum class BoardColumn(val wire: String) {
+    TODO("todo"),
+    WORKING("working"),
+    NEEDS_YOU("needs-you"),
+    DONE("done"),
+}
+
+enum class BoardCardState(val wire: String) {
+    QUEUED("queued"),
+    RUNNING("running"),
+    WAITING_TEAMMATE("waiting-teammate"),
+    NEEDS_INPUT("needs-input"),
+    WAITING_ON_YOU("waiting-on-you"),
+    FAILED("failed"),
+    COMPLETED("completed"),
+    CLOSED("closed"),
+    OPEN("open"),
+    SCHEDULED("scheduled"),
+    UNASSIGNED("unassigned"),
+}
+
+/** Who moved a card to Done: a person with a name, or a bot. */
+@Serializable
+data class BoardCloser(val kind: String, val name: String? = null, val botId: String? = null)
+
+/** One piece of work on the Board, with the fields a read-only list shows. */
+data class BoardCard(
+    val id: String,
+    val column: BoardColumn,
+    /** Null for a state this build does not know. The card still shows in its column. */
+    val state: BoardCardState? = null,
+    /** Empty when the conversation has no title yet. */
+    val title: String = "",
+    /** Empty for a todo that has no bot yet. */
+    val botId: String = "",
+    /** The conversation to open. Absent for work that never reached one. */
+    val threadId: String? = null,
+    val question: String? = null,
+    val error: String? = null,
+    val closedBy: BoardCloser? = null,
+    /** Milliseconds since 1970. */
+    val updatedAt: Double = 0.0,
+) {
+    /** The bot's question or the failure's own words, only while the card asks for them. */
+    val detail: String?
+        get() = when (state) {
+            BoardCardState.NEEDS_INPUT -> question
+            BoardCardState.FAILED -> error
+            else -> null
+        }?.trim()?.takeIf { it.isNotEmpty() }
+
+    /** The exact conversation a tap opens, or null when this phone does not know it. */
+    fun chat(state: CompanionState): Chat? {
+        val thread = threadId?.takeIf { it.isNotBlank() } ?: return null
+        return state.chat(ChatTarget.Bot(botId, thread))
+            ?: state.roomOwningTask(thread)?.let { state.chat(ChatTarget.Room(it.id, thread)) }
+    }
+
+    /** The name of the person or bot that moved the card to Done, or null when nobody is named. */
+    fun closerName(state: CompanionState): String? {
+        val by = closedBy?.takeIf { this.state == BoardCardState.CLOSED } ?: return null
+        val name = if (by.kind == "bot") by.botId?.let(state::bot)?.name else by.name
+        return name?.takeIf { it.isNotEmpty() }
+    }
+}
+
+/** The answer of `GET /api/board`. A card this build cannot place, such as one in a new column, is left out. */
+@Serializable(with = BoardViewSerializer::class)
+data class BoardView(val cards: List<BoardCard> = emptyList())
+
+@Serializable
+private data class BoardCardWire(
+    val id: String,
+    val column: String,
+    val state: String? = null,
+    val title: String? = null,
+    val botId: String? = null,
+    val threadId: String? = null,
+    val question: String? = null,
+    val error: String? = null,
+    val closedBy: JsonElement? = null,
+    val updatedAt: Double? = null,
+)
+
+object BoardViewSerializer : KSerializer<BoardView> {
+    override val descriptor: SerialDescriptor = JsonObject.serializer().descriptor
+
+    override fun deserialize(decoder: Decoder): BoardView {
+        val input = decoder as? JsonDecoder
+            ?: throw SerializationException("BoardView can only be decoded from JSON")
+        val cards = (input.decodeJsonElement() as? JsonObject)?.get("cards") as? JsonArray
+            ?: throw SerializationException("BoardView needs a list of cards")
+        return BoardView(cards.mapNotNull { card(input, it) }.distinctBy { it.id })
+    }
+
+    private fun card(input: JsonDecoder, entry: JsonElement): BoardCard? {
+        val wire = runCatching { input.json.decodeFromJsonElement<BoardCardWire>(entry) }.getOrNull() ?: return null
+        val column = BoardColumn.entries.firstOrNull { it.wire == wire.column } ?: return null
+        return BoardCard(
+            id = wire.id,
+            column = column,
+            state = BoardCardState.entries.firstOrNull { it.wire == wire.state },
+            title = wire.title.orEmpty(),
+            botId = wire.botId.orEmpty(),
+            threadId = wire.threadId,
+            question = wire.question,
+            error = wire.error,
+            closedBy = wire.closedBy?.let { runCatching { input.json.decodeFromJsonElement<BoardCloser>(it) }.getOrNull() },
+            updatedAt = wire.updatedAt ?: 0.0,
+        )
+    }
+
+    override fun serialize(encoder: Encoder, value: BoardView): Unit =
+        throw SerializationException("The phone only reads the Board")
+}
+
+/** How one read of the Board ended. */
+sealed interface BoardAnswer {
+    data class View(val view: BoardView) : BoardAnswer
+
+    /** This computer has no Board for phones. */
+    data object Unavailable : BoardAnswer
+
+    /** The computer has a Board, and this phone may not read it. */
+    data object Refused : BoardAnswer
+
+    data object Failed : BoardAnswer
+
+    companion object {
+        private const val ADMIN_ONLY = "forbidden: this session lacks the admin scope"
+
+        /**
+         * A server without the route answers 404 to an owner's phone. To a client session it answers 403 and asks for
+         * the admin scope, because it asks that for every route it does not list. A server with the route asks only for
+         * the client scope.
+         */
+        fun of(error: Throwable): BoardAnswer = when {
+            error !is APIError.Status -> Failed
+            error.code == 404 -> Unavailable
+            error.code == 403 -> if (error.serverMessage == ADMIN_ONLY) Unavailable else Refused
+            else -> Failed
+        }
+    }
+}
+
+/** What the Inbox shows of the Board. */
+data class BoardState(
+    /** Null until the computer sent a Board. */
+    val cards: List<BoardCard>? = null,
+    val problem: Problem? = null,
+    private val unavailable: Boolean = false,
+) {
+    enum class Problem { REFUSED, FAILED }
+
+    /** Whether the Inbox offers the Board: from the first answer on, unless the computer has none. */
+    val isOffered: Boolean get() = cards != null || problem != null
+    val isEmpty: Boolean get() = cards?.isEmpty() == true
+
+    /** The cards of one column, in the order the computer sent them. */
+    fun cardsIn(column: BoardColumn): List<BoardCard> = cards.orEmpty().filter { it.column == column }
+
+    /** A failed read keeps the last cards, and does not bring back a Board that the computer said it does not have. */
+    fun after(answer: BoardAnswer): BoardState = when (answer) {
+        is BoardAnswer.View -> BoardState(cards = answer.view.cards)
+        BoardAnswer.Unavailable -> BoardState(unavailable = true)
+        BoardAnswer.Refused -> BoardState(problem = Problem.REFUSED)
+        BoardAnswer.Failed -> if (unavailable) this else copy(problem = Problem.FAILED)
+    }
+}
