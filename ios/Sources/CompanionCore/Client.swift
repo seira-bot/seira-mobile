@@ -1786,6 +1786,20 @@ public struct CompanionClient: Sendable {
         return try await send(request, as: SectionListResponse.self).sections
     }
 
+    /// Rename one department on the paired server. The old name travels in the
+    /// query, and the paired-device header keeps the computer's access and
+    /// folder-rule checks on. Returns the updated department names.
+    public func renameSection(name: String, to newName: String) async throws -> [String] {
+        var request = try makeRequest(
+            "PATCH",
+            "/api/sidebar-sections",
+            query: [URLQueryItem(name: "section", value: name)],
+            body: ["name": newName.trimmingCharacters(in: .whitespacesAndNewlines)]
+        )
+        request.setValue("1", forHTTPHeaderField: "x-seira-companion")
+        return try await send(request, as: SectionListResponse.self).sections
+    }
+
     @discardableResult
     public func send(text: String, toBot botId: String, threadId: String? = nil) async throws -> SendReceipt {
         var body = ["text": text]
@@ -1793,9 +1807,13 @@ public struct CompanionClient: Sendable {
         return try await sendForReceipt(try makeRequest("POST", "/api/bots/\(botId)/messages", body: body))
     }
 
+    /// Send to a room, or with `threadRootId` to one of its threads; `alsoInRoom` copies a thread reply to the room.
     @discardableResult
-    public func send(text: String, toRoom groupId: String) async throws -> SendReceipt {
-        return try await sendForReceipt(try makeRequest("POST", "/api/groups/\(groupId)/messages", body: ["text": text]))
+    public func send(
+        text: String, toRoom groupId: String, threadRootId: String? = nil, alsoInRoom: Bool = false
+    ) async throws -> SendReceipt {
+        let body = RoomThreads.sendBody(text: text, threadRootId: threadRootId, alsoInRoom: alsoInRoom)
+        return try await sendForReceipt(try makeRequest("POST", "/api/groups/\(groupId)/messages", body: body))
     }
 
     /// Retry-safe send used by short-lived clients such as Share Extensions.

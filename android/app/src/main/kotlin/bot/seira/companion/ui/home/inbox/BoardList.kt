@@ -1,0 +1,213 @@
+package bot.seira.companion.ui.home.inbox
+
+import androidx.annotation.StringRes
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import bot.seira.companion.R
+import bot.seira.companion.core.BoardCard
+import bot.seira.companion.core.BoardCardState
+import bot.seira.companion.core.BoardColumn
+import bot.seira.companion.core.BoardState
+import bot.seira.companion.core.Chat
+import bot.seira.companion.core.CompanionState
+import bot.seira.companion.ui.BotAvatar
+import bot.seira.companion.ui.RelativeStamp
+import bot.seira.companion.ui.localizedMobileCopy
+import bot.seira.companion.ui.profile.ProfileNotice
+import bot.seira.companion.ui.theme.Seira
+
+@StringRes
+private fun BoardColumn.label(): Int = when (this) {
+    BoardColumn.TODO -> R.string.board_column_todo
+    BoardColumn.WORKING -> R.string.board_column_working
+    BoardColumn.NEEDS_YOU -> R.string.board_column_needs_you
+    BoardColumn.DONE -> R.string.board_column_done
+}
+
+@StringRes
+private fun BoardCardState.label(): Int = when (this) {
+    BoardCardState.QUEUED -> R.string.board_state_queued
+    BoardCardState.RUNNING -> R.string.board_state_running
+    BoardCardState.WAITING_TEAMMATE -> R.string.board_state_waiting_teammate
+    BoardCardState.NEEDS_INPUT -> R.string.board_state_needs_input
+    BoardCardState.WAITING_ON_YOU -> R.string.board_state_waiting_on_you
+    BoardCardState.FAILED -> R.string.board_state_failed
+    BoardCardState.COMPLETED -> R.string.board_state_completed
+    BoardCardState.CLOSED -> R.string.board_state_closed
+    BoardCardState.OPEN -> R.string.board_state_open
+    BoardCardState.SCHEDULED -> R.string.board_state_scheduled
+    BoardCardState.UNASSIGNED -> R.string.board_state_unassigned
+}
+
+/** The Board as a list, read only: a problem first, then the four columns one under the other. */
+internal fun LazyListScope.boardItems(
+    board: BoardState,
+    state: CompanionState,
+    now: Long,
+    onRetry: () -> Unit,
+    onOpen: (Chat) -> Unit,
+) {
+    board.problem?.let { problem ->
+        item(key = "board-problem") {
+            when (problem) {
+                BoardState.Problem.REFUSED -> ProfileNotice(
+                    text = stringResource(R.string.board_not_allowed),
+                    modifier = Modifier.testTag("board-not-allowed"),
+                    retry = onRetry,
+                )
+                BoardState.Problem.FAILED -> ProfileNotice(
+                    text = stringResource(R.string.board_load_failed),
+                    modifier = Modifier.testTag("board-failed"),
+                    retry = onRetry,
+                )
+            }
+        }
+    }
+    if (board.cards == null) return
+    if (board.isEmpty) {
+        item(key = "board-empty") { BoardEmpty() }
+        return
+    }
+    BoardColumn.entries.forEach { column ->
+        val cards = board.cardsIn(column)
+        item(key = "board-column-${column.wire}") { ColumnHeader(column, cards.size) }
+        items(cards, key = { "board-card-${it.id}" }) { card ->
+            BoardCardRow(card = card, state = state, now = now, onClick = card.chat(state)?.let { chat -> { onOpen(chat) } })
+        }
+    }
+}
+
+@Composable
+private fun ColumnHeader(column: BoardColumn, count: Int) {
+    val colors = Seira.colors
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .semantics(mergeDescendants = true) { heading() }
+                .testTag("board-column-${column.wire}"),
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Text(
+                text = stringResource(column.label()),
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Medium,
+                color = colors.ink3,
+            )
+            Text(text = count.toString(), fontSize = 13.sp, color = colors.ink3)
+        }
+        if (count == 0) {
+            Text(text = stringResource(R.string.board_column_empty), fontSize = 13.5.sp, color = colors.ink3)
+        }
+    }
+}
+
+@Composable
+private fun BoardEmpty() {
+    val colors = Seira.colors
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .border(1.dp, colors.hairline, RoundedCornerShape(20.dp))
+            .padding(horizontal = 16.dp, vertical = 34.dp)
+            .testTag("board-empty"),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = stringResource(R.string.board_empty),
+            fontSize = 14.5.sp,
+            color = colors.ink2,
+            textAlign = TextAlign.Center,
+        )
+    }
+}
+
+@Composable
+private fun BoardCardRow(card: BoardCard, state: CompanionState, now: Long, onClick: (() -> Unit)?) {
+    val colors = Seira.colors
+    val shape = RoundedCornerShape(16.dp)
+    val bot = state.bot(card.botId)
+    val closer = card.closerName(state)
+    val stateLabel = if (closer != null) {
+        stringResource(R.string.board_state_closed_by, closer)
+    } else {
+        card.state?.let { stringResource(it.label()) }
+    }
+    val time = localizedMobileCopy(RelativeStamp.list(card.updatedAt, now))
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 52.dp)
+            .clip(shape)
+            .background(colors.s1)
+            .border(1.dp, colors.hairline, shape)
+            .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier.semantics(mergeDescendants = true) {})
+            .padding(horizontal = 14.dp, vertical = 12.dp)
+            .testTag("board-card-${card.id}"),
+        verticalArrangement = Arrangement.spacedBy(5.dp),
+    ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(
+                text = card.title.ifBlank { stringResource(R.string.board_untitled) },
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Medium,
+                color = colors.ink,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            if (time.isNotEmpty()) {
+                Text(text = time, fontSize = 12.sp, color = colors.ink3, modifier = Modifier.padding(top = 2.dp))
+            }
+        }
+        if (bot != null) {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                BotAvatar(bot = bot, size = 18.dp, animated = false)
+                Text(text = bot.name, fontSize = 13.sp, color = colors.ink2, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+        if (stateLabel != null) {
+            Text(
+                text = stateLabel,
+                fontSize = 13.sp,
+                color = when {
+                    card.state == BoardCardState.FAILED -> colors.danger
+                    card.column == BoardColumn.NEEDS_YOU -> colors.accentText
+                    else -> colors.ink3
+                },
+            )
+        }
+        card.detail?.let { detail ->
+            Text(text = detail, fontSize = 13.sp, color = colors.ink2, maxLines = 3, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}

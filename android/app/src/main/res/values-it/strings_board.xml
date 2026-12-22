@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="board_title">Bacheca</string>
+    <string name="board_column_todo">Da fare</string>
+    <string name="board_column_working">In corso</string>
+    <string name="board_column_needs_you">Aspetta te</string>
+    <string name="board_column_done">Fatto</string>
+    <string name="board_column_empty">Niente qui</string>
+    <string name="board_empty">Il lavoro che affidi ai bot compare qui.</string>
+    <string name="board_state_queued">In coda</string>
+    <string name="board_state_running">Al lavoro</string>
+    <string name="board_state_waiting_teammate">In attesa di un collega</string>
+    <string name="board_state_needs_input">Ti ha chiesto qualcosa</string>
+    <string name="board_state_waiting_on_you">Aspetta te</string>
+    <string name="board_state_failed">Ha avuto un problema</string>
+    <string name="board_state_completed">Completato</string>
+    <string name="board_state_closed">Chiuso</string>
+    <string name="board_state_closed_by">Chiuso da %1$s</string>
+    <string name="board_state_open">In attesa di un bot</string>
+    <string name="board_state_scheduled">Pianificato</string>
+    <string name="board_state_unassigned">Serve un bot</string>
+    <string name="board_untitled">Thread senza titolo</string>
+    <string name="board_load_failed">Impossibile caricare la bacheca.</string>
+    <string name="board_not_allowed">Questo telefono non è autorizzato a vedere la bacheca.</string>
+</resources>

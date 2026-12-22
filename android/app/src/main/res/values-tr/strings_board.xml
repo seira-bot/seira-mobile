@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="board_title">Pano</string>
+    <string name="board_column_todo">Yapılacak</string>
+    <string name="board_column_working">Çalışıyor</string>
+    <string name="board_column_needs_you">Sizi bekliyor</string>
+    <string name="board_column_done">Bitti</string>
+    <string name="board_column_empty">Burada bir şey yok</string>
+    <string name="board_empty">Botlara verdiğiniz işler burada görünür.</string>
+    <string name="board_state_queued">Sırada</string>
+    <string name="board_state_running">Çalışıyor</string>
+    <string name="board_state_waiting_teammate">Ekip arkadaşı bekleniyor</string>
+    <string name="board_state_needs_input">Size bir şey sordu</string>
+    <string name="board_state_waiting_on_you">Sizi bekliyor</string>
+    <string name="board_state_failed">Bir sorunla karşılaştı</string>
+    <string name="board_state_completed">Tamamlandı</string>
+    <string name="board_state_closed">Kapatıldı</string>
+    <string name="board_state_closed_by">Kapatan: %1$s</string>
+    <string name="board_state_open">Bot bekleniyor</string>
+    <string name="board_state_scheduled">Planlandı</string>
+    <string name="board_state_unassigned">Bot gerekiyor</string>
+    <string name="board_untitled">Başlıksız konu</string>
+    <string name="board_load_failed">Pano yüklenemedi.</string>
+    <string name="board_not_allowed">Bu telefonun panoyu görme izni yok.</string>
+</resources>

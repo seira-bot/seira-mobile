@@ -427,6 +427,29 @@ final class DecodingTests: XCTestCase {
         XCTAssertEqual(times, times.sorted())
     }
 
+    func testDecodesRoomThreadFields() throws {
+        let messages = try decode(ThreadPage.self, "room-thread-page").messages
+        XCTAssertEqual(messages.count, 4)
+        let root = messages[0], reply = messages[1], copied = messages[2], plain = messages[3]
+        XCTAssertEqual(root.replyCount, 2)
+        XCTAssertNil(root.threadRootId)
+        XCTAssertEqual(reply.threadRootId, root.id)
+        XCTAssertNil(reply.alsoInRoom)
+        XCTAssertNil(reply.replyCount)
+        XCTAssertEqual(copied.threadRootId, root.id)
+        XCTAssertEqual(copied.alsoInRoom, true)
+        XCTAssertNil(plain.threadRootId)
+        XCTAssertNil(plain.replyCount)
+    }
+
+    func testAPageWithoutThreadFieldsHasNoThread() throws {
+        for message in try decode(ThreadPage.self, "thread-page").messages {
+            XCTAssertNil(message.threadRootId, message.id)
+            XCTAssertNil(message.alsoInRoom, message.id)
+            XCTAssertNil(message.replyCount, message.id)
+        }
+    }
+
     // MARK: - Messages and cards
 
     func testDecodesAnOptionsCard() throws {

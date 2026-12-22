@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="board_title">बोर्ड</string>
+    <string name="board_column_todo">करना है</string>
+    <string name="board_column_working">काम जारी</string>
+    <string name="board_column_needs_you">आपकी ज़रूरत है</string>
+    <string name="board_column_done">पूरा हुआ</string>
+    <string name="board_column_empty">यहाँ कुछ नहीं है</string>
+    <string name="board_empty">आप बॉट को जो काम देते हैं, वह यहाँ दिखता है।</string>
+    <string name="board_state_queued">कतार में</string>
+    <string name="board_state_running">काम कर रहा है</string>
+    <string name="board_state_waiting_teammate">टीम के साथी का इंतज़ार</string>
+    <string name="board_state_needs_input">आपसे कुछ पूछा है</string>
+    <string name="board_state_waiting_on_you">आपका इंतज़ार</string>
+    <string name="board_state_failed">कोई समस्या आई</string>
+    <string name="board_state_completed">पूरा हो गया</string>
+    <string name="board_state_closed">बंद</string>
+    <string name="board_state_closed_by">%1$s ने बंद किया</string>
+    <string name="board_state_open">बॉट का इंतज़ार</string>
+    <string name="board_state_scheduled">शेड्यूल किया गया</string>
+    <string name="board_state_unassigned">बॉट चाहिए</string>
+    <string name="board_untitled">बिना शीर्षक का थ्रेड</string>
+    <string name="board_load_failed">बोर्ड लोड नहीं हो सका।</string>
+    <string name="board_not_allowed">इस फ़ोन को बोर्ड देखने की अनुमति नहीं है।</string>
+</resources>

@@ -546,6 +546,7 @@ internal fun PairedScreen(
                     onOpenThreads = navigator::showThreads,
                     onOpenBrowser = { navigator.push(Destination.Browser(it)) },
                     onOpenAiUsage = { navigator.push(Destination.AiUsage) },
+                    onOpenPlace = navigator::push,
                 )
                 is Destination.Threads -> ThreadListScreen(
                     destination = destination,

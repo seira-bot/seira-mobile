@@ -16,6 +16,10 @@
     <string name="home2_working">En cours</string>
     <string name="home2_menu_add_bots">Ajouter des bots</string>
     <string name="home2_menu_new_bot">Nouveau bot ici</string>
+    <string name="home2_department_rename">Renommer</string>
+    <string name="home2_department_rename_title">Renommer le département</string>
+    <string name="home2_department_rename_save">Enregistrer</string>
+    <string name="home2_department_rename_failed">Impossible de renommer le département. Réessayez.</string>
     <string name="home2_department_delete">Supprimer le département</string>
     <string name="home2_department_delete_confirm">Supprimer le département %1$s ?</string>
     <string name="home2_department_delete_info">Les bots et les discussions de groupe de ce département en sont retirés et conservent leurs conversations. Le département et ses instructions partagées sont supprimés. Cette action est irréversible.</string>

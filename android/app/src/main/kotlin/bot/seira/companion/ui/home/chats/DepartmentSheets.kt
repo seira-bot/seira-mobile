@@ -17,10 +17,13 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -75,6 +78,7 @@ internal fun DepartmentMenuSheet(
     department: String,
     onAddBots: () -> Unit,
     onNewBot: () -> Unit,
+    onRename: (() -> Unit)? = null,
     onDelete: (() -> Unit)?,
     onDismiss: () -> Unit,
 ) {
@@ -105,6 +109,13 @@ internal fun DepartmentMenuSheet(
             )
             MenuRow(stringResource(R.string.home2_menu_add_bots), "department-menu-add-bots", onAddBots)
             MenuRow(stringResource(R.string.home2_menu_new_bot), "department-menu-new-bot", onNewBot)
+            if (onRename != null) {
+                MenuRow(
+                    stringResource(R.string.home2_department_rename),
+                    "department-menu-rename",
+                    onRename,
+                )
+            }
             if (onDelete != null) {
                 MenuRow(
                     stringResource(R.string.home2_department_delete),
@@ -115,6 +126,66 @@ internal fun DepartmentMenuSheet(
             }
         }
     }
+}
+
+/** Rename dialog that keeps server validation errors visible inline. */
+@Composable
+internal fun RenameDepartmentDialog(
+    department: String,
+    enabled: Boolean,
+    saving: Boolean,
+    error: String?,
+    onSave: (String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val colors = Seira.colors
+    var name by rememberSaveable(department) { mutableStateOf(department) }
+    val trimmed = name.trim()
+    val canSave = enabled && !saving && trimmed.isNotEmpty() && trimmed != department
+    AlertDialog(
+        onDismissRequest = { if (!saving) onDismiss() },
+        title = { Text(stringResource(R.string.home2_department_rename_title)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { if (it.length <= 60) name = it },
+                    singleLine = true,
+                    enabled = !saving,
+                    label = { Text(stringResource(R.string.home2_department_name)) },
+                    isError = error != null,
+                    modifier = Modifier.fillMaxWidth().testTag("department-rename-input"),
+                )
+                if (error != null) {
+                    Text(
+                        text = error,
+                        style = SeiraType.caption,
+                        color = colors.danger,
+                        modifier = Modifier.testTag("department-rename-error"),
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                enabled = canSave,
+                onClick = { onSave(trimmed) },
+                modifier = Modifier.testTag("department-rename-save"),
+            ) {
+                Text(
+                    text = stringResource(
+                        if (saving) R.string.home2_add_bots_saving else R.string.home2_department_rename_save,
+                    ),
+                    color = if (canSave) colors.accent else colors.ink3,
+                )
+            }
+        },
+        dismissButton = {
+            TextButton(enabled = !saving, onClick = onDismiss) {
+                Text(stringResource(R.string.home2_cancel))
+            }
+        },
+    )
 }
 
 @Composable

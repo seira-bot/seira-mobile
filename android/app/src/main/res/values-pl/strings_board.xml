@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="board_title">Tablica</string>
+    <string name="board_column_todo">Do zrobienia</string>
+    <string name="board_column_working">W toku</string>
+    <string name="board_column_needs_you">Potrzebuje Ciebie</string>
+    <string name="board_column_done">Gotowe</string>
+    <string name="board_column_empty">Nic tu nie ma</string>
+    <string name="board_empty">Tu pojawia się praca, którą zlecasz botom.</string>
+    <string name="board_state_queued">W kolejce</string>
+    <string name="board_state_running">Pracuje</string>
+    <string name="board_state_waiting_teammate">Czeka na współpracownika</string>
+    <string name="board_state_needs_input">Zadał Ci pytanie</string>
+    <string name="board_state_waiting_on_you">Czeka na Ciebie</string>
+    <string name="board_state_failed">Wystąpił problem</string>
+    <string name="board_state_completed">Zakończone</string>
+    <string name="board_state_closed">Zamknięte</string>
+    <string name="board_state_closed_by">Zamknięte przez: %1$s</string>
+    <string name="board_state_open">Czeka na bota</string>
+    <string name="board_state_scheduled">Zaplanowane</string>
+    <string name="board_state_unassigned">Potrzebuje bota</string>
+    <string name="board_untitled">Wątek bez tytułu</string>
+    <string name="board_load_failed">Nie udało się wczytać tablicy.</string>
+    <string name="board_not_allowed">Ten telefon nie ma uprawnień do wyświetlania tablicy.</string>
+</resources>

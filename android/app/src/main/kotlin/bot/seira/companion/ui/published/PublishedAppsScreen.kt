@@ -58,7 +58,7 @@ import bot.seira.companion.ui.theme.SeiraType
 import java.net.URI
 import kotlinx.coroutines.launch
 
-/** What the Published apps screen decides without drawing anything. */
+/** What the Estates (formerly Published apps) screen decides without drawing anything. */
 internal object PublishedAppsRules {
     /** Online: no status, and an address to open. */
     fun online(app: PublishedApp): Boolean = app.status == null && app.url.isNotBlank()

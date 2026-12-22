@@ -386,6 +386,23 @@ class NavigationTest {
     }
 
     @Test
+    fun `the open board survives a chat and a restore and closes on the way back to the roster`() {
+        val navigator = CompanionNavigator(homeTab = HomeTab.Inbox)
+        navigator.showBoard(true)
+        navigator.push(Destination.Search)
+
+        val saved = CompanionNavigator.encodeWithBond(
+            navigator.stack, 3, navigator.homeTab, navigator.sectionFilter, navigator.boardOpen,
+        )
+        val restored = requireNotNull(CompanionNavigator.restoreForGeneration(saved, expectedGeneration = 3))
+        assertTrue(restored.boardOpen)
+        assertEquals(navigator.stack, restored.stack)
+
+        restored.resetToRoster()
+        assertFalse(restored.boardOpen)
+    }
+
+    @Test
     fun `a department named like a saved entry is read back as a department`() {
         val saved = CompanionNavigator.encodeWithBond(
             listOf(Destination.Roster),

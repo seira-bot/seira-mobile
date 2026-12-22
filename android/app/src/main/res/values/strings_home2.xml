@@ -16,6 +16,10 @@
     <string name="home2_working">Working</string>
     <string name="home2_menu_add_bots">Add bots</string>
     <string name="home2_menu_new_bot">New bot here</string>
+    <string name="home2_department_rename">Rename</string>
+    <string name="home2_department_rename_title">Rename department</string>
+    <string name="home2_department_rename_save">Save</string>
+    <string name="home2_department_rename_failed">Could not rename the department. Try again.</string>
     <string name="home2_department_delete">Delete department</string>
     <string name="home2_department_delete_confirm">Delete %1$s department?</string>
     <string name="home2_department_delete_info">Any bots and group chats in this department move outside it and keep their conversations. The department and its shared instructions are deleted. This cannot be undone.</string>

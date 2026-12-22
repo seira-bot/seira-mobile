@@ -35,6 +35,7 @@ internal object ChatIcons {
         "M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1",
     )
     val Reply = chatIcon("Reply", "M9 14L4 9l5-5", "M4 9h10a6 6 0 0 1 6 6v3")
+    val CornerDownRight = chatIcon("CornerDownRight", "M15 10l5 5-5 5", "M4 4v7a4 4 0 0 0 4 4h12")
     val ChevronUp = chatIcon("ChevronUp", "M5 15l7-7 7 7")
     val Share = chatIcon(
         "Share",

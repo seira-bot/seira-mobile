@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="published_apps_title">Ứng dụng đã xuất bản</string>
+    <string name="published_apps_title">Estates</string>
     <string name="published_apps_empty_title">Chưa có gì được xuất bản</string>
     <string name="published_apps_empty_body">Các trang web và ứng dụng mà bot của bạn đưa lên mạng sẽ hiện ở đây. Hãy nhờ một bot tạo trang web hoặc ứng dụng rồi xuất bản.</string>
     <string name="published_apps_load_failed">Không tải được các ứng dụng đã xuất bản.</string>

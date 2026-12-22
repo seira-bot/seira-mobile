@@ -55,6 +55,9 @@ data class Connection(
     /** The desktop companion does not forward the department DELETE route. */
     val canDeleteDepartment: Boolean get() = pairedWithServer && canAdminister
 
+    /** The desktop companion does not forward the department PATCH rename route. */
+    val canRenameDepartment: Boolean get() = pairedWithServer && canAdminister
+
     val baseUrl: URI?
         get() {
             activeEndpoint?.let { endpoint ->

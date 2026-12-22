@@ -123,6 +123,9 @@ internal fun ChatsScreen(
     var menuAccess by remember(runtimeEpoch) { mutableStateOf<Session.AccessBinding?>(null) }
     var deletingDepartment by remember(runtimeEpoch) { mutableStateOf<String?>(null) }
     var deletionInProgress by remember(runtimeEpoch) { mutableStateOf(false) }
+    var renamingDepartment by remember(runtimeEpoch) { mutableStateOf<String?>(null) }
+    var renameInProgress by remember(runtimeEpoch) { mutableStateOf(false) }
+    var renameError by remember(runtimeEpoch) { mutableStateOf<String?>(null) }
     var addBotsFor by rememberSaveable { mutableStateOf<String?>(null) }
     var newBotFor by rememberSaveable { mutableStateOf<String?>(null) }
     var creatingBot by remember { mutableStateOf(false) }
@@ -496,6 +499,8 @@ internal fun ChatsScreen(
         )
     }
 
+    val canRenameDepartment = connection?.canRenameDepartment == true && status == Session.Status.Live &&
+        menuAccess?.let(session::isServing) == true
     val canDeleteDepartment = connection?.canDeleteDepartment == true && status == Session.Status.Live &&
         menuAccess?.let(session::isServing) == true
     menuFor?.let { department ->
@@ -510,6 +515,13 @@ internal fun ChatsScreen(
                 botFailed = false
                 newBotFor = department
             },
+            onRename = if (canRenameDepartment) {
+                {
+                    menuFor = null
+                    renameError = null
+                    renamingDepartment = department
+                }
+            } else null,
             onDelete = if (canDeleteDepartment) {
                 {
                     menuFor = null
@@ -517,6 +529,45 @@ internal fun ChatsScreen(
                 }
             } else null,
             onDismiss = { menuFor = null },
+        )
+    }
+
+    val renameFallbackError = stringResource(R.string.home2_department_rename_failed)
+    renamingDepartment?.let { department ->
+        val access = menuAccess
+        RenameDepartmentDialog(
+            department = department,
+            enabled = canRenameDepartment,
+            saving = renameInProgress,
+            error = renameError,
+            onSave = { nextName ->
+                if (access != null && !renameInProgress) {
+                    renameInProgress = true
+                    renameError = null
+                    scope.launch {
+                        try {
+                            when (val result = session.renameSection(department, nextName, access)) {
+                                Session.RenameSectionResult.Renamed -> {
+                                    haptics.play(HapticCue.SUCCESS)
+                                    if (menuAccess == access) renamingDepartment = null
+                                }
+                                is Session.RenameSectionResult.Refused -> {
+                                    if (menuAccess == access) renameError = result.message?.takeIf(String::isNotBlank) ?: renameFallbackError
+                                }
+                                Session.RenameSectionResult.Ignored -> {
+                                    if (menuAccess == access) renamingDepartment = null
+                                }
+                            }
+                        } finally {
+                            if (menuAccess == access) renameInProgress = false
+                        }
+                    }
+                }
+            },
+            onDismiss = {
+                renamingDepartment = null
+                renameError = null
+            },
         )
     }
 

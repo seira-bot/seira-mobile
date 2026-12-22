@@ -16,6 +16,10 @@
     <string name="home2_working">Pracuje</string>
     <string name="home2_menu_add_bots">Dodaj boty</string>
     <string name="home2_menu_new_bot">Nowy bot tutaj</string>
+    <string name="home2_department_rename">Zmień nazwę</string>
+    <string name="home2_department_rename_title">Zmień nazwę działu</string>
+    <string name="home2_department_rename_save">Zapisz</string>
+    <string name="home2_department_rename_failed">Nie udało się zmienić nazwy działu. Spróbuj ponownie.</string>
     <string name="home2_department_delete">Usuń dział</string>
     <string name="home2_department_delete_confirm">Usunąć dział %1$s?</string>
     <string name="home2_department_delete_info">Boty i czaty grupowe z tego działu zostaną przeniesione poza dział, a ich rozmowy zostaną zachowane. Dział i jego wspólne instrukcje zostaną usunięte. Tej operacji nie można cofnąć.</string>

@@ -165,6 +165,11 @@ object SeiraIcons {
         "M2 12h20",
         "M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10Z",
     )
+    val MapPin = strokeIcon(
+        "MapPin",
+        "M12 21.5c-4.5-4-7.5-7.6-7.5-11.3a7.5 7.5 0 0 1 15 0c0 3.7-3 7.3-7.5 11.3Z",
+        "M12 7.5a2.7 2.7 0 1 0 0 5.4a2.7 2.7 0 1 0 0-5.4Z",
+    )
     val MoreHorizontal = strokeIcon(
         "MoreHorizontal",
         "M6 11.2a.8.8 0 1 0 0 1.6.8.8 0 1 0 0-1.6Z",
@@ -179,6 +184,7 @@ object SeiraIcons {
             Monitor, Flashlight, FlashlightOff, Check, Sun, Moon, Smartphone, User, LogOut,
             Bell, Shield, Download, Laptop, BarChart, Menu, MessageCircle, Inbox, Clock, Users, Network,
             BookMarked, Calendar, Sliders, Plug, Gauge, MoreHorizontal, Warning, Globe,
+            MapPin,
         )
     }
 }

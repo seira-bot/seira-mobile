@@ -271,12 +271,14 @@ final class Session: ObservableObject {
     private let pathWatcher = NetworkPathWatcher()
 #if DEBUG
     private let offlineAttachmentPreview: Bool
+    private let boardPreview: Bool
     var hasStreamTaskForTesting: Bool { streamTask != nil }
 #endif
 
     init(arguments: [String] = ProcessInfo.processInfo.arguments) {
 #if DEBUG
         offlineAttachmentPreview = arguments.contains("-images-preview") || arguments.contains("-text-preview")
+        boardPreview = arguments.contains("-board-preview")
 #endif
         Self.removeStaleFilePreviews()
         pathWatcher.start { [weak self] in self?.networkPathChanged() }
@@ -338,6 +340,11 @@ final class Session: ObservableObject {
                 let config = URLSessionConfiguration.ephemeral
                 config.protocolClasses = [LiveCallPreviewProtocol.self]
                 client = CompanionClient(connection: preview, token: "live-call-fixture-token", session: URLSession(configuration: config))
+            }
+            if boardPreview {
+                let config = URLSessionConfiguration.ephemeral
+                config.protocolClasses = [BoardPreviewProtocol.self]
+                client = CompanionClient(connection: preview, token: "board-fixture-token", session: URLSession(configuration: config))
             }
             if arguments.contains("-memory-preview") {
                 let config = URLSessionConfiguration.ephemeral
@@ -1209,9 +1216,9 @@ final class Session: ObservableObject {
     /// Called when the app comes to the front, and once at launch.
     func connect() {
 #if DEBUG
-        // The attachment fixtures have no live event stream. The request
-        // session's URL protocol does not cover the separate stream session.
-        if offlineAttachmentPreview { return }
+        // These fixtures have no live event stream. The request session's
+        // URL protocol does not cover the separate stream session.
+        if offlineAttachmentPreview || boardPreview { return }
 #endif
         // A restore that found the keychain locked left `client` nil on
         // purpose. Coming to the front is the moment worth retrying on: the
@@ -1789,6 +1796,22 @@ final class Session: ObservableObject {
         guard runtimeGeneration == runtime, client?.connection.id == connectionID else { return }
         if receipt != nil, case let .bot(bot) = chat { onPersonSent?(text, bot) }
         rememberQueuedSend(from: receipt, text: text)
+    }
+
+    /// A reply in one of a room's threads. Nil once the computer took it,
+    /// else the words to show under the reply box.
+    func sendThreadReply(_ text: String, in room: Room, rootId: String, alsoInRoom: Bool) async -> String? {
+        guard let client else { return APIError.transport("Not connected to a computer.").localizedDescription }
+        let binding = bindRuntime()
+        do {
+            try await client.send(text: text, toRoom: room.id, threadRootId: rootId, alsoInRoom: alsoInRoom)
+            return nil
+        } catch let error as APIError where error.isUnauthorized {
+            if isCurrent(binding) { status = .unauthorized }
+            return error.localizedDescription
+        } catch {
+            return error.localizedDescription
+        }
     }
 
     /// Send a composer draft with app-owned attachments. The destination
@@ -2511,6 +2534,27 @@ final class Session: ObservableObject {
         } catch {
             report(error, for: binding)
             return nil
+        }
+    }
+
+    enum RenameSectionResult: Equatable {
+        case renamed
+        case refused(String)
+        case ignored
+    }
+
+    func renameSection(name: String, to newName: String) async -> RenameSectionResult {
+        guard let client, canAdminister, pairedWithServer else { return .ignored }
+        let binding = bindRuntime()
+        let trimmed = newName.trimmingCharacters(in: .whitespacesAndNewlines)
+        do {
+            let sections = try await client.renameSection(name: name, to: trimmed)
+            guard isCurrent(binding) else { return .ignored }
+            state.setDeclaredSections(sections)
+            return .renamed
+        } catch {
+            guard isCurrent(binding) else { return .ignored }
+            return .refused(error.localizedDescription)
         }
     }
 
@@ -3585,6 +3629,17 @@ final class Session: ObservableObject {
             guard !(error is CancellationError), (error as? URLError)?.code != .cancelled else { return nil }
             actionError = error.localizedDescription
             return nil
+        }
+    }
+
+    // MARK: - Board
+
+    let boardModel = BoardModel()
+
+    /// Reads the Board of the computer the app serves. The Board shows a failure in place, never as an alert.
+    func refreshBoard() async {
+        await boardModel.refresh(for: accessBinding(), current: { accessBinding() }) {
+            try await withClient { try await $0.board() }
         }
     }
 

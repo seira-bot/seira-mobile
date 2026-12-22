@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="published_apps_title">Opublikowane aplikacje</string>
+    <string name="published_apps_title">Estates</string>
     <string name="published_apps_empty_title">Nic jeszcze nie opublikowano</string>
     <string name="published_apps_empty_body">Tu pojawiają się strony i aplikacje, które Twoje boty umieszczają w sieci. Poproś bota, aby zbudował stronę lub aplikację i ją opublikował.</string>
     <string name="published_apps_load_failed">Nie udało się wczytać opublikowanych aplikacji.</string>

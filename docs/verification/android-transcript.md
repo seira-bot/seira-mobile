@@ -62,3 +62,18 @@ not establish physical-device pairing, live webhook delivery, or HTTPS behavior.
   `android/app/build/design-screens/` at 390 by 844 dp. All data is synthetic.
 - Robolectric has no camera, so the Camera tile does not show in the sheet image.
 - Full run: 1210 app tests, 0 failed. `assembleDebug` and `lintDebug` pass.
+
+## Place card
+
+A bot line with `uiPlace` shows a card with the place and its path. Open shows
+only where this app has the screen: for example Automations, the calendar,
+Settings, Connected apps (admin pairing) and the bot's profile tabs. Any other
+place, and an id that this build does not know, shows the text of the message.
+
+- `UiPlaceTest` (`:core`) and `UiPlaceTests` (Swift) decode the field, an older
+  line without it, and an unreadable value.
+- `UiPlaceCardTest` (`:app`) checks the card, the steps, the fallback, the
+  unchanged text line, and Open in the whole app.
+- By hand: ask a bot where the AI settings are. The card shows "Settings → AI"
+  without Open. Ask where the automations are. Open shows Threads & Routines, and
+  Back returns to the chat.

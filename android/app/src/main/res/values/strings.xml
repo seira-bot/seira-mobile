@@ -1023,4 +1023,14 @@
     <string name="threads_filter_waiting">Waiting on me</string>
     <string name="thread_status_failed">Failed</string>
     <string name="threads_empty">No threads here</string>
+    <string name="room_thread_title">Thread</string>
+    <string name="room_thread_back">Back to room</string>
+    <string name="room_thread_reply_hint">Reply in thread</string>
+    <string name="room_thread_missing">This message is not loaded.</string>
+    <string name="room_thread_also_room">Also send to room</string>
+    <string name="room_thread_replied_in_thread">Replied in a thread</string>
+    <plurals name="room_thread_replies">
+        <item quantity="one">%1$d reply</item>
+        <item quantity="other">%1$d replies</item>
+    </plurals>
 </resources>

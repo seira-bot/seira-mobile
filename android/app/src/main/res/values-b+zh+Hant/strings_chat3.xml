@@ -26,4 +26,18 @@
     <string name="chat3_context_wait">請等回覆結束。</string>
     <string name="chat3_context_failed">無法壓縮此對話。請再試一次。</string>
     <string name="chat3_allow_session">本次工作階段允許</string>
+    <string name="chat3_context_system_prompt">系統提示詞</string>
+    <string name="chat3_context_memory_files">記憶檔案</string>
+    <string name="chat3_context_tools">工具</string>
+    <string name="chat3_context_skills">技能和子代理</string>
+    <string name="chat3_context_tool_calls">工具呼叫和結果</string>
+    <string name="chat3_context_messages">訊息</string>
+    <string name="chat3_context_other">其他</string>
+    <string name="chat3_context_reserved">壓縮預留空間</string>
+    <string name="chat3_context_free">可用空間</string>
+    <string name="chat3_context_provider">服務提供者會自動壓縮此對話。</string>
+    <string name="chat3_context_fresh">重新開始</string>
+    <string name="chat3_context_fresh_hint">為此對話開啟新工作階段。所有訊息仍然可見，機器人的指令、技能和記憶不會改變。</string>
+    <string name="chat3_context_divider">新工作階段</string>
+    <string name="chat3_context_divider_hint">不會將此線上方的訊息傳送給機器人</string>
 </resources>

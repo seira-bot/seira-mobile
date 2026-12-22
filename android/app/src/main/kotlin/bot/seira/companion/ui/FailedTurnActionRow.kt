@@ -15,7 +15,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -31,7 +30,6 @@ import bot.seira.companion.core.Message
 import bot.seira.companion.core.ModelSelection
 import bot.seira.companion.core.forTask
 import bot.seira.companion.core.isStoppedTurn
-import kotlinx.coroutines.launch
 
 /**
  * What the person can do under a failed or stopped turn: send the last
@@ -49,7 +47,6 @@ internal fun FailedTurnActionRow(chat: Chat, message: Message) {
     val state by session.state.collectAsState()
     val modelForbidden by session.modelListForbidden.collectAsState()
     val continueForbidden by session.limitResetForbidden.collectAsState()
-    val scope = rememberCoroutineScope()
     val uriHandler = LocalUriHandler.current
     val task = (state.bot(chat.bot.id) ?: chat.bot).forTask(chat.threadId)
     val running = task?.busy == true || state.pendingEdits.containsKey(chat.threadId)
@@ -94,7 +91,7 @@ internal fun FailedTurnActionRow(chat: Chat, message: Message) {
         ) {
             if (offer.tryAgain) {
                 val primary = nowUsing != null
-                val send = { scope.launch { session.retryLast(chat) }; Unit }
+                val send = { session.launchRetryLast(chat); Unit }
                 if (primary) {
                     Button(onClick = send, modifier = Modifier.heightIn(min = MIN_TOUCH_TARGET)) {
                         Text(stringResource(R.string.chat_failed_turn_try_again))
@@ -123,7 +120,7 @@ internal fun FailedTurnActionRow(chat: Chat, message: Message) {
             offer.continueAt?.let { resetsAt ->
                 val time = FailedTurnActions.continueTime(resetsAt)
                 OutlinedButton(
-                    onClick = { scope.launch { session.continueAtReset(chat) } },
+                    onClick = { session.launchContinueAtReset(chat) },
                     modifier = Modifier.heightIn(min = MIN_TOUCH_TARGET),
                 ) { Text(stringResource(R.string.chat_failed_turn_continue_at, time)) }
             }

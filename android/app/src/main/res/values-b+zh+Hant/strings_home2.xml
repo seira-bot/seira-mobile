@@ -16,6 +16,10 @@
     <string name="home2_working">工作中</string>
     <string name="home2_menu_add_bots">新增機器人</string>
     <string name="home2_menu_new_bot">在此新增機器人</string>
+    <string name="home2_department_rename">重新命名</string>
+    <string name="home2_department_rename_title">重新命名部門</string>
+    <string name="home2_department_rename_save">儲存</string>
+    <string name="home2_department_rename_failed">無法重新命名該部門。請重試。</string>
     <string name="home2_department_delete">刪除部門</string>
     <string name="home2_department_delete_confirm">要刪除 %1$s 部門嗎？</string>
     <string name="home2_department_delete_info">該部門中的機器人和群組聊天會移出該部門，並保留對話記錄。 部門及其共用指示會被刪除，且無法復原。</string>

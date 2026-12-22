@@ -30,6 +30,7 @@ struct ChatListView: View {
     @SceneStorage("home.foldedGroups") private var foldedGroups = ""
     @State private var addingBotsTo: HomeDepartmentTarget?
     @State private var newBotIn: HomeDepartmentTarget?
+    @State private var renamingDepartment: HomeDepartmentTarget?
     @State private var showingWorkspaces = false
     @State private var showingNewBot = false
     @State private var showingNewRoutine = false
@@ -302,6 +303,10 @@ struct ChatListView: View {
                 NewBotForm { assignNewBot($0, to: target.name) }
                     .environmentObject(session)
             }
+            .sheet(item: $renamingDepartment) { target in
+                RenameDepartmentSheet(department: target.name)
+                    .environmentObject(session)
+            }
             .sheet(item: $managingThreads) { chat in
                 TaskManagerView(chat: chat) { threadId in
                     guard let bot = session.state.bot(forThread: threadId) else { return }
@@ -454,7 +459,7 @@ struct ChatListView: View {
         case .chats:
             rosterScroll(waiting: waiting)
         case .inbox:
-            InboxTab(open: { show($0) }, openBriefing: { show(HomeRoute.briefing) })
+            InboxTab(board: session.boardModel, open: { show($0) }, openBriefing: { show(HomeRoute.briefing) })
         case .automations:
             AutomationsTab()
         }
@@ -660,7 +665,10 @@ struct ChatListView: View {
                 DepartmentMenuButton(
                     department: name,
                     addBots: { Haptics.selection(); addingBotsTo = target },
-                    newBot: { Haptics.selection(); newBotIn = target }
+                    newBot: { Haptics.selection(); newBotIn = target },
+                    rename: session.canAdminister && session.pairedWithServer && session.status == .live
+                        ? { Haptics.selection(); renamingDepartment = target }
+                        : nil
                 )
                 if advancedMode {
                     HomeGroupIconButton(icon: .plus, label: Text("Add or remove bots in \(name)")) {

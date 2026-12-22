@@ -27,6 +27,8 @@ enum TranscriptNavigation {
     case botSettings
     /// "Reply" on a message: quote it above the composer.
     case reply(messageId: String)
+    /// A room thread's pill, its room copy, or "Reply in thread".
+    case roomThread(RoomThreadTarget)
 }
 
 /// Where a row's taps go once they leave the row: ChatView's handlers, held
@@ -115,6 +117,11 @@ struct TranscriptActions: Equatable {
 
     @MainActor
     func reply(messageId: String) { navigate(.reply(messageId: messageId)) }
+
+    @MainActor
+    func openRoomThread(rootId: String, focusesReply: Bool = false) {
+        navigate(.roomThread(RoomThreadTarget(rootId: rootId, focusesReply: focusesReply)))
+    }
 
     @MainActor
     func worksOnConfig() async -> ConfigStatus? {
@@ -354,6 +361,8 @@ struct TranscriptRowView: View, Equatable {
     let isPendingEdit: Bool
     /// Where a routine card's Open run goes; nil, no button.
     let routineRun: ThreadRef?
+    /// In a room: the replies in this line's thread, for its pill.
+    var threadReplies = 0
     let context: TranscriptRowContext
     /// The message a search landed on, for the fold that holds it only.
     let revealedMessageId: String?
@@ -366,6 +375,7 @@ struct TranscriptRowView: View, Equatable {
             && lhs.endsRun == rhs.endsRun && lhs.startsRun == rhs.startsRun
             && lhs.versions == rhs.versions
             && lhs.isPendingEdit == rhs.isPendingEdit && lhs.routineRun == rhs.routineRun
+            && lhs.threadReplies == rhs.threadReplies
             && lhs.context == rhs.context && lhs.revealedMessageId == rhs.revealedMessageId
             && lhs.findMark == rhs.findMark && lhs.actions == rhs.actions
     }
@@ -460,7 +470,7 @@ struct TranscriptRowView: View, Equatable {
         case let .message(message):
             MessageRow(
                 message: message, versions: versions, endsRun: endsRun,
-                isPendingEdit: isPendingEdit, routineRun: routineRun,
+                isPendingEdit: isPendingEdit, routineRun: routineRun, threadReplies: threadReplies,
                 context: context, actions: actions
             )
         case let .activityRun(items):

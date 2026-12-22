@@ -360,7 +360,10 @@ data class CompanionState(
             val existing = transcript(frame.threadId)
             val index = existing.indexOfFirst { it.id == frame.message.id }
             val patched = if (index >= 0) {
-                existing.toMutableList().also { it[index] = frame.message }
+                // The computer counts a thread's replies only when it builds a page,
+                // so a patch to the root (a reaction) arrives without the count.
+                val replyCount = frame.message.replyCount ?: existing[index].replyCount
+                existing.toMutableList().also { it[index] = frame.message.copy(replyCount = replyCount) }
             } else {
                 append(messages, frame.threadId, frame.message).getValue(frame.threadId)
             }

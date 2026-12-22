@@ -2,6 +2,16 @@ import CompanionCore
 import SwiftUI
 
 struct InboxTab: View {
+    private enum Segment: Hashable { case inbox, board }
+
+    /// A change starts a new read of the Board.
+    private struct BoardRead: Equatable {
+        let binding: AccessBinding?
+        let status: Session.Status
+        let segment: Segment
+    }
+
+    @ObservedObject var board: BoardModel
     let open: (Chat) -> Void
     var openBriefing: () -> Void = {}
 
@@ -9,33 +19,54 @@ struct InboxTab: View {
     @EnvironmentObject private var briefing: BriefingStore
     @AppStorage(PrefKey.activityDetail) private var activityDetail = ActivityDetail.phoneDefault.rawValue
     @State private var runs: [RoutineRun] = []
+    @State private var segment = Segment.inbox
 
     private var updates: [ChatUpdate] {
         session.state.updates(detail: ActivityDetail(rawValue: activityDetail) ?? .phoneDefault)
     }
 
     var body: some View {
+        let shown = board.state(for: session.accessBinding())
+        let showsBoard = shown.isOffered && segment == .board
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 12) {
+                HomeTitle(text: "Inbox")
+                if shown.isOffered {
+                    SeiraSegments(selection: $segment, options: [(Segment.inbox, "Inbox"), (Segment.board, "Board")])
+                        .padding(.horizontal, HomeRowMetrics.side)
+                }
+                if showsBoard {
+                    InboxBoard(board: shown, retry: { Task { await session.refreshBoard() } })
+                } else {
+                    inbox
+                }
+            }
+            .padding(.bottom, 12)
+        }
+        .refreshable {
+            if showsBoard { await session.refreshBoard() } else { await reload() }
+        }
+        .task { await reload() }
+        .task(id: BoardRead(binding: session.accessBinding(), status: session.status, segment: segment)) {
+            guard session.status != .connecting else { return }
+            await session.refreshBoard()
+        }
+    }
+
+    @ViewBuilder private var inbox: some View {
         let all = updates
         let decisions = all.filter { $0.kind == .needsYou }
         let reviews = all.filter { $0.kind == .toReview }
         let finished = InboxLogic.finishedRuns(runs)
-        ScrollView {
-            LazyVStack(alignment: .leading, spacing: 12) {
-                HomeTitle(text: "Inbox")
-                if BriefingRules.showsEntry(briefing.view) {
-                    briefingEntry
-                }
-                if decisions.isEmpty {
-                    quietCard
-                } else {
-                    DecisionDeck(decisions: decisions, open: open)
-                }
-                news(reviews: reviews, finished: finished)
-            }
-            .padding(.bottom, 12)
+        if BriefingRules.showsEntry(briefing.view) {
+            briefingEntry
         }
-        .refreshable { await reload() }
-        .task { await reload() }
+        if decisions.isEmpty {
+            quietCard
+        } else {
+            DecisionDeck(decisions: decisions, open: open)
+        }
+        news(reviews: reviews, finished: finished)
     }
 
     private var briefingEntry: some View {
@@ -418,7 +449,7 @@ private struct DecisionDeck: View {
 }
 
 /// The plain grouped surface of the Inbox: a soft panel with a hairline.
-private struct InboxPanel: ViewModifier {
+struct InboxPanel: ViewModifier {
     func body(content: Content) -> some View {
         content
             .background(Color.seiraPanel, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
@@ -426,6 +457,6 @@ private struct InboxPanel: ViewModifier {
     }
 }
 
-private extension View {
+extension View {
     func inboxPanel() -> some View { modifier(InboxPanel()) }
 }

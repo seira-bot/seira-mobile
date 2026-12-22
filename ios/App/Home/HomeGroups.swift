@@ -264,11 +264,15 @@ struct DepartmentMenuButton: View {
     let department: String
     let addBots: () -> Void
     let newBot: () -> Void
+    var rename: (() -> Void)? = nil
 
     var body: some View {
         Menu {
             Button(action: addBots) { Label { Text("Add bots") } icon: { SeiraIcon.plus.menuImage() } }
             Button(action: newBot) { Label { Text("New bot here") } icon: { SeiraIcon.user.menuImage() } }
+            if let rename {
+                Button(action: rename) { Label("Rename", systemImage: "pencil") }
+            }
         } label: {
             SeiraGlyph(icon: .more, size: 21)
                 .foregroundStyle(Color.seiraInk3)
@@ -277,6 +281,86 @@ struct DepartmentMenuButton: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(Text("Actions for \(department) department"))
+    }
+}
+
+/// Rename sheet that shows any server refusal inline.
+struct RenameDepartmentSheet: View {
+    let department: String
+
+    @EnvironmentObject private var session: Session
+    @Environment(\.dismiss) private var dismiss
+    @State private var name: String
+    @State private var saving = false
+    @State private var errorMessage: String?
+
+    init(department: String) {
+        self.department = department
+        _name = State(initialValue: department)
+    }
+
+    private var trimmed: String {
+        name.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private var canSave: Bool {
+        session.canAdminister && session.pairedWithServer && session.status == .live
+            && !saving && !trimmed.isEmpty && trimmed != department
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    TextField("Department name", text: $name)
+                        .disabled(saving)
+                        .accessibilityIdentifier("department-rename-input")
+                        .onChange(of: name) { value in
+                            if value.count > 60 { name = String(value.prefix(60)) }
+                        }
+                }
+                if let errorMessage {
+                    Section {
+                        Text(errorMessage)
+                            .foregroundStyle(Color.seiraDangerText)
+                            .accessibilityIdentifier("department-rename-error")
+                    }
+                }
+            }
+            .navigationTitle("Rename department")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { dismiss() }
+                        .disabled(saving)
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(saving ? "Saving…" : "Save") { save() }
+                        .disabled(!canSave)
+                        .accessibilityIdentifier("department-rename-save")
+                }
+            }
+        }
+        .presentationDetents([.medium])
+    }
+
+    private func save() {
+        guard canSave else { return }
+        saving = true
+        errorMessage = nil
+        let nextName = trimmed
+        Task {
+            defer { saving = false }
+            switch await session.renameSection(name: department, to: nextName) {
+            case .renamed:
+                Haptics.notification(.success)
+                dismiss()
+            case let .refused(message):
+                errorMessage = message.isEmpty ? String(localized: "Could not rename the department. Try again.") : message
+            case .ignored:
+                dismiss()
+            }
+        }
     }
 }
 

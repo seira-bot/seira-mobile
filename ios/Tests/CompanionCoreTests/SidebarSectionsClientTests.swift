@@ -144,4 +144,34 @@ final class SidebarSectionsClientTests: XCTestCase {
             XCTAssertEqual(message, "Move the bots out first")
         }
     }
+
+    func testRenameSectionSendsPatchWithPairedHeaderAndTrimmedName() async throws {
+        SidebarSectionRequestStub.response = #"{"sections":["Work","Growth"]}"#
+
+        let updated = try await client.renameSection(name: "R+D & Ops", to: "  Growth  ")
+
+        let request = try XCTUnwrap(SidebarSectionRequestStub.capturedRequest)
+        XCTAssertEqual(request.httpMethod, "PATCH")
+        XCTAssertEqual(request.url?.path, "/api/sidebar-sections")
+        XCTAssertEqual(request.url?.query, "section=R%2BD%20%26%20Ops")
+        XCTAssertEqual(request.value(forHTTPHeaderField: "Authorization"), "Bearer paired-token")
+        XCTAssertEqual(request.value(forHTTPHeaderField: "x-seira-companion"), "1")
+        let body = try XCTUnwrap(JSONSerialization.jsonObject(with: XCTUnwrap(SidebarSectionRequestStub.capturedBody)) as? [String: Any])
+        XCTAssertEqual(body["name"] as? String, "Growth")
+        XCTAssertEqual(updated, ["Work", "Growth"])
+    }
+
+    func testRenameSectionShowsTheComputersRefusal() async throws {
+        SidebarSectionRequestStub.statusCode = 403
+        SidebarSectionRequestStub.response = #"{"error":"Renaming this department would change folder access."}"#
+
+        do {
+            _ = try await client.renameSection(name: "Sales", to: "Revenue")
+            XCTFail("a refused rename must throw")
+        } catch let error as APIError {
+            guard case let .status(code, message) = error else { return XCTFail("unexpected \(error)") }
+            XCTAssertEqual(code, 403)
+            XCTAssertEqual(message, "Renaming this department would change folder access.")
+        }
+    }
 }

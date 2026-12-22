@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="published_apps_title">Опубликованные приложения</string>
+    <string name="published_apps_title">Estates</string>
     <string name="published_apps_empty_title">Пока ничего не опубликовано</string>
     <string name="published_apps_empty_body">Здесь появляются сайты и приложения, которые ваши боты выкладывают в сеть. Попросите бота создать сайт или приложение и опубликовать его.</string>
     <string name="published_apps_load_failed">Не удалось загрузить опубликованные приложения.</string>

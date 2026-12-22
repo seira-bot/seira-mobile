@@ -228,6 +228,15 @@ class Session(
     private val _archiveAccess = MutableStateFlow<AccessBinding?>(null)
     val archiveAccess: StateFlow<AccessBinding?> = _archiveAccess.asStateFlow()
 
+    private val _board = MutableStateFlow(BoardState())
+
+    /** The Board of the active computer. A change of runtime starts it over. */
+    val board: StateFlow<BoardState> = _board.asStateFlow()
+
+    /** Numbers the Board reads, so an older read that ends late does not replace a newer one. Guarded by [runtimeLock]. */
+    private var boardReads = 0
+    private var boardCommitted = 0
+
     private val _runtimeEpoch = MutableStateFlow(0)
 
     /**
@@ -283,6 +292,7 @@ class Session(
     /** Moves the epoch on. Call only inside [runtimeLock], together with the change that retires the runtime. */
     private fun retireRuntimeLocked() {
         _archiveAccess.value = null
+        _board.value = BoardState()
         _runtimeEpoch.value += 1
     }
 
@@ -1333,7 +1343,13 @@ class Session(
 
     /** Called when the app leaves the screen — deliberate disconnect so the cursor is known. */
     fun disconnect() {
-        synchronized(runtimeLock) { _archiveAccess.value = null }
+        synchronized(runtimeLock) {
+            streamGeneration += 1
+            _archiveAccess.value = null
+            if (_status.value is Status.Live) {
+                _status.value = Status.Offline("Lost the connection.")
+            }
+        }
         stopCredentialSends { true }
         _credentialResetGeneration.update { it + 1 }
         streamJob?.cancel()
@@ -1829,11 +1845,11 @@ class Session(
 
     // MARK: - Actions
 
-    suspend fun send(text: String, to: Chat) {
+    suspend fun send(text: String, to: Chat, replyToId: String? = null, threadRootId: String? = null) {
         perform {
             val receipt = when (to) {
-                is Chat.BotChat -> it.sendToBot(to.bot.id, text, to.threadId)
-                is Chat.RoomChat -> it.sendToRoom(to.room.id, text, to.threadId)
+                is Chat.BotChat -> it.sendToBot(to.bot.id, text, to.threadId, replyToId)
+                is Chat.RoomChat -> it.sendToRoom(to.room.id, text, to.threadId, replyToId, threadRootId)
             }
             record(receipt, text, to.threadId)
         }
@@ -1935,6 +1951,9 @@ class Session(
         val destination: MessageDestination,
         val text: String,
         val attachmentIds: List<String>,
+        val replyToId: String? = null,
+        val threadRootId: String? = null,
+        val alsoInRoom: Boolean = false,
     )
 
     private val attachmentSendIds = LinkedHashMap<AttachmentDraftKey, String>()
@@ -1946,8 +1965,17 @@ class Session(
      * delay can move the message elsewhere. Callers only clear their draft when
      * this returns true.
      */
-    suspend fun send(text: String, attachments: List<PendingMessageAttachment>, to: Chat): Boolean =
-        sendForReceipt(text, attachments, to) != null
+    suspend fun send(
+        text: String,
+        attachments: List<PendingMessageAttachment>,
+        to: Chat,
+        replyToId: String? = null,
+        threadRootId: String? = null,
+        alsoInRoom: Boolean = false,
+    ): Boolean =
+        sendForReceipt(
+            text, attachments, to, replyToId = replyToId, threadRootId = threadRootId, alsoInRoom = alsoInRoom,
+        ) != null
 
     /**
      * [send], with what the computer did with the message. Null when it did not arrive. With [expected], nothing leaves the
@@ -1958,6 +1986,9 @@ class Session(
         attachments: List<PendingMessageAttachment>,
         to: Chat,
         expected: RuntimeBinding? = null,
+        replyToId: String? = null,
+        threadRootId: String? = null,
+        alsoInRoom: Boolean = false,
     ): SendReceipt? {
         val (activeClient, binding) = bound() ?: run {
             _actionError.value = "This computer is offline."
@@ -1989,7 +2020,7 @@ class Session(
                 is Chat.BotChat -> MessageDestination.Bot(to.bot.id, to.bot.threadId)
                 is Chat.RoomChat -> MessageDestination.Room(to.room.id, to.room.threadId)
             }
-            val key = AttachmentDraftKey(destination, text, attachments.map { it.id })
+            val key = AttachmentDraftKey(destination, text, attachments.map { it.id }, replyToId, threadRootId, alsoInRoom)
             if (attachmentSendIds.size >= 20 && key !in attachmentSendIds) attachmentSendIds.clear()
             val sendId = attachmentSendIds.getOrPut(key) { UUID.randomUUID().toString() }
 
@@ -2014,7 +2045,7 @@ class Session(
                 urls = emptyList(),
                 attachments = uploaded,
             )
-            val receipt = activeClient.send(message, destination, sendId)
+            val receipt = activeClient.send(message, destination, sendId, replyToId, threadRootId, alsoInRoom)
             // The row shows what was typed, not what was sent: `message`
             // carries the <attached-file …> tags the harness reads, and a
             // held message is a person's own words waiting, not transport.
@@ -2403,6 +2434,34 @@ class Session(
             if (error is CancellationException) throw error
             if (reportsError) binding.reportError(error.message)
             null
+        }
+    }
+
+    sealed interface RenameSectionResult {
+        data object Renamed : RenameSectionResult
+        data class Refused(val message: String?) : RenameSectionResult
+        data object Ignored : RenameSectionResult
+    }
+
+    suspend fun renameSection(name: String, newName: String, expected: AccessBinding): RenameSectionResult {
+        val trimmed = newName.trim()
+        val activeClient = synchronized(runtimeLock) {
+            if (_connection.value?.canRenameDepartment != true) return RenameSectionResult.Ignored
+            clientFor(expected)
+        } ?: return RenameSectionResult.Ignored
+        return try {
+            val sections = activeClient.renameSection(name, trimmed)
+            val committed = synchronized(runtimeLock) {
+                isServing(expected) && expected.runtime.commit { state ->
+                    state.withDeclaredSections(sections)
+                }
+            }
+            if (committed) RenameSectionResult.Renamed else RenameSectionResult.Ignored
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            val stillCurrent = synchronized(runtimeLock) { isServing(expected) }
+            if (stillCurrent) RenameSectionResult.Refused(error.message) else RenameSectionResult.Ignored
         }
     }
 
@@ -3414,6 +3473,8 @@ class Session(
         return true
     }
 
+    fun launchRetryLast(chat: Chat.BotChat): Job = scope.launch { retryLast(chat) }
+
     /** Ask the computer to continue this turn when the limit resets. A 403 hides the action. */
     suspend fun continueAtReset(chat: Chat.BotChat): Boolean {
         val (activeClient, binding) = bound() ?: return false
@@ -3431,6 +3492,8 @@ class Session(
             false
         }
     }
+
+    fun launchContinueAtReset(chat: Chat.BotChat): Job = scope.launch { continueAtReset(chat) }
 
     suspend fun uploadAvatar(
         data: ByteArray,
@@ -3726,6 +3789,25 @@ class Session(
         }
     }
 
+    /** Reads the Board into [board]. A failure shows there, with no action error. */
+    suspend fun loadBoard() {
+        val (activeClient, binding) = bound() ?: return
+        val read = synchronized(runtimeLock) { ++boardReads }
+        val answer = try {
+            BoardAnswer.View(activeClient.board())
+        } catch (error: Throwable) {
+            if (error is CancellationException) throw error
+            if (error is APIError && error.isUnauthorized) binding.markUnauthorized()
+            BoardAnswer.of(error)
+        }
+        currentCoroutineContext().ensureActive()
+        synchronized(runtimeLock) {
+            if (!binding.isCurrentLocked() || read < boardCommitted) return
+            boardCommitted = read
+            _board.update { it.after(answer) }
+        }
+    }
+
     /** What the viewer's bots put online; null when the read fails, with no action error. */
     suspend fun loadPublishedApps(): PublishedAppsList? {
         val (activeClient, binding) = bound() ?: return null
@@ -3935,6 +4017,7 @@ class Session(
             val leaf = activeClient.setActiveBranch(forBot.id, to.id, forBot.threadId)
             binding.commit { it.apply(Frame.Thread(forBot.threadId, leaf)) }
         } catch (error: Throwable) {
+            if (error is kotlinx.coroutines.CancellationException) throw error
             binding.reportError(error.message)
         }
     }
@@ -3947,6 +4030,7 @@ class Session(
             if (!binding.stillCurrent()) return null
             ExportedTranscript(exported.data, exported.filename, exported.contentType)
         } catch (error: Throwable) {
+            if (error is kotlinx.coroutines.CancellationException) throw error
             binding.reportError(error.message)
             null
         }
@@ -3964,6 +4048,7 @@ class Session(
                 binding.reportError(error.message)
             }
         } catch (error: Throwable) {
+            if (error is kotlinx.coroutines.CancellationException) throw error
             if (!quietly) binding.reportError(error.message)
         }
     }

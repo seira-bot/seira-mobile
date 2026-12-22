@@ -141,6 +141,8 @@ struct ChatView: View {
     @State private var showingProfile = false
     @State private var showingModel = false
     @State private var showingMembers = false
+    /// The room thread on screen over the room, full screen.
+    @State private var roomThread: RoomThreadTarget?
     @State private var finding = false
     @State private var findQuery = ""
     @State private var findIndex = 0
@@ -267,8 +269,11 @@ struct ChatView: View {
         }
     }
 
+    /// The visible branch. A room leaves out its threads' replies, which
+    /// its thread view shows.
     private var messages: [Message] {
-        session.state.visibleTranscript(forThread: threadId)
+        let branch = session.state.visibleTranscript(forThread: threadId)
+        return chat.isBot ? branch : RoomThreads.roomLines(branch)
     }
 
     /// The composer's text, for ChatView's own actions (send, switch
@@ -290,8 +295,6 @@ struct ChatView: View {
         let messages: [Message]
         let rows: [TranscriptRow]
         let hasCodeActivity: Bool
-        /// The chips the server put on the last bot line (`suggestedReplies`), cleaned.
-        let suggestedReplies: [SuggestedReply]
         let versions: [String?: [Message]]
         /// At Hidden, what a working bot has said so far in this turn: left
         /// out of the transcript and shown as one grey status line instead.
@@ -307,6 +310,8 @@ struct ChatView: View {
         let retryOfferId: String?
         /// The message "Try again" sends again.
         let retryMessage: Message?
+        /// In a room: the loaded replies of each thread, by root id.
+        let threadReplies: [String: Int]
     }
 
     /// Reused while the thread, its messages, the bot's busy flag and the
@@ -327,7 +332,6 @@ struct ChatView: View {
             messages: messages,
             rows: WorkFold.rows(shown, detail: detail),
             hasCodeActivity: QuickReplyContext.hasCodeActivity(messages),
-            suggestedReplies: SuggestedReplies.forTranscript(messages),
             versions: session.state.userMessageVersions(inThread: threadId),
             live: live,
             hasPendingApproval: messages.contains { $0.card?.isPending == true },
@@ -335,7 +339,8 @@ struct ChatView: View {
             switchModelOfferId: switchModelOfferMessageId(in: messages),
             worksOnNoticeId: WorksOnChoice.noticeMessageId(in: messages),
             retryOfferId: retryOfferMessageId(in: messages),
-            retryMessage: lastUserMessage(in: messages)
+            retryMessage: lastUserMessage(in: messages),
+            threadReplies: chat.isBot ? [:] : RoomThreads.loadedReplies(all)
         )
         snapshotMemo.remember(snapshot, for: key, messages: messages, all: all)
         return snapshot
@@ -391,12 +396,20 @@ struct ChatView: View {
         return snapshot.live.latest
     }
 
-    /// The composer's chip row: the chips of the server for this conversation first, then the chips as edited in Settings.
-    /// The stock code chips wait for code activity here.
+    /// The suggested next message (seira#1657): the prompts on the bot's last line while it is idle and nothing waits on
+    /// the person. The field shows the first in grey and Space takes it; the rest are rows inside the composer card.
+    private var nextMessages: [String] {
+        let snapshot = transcriptSnapshot
+        guard !snapshot.hasPendingApproval, !snapshot.lastTurnFailed else { return [] }
+        return NextMessage.choices(snapshot.messages, busy: current.busy)
+    }
+
+    /// The composer's chip row: the chips as edited in Settings. The server's suggestions are the next message in the
+    /// field now, not chips. The stock code chips wait for code activity here.
     private var storedChips: [ActionChipItem] {
         let snapshot = transcriptSnapshot
         let saved = StoredChips.chips(quickReplies, codeActivity: snapshot.hasCodeActivity)
-        return SuggestedReplies.composerChips(server: snapshot.suggestedReplies, saved: saved).enumerated().map { index, chip in
+        return SuggestedReplies.composerChips(server: [], saved: saved).enumerated().map { index, chip in
             ActionChipItem(
                 id: "chip.\(index).\(chip.prompt)",
                 title: chip.title,
@@ -428,6 +441,7 @@ struct ChatView: View {
             ScrollViewReader { proxy in
                 transcriptScrollView(proxy: proxy, snapshot: snapshot)
             }
+            .modifier(RoomThreadCover(target: $roomThread, roomId: chat.isBot ? nil : chat.id))
             .id(threadId)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
 
@@ -739,6 +753,7 @@ struct ChatView: View {
             versions: snapshot.versions,
             findHits: finding ? Set(ChatFindRules.hits(snapshot.messages, query: findQuery)) : [],
             findCurrent: finding ? currentFindId(snapshot) : nil,
+            threadReplies: snapshot.threadReplies,
             actions: actions
         )
         // VStack, not LazyVStack. A lazy stack does not know how
@@ -870,6 +885,7 @@ struct ChatView: View {
         let versions: [String?: [Message]]
         let findHits: Set<String>
         let findCurrent: String?
+        let threadReplies: [String: Int]
         let actions: TranscriptActions
     }
 
@@ -928,9 +944,11 @@ struct ChatView: View {
         var versions: [Message] = []
         var routineRun: ThreadRef?
         var revealed: String?
+        var threadReplies = 0
         switch row {
         case let .message(message):
             if message.role == .user, message.kind == .text { versions = shared.versions[message.parentId] ?? [] }
+            threadReplies = RoomThreads.replyCount(of: message, loaded: shared.threadReplies)
             if message.kind == .routineRun, let card = message.routineRun {
                 routineRun = session.state.routineExecutionRef(for: card)
             }
@@ -948,6 +966,7 @@ struct ChatView: View {
             versions: versions,
             isPendingEdit: shared.pendingEditId == row.id,
             routineRun: routineRun,
+            threadReplies: threadReplies,
             context: shared.context,
             revealedMessageId: revealed,
             findMark: findMark(of: row, shared: shared),
@@ -986,6 +1005,9 @@ struct ChatView: View {
                 )
                 composerFocused = true
             }
+        case let .roomThread(target):
+            composerFocused = false
+            roomThread = target
         }
     }
 
@@ -1735,6 +1757,7 @@ struct ChatView: View {
         if dictation.isListening { return String(localized: "Listening…") }
         if let asker = composerQuestion?.asker { return String(localized: "Answer \(asker)…") }
         if current.busy { return engineCanSteer ? String(localized: "Sends into this turn") : String(localized: "Sends after this turn") }
+        if attachments.isEmpty, let suggestion = nextMessages.first { return String(localized: "\(suggestion)  ␣ Space") }
         return String(localized: "Message \(current.name)")
     }
 
@@ -2325,18 +2348,28 @@ struct ChatView: View {
     /// A round glass +, the glass field, and a round glass call beside it, as three pieces of one bar.
     private func composerBar(_ text: Binding<String>) -> some View {
         let typed = canSend(text.wrappedValue)
+        let others = text.wrappedValue.isEmpty && attachments.isEmpty
+            ? Array(nextMessages.dropFirst().prefix(NextMessage.othersMax)) : []
         return GlassGroup(spacing: 8) {
             HStack(alignment: .bottom, spacing: 8) {
                 plusButton
-                HStack(alignment: .bottom, spacing: 2) {
-                    commandButton
-                    composerField(text)
-                    // Stop sits in the bar while the turn runs, as it does on the
-                    // desktop. The Interrupt action under + was the only way
-                    // before, and rooms had none at all.
-                    if current.canStop { stopButton }
-                    if !typed { dictationButton }
-                    if typed { sendButton(canSend: true) }
+                VStack(alignment: .leading, spacing: 0) {
+                    if !others.isEmpty {
+                        NextMessageRows(choices: others) { choice in
+                            text.wrappedValue = choice
+                            composerFocused = true
+                        }
+                    }
+                    HStack(alignment: .bottom, spacing: 2) {
+                        commandButton
+                        composerField(text)
+                        // Stop sits in the bar while the turn runs, as it does on the
+                        // desktop. The Interrupt action under + was the only way
+                        // before, and rooms had none at all.
+                        if current.canStop { stopButton }
+                        if !typed { dictationButton }
+                        if typed { sendButton(canSend: true) }
+                    }
                 }
                 .padding(.leading, 10)
                 .padding(.trailing, 3)
@@ -2422,6 +2455,11 @@ struct ChatView: View {
                     && !preparingAttachments && !sendingMessage
             )
             .onValueChange(of: text.wrappedValue) { value in
+                // Space in the empty field takes the suggested next message; the person still presses Send.
+                if let suggestion = NextMessage.spaceFills(previous: "", next: value, choices: nextMessages) {
+                    text.wrappedValue = suggestion
+                    return
+                }
                 withAnimation(.easeInOut(duration: 0.15)) {
                     showCommandHUD = SlashCommands.opensOnDraft(value)
                 }
@@ -2612,6 +2650,8 @@ struct MessageRow: View, Equatable {
     /// thread list. Nil (the run was deleted, or the phone holds no bot
     /// owning it) means no button.
     var routineRun: ThreadRef? = nil
+    /// In a room: the replies in this line's thread. Above zero shows the pill.
+    var threadReplies = 0
     let context: TranscriptRowContext
     let actions: TranscriptActions
     @State private var editingText = ""
@@ -2628,6 +2668,7 @@ struct MessageRow: View, Equatable {
     static func == (lhs: Self, rhs: Self) -> Bool {
         lhs.message == rhs.message && lhs.versions == rhs.versions && lhs.endsRun == rhs.endsRun
             && lhs.isPendingEdit == rhs.isPendingEdit && lhs.routineRun == rhs.routineRun
+            && lhs.threadReplies == rhs.threadReplies
             && lhs.context == rhs.context && lhs.actions == rhs.actions
     }
 
@@ -2671,6 +2712,8 @@ struct MessageRow: View, Equatable {
                 reactionButtons(reactions)
             }
 
+            roomThreadLinks
+
 
             if versions.count > 1, let index = versions.firstIndex(where: { $0.id == message.id }), context.isBot {
                 versionSwitcher(at: index)
@@ -2700,6 +2743,34 @@ struct MessageRow: View, Equatable {
         .sheet(item: $digest) { DigestSheet(summary: $0) }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("message-\(message.id)")
+    }
+
+    /// A room line's thread: the pill on a root with replies, the way back on a room copy.
+    @ViewBuilder private var roomThreadLinks: some View {
+        if !context.isBot {
+            if threadReplies > 0 {
+                RoomThreadPill(rootId: message.id, count: threadReplies) {
+                    actions.openRoomThread(rootId: message.id)
+                }
+            }
+            if message.alsoInRoom == true, let root = message.threadRootId {
+                RoomThreadCopyLink(rootId: root) { actions.openRoomThread(rootId: root) }
+            }
+        }
+    }
+
+    /// "Reply in thread" on a room line the computer accepts as a thread's start.
+    private var replyInThread: (() -> Void)? {
+        guard !context.isBot, !isPendingEdit, RoomThreads.canReplyInThread(message) else { return nil }
+        let root = RoomThreads.rootId(for: message)
+        let actions = actions
+        // After the actions sheet has gone: one presentation at a time.
+        return {
+            Task { @MainActor in
+                try? await Task.sleep(nanoseconds: 400_000_000)
+                actions.openRoomThread(rootId: root, focusesReply: true)
+            }
+        }
     }
 
     private func reactionButtons(_ reactions: [Reaction]) -> some View {
@@ -2752,6 +2823,7 @@ struct MessageRow: View, Equatable {
                 Task { await actions.react(to: message, emoji: emoji) }
             },
             onReply: hasText ? { actions.reply(messageId: message.id) } : nil,
+            onReplyInThread: replyInThread,
             onCopy: hasText ? { PlatformBridge.copyToPasteboard(visibleText) } : nil,
             onSelectText: hasText ? {
                 Task {
@@ -4399,5 +4471,32 @@ private struct MentionPicker: View {
         .padding(.horizontal, 4)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Mention someone")
+    }
+}
+
+/// The other suggested next messages, as plain rows inside the composer card above the field (seira#1657).
+private struct NextMessageRows: View {
+    let choices: [String]
+    let onPick: (String) -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            ForEach(choices, id: \.self) { choice in
+                Button { onPick(choice) } label: {
+                    Text(choice)
+                        .font(.seira(15))
+                        .foregroundStyle(Color.seiraInk2)
+                        .lineLimit(1)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.vertical, 9)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Text("Use suggestion: \(choice)"))
+                .accessibilityIdentifier("composer-suggestion-other")
+            }
+        }
+        .padding(.top, 4)
+        .padding(.trailing, 8)
     }
 }

@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="published_apps_title">Published apps</string>
-    <string name="published_apps_empty_title">Nothing published yet</string>
-    <string name="published_apps_empty_body">Sites and apps your bots put online show up here. Ask a bot to build a site or app and publish it.</string>
-    <string name="published_apps_load_failed">Your published apps couldn\'t be loaded.</string>
+    <string name="published_apps_title">Estates</string>
+    <string name="published_apps_empty_title">No Estates yet</string>
+    <string name="published_apps_empty_body">Sites, apps and pages your bots put online show up here, each with its own link. Ask a bot to build a site or app and publish it.</string>
+    <string name="published_apps_load_failed">Your Estates couldn\'t be loaded.</string>
     <string name="published_apps_access_public">Public</string>
     <string name="published_apps_access_netlify_team">Only your Netlify team</string>
     <string name="published_apps_access_link">Anyone with the link</string>

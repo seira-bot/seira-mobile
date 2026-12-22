@@ -707,6 +707,8 @@ class CompanionClient(
         )
     }
 
+    suspend fun board(): BoardView = send(makeRequest("GET", "/api/board"))
+
     suspend fun publishedApps(): PublishedAppsList = send(makeRequest("GET", "/api/published-apps"))
 
     /** Takes one published app down for good. The computer's "gone" means it is already deleted. */
@@ -975,6 +977,21 @@ class CompanionClient(
         return send<SectionListResponse>(request).sections
     }
 
+    /**
+     * Rename one department on the paired server. The old name travels in the
+     * query, and the paired-device header keeps the server's access and
+     * folder-rule checks on. Returns the updated department names.
+     */
+    suspend fun renameSection(name: String, newName: String): List<String> {
+        val request = makeRequest(
+            "PATCH",
+            "/api/sidebar-sections",
+            listOf("section" to name),
+            body = buildJsonObject { put("name", newName.trim()) },
+        ).newBuilder().header(PAIRED_DEVICE_HEADER, "1").build()
+        return send<SectionListResponse>(request).sections
+    }
+
     suspend fun updateProfile(botId: String, patch: BotProfilePatch): Bot {
         val body = CompanionJson.encodeToJsonElement(BotProfilePatch.serializer(), patch).jsonObject
         return send<BotResponse>(
@@ -1187,14 +1204,33 @@ class CompanionClient(
         return send<CreatedRoom>(makeRequest("POST", "/api/groups", body = body)).group
     }
 
-    suspend fun sendToBot(botId: String, text: String, threadId: String? = null): SendReceipt =
+    suspend fun sendToBot(
+        botId: String,
+        text: String,
+        threadId: String? = null,
+        replyToId: String? = null,
+    ): SendReceipt =
         sendForReceipt(
-            makeRequest("POST", "/api/bots/${segment(botId)}/messages", body = jsonBody("text" to text, "threadId" to threadId)),
+            makeRequest(
+                "POST",
+                "/api/bots/${segment(botId)}/messages",
+                body = jsonBody("text" to text, "threadId" to threadId, "replyToId" to replyToId),
+            ),
         )
 
-    suspend fun sendToRoom(groupId: String, text: String, threadId: String? = null): SendReceipt =
+    suspend fun sendToRoom(
+        groupId: String,
+        text: String,
+        threadId: String? = null,
+        replyToId: String? = null,
+        threadRootId: String? = null,
+    ): SendReceipt =
         sendForReceipt(
-            makeRequest("POST", "/api/groups/${segment(groupId)}/messages", body = jsonBody("text" to text, "threadId" to threadId)),
+            makeRequest(
+                "POST",
+                "/api/groups/${segment(groupId)}/messages",
+                body = jsonBody("text" to text, "threadId" to threadId, "replyToId" to replyToId, "threadRootId" to threadRootId),
+            ),
         )
 
     /**
@@ -1231,8 +1267,19 @@ class CompanionClient(
         }
     }
 
-    /** Retry-safe send: [threadId] is fixed at destination selection, never inferred on retry. */
-    suspend fun send(text: String, to: MessageDestination, sendId: String): SendReceipt {
+    /**
+     * Retry-safe send: [threadId] is fixed at destination selection, never inferred on retry.
+     * [alsoInRoom] goes only with a room thread and only when on. A computer without room threads ignores
+     * both keys and posts the line in the room.
+     */
+    suspend fun send(
+        text: String,
+        to: MessageDestination,
+        sendId: String,
+        replyToId: String? = null,
+        threadRootId: String? = null,
+        alsoInRoom: Boolean = false,
+    ): SendReceipt {
         val route = when (to) {
             is MessageDestination.Bot -> "/api/bots/${safeRouteId(to.id)}/messages"
             is MessageDestination.Room -> "/api/groups/${safeRouteId(to.id)}/messages"
@@ -1245,6 +1292,11 @@ class CompanionClient(
                 put("text", text)
                 put("threadId", to.threadId)
                 put("sendId", sendId)
+                replyToId?.let { put("replyToId", it) }
+                if (to is MessageDestination.Room && threadRootId != null) {
+                    put("threadRootId", threadRootId)
+                    if (alsoInRoom) put("alsoInRoom", true)
+                }
             },
         ))
     }

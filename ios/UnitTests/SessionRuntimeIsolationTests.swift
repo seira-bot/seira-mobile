@@ -402,6 +402,31 @@ final class SessionRuntimeIsolationTests: XCTestCase {
         XCTAssertNil(run.session.actionError)
     }
 
+    // MARK: - Board
+
+    func testTheBoardOfTheSameComputerIsShown() async {
+        let run = await drive(status: 200, body: #"{"cards":[]}"#, switching: false) { session in
+            await session.refreshBoard()
+        }
+        XCTAssertEqual(GateProtocol.paths, ["/api/board"])
+        XCTAssertTrue(run.session.boardModel.state(for: run.session.accessBinding()).isEmpty)
+    }
+
+    func testTheBoardOfTheOldComputerIsNotShownOnTheNewOne() async {
+        let run = await drive(status: 200, body: #"{"cards":[]}"#, switching: true) { session in
+            await session.refreshBoard()
+        }
+        XCTAssertFalse(run.session.boardModel.state(for: run.session.accessBinding()).isOffered)
+    }
+
+    func testABoardThatDoesNotLoadShowsNoAlert() async {
+        let run = await drive(status: 500, body: oldComputerError, switching: false) { session in
+            await session.refreshBoard()
+        }
+        XCTAssertEqual(run.session.boardModel.state(for: run.session.accessBinding()).problem, .failed)
+        XCTAssertNil(run.session.actionError)
+    }
+
     // MARK: - Harness
 
     /// Pairs a new `Session` with the air computer, parks the call's request,

@@ -16,6 +16,10 @@
     <string name="home2_working">In Arbeit</string>
     <string name="home2_menu_add_bots">Bots hinzufügen</string>
     <string name="home2_menu_new_bot">Neuer Bot hier</string>
+    <string name="home2_department_rename">Umbenennen</string>
+    <string name="home2_department_rename_title">Abteilung umbenennen</string>
+    <string name="home2_department_rename_save">Speichern</string>
+    <string name="home2_department_rename_failed">Abteilung konnte nicht umbenannt werden. Bitte erneut versuchen.</string>
     <string name="home2_department_delete">Abteilung löschen</string>
     <string name="home2_department_delete_confirm">Abteilung %1$s löschen?</string>
     <string name="home2_department_delete_info">Bots und Gruppenchats in dieser Abteilung werden aus der Abteilung verschoben. Ihre Unterhaltungen bleiben erhalten. Die Abteilung und ihre gemeinsamen Anweisungen werden gelöscht. Das lässt sich nicht rückgängig machen.</string>

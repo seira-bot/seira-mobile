@@ -16,6 +16,10 @@
     <string name="home2_working">作業中</string>
     <string name="home2_menu_add_bots">ボットを追加</string>
     <string name="home2_menu_new_bot">ここに新しいボット</string>
+    <string name="home2_department_rename">名前を変更</string>
+    <string name="home2_department_rename_title">部門名を変更</string>
+    <string name="home2_department_rename_save">保存</string>
+    <string name="home2_department_rename_failed">部門名を変更できませんでした。もう一度お試しください。</string>
     <string name="home2_department_delete">部署を削除</string>
     <string name="home2_department_delete_confirm">部署 %1$s を削除しますか？</string>
     <string name="home2_department_delete_info">この部署のボットとグループチャットは部署の外に移動し、会話は保持されます。 部署と共有の指示は削除されます。取り消せません。</string>

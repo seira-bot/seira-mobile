@@ -26,6 +26,7 @@ import bot.seira.companion.core.Session
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlinx.coroutines.CompletableDeferred
@@ -285,6 +286,26 @@ class GlanceNotifierTest {
         assertEquals(true, session.state.value.bot("a")?.busy)
         assertEquals("New", session.state.value.streaming[working.threadId])
         session.disconnect()
+    }
+
+    @Test
+    fun `disconnect clears a working notification and releases holdsLiveStream`() = runTest {
+        val events = Channel<StreamFrame>(Channel.UNLIMITED)
+        val working = bot("a", busy = true)
+        val session = turnSession(1, events, working) { working }
+        GlanceNotifier(
+            context, session.state, session.status, avatarFor = { null }, now = { testScheduler.currentTime },
+        ).start(backgroundScope)
+        session.connect()
+        advanceTimeBy(100)
+        assertEquals(Session.Status.Live, session.status.value)
+        assertEquals("Bot a is working", title())
+
+        session.disconnect()
+        runCurrent()
+        assertEquals(Session.Status.Offline("Lost the connection."), session.status.value)
+        assertFalse(session.holdsLiveStream("fixture"))
+        assertNull(posted())
     }
 
     private fun TestScope.turnSession(

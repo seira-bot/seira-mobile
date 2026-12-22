@@ -232,6 +232,33 @@ class ClientTest {
     }
 
     @Test
+    fun renameSectionSendsPatchWithPairedHeaderAndTrimmedName() = runBlocking {
+        server.enqueue(json("""{"sections":["Work","Growth"]}"""))
+
+        val updated = client.renameSection("R+D & Ops", "  Growth  ")
+
+        val request = server.takeRequest()
+        assertEquals("PATCH", request.method)
+        assertEquals("/api/sidebar-sections?section=R%2BD%20%26%20Ops", request.path)
+        assertEquals("Bearer device-token", request.getHeader("Authorization"))
+        assertEquals("1", request.getHeader("x-seira-companion"))
+        assertEquals("""{"name":"Growth"}""", request.body.readUtf8())
+        assertEquals(listOf("Work", "Growth"), updated)
+    }
+
+    @Test
+    fun renameSectionShowsTheServersRefusal() = runBlocking {
+        server.enqueue(MockResponse().setResponseCode(403).setHeader("Content-Type", "application/json")
+            .setBody("""{"error":"Renaming this department would change folder access."}"""))
+
+        val error = runCatching { client.renameSection("Sales", "Revenue") }.exceptionOrNull()
+
+        assertTrue(error is APIError.Status)
+        assertEquals(403, (error as APIError.Status).code)
+        assertEquals("Renaming this department would change folder access.", error.message)
+    }
+
+    @Test
     fun assignSectionAnsweredWithoutDepartmentNamesKeepsThemAbsent() = runBlocking {
         server.enqueue(json("""{"section":"","bots":[${botJson()}]}"""))
 
@@ -683,6 +710,61 @@ class ClientTest {
         server.enqueue(json("""{"ok":true}"""))
         client.markRoomRead("g1")
         assertEquals("/api/groups/g1/read", server.takeRequest().path)
+    }
+
+    @Test
+    fun sendIncludesReplyToIdOnlyWhenProvided() = runBlocking {
+        repeat(4) { server.enqueue(json("{}")) }
+        val sendId = "share_1234567890123456"
+
+        client.sendToRoom("g1", "reply", "t1", replyToId = "m-member")
+        client.sendToRoom("g1", "plain", "t1")
+        client.sendToBot("b1", "reply", "t1", replyToId = "m-1")
+        client.send("reply", MessageDestination.Room("g1", "t1"), sendId, replyToId = "m-member")
+
+        val roomReply = stringBody(server.takeRequest().body.readUtf8())
+        val roomPlain = stringBody(server.takeRequest().body.readUtf8())
+        val botReply = stringBody(server.takeRequest().body.readUtf8())
+        val retryReply = stringBody(server.takeRequest().body.readUtf8())
+
+        assertEquals("m-member", roomReply["replyToId"])
+        assertEquals(null, roomPlain["replyToId"])
+        assertEquals("m-1", botReply["replyToId"])
+        assertEquals("m-member", retryReply["replyToId"])
+        assertEquals(sendId, retryReply["sendId"])
+    }
+
+    @Test
+    fun aRoomSendCarriesThreadRootIdOnlyWhenProvided() = runBlocking {
+        repeat(4) { server.enqueue(json("{}")) }
+        val sendId = "share_1234567890123456"
+
+        client.sendToRoom("g1", "in thread", "t1", threadRootId = "m-root")
+        client.sendToRoom("g1", "in room", "t1")
+        client.send("in thread", MessageDestination.Room("g1", "t1"), sendId, threadRootId = "m-root")
+        client.send("to bot", MessageDestination.Bot("b1", "t1"), sendId, threadRootId = "m-root")
+
+        assertEquals("m-root", stringBody(server.takeRequest().body.readUtf8())["threadRootId"])
+        assertEquals(null, stringBody(server.takeRequest().body.readUtf8())["threadRootId"])
+        assertEquals("m-root", stringBody(server.takeRequest().body.readUtf8())["threadRootId"])
+        assertEquals(null, stringBody(server.takeRequest().body.readUtf8())["threadRootId"])
+    }
+
+    @Test
+    fun alsoInRoomGoesOnlyWithARoomThreadAndOnlyWhenOn() = runBlocking {
+        repeat(4) { server.enqueue(json("{}")) }
+        val room = MessageDestination.Room("g1", "t1")
+        val sendId = "share_1234567890123456"
+
+        client.send("on", room, sendId, threadRootId = "m-root", alsoInRoom = true)
+        client.send("off", room, sendId, threadRootId = "m-root")
+        client.send("no thread", room, sendId, alsoInRoom = true)
+        client.send("bot", MessageDestination.Bot("b1", "t1"), sendId, threadRootId = "m-root", alsoInRoom = true)
+
+        val on = CompanionJson.parseToJsonElement(server.takeRequest().body.readUtf8()).jsonObject
+        assertEquals("m-root", on["threadRootId"]?.jsonPrimitive?.content)
+        assertEquals("true", on["alsoInRoom"].toString())
+        repeat(3) { assertFalse("alsoInRoom" in stringBody(server.takeRequest().body.readUtf8())) }
     }
 
     private fun json(body: String, code: Int = 200) = MockResponse()

@@ -888,18 +888,13 @@
     <string name="threads_filter_waiting">等我處理</string>
     <string name="thread_status_failed">失敗</string>
     <string name="threads_empty">這裡沒有討論串</string>
-    <string name="chat3_context_system_prompt">系統提示詞</string>
-    <string name="chat3_context_memory_files">記憶檔案</string>
-    <string name="chat3_context_tools">工具</string>
-    <string name="chat3_context_skills">技能和子代理</string>
-    <string name="chat3_context_tool_calls">工具呼叫和結果</string>
-    <string name="chat3_context_messages">訊息</string>
-    <string name="chat3_context_other">其他</string>
-    <string name="chat3_context_reserved">壓縮預留空間</string>
-    <string name="chat3_context_free">可用空間</string>
-    <string name="chat3_context_provider">服務提供者會自動壓縮此對話。</string>
-    <string name="chat3_context_fresh">重新開始</string>
-    <string name="chat3_context_fresh_hint">為此對話開啟新工作階段。所有訊息仍然可見，機器人的指令、技能和記憶不會改變。</string>
-    <string name="chat3_context_divider">新工作階段</string>
-    <string name="chat3_context_divider_hint">不會將此線上方的訊息傳送給機器人</string>
+    <string name="room_thread_title">討論串</string>
+    <string name="room_thread_back">返回對話</string>
+    <string name="room_thread_reply_hint">在討論串中回覆</string>
+    <string name="room_thread_missing">此訊息尚未載入。</string>
+    <string name="room_thread_also_room">同時傳送到群組</string>
+    <string name="room_thread_replied_in_thread">已在討論串中回覆</string>
+    <plurals name="room_thread_replies">
+        <item quantity="other">%1$d 則回覆</item>
+    </plurals>
 </resources>

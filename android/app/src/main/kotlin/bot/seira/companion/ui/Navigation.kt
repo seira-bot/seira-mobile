@@ -117,16 +117,18 @@ object BotProfileTabs {
 }
 
 /**
- * The stack of destinations, plus the two choices the home screen keeps while a
- * chat is pushed above it: the selected [HomeTab] and the department filter of
- * the Chats tab. They live here, not in the home composable, because the roster
- * leaves composition when a chat opens and a local state would be lost.
+ * The stack of destinations, plus the choices the home screen keeps while a
+ * chat is pushed above it: the selected [HomeTab], the department filter of
+ * the Chats tab, and whether the Inbox tab is on its Board. They live here, not
+ * in the home composable, because the roster leaves composition when a chat
+ * opens and a local state would be lost.
  */
 @Stable
 class CompanionNavigator(
     initial: List<Destination> = listOf(Destination.Roster),
     homeTab: HomeTab = HomeTab.Chats,
     sectionFilter: String? = null,
+    boardOpen: Boolean = false,
 ) {
     var stack: List<Destination> by mutableStateOf(initial.ifEmpty { listOf(Destination.Roster) })
         private set
@@ -138,6 +140,15 @@ class CompanionNavigator(
     /** The department the Chats tab shows alone, or null for all chats. */
     var sectionFilter: String? by mutableStateOf(sectionFilter)
         private set
+
+    /** Whether the Inbox tab is on its Board. */
+    var boardOpen: Boolean by mutableStateOf(boardOpen)
+        private set
+
+    /** Turn the Inbox tab to its Board, or back to the list of what needs the person. */
+    fun showBoard(show: Boolean) {
+        boardOpen = show
+    }
 
     /** Select [tab]. The department filter stays as it was. */
     fun selectTab(tab: HomeTab) {
@@ -237,6 +248,7 @@ class CompanionNavigator(
         stack = listOf(Destination.Roster)
         homeTab = HomeTab.Chats
         sectionFilter = null
+        boardOpen = false
     }
 
     /** The morning notification lands on the deck, with the roster behind it. */
@@ -296,6 +308,7 @@ class CompanionNavigator(
         private const val BOT_PROFILE = "botprofile:"
         private const val TAB = "tab:"
         private const val SECTION = "section:"
+        private const val BOARD_OPEN = "board-open"
         private const val THREAD = "thread:"
         private const val COMPUTER = "computer:"
         private const val BROWSER = "browser:"
@@ -398,7 +411,7 @@ class CompanionNavigator(
          * [rememberSaveable] runs its init and the next bond starts on roster.
          */
         fun saver(bondGeneration: Int): Saver<CompanionNavigator, List<String>> = Saver(
-            save = { encodeWithBond(it.stack, bondGeneration, it.homeTab, it.sectionFilter) },
+            save = { encodeWithBond(it.stack, bondGeneration, it.homeTab, it.sectionFilter, it.boardOpen) },
             restore = { restoreForGeneration(it, bondGeneration) },
         )
 
@@ -417,7 +430,7 @@ class CompanionNavigator(
                 ?.let { name -> HomeTab.entries.firstOrNull { it.name == name } }
                 ?: HomeTab.Chats
             val section = rest.firstOrNull { it.startsWith(SECTION) }?.removePrefix(SECTION)
-            return CompanionNavigator(decode(rest), tab, section)
+            return CompanionNavigator(decode(rest), tab, section, boardOpen = BOARD_OPEN in rest)
         }
 
         /**
@@ -429,9 +442,10 @@ class CompanionNavigator(
             bondGeneration: Int,
             homeTab: HomeTab = HomeTab.Chats,
             sectionFilter: String? = null,
+            boardOpen: Boolean = false,
         ): List<String> =
             listOf(BOND_MARKER + bondGeneration, TAB + homeTab.name) +
-                listOfNotNull(sectionFilter?.let { SECTION + it }) +
+                listOfNotNull(sectionFilter?.let { SECTION + it }, BOARD_OPEN.takeIf { boardOpen }) +
                 encode(stack)
     }
 }

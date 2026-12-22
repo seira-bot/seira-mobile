@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="board_title">Дошка</string>
+    <string name="board_column_todo">До виконання</string>
+    <string name="board_column_working">У роботі</string>
+    <string name="board_column_needs_you">Потрібні ви</string>
+    <string name="board_column_done">Готово</string>
+    <string name="board_column_empty">Тут порожньо</string>
+    <string name="board_empty">Тут з’являється робота, яку ви доручаєте ботам.</string>
+    <string name="board_state_queued">У черзі</string>
+    <string name="board_state_running">У роботі</string>
+    <string name="board_state_waiting_teammate">Чекає на колегу</string>
+    <string name="board_state_needs_input">Є запитання до вас</string>
+    <string name="board_state_waiting_on_you">Чекає на вас</string>
+    <string name="board_state_failed">Виникла проблема</string>
+    <string name="board_state_completed">Завершено</string>
+    <string name="board_state_closed">Закрито</string>
+    <string name="board_state_closed_by">Закрито: %1$s</string>
+    <string name="board_state_open">Чекає на бота</string>
+    <string name="board_state_scheduled">Заплановано</string>
+    <string name="board_state_unassigned">Потрібен бот</string>
+    <string name="board_untitled">Гілка без назви</string>
+    <string name="board_load_failed">Не вдалося завантажити дошку.</string>
+    <string name="board_not_allowed">Цьому телефону не дозволено переглядати дошку.</string>
+</resources>

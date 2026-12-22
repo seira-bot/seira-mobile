@@ -904,18 +904,14 @@
     <string name="threads_filter_waiting">Wartet auf mich</string>
     <string name="thread_status_failed">Fehlgeschlagen</string>
     <string name="threads_empty">Hier gibt es keine Threads</string>
-    <string name="chat3_context_system_prompt">Systemprompt</string>
-    <string name="chat3_context_memory_files">Speicherdateien</string>
-    <string name="chat3_context_tools">Werkzeuge</string>
-    <string name="chat3_context_skills">Skills und Unteragenten</string>
-    <string name="chat3_context_tool_calls">Werkzeugaufrufe und Ergebnisse</string>
-    <string name="chat3_context_messages">Nachrichten</string>
-    <string name="chat3_context_other">Sonstiges</string>
-    <string name="chat3_context_reserved">Für die Komprimierung reserviert</string>
-    <string name="chat3_context_free">Freier Platz</string>
-    <string name="chat3_context_provider">Der Anbieter komprimiert diese Unterhaltung automatisch.</string>
-    <string name="chat3_context_fresh">Neu anfangen</string>
-    <string name="chat3_context_fresh_hint">Startet eine neue Sitzung für diesen Chat. Alle Nachrichten bleiben sichtbar. Anweisungen, Skills und Gedächtnis des Bots bleiben erhalten.</string>
-    <string name="chat3_context_divider">Neustart</string>
-    <string name="chat3_context_divider_hint">Nachrichten oberhalb dieser Linie werden nicht an den Bot gesendet</string>
+    <string name="room_thread_title">Thread</string>
+    <string name="room_thread_back">Zurück zum Raum</string>
+    <string name="room_thread_reply_hint">Im Thread antworten</string>
+    <string name="room_thread_missing">Diese Nachricht ist nicht geladen.</string>
+    <string name="room_thread_also_room">Auch an den Raum senden</string>
+    <string name="room_thread_replied_in_thread">In einem Thread geantwortet</string>
+    <plurals name="room_thread_replies">
+        <item quantity="one">%1$d Antwort</item>
+        <item quantity="other">%1$d Antworten</item>
+    </plurals>
 </resources>

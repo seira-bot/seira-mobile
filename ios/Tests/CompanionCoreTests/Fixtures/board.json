@@ -1,0 +1,195 @@
+{
+  "cards": [
+    {
+      "id": "handoff:h1",
+      "kind": "handoff",
+      "title": "Draft the press note",
+      "botId": "bot-scout",
+      "threadId": "thread-h1",
+      "fromBotId": "bot-atlas",
+      "brief": "Draft the press note",
+      "createdAt": 1767225000000,
+      "updatedAt": 1767225000000,
+      "column": "todo",
+      "state": "queued",
+      "group": "next"
+    },
+    {
+      "id": "todo:td1",
+      "kind": "todo",
+      "todoId": "td1",
+      "title": "Find a gift for Sam",
+      "botId": "",
+      "createdAt": 1767213600000,
+      "updatedAt": 1767219600000,
+      "column": "todo",
+      "state": "open",
+      "group": "open"
+    },
+    {
+      "id": "todo:td3",
+      "kind": "todo",
+      "todoId": "td3",
+      "title": "Renew the domain",
+      "botId": "bot-scout",
+      "createdAt": 1767213600000,
+      "updatedAt": 1767219000000,
+      "column": "todo",
+      "state": "scheduled",
+      "group": "scheduled"
+    },
+    {
+      "id": "thread:thread-t1",
+      "kind": "thread",
+      "title": "",
+      "botId": "bot-atlas",
+      "threadId": "thread-t1",
+      "createdAt": 1767223200000,
+      "column": "working",
+      "state": "running",
+      "updatedAt": 1767225480000
+    },
+    {
+      "id": "handoff:h2",
+      "kind": "handoff",
+      "title": "Compare hotel prices",
+      "botId": "bot-scout",
+      "threadId": "thread-h2",
+      "fromBotId": "bot-atlas",
+      "brief": "**Compare** hotel prices\nTwo nights, near the station",
+      "createdAt": 1767220200000,
+      "updatedAt": 1767225300000,
+      "column": "working",
+      "state": "running"
+    },
+    {
+      "id": "handoff:h3",
+      "kind": "handoff",
+      "title": "Collect the invoices",
+      "botId": "bot-scout",
+      "threadId": "thread-h3",
+      "fromBotId": "bot-atlas",
+      "brief": "Collect the invoices",
+      "createdAt": 1767220200000,
+      "updatedAt": 1767224400000,
+      "column": "working",
+      "state": "waiting-teammate"
+    },
+    {
+      "id": "handoff:h4",
+      "kind": "handoff",
+      "title": "Book the meeting room",
+      "botId": "bot-scout",
+      "threadId": "thread-h4",
+      "fromBotId": "bot-atlas",
+      "brief": "Book the meeting room",
+      "createdAt": 1767220200000,
+      "updatedAt": 1767225120000,
+      "column": "needs-you",
+      "state": "needs-input",
+      "question": "Morning or afternoon?"
+    },
+    {
+      "id": "thread:thread-t2",
+      "kind": "thread",
+      "title": "Garden plan",
+      "botId": "bot-atlas",
+      "threadId": "thread-t2",
+      "createdAt": 1767223200000,
+      "column": "needs-you",
+      "state": "waiting-on-you",
+      "updatedAt": 1767224700000
+    },
+    {
+      "id": "handoff:h7",
+      "kind": "handoff",
+      "title": "Print the tickets",
+      "botId": "bot-scout",
+      "threadId": "thread-h7",
+      "fromBotId": "bot-atlas",
+      "brief": "Print the tickets",
+      "createdAt": 1767220200000,
+      "updatedAt": 1767223920000,
+      "column": "needs-you",
+      "state": "failed",
+      "error": "The printer is offline."
+    },
+    {
+      "id": "todo:td2",
+      "kind": "todo",
+      "todoId": "td2",
+      "title": "Sort the receipts",
+      "botId": "",
+      "createdAt": 1767213600000,
+      "updatedAt": 1767222600000,
+      "column": "needs-you",
+      "state": "unassigned",
+      "group": "open"
+    },
+    {
+      "id": "handoff:h5",
+      "kind": "handoff",
+      "title": "Upload the photos",
+      "botId": "bot-scout",
+      "threadId": "thread-h5",
+      "fromBotId": "bot-atlas",
+      "brief": "Upload the photos",
+      "createdAt": 1767220200000,
+      "updatedAt": 1767224100000,
+      "column": "done",
+      "state": "closed",
+      "error": "The folder is full.",
+      "closedBy": {
+        "kind": "person",
+        "name": "Ada"
+      },
+      "closedReason": "Sent by hand"
+    },
+    {
+      "id": "handoff:h6",
+      "kind": "handoff",
+      "title": "Check the train times",
+      "botId": "bot-scout",
+      "threadId": "thread-trip",
+      "groupId": "room-trip",
+      "fromBotId": "bot-atlas",
+      "brief": "Check the train times",
+      "createdAt": 1767220200000,
+      "updatedAt": 1767222000000,
+      "column": "done",
+      "state": "completed",
+      "result": "The 9:05 is the fastest."
+    },
+    {
+      "id": "thread:thread-t3",
+      "kind": "thread",
+      "title": "Old question",
+      "botId": "bot-atlas",
+      "threadId": "thread-t3",
+      "createdAt": 1767201600000,
+      "column": "done",
+      "state": "closed",
+      "updatedAt": 1767218400000
+    },
+    {
+      "id": "routine:r1",
+      "kind": "routine",
+      "title": "Morning digest",
+      "botId": "bot-atlas",
+      "routineId": "routine-digest",
+      "createdAt": 1767214800000,
+      "updatedAt": 1767215400000,
+      "column": "done",
+      "state": "completed"
+    }
+  ],
+  "comingUp": [
+    {
+      "routineId": "routine-digest",
+      "name": "Morning digest",
+      "botId": "bot-atlas",
+      "at": 1767229200000
+    }
+  ],
+  "comingUpMore": 0
+}

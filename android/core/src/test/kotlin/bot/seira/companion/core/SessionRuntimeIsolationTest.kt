@@ -587,6 +587,58 @@ class SessionRuntimeIsolationTest {
     }
 
     @Test
+    fun departmentRenameSendsNoRequestFromDesktopOrNonAdminServerPairings() = runTest {
+        for (connection in listOf(air, adminServer.copy(serverScopes = listOf("read")))) {
+            val gate = Gate(status = 200, body = """{"sections":["Growth"]}""")
+            val session = session(gate, active = connection)
+            val access = requireNotNull(session.accessBinding())
+            gate.release()
+
+            assertEquals(Session.RenameSectionResult.Ignored, session.renameSection("Ops", "Growth", access))
+            assertEquals(0, gate.requests.get())
+        }
+    }
+
+    @Test
+    fun departmentRenameUpdatesDeclaredSectionsAndSurfacesRefusal() = runTest {
+        val accepted = Gate(status = 200, body = """{"sections":["Platform"]}""")
+        val okSession = session(accepted, Fleet(listOf(scout), emptyList(), sections = listOf("Ops")), active = adminServer)
+        val okAccess = requireNotNull(okSession.accessBinding())
+        accepted.release()
+
+        assertEquals(Session.RenameSectionResult.Renamed, okSession.renameSection("Ops", "Platform", okAccess))
+        assertEquals(listOf("Platform"), okSession.state.value.declaredSections)
+
+        val refused = Gate(status = 403, body = """{"error":"Renaming this department would change folder access."}""")
+        val refusedSession = session(refused, Fleet(listOf(scout), emptyList(), sections = listOf("Ops")), active = adminServer)
+        refusedSession.openNotification(requireNotNull(NotificationTarget.from(scout.id, scout.threadId)))
+        assertEquals(listOf("Ops"), refusedSession.state.value.declaredSections)
+        val refusedAccess = requireNotNull(refusedSession.accessBinding())
+        refused.release()
+
+        assertEquals(
+            Session.RenameSectionResult.Refused("Renaming this department would change folder access."),
+            refusedSession.renameSection("Ops", "Revenue", refusedAccess),
+        )
+        assertEquals(listOf("Ops"), refusedSession.state.value.declaredSections)
+    }
+
+    @Test
+    fun aDepartmentRenameReplyFromTheOldComputerDoesNotReplaceTheNewList() = runTest {
+        val gate = Gate(status = 200, body = """{"sections":["Old computer only"]}""")
+        val session = session(gate, active = adminServer)
+        val access = session.accessBinding()!!
+
+        val result = async { session.renameSection("Ops", "Platform", access) }
+        gate.awaitParked()
+        switchToPro(session)
+        gate.release()
+
+        assertEquals(Session.RenameSectionResult.Ignored, result.await())
+        assertTrue(session.state.value.declaredSections.isEmpty())
+    }
+
+    @Test
     fun aCompactAnsweredByTheOldComputerGivesTheOfflineValue() = runTest {
         val gate = Gate(status = 202, body = "{}")
         val session = session(gate)
@@ -761,6 +813,15 @@ class SessionRuntimeIsolationTest {
         val bodies = CopyOnWriteArrayList<String>()
 
         val http: OkHttpClient = OkHttpClient.Builder().addInterceptor { chain ->
+            if (chain.request().url.encodedPath in DesktopWireIds.ENVIRONMENT_PATHS) {
+                return@addInterceptor Response.Builder()
+                    .request(chain.request())
+                    .protocol(Protocol.HTTP_1_1)
+                    .code(200)
+                    .message("OK")
+                    .body("""{"environmentId":"server","label":"Server"}""".toResponseBody("application/json".toMediaType()))
+                    .build()
+            }
             requests.incrementAndGet()
             chain.request().body?.let { body -> bodies.add(Buffer().also { sink -> body.writeTo(sink) }.readUtf8()) }
             started.countDown()

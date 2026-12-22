@@ -1,5 +1,7 @@
 package bot.seira.companion.core
 
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -8,10 +10,21 @@ import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withTimeout
+import okhttp3.mockwebserver.Dispatcher
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import okhttp3.mockwebserver.MockResponse
@@ -72,6 +85,44 @@ class FailedTurnSessionTest {
         val session = session(bot)
         assertFalse(session.retryLast(Chat.BotChat(bot)))
         assertEquals(0, server.requestCount)
+    }
+
+    @Test
+    fun cancellingRetryLastDoesNotReportActionError() = runBlocking {
+        val bot = bot()
+        val sessionScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        val editStarted = CompletableDeferred<Unit>()
+        val releaseEdit = CountDownLatch(1)
+        val messagesPayload =
+            """{"messages":${CompanionJson.encodeToString(kotlinx.serialization.builtins.ListSerializer(Message.serializer()), messages)},"hasMore":false}"""
+        server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse = when {
+                request.path?.startsWith("/api/threads/task-a/messages") == true -> json(messagesPayload)
+                request.method == "POST" && request.path == "/api/bots/b1/messages/u2/edit" -> {
+                    editStarted.complete(Unit)
+                    releaseEdit.await(TestWaits.ASYNC_MS, TimeUnit.MILLISECONDS)
+                    json("{}")
+                }
+                else -> MockResponse().setResponseCode(404)
+            }
+        }
+        val session = session(bot, sessionScope)
+        try {
+            session.loadThread("task-a")
+
+            val job = launch { session.retryLast(Chat.BotChat(bot)) }
+            withTimeout(TestWaits.ASYNC_MS) {
+                editStarted.await()
+                session.state.first { it.pendingEdits.containsKey("task-a") }
+            }
+            job.cancelAndJoin()
+
+            assertNull(session.actionError)
+            assertFalse(session.state.value.pendingEdits.containsKey("task-a"))
+        } finally {
+            releaseEdit.countDown()
+            sessionScope.cancel()
+        }
     }
 
     @Test
@@ -192,10 +243,12 @@ class FailedTurnSessionTest {
         assertTrue(base.copy(serverEnvironmentId = "env", serverScopes = listOf("admin", "client")).canAdminister)
     }
 
-    private suspend fun TestScope.session(bot: Bot): Session {
+    private suspend fun TestScope.session(bot: Bot): Session = session(bot, backgroundScope)
+
+    private suspend fun session(bot: Bot, scope: CoroutineScope): Session {
         val connection = requireNotNull(Connection.parse(server.url("/").toString()))
         return Session(
-            scope = backgroundScope,
+            scope = scope,
             connectionStore = object : ConnectionStore {
                 override suspend fun load(): Connection = connection
                 override suspend fun save(connection: Connection) = Unit

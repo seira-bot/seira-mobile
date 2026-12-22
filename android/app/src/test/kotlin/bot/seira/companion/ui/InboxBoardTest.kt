@@ -1,0 +1,259 @@
+package bot.seira.companion.ui
+
+import android.content.Context
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.MotionDurationScale
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertHasClickAction
+import androidx.compose.ui.test.assertHasNoClickAction
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import bot.seira.companion.TestWaits
+import bot.seira.companion.core.ChatTarget
+import bot.seira.companion.core.CompanionJson
+import bot.seira.companion.core.Connection
+import bot.seira.companion.core.Fleet
+import bot.seira.companion.core.Frame
+import bot.seira.companion.core.Session
+import bot.seira.companion.core.StreamFrame
+import bot.seira.companion.storage.ChatPreferences
+import bot.seira.companion.ui.home.HomeShell
+import bot.seira.companion.ui.theme.ThemeMode
+import bot.seira.companion.waitFor
+import java.io.File
+import java.util.concurrent.atomic.AtomicInteger
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.flow.flow
+import okhttp3.mockwebserver.Dispatcher
+import okhttp3.mockwebserver.MockResponse
+import okhttp3.mockwebserver.MockWebServer
+import okhttp3.mockwebserver.RecordedRequest
+import org.junit.After
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/** The Board in the Inbox tab, against a loopback computer. Also writes the full and the empty Board to `build/design-screens`. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34], qualifiers = "w390dp-h2600dp-xxhdpi")
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@OptIn(ExperimentalTestApi::class)
+class InboxBoardTest {
+    @get:Rule val compose = createComposeRule(
+        effectContext = object : MotionDurationScale { override val scaleFactor = 0f },
+    )
+
+    @Volatile private var board: MockResponse = MockResponse().setResponseCode(404)
+    private val boardReads = AtomicInteger()
+    private lateinit var server: MockWebServer
+    private lateinit var scene: WiringScene
+    private lateinit var navigator: CompanionNavigator
+
+    @Before
+    fun startServer() {
+        server = MockWebServer()
+        server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse =
+                if (request.path == "/api/board") {
+                    boardReads.incrementAndGet()
+                    board
+                } else {
+                    MockResponse().setResponseCode(404)
+                }
+        }
+        server.start()
+    }
+
+    @After
+    fun stopServer() {
+        if (::scene.isInitialized) scene.session.disconnect()
+        server.shutdown()
+    }
+
+    @Test
+    fun aComputerWithoutTheBoardShowsNoSegment() {
+        board = fixture("board-no-route", code = 404)
+        show()
+        compose.waitFor { boardReads.get() > 0 }
+        compose.waitForIdle()
+
+        compose.onNodeWithTag("inbox-title").assertIsDisplayed()
+        compose.onNodeWithTag("inbox-segment-board").assertDoesNotExist()
+        compose.onNodeWithText("Needs your decision").assertIsDisplayed()
+    }
+
+    @Test
+    fun aCardOpensItsChatOnlyWhenThePhoneKnowsIt() {
+        board = fixture("board")
+        show()
+        openBoard()
+        waitForTag("board-card-handoff:h1")
+
+        compose.onNodeWithTag("board-card-handoff:h6").assertHasClickAction()
+        compose.onNodeWithTag("board-card-todo:td1").assertHasNoClickAction()
+        compose.onNodeWithTag("board-card-thread:thread-t3").assertHasNoClickAction()
+        compose.onNodeWithText("Morning or afternoon?").assertIsDisplayed()
+        compose.onNodeWithText("Closed by Ada").assertIsDisplayed()
+
+        compose.onNodeWithTag("board-card-handoff:h1").performClick()
+        compose.waitForIdle()
+        assertEquals<Destination>(Destination.Chat(ChatTarget.Bot("bot-scout", "thread-h1")), navigator.current)
+        assertTrue(navigator.boardOpen)
+    }
+
+    @Test
+    fun anEmptyBoardStaysVisibleAndTheInboxIsOneTapAway() {
+        board = fixture("board-empty")
+        show()
+        openBoard()
+        waitForTag("board-empty")
+        compose.onNodeWithTag("inbox-segment-board").assertIsSelected()
+
+        compose.onNodeWithTag("inbox-title").performClick()
+        waitForTag("inbox-empty")
+        compose.onNodeWithTag("board-empty").assertDoesNotExist()
+    }
+
+    @Test
+    fun openingTheBoardReadsWhatChangedWhileTheInboxWasOpen() {
+        board = fixture("board-empty")
+        show()
+        waitForTag("inbox-segment-board")
+        compose.waitFor { scene.session.status.value == Session.Status.Live }
+        compose.waitForIdle()
+        // Let the read that going live starts finish, so that only the tap can bring the new card.
+        Thread.sleep(TestWaits.QUIET_MS)
+        compose.waitFor { scene.session.board.value.isEmpty }
+
+        val before = boardReads.get()
+        board = fixture("board")
+        openBoard()
+        compose.waitFor { boardReads.get() > before }
+        waitForTag("board-card-handoff:h1")
+        compose.onNodeWithTag("board-empty").assertDoesNotExist()
+    }
+
+    @Test
+    fun aRefusalShowsOnTheBoard() {
+        board = fixture("board-no-permission", code = 403)
+        show()
+        openBoard()
+        waitForTag("board-not-allowed")
+        compose.onNodeWithTag("board-empty").assertDoesNotExist()
+        assertNull(scene.session.board.value.cards)
+    }
+
+    @Test
+    fun aFailedReadShowsOnTheBoardAndCanBeTriedAgain() {
+        board = MockResponse().setResponseCode(500)
+        show()
+        openBoard()
+        waitForTag("board-failed")
+
+        board = fixture("board-empty")
+        compose.onNodeWithText("Try again").performClick()
+        waitForTag("board-empty")
+        compose.onNodeWithTag("board-failed").assertDoesNotExist()
+    }
+
+    @Test
+    fun lightFullBoardIsWritten() = capture("board", ThemeMode.LIGHT, "board-card-handoff:h1")
+
+    @Test
+    fun darkFullBoardIsWritten() = capture("board", ThemeMode.DARK, "board-card-handoff:h1")
+
+    @Test
+    @Config(sdk = [34], qualifiers = "w390dp-h844dp-xxhdpi")
+    fun lightEmptyBoardIsWritten() = capture("board-empty", ThemeMode.LIGHT, "board-empty")
+
+    @Test
+    @Config(sdk = [34], qualifiers = "w390dp-h844dp-xxhdpi")
+    fun darkEmptyBoardIsWritten() = capture("board-empty", ThemeMode.DARK, "board-empty")
+
+    private fun capture(name: String, mode: ThemeMode, ready: String) {
+        board = fixture(name)
+        start(CompanionNavigator(homeTab = HomeTab.Inbox, boardOpen = true))
+        val file = compose.captureDesign(name, mode, beforeCapture = { waitForTag(ready) }) { Home() }
+        assertTrue(file.length() > 0)
+    }
+
+    private fun show() {
+        start(CompanionNavigator(homeTab = HomeTab.Inbox))
+        compose.setContent { CompanionTheme(mode = ThemeMode.LIGHT, darkTheme = false) { Home() } }
+        waitForTag("inbox-title")
+    }
+
+    private fun openBoard() {
+        waitForTag("inbox-segment-board")
+        compose.onNodeWithTag("inbox-segment-board").performClick()
+    }
+
+    private fun waitForTag(tag: String) = compose.waitFor {
+        compose.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()
+    }
+
+    private fun start(at: CompanionNavigator) {
+        val context: Context = RuntimeEnvironment.getApplication()
+        context.getSharedPreferences(ChatPreferences.NAME, Context.MODE_PRIVATE).edit().clear().commit()
+        navigator = at
+        scene = WiringScene(
+            connection = Connection(id = "board-shot", name = "Fixture", host = "127.0.0.1", port = server.port),
+            fleet = fleet(),
+            events = {
+                flow {
+                    emit(StreamFrame(Frame.Hello(cursor = "fixture:1", resumed = false), seq = 1))
+                    awaitCancellation()
+                }
+            },
+        )
+        scene.session.connect()
+    }
+
+    @Composable
+    private fun Home() {
+        val state by scene.session.state.collectAsState()
+        CompositionLocalProvider(
+            LocalCompanion provides scene.environment,
+            LocalHomeHour provides { 9 },
+        ) {
+            if (state.bots.isNotEmpty()) HomeShell(navigator)
+        }
+    }
+
+    private fun fixture(name: String, code: Int = 200): MockResponse = MockResponse()
+        .setResponseCode(code)
+        .setHeader("Content-Type", "application/json")
+        .setBody(File("../../ios/Tests/CompanionCoreTests/Fixtures/$name.json").readText())
+
+    /** The bots and the room that `board.json` names, without the conversation `thread-t3`. */
+    private fun fleet(): Fleet {
+        fun bot(id: String, name: String, color: String, vararg threads: String) =
+            """{"id":"$id","threadId":"${threads.first()}","name":"$name","title":"","description":"","notifications":true,
+                "color":"$color","unread":false,"createdAt":1.0,"modelSelection":{"instanceId":"fixture","model":"fixture"},
+                "tasks":[${threads.joinToString(",") { """{"threadId":"$it","title":"Fixture","createdAt":1.0}""" }}]}"""
+        return CompanionJson.decodeFromString(
+            Fleet.serializer(),
+            """{"bots":[
+                ${bot("bot-atlas", "Atlas", "teal", "thread-t1", "thread-t2")},
+                ${bot("bot-scout", "Scout", "pink", "thread-h1", "thread-h2", "thread-h3", "thread-h4", "thread-h5", "thread-h7")}
+            ],"groups":[{"id":"room-trip","threadId":"thread-trip","name":"Trip","memberIds":["bot-atlas","bot-scout"],
+                "defaultResponder":{"kind":"auto"},"bulletin":"","unread":false,"createdAt":1.0}]}""",
+        )
+    }
+}

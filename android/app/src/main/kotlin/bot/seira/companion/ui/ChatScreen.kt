@@ -23,6 +23,9 @@ import bot.seira.companion.ui.theme.Seira
 import androidx.compose.ui.res.stringResource
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.AnimatedVisibility
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -53,6 +56,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -64,7 +68,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
@@ -92,6 +95,7 @@ import bot.seira.companion.core.ChatTarget
 import bot.seira.companion.core.LocalMessageLink
 import bot.seira.companion.core.PendingMessageAttachment
 import bot.seira.companion.core.QueuedSend
+import bot.seira.companion.core.NextMessage
 import bot.seira.companion.core.QuickReplyContext
 import bot.seira.companion.core.SuggestedReplies
 import bot.seira.companion.core.CompanionState
@@ -108,6 +112,9 @@ import bot.seira.companion.core.target
 import bot.seira.companion.core.ModelSelection
 import bot.seira.companion.core.transcriptRows
 import bot.seira.companion.ui.chat.ChatAdvanced
+import bot.seira.companion.ui.chat.RoomThreadRules
+import bot.seira.companion.ui.chat.RoomThreadPills
+import bot.seira.companion.ui.chat.LocalRoomThreadPills
 import bot.seira.companion.ui.chat.ChatDaySeparators
 import bot.seira.companion.ui.chat.ChatFindBar
 import bot.seira.companion.ui.chat.ChatFindRules
@@ -182,6 +189,8 @@ fun ChatScreen(
     /** The menu's Activity row opens the bot's profile on its Activity tab. */
     onOpenActivity: (String) -> Unit = {},
     onOpenAiUsage: () -> Unit = {},
+    /** Open on a place card; null draws the card without the button. */
+    onOpenPlace: ((Destination) -> Unit)? = null,
 ) {
     val session = LocalCompanion.current.session
     val state by session.state.collectAsState()
@@ -209,7 +218,7 @@ fun ChatScreen(
                     }
                 }
             }
-            CompositionLocalProvider(LocalSignInOpen provides signInOpen) {
+            CompositionLocalProvider(LocalSignInOpen provides signInOpen, LocalUiPlaceOpener provides onOpenPlace) {
                 LoadedChat(resolution.chat, state, onBack, onOpenComputer, onOpenOverview, retainsDraft, onResolved, onOpenChat, onOpenThreads, callsEnabled, onOpenActivity, onOpenAiUsage)
             }
         }
@@ -564,11 +573,34 @@ private fun LoadedChat(
     val live = remember(rawTranscript, activityDetail, chat.busy) {
         liveNarration(rawTranscript, chat.busy, activityDetail)
     }
-    val transcript = remember(rawTranscript, activityDetail, live) {
+    val isRoom = chat is Chat.RoomChat
+    // A room shows a thread reply only when it was also sent to the room; the rest live in the thread view.
+    fun roomLines(lines: List<Message>): List<Message> =
+        if (isRoom) lines.filter(RoomThreadRules::shownInRoom) else lines
+    val transcript = remember(rawTranscript, activityDetail, live, isRoom) {
         WorkFold.rows(
-            if (live.hiddenIds.isEmpty()) rawTranscript else rawTranscript.filterNot { it.id in live.hiddenIds },
+            roomLines(if (live.hiddenIds.isEmpty()) rawTranscript else rawTranscript.filterNot { it.id in live.hiddenIds }),
             activityDetail,
         )
+    }
+    var openThreadRoot by rememberSaveable(threadId) { mutableStateOf<String?>(null) }
+    var threadTakesFocus by remember(threadId) { mutableStateOf(false) }
+    fun openRoomThread(rootId: String, takesFocus: Boolean = false) {
+        focusManager.clearFocus()
+        threadTakesFocus = takesFocus
+        openThreadRoot = rootId
+    }
+    val startsThreads = isRoom && (chat as? Chat.RoomChat)?.room?.dm != true
+    val threadPills = remember(threadId, rawTranscript, isRoom, startsThreads) {
+        if (isRoom) {
+            RoomThreadPills(
+                loaded = RoomThreadRules.loadedReplies(rawTranscript),
+                open = { openRoomThread(it) },
+                reply = if (startsThreads) { { openRoomThread(it, takesFocus = true) } } else null,
+            )
+        } else {
+            null
+        }
     }
     var expandedTurns by remember(threadId) { mutableStateOf(emptySet<String>()) }
     var replyTarget by remember(threadId) { mutableStateOf<ReplyTarget?>(null) }
@@ -589,20 +621,10 @@ private fun LoadedChat(
     var revealedTurnMessageId by remember(threadId) { mutableStateOf<String?>(null) }
     val codeActivity = remember(rawTranscript) { QuickReplyContext.hasCodeActivity(rawTranscript) }
     val suggestedReplies = remember(rawTranscript) { SuggestedReplies.forTranscript(rawTranscript) }
-    val chipResources = LocalContext.current.resources
-    val chipConfiguration = LocalConfiguration.current
-    val predictiveChips = remember(quickReplies, codeActivity, suggestedReplies, rawTranscript, chat.busy, chipConfiguration) {
-        val savedList = QuickReplyContext.chips(quickReplies, codeActivity)
-        val savedCodeChips = savedList.any { it.id == "default.diff" || it.id == "default.tests" }
-        val contextChips = ComposerSuggestions.suggest(rawTranscript, working = chat.busy, savedCodeChips = savedCodeChips)
-            .map { it.toChip(chipResources) }
+    val predictiveChips = remember(quickReplies, codeActivity, suggestedReplies) {
         PredictiveChip.row(
-            ComposerSuggestions.row(
-                server = SuggestedReplies.composerChips(suggestedReplies, emptyList()),
-                context = contextChips,
-                saved = SuggestedReplies.composerChips(emptyList(), savedList)
-                    .filterNot { c -> suggestedReplies.any { it.prompt.trim().equals(c.prompt.trim(), true) } },
-            ),
+            SuggestedReplies.composerChips(emptyList(), QuickReplyContext.chips(quickReplies, codeActivity))
+                .filterNot { c -> suggestedReplies.any { it.prompt.trim().equals(c.prompt.trim(), true) } },
         )
     }
     val streaming = state.streaming[threadId]
@@ -634,6 +656,9 @@ private fun LoadedChat(
         ComposerAccessories.hasPendingApproval(rawTranscript)
     }
     val lastTurnFailed = remember(rawTranscript) { FailedTurnActions.lastTurnFailed(rawTranscript) }
+    val nextMessages = remember(rawTranscript, chat.busy, pendingApproval, lastTurnFailed) {
+        if (pendingApproval || lastTurnFailed) emptyList() else NextMessage.choices(rawTranscript, chat.busy)
+    }
     // The one open question a typed line answers. A bot blocked on its
     // question never reads a line steered into its turn, so while exactly one
     // question waits (and nothing is attached) Send answers it instead.
@@ -967,6 +992,11 @@ private fun LoadedChat(
         val text = (explicitText ?: draft).trim()
         // Only the typed line carries a reply; a chip or a command is its own ask.
         val replied = replyTarget?.takeIf { explicitText == null }
+        val replyToId = replied?.messageId?.takeIf { !text.startsWith("/") }
+        // Once the message has replies, a reply to it goes to its thread.
+        val threadRootId = threadPills?.let { pills ->
+            rawTranscript.firstOrNull { it.id == replyToId }?.let { RoomThreadRules.replyRootId(it, pills.loaded) }
+        }
         fun withReply(line: String) = ReplyQuote.outgoing(replied?.text, line)
         // With attachments waiting, the message is the attachments plus
         // whatever was typed; the draft is cleared only once they are sent.
@@ -979,7 +1009,7 @@ private fun LoadedChat(
             showingPlus = false
             scope.launch {
                 val sent = try {
-                    session.send(withReply(text), outgoing, chat)
+                    session.send(withReply(text), outgoing, chat, replyToId = replyToId, threadRootId = threadRootId)
                 } finally {
                     sendingMessage = false
                 }
@@ -998,6 +1028,7 @@ private fun LoadedChat(
                 }
                 if (attachments.map { it.id } == outgoing.map { it.id }) attachments.clear()
                 haptics.play(HapticCue.SEND)
+                if (threadRootId != null) openRoomThread(threadRootId)
             }
             return
         }
@@ -1054,7 +1085,8 @@ private fun LoadedChat(
         // clearer answer than a dead button.
         if (replied != null) replyTarget = null
         recordPrompt(text)
-        scope.launch { session.send(withReply(text), chat) }
+        scope.launch { session.send(withReply(text), chat, replyToId = replyToId, threadRootId = threadRootId) }
+        if (threadRootId != null) openRoomThread(threadRootId)
     }
 
     fun insertCommand(command: SlashCommand) {
@@ -1133,12 +1165,17 @@ private fun LoadedChat(
     }
     BackHandler(enabled = !showingPlus && !hudOpen && finding) { closeFind() }
     BackHandler(enabled = !showingPlus && !hudOpen && !finding) { leaveToRoster() }
+    fun closeRoomThread() {
+        focusManager.clearFocus()
+        openThreadRoot = null
+    }
 
     // A swipe across the conversation is the platform's back gesture carried
     // to the body of the screen — one exit chain, so the pill, the system's
     // back, and the swipe can never disagree about what leaving means.
     fun backBySwipe() {
         when {
+            openThreadRoot != null -> closeRoomThread()
             showingPlus -> showingPlus = false
             hudOpen -> closeHud()
             finding -> closeFind()
@@ -1169,6 +1206,7 @@ private fun LoadedChat(
         CompositionLocalProvider(
             LocalFindHighlights provides findHighlights,
             LocalReplyHandler provides replyHandler,
+            LocalRoomThreadPills provides threadPills,
         ) {
         LazyColumn(
             state = listState,
@@ -1200,7 +1238,7 @@ private fun LoadedChat(
                                     if (anchor == null) return@launch
                                     val fresh = session.state.value
                                     val freshRows = WorkFold.rows(
-                                        fresh.visibleTranscript(threadId),
+                                        roomLines(fresh.visibleTranscript(threadId)),
                                         activityDetail,
                                     )
                                     val index = freshRows.indexOfFirst { row ->
@@ -1372,6 +1410,7 @@ private fun LoadedChat(
                 ),
                 commands = commands,
                 chips = predictiveChips,
+                suggestions = nextMessages,
                 plusOpen = showingPlus,
                 dictationListening = dictationListening,
                 dictationLocked = dictationLocked,
@@ -1540,6 +1579,30 @@ private fun LoadedChat(
                 }
             },
         )
+
+        if (chat is Chat.RoomChat) {
+            // Kept through the slide out, after the thread has closed.
+            val lastRoot = remember(threadId) { mutableStateOf<String?>(null) }
+            SideEffect { openThreadRoot?.let { lastRoot.value = it } }
+            AnimatedVisibility(
+                visible = openThreadRoot != null,
+                enter = slideInHorizontally { it },
+                exit = slideOutHorizontally { it },
+            ) {
+                (openThreadRoot ?: lastRoot.value)?.let { rootId ->
+                    RoomThreadView(
+                        chat = chat,
+                        rootId = rootId,
+                        messages = rawTranscript,
+                        takesFocus = threadTakesFocus,
+                        onBack = ::closeRoomThread,
+                        openLink = ::openLink,
+                        openAttachment = ::openAttachment,
+                        openThread = ::openThread,
+                    )
+                }
+            }
+        }
     }
 
     val shownFor = modeShownFor
@@ -1780,7 +1843,7 @@ private val LOG_BOTTOM_GAP = 24.dp
 private val LOG_BOTTOM_FALLBACK = 140.dp
 private const val LOAD_EARLIER_KEY = "companion.loadEarlier"
 private const val LIVE_BUBBLE_KEY = "companion.live"
-private val CHAT_CONTENT_MAX_WIDTH = 840.dp
+internal val CHAT_CONTENT_MAX_WIDTH = 840.dp
 
 /** `itemsIndexed` with the message id as the key — one call site, one helper. */
 private fun androidx.compose.foundation.lazy.LazyListScope.itemsIndexedKeyed(

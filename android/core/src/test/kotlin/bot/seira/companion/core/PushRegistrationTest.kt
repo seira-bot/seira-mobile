@@ -301,6 +301,9 @@ class PushRegistrationTest {
         session.awaitLive("air")
         assertTrue(session.holdsLiveStream("air"))
         assertTrue(!session.holdsLiveStream("pro"))
+        session.disconnect()
+        assertTrue(session.status.value !is Session.Status.Live)
+        assertTrue(!session.holdsLiveStream("air"))
     }
 
     @Test

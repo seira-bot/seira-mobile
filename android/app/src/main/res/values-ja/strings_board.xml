@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="board_title">ボード</string>
+    <string name="board_column_todo">未着手</string>
+    <string name="board_column_working">作業中</string>
+    <string name="board_column_needs_you">要対応</string>
+    <string name="board_column_done">完了</string>
+    <string name="board_column_empty">ここには何もありません</string>
+    <string name="board_empty">ボットに任せた作業がここに表示されます。</string>
+    <string name="board_state_queued">待機中</string>
+    <string name="board_state_running">作業中</string>
+    <string name="board_state_waiting_teammate">チームメンバーの対応待ち</string>
+    <string name="board_state_needs_input">あなたに質問しています</string>
+    <string name="board_state_waiting_on_you">あなたの対応待ち</string>
+    <string name="board_state_failed">問題が発生しました</string>
+    <string name="board_state_completed">完了しました</string>
+    <string name="board_state_closed">クローズ済み</string>
+    <string name="board_state_closed_by">%1$sがクローズしました</string>
+    <string name="board_state_open">ボットの割り当て待ち</string>
+    <string name="board_state_scheduled">予定済み</string>
+    <string name="board_state_unassigned">ボットが必要です</string>
+    <string name="board_untitled">無題のスレッド</string>
+    <string name="board_load_failed">ボードを読み込めませんでした。</string>
+    <string name="board_not_allowed">このスマートフォンにはボードを見る権限がありません。</string>
+</resources>

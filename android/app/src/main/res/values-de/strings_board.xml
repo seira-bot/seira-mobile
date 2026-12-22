@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="board_title">Board</string>
+    <string name="board_column_todo">Zu erledigen</string>
+    <string name="board_column_working">In Arbeit</string>
+    <string name="board_column_needs_you">Braucht dich</string>
+    <string name="board_column_done">Erledigt</string>
+    <string name="board_column_empty">Hier ist nichts</string>
+    <string name="board_empty">Arbeit, die du Bots gibst, erscheint hier.</string>
+    <string name="board_state_queued">In der Warteschlange</string>
+    <string name="board_state_running">In Arbeit</string>
+    <string name="board_state_waiting_teammate">Wartet auf ein Teammitglied</string>
+    <string name="board_state_needs_input">Hat dich etwas gefragt</string>
+    <string name="board_state_waiting_on_you">Wartet auf dich</string>
+    <string name="board_state_failed">Auf ein Problem gestoßen</string>
+    <string name="board_state_completed">Fertig</string>
+    <string name="board_state_closed">Geschlossen</string>
+    <string name="board_state_closed_by">Geschlossen von %1$s</string>
+    <string name="board_state_open">Wartet auf einen Bot</string>
+    <string name="board_state_scheduled">Geplant</string>
+    <string name="board_state_unassigned">Braucht einen Bot</string>
+    <string name="board_untitled">Thread ohne Titel</string>
+    <string name="board_load_failed">Das Board konnte nicht geladen werden.</string>
+    <string name="board_not_allowed">Dieses Telefon darf das Board nicht sehen.</string>
+</resources>
