@@ -1943,6 +1943,7 @@ class Session(
         val attachmentIds: List<String>,
         val replyToId: String? = null,
         val threadRootId: String? = null,
+        val alsoInRoom: Boolean = false,
     )
 
     private val attachmentSendIds = LinkedHashMap<AttachmentDraftKey, String>()
@@ -1960,8 +1961,11 @@ class Session(
         to: Chat,
         replyToId: String? = null,
         threadRootId: String? = null,
+        alsoInRoom: Boolean = false,
     ): Boolean =
-        sendForReceipt(text, attachments, to, replyToId = replyToId, threadRootId = threadRootId) != null
+        sendForReceipt(
+            text, attachments, to, replyToId = replyToId, threadRootId = threadRootId, alsoInRoom = alsoInRoom,
+        ) != null
 
     /**
      * [send], with what the computer did with the message. Null when it did not arrive. With [expected], nothing leaves the
@@ -1974,6 +1978,7 @@ class Session(
         expected: RuntimeBinding? = null,
         replyToId: String? = null,
         threadRootId: String? = null,
+        alsoInRoom: Boolean = false,
     ): SendReceipt? {
         val (activeClient, binding) = bound() ?: run {
             _actionError.value = "This computer is offline."
@@ -2005,7 +2010,7 @@ class Session(
                 is Chat.BotChat -> MessageDestination.Bot(to.bot.id, to.bot.threadId)
                 is Chat.RoomChat -> MessageDestination.Room(to.room.id, to.room.threadId)
             }
-            val key = AttachmentDraftKey(destination, text, attachments.map { it.id }, replyToId, threadRootId)
+            val key = AttachmentDraftKey(destination, text, attachments.map { it.id }, replyToId, threadRootId, alsoInRoom)
             if (attachmentSendIds.size >= 20 && key !in attachmentSendIds) attachmentSendIds.clear()
             val sendId = attachmentSendIds.getOrPut(key) { UUID.randomUUID().toString() }
 
@@ -2030,7 +2035,7 @@ class Session(
                 urls = emptyList(),
                 attachments = uploaded,
             )
-            val receipt = activeClient.send(message, destination, sendId, replyToId, threadRootId)
+            val receipt = activeClient.send(message, destination, sendId, replyToId, threadRootId, alsoInRoom)
             // The row shows what was typed, not what was sent: `message`
             // carries the <attached-file …> tags the harness reads, and a
             // held message is a person's own words waiting, not transport.

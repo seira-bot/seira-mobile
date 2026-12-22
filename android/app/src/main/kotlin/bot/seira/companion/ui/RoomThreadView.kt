@@ -23,6 +23,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -42,13 +43,19 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
@@ -64,16 +71,23 @@ import bot.seira.companion.ui.chat.LocalReplyHandler
 import bot.seira.companion.ui.chat.LocalRoomThreadPills
 import bot.seira.companion.ui.chat.RoomThreadRules
 import bot.seira.companion.ui.theme.Seira
+import bot.seira.companion.ui.theme.SeiraSwitch
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 internal const val ROOM_THREAD_VIEW_TAG = "room-thread-view"
 internal const val ROOM_THREAD_BACK_TAG = "room-thread-back"
 internal const val ROOM_THREAD_BOX_TAG = "room-thread-box"
 internal const val ROOM_THREAD_SEND_TAG = "room-thread-send"
+internal const val ROOM_THREAD_ALSO_ROOM_TAG = "room-thread-also-room"
+
+private const val WINDOW_FOCUS_WAIT_MS = 1_000L
 
 /**
  * One room thread over the room: the message that started it pinned at the
- * top, its replies under it, and a reply box that sends into the thread.
+ * top, its replies under it, and a reply box that sends into the thread and,
+ * with "Also send to room" on, to the room as well.
  * Back, the system back and "Back to room" all return to the room.
  */
 @Composable
@@ -86,6 +100,8 @@ internal fun RoomThreadView(
     openAttachment: (DisplayedMessageAttachment, Message, DownloadedFile?) -> Unit,
     openThread: (ThreadRef) -> Unit,
     modifier: Modifier = Modifier,
+    /** Opened from "Reply in thread": the reply box takes the keyboard at once. */
+    takesFocus: Boolean = false,
 ) {
     val session = LocalCompanion.current.session
     val scope = rememberCoroutineScope()
@@ -94,7 +110,10 @@ internal fun RoomThreadView(
     val lines = remember(messages, rootId) { RoomThreadRules.lines(messages, rootId) }
     val root = lines.root
     var draft by rememberSaveable(rootId) { mutableStateOf("") }
+    var alsoInRoom by rememberSaveable(rootId) { mutableStateOf(false) }
     val listState = rememberLazyListState()
+    val boxFocus = remember { FocusRequester() }
+    val windowInfo = LocalWindowInfo.current
 
     BackHandler(onBack = onBack)
 
@@ -102,13 +121,26 @@ internal fun RoomThreadView(
         if (lines.replies.isNotEmpty()) listState.animateScrollToItem(lines.replies.lastIndex)
     }
 
+    LaunchedEffect(rootId, takesFocus, root != null) {
+        if (!takesFocus || root == null) return@LaunchedEffect
+        // Android ignores a keyboard request until the closing actions sheet has given the window its focus back.
+        withTimeoutOrNull(WINDOW_FOCUS_WAIT_MS) { snapshotFlow { windowInfo.isWindowFocused }.first { it } }
+        runCatching { boxFocus.requestFocus() }
+    }
+
     fun send() {
         val text = draft.trim()
         if (text.isEmpty() || root == null) return
+        val copyToRoom = alsoInRoom
         draft = ""
+        alsoInRoom = false
         scope.launch {
-            // Keep the words when the send fails, as the main composer does.
-            if (!session.send(text, emptyList(), chat, threadRootId = rootId) && draft.isBlank()) draft = text
+            // Keep the words and the choice when the send fails, as the main composer does.
+            val sent = session.send(text, emptyList(), chat, threadRootId = rootId, alsoInRoom = copyToRoom)
+            if (!sent && draft.isBlank()) {
+                draft = text
+                alsoInRoom = copyToRoom
+            }
         }
     }
 
@@ -225,8 +257,7 @@ internal fun RoomThreadView(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .windowInsetsPadding(chatBottomInsets())
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                    .padding(start = 12.dp, end = 12.dp, top = 8.dp),
                 verticalAlignment = Alignment.Bottom,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
@@ -244,6 +275,7 @@ internal fun RoomThreadView(
                     ),
                     modifier = Modifier
                         .weight(1f)
+                        .focusRequester(boxFocus)
                         .testTag(ROOM_THREAD_BOX_TAG),
                 )
                 val canSend = root != null && draft.isNotBlank()
@@ -270,6 +302,42 @@ internal fun RoomThreadView(
                     }
                 }
             }
+            AlsoSendToRoomRow(
+                checked = alsoInRoom,
+                enabled = root != null,
+                onChange = { alsoInRoom = it },
+                modifier = Modifier.windowInsetsPadding(chatBottomInsets()),
+            )
+        }
+    }
+}
+
+/** One switch: the whole row toggles, and the switch only draws the state. */
+@Composable
+private fun AlsoSendToRoomRow(
+    checked: Boolean,
+    enabled: Boolean,
+    onChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val label = stringResource(R.string.room_thread_also_room)
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .toggleable(value = checked, enabled = enabled, role = Role.Switch, onValueChange = onChange)
+            .padding(start = 20.dp, end = 12.dp)
+            .testTag(ROOM_THREAD_ALSO_ROOM_TAG),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(
+            text = label,
+            color = Seira.colors.ink2,
+            fontSize = 14.sp,
+            modifier = Modifier.weight(1f),
+        )
+        Box(Modifier.clearAndSetSemantics {}) {
+            SeiraSwitch(checked = checked, onCheckedChange = null, contentDescription = label, enabled = enabled, accent = true)
         }
     }
 }

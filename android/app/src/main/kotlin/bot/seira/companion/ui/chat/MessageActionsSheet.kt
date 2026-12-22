@@ -45,6 +45,7 @@ internal object MessageActionRules {
 }
 
 internal const val MESSAGE_ACTIONS_SHEET_TAG = "message-actions-sheet"
+internal const val MESSAGE_SHEET_REPLY_THREAD_TAG = "message-sheet.reply-thread"
 internal const val MESSAGE_ACTION_ROW_TAG = "message-action-row"
 internal const val MESSAGE_ACTION_COPY_TAG = "message-action-copy"
 internal const val MESSAGE_ACTION_REPLY_TAG = "message-action-reply"
@@ -60,6 +61,7 @@ internal fun MessageActionsSheet(
     onEdit: (() -> Unit)?,
     editEnabled: Boolean,
     onDismiss: () -> Unit,
+    onReplyInThread: (() -> Unit)? = null,
 ) {
     val colors = Seira.colors
     ModalBottomSheet(
@@ -94,6 +96,12 @@ internal fun MessageActionsSheet(
             }
             if (onReply != null) {
                 ChatSheetRow(ChatIcons.Reply, stringResource(R.string.chat2_msg_reply), null, "message-sheet.reply", onReply)
+            }
+            if (onReplyInThread != null) {
+                ChatSheetRow(
+                    SeiraIcons.MessageCircle, stringResource(R.string.room_thread_reply_hint), null,
+                    MESSAGE_SHEET_REPLY_THREAD_TAG, onReplyInThread,
+                )
             }
             if (onCopy != null) {
                 ChatSheetRow(ChatIcons.Copy, stringResource(R.string.mobile_copy_af74f7c5), null, "message-sheet.copy", onCopy)

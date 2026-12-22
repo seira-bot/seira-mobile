@@ -908,6 +908,8 @@
     <string name="room_thread_back">Torna alla stanza</string>
     <string name="room_thread_reply_hint">Rispondi nella conversazione</string>
     <string name="room_thread_missing">Questo messaggio non è caricato.</string>
+    <string name="room_thread_also_room">Invia anche alla stanza</string>
+    <string name="room_thread_replied_in_thread">Risposta in una conversazione</string>
     <plurals name="room_thread_replies">
         <item quantity="one">%1$d risposta</item>
         <item quantity="other">%1$d risposte</item>

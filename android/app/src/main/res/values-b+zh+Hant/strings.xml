@@ -892,6 +892,8 @@
     <string name="room_thread_back">返回對話</string>
     <string name="room_thread_reply_hint">在討論串中回覆</string>
     <string name="room_thread_missing">此訊息尚未載入。</string>
+    <string name="room_thread_also_room">同時傳送到群組</string>
+    <string name="room_thread_replied_in_thread">已在討論串中回覆</string>
     <plurals name="room_thread_replies">
         <item quantity="other">%1$d 則回覆</item>
     </plurals>

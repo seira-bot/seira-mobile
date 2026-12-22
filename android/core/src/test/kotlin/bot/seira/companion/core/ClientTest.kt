@@ -703,6 +703,23 @@ class ClientTest {
         assertEquals(null, stringBody(server.takeRequest().body.readUtf8())["threadRootId"])
     }
 
+    @Test
+    fun alsoInRoomGoesOnlyWithARoomThreadAndOnlyWhenOn() = runBlocking {
+        repeat(4) { server.enqueue(json("{}")) }
+        val room = MessageDestination.Room("g1", "t1")
+        val sendId = "share_1234567890123456"
+
+        client.send("on", room, sendId, threadRootId = "m-root", alsoInRoom = true)
+        client.send("off", room, sendId, threadRootId = "m-root")
+        client.send("no thread", room, sendId, alsoInRoom = true)
+        client.send("bot", MessageDestination.Bot("b1", "t1"), sendId, threadRootId = "m-root", alsoInRoom = true)
+
+        val on = CompanionJson.parseToJsonElement(server.takeRequest().body.readUtf8()).jsonObject
+        assertEquals("m-root", on["threadRootId"]?.jsonPrimitive?.content)
+        assertEquals("true", on["alsoInRoom"].toString())
+        repeat(3) { assertFalse("alsoInRoom" in stringBody(server.takeRequest().body.readUtf8())) }
+    }
+
     private fun json(body: String, code: Int = 200) = MockResponse()
         .setResponseCode(code)
         .setHeader("Content-Type", "application/json")

@@ -940,6 +940,8 @@
     <string name="room_thread_back">Назад в комнату</string>
     <string name="room_thread_reply_hint">Ответить в ветке</string>
     <string name="room_thread_missing">Это сообщение не загружено.</string>
+    <string name="room_thread_also_room">Также отправить в комнату</string>
+    <string name="room_thread_replied_in_thread">Ответ в ветке</string>
     <plurals name="room_thread_replies">
         <item quantity="one">%1$d ответ</item>
         <item quantity="few">%1$d ответа</item>

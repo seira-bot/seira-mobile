@@ -97,6 +97,16 @@ class StoreTest {
     }
 
     @Test
+    fun aPatchToAThreadRootKeepsItsReplyCount() {
+        var state = CompanionState().apply(Frame.Message("t1", message("root").copy(replyCount = 4)))
+        state = state.apply(Frame.MessagePatch("t1", message("root", text = "edited")))
+        assertEquals("edited", state.transcript("t1").single().text)
+        assertEquals(4, state.transcript("t1").single().replyCount)
+        state = state.apply(Frame.MessagePatch("t1", message("root").copy(replyCount = 5)))
+        assertEquals(5, state.transcript("t1").single().replyCount)
+    }
+
+    @Test
     fun patchForAnUnseenMessageAppendsIt() {
         val state = CompanionState().apply(Frame.MessagePatch("t1", message("missed")))
         assertEquals(listOf("missed"), state.transcript("t1").map(Message::id))

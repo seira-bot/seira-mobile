@@ -1250,13 +1250,18 @@ class CompanionClient(
         }
     }
 
-    /** Retry-safe send: [threadId] is fixed at destination selection, never inferred on retry. */
+    /**
+     * Retry-safe send: [threadId] is fixed at destination selection, never inferred on retry.
+     * [alsoInRoom] goes only with a room thread and only when on. A computer without room threads ignores
+     * both keys and posts the line in the room.
+     */
     suspend fun send(
         text: String,
         to: MessageDestination,
         sendId: String,
         replyToId: String? = null,
         threadRootId: String? = null,
+        alsoInRoom: Boolean = false,
     ): SendReceipt {
         val route = when (to) {
             is MessageDestination.Bot -> "/api/bots/${safeRouteId(to.id)}/messages"
@@ -1271,7 +1276,10 @@ class CompanionClient(
                 put("threadId", to.threadId)
                 put("sendId", sendId)
                 replyToId?.let { put("replyToId", it) }
-                if (to is MessageDestination.Room) threadRootId?.let { put("threadRootId", it) }
+                if (to is MessageDestination.Room && threadRootId != null) {
+                    put("threadRootId", threadRootId)
+                    if (alsoInRoom) put("alsoInRoom", true)
+                }
             },
         ))
     }

@@ -892,6 +892,8 @@
     <string name="room_thread_back">返回对话</string>
     <string name="room_thread_reply_hint">在话题中回复</string>
     <string name="room_thread_missing">此消息未加载。</string>
+    <string name="room_thread_also_room">同时发送到群聊</string>
+    <string name="room_thread_replied_in_thread">已在话题中回复</string>
     <plurals name="room_thread_replies">
         <item quantity="other">%1$d 条回复</item>
     </plurals>

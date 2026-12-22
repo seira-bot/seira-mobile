@@ -892,6 +892,8 @@
     <string name="room_thread_back">방으로 돌아가기</string>
     <string name="room_thread_reply_hint">스레드에 답장</string>
     <string name="room_thread_missing">이 메시지는 불러오지 않았습니다.</string>
+    <string name="room_thread_also_room">방에도 보내기</string>
+    <string name="room_thread_replied_in_thread">스레드에서 답장함</string>
     <plurals name="room_thread_replies">
         <item quantity="other">답장 %1$d개</item>
     </plurals>

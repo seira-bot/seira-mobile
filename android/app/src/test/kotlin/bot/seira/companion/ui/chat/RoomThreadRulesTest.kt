@@ -85,4 +85,32 @@ class RoomThreadRulesTest {
     fun `a root that is not loaded leaves the thread without one`() {
         assertNull(RoomThreadRules.lines(listOf(line("r1", root = "root")), "root").root)
     }
+
+    @Test
+    fun `a reply to a message without replies stays in the room`() {
+        assertNull(RoomThreadRules.replyRootId(line("plain"), emptyMap()))
+        assertNull(RoomThreadRules.replyRootId(line("plain", replyCount = 0), emptyMap()))
+    }
+
+    @Test
+    fun `a reply to a message with replies goes to its thread`() {
+        assertEquals("root", RoomThreadRules.replyRootId(line("root", replyCount = 1), emptyMap()))
+        assertEquals("root", RoomThreadRules.replyRootId(line("root"), mapOf("root" to 1)))
+    }
+
+    @Test
+    fun `a reply to a thread reply shown in the room goes to that thread`() {
+        val copy = line("r1", root = "root", alsoInRoom = true)
+        assertEquals("root", RoomThreadRules.replyRootId(copy, emptyMap()))
+        assertEquals("root", RoomThreadRules.rootId(copy))
+        assertEquals("plain", RoomThreadRules.rootId(line("plain")))
+    }
+
+    @Test
+    fun `only a line with words can start a thread`() {
+        assertTrue(RoomThreadRules.canReplyInThread(line("text")))
+        assertTrue(RoomThreadRules.canReplyInThread(line("app", kind = Message.Kind.APP)))
+        assertFalse(RoomThreadRules.canReplyInThread(line("step", kind = Message.Kind.ACTIVITY)))
+        assertFalse(RoomThreadRules.canReplyInThread(line("blank").copy(text = " \n")))
+    }
 }

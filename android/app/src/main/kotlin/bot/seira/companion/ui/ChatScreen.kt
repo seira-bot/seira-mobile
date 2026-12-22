@@ -582,8 +582,23 @@ private fun LoadedChat(
         )
     }
     var openThreadRoot by rememberSaveable(threadId) { mutableStateOf<String?>(null) }
-    val threadPills = remember(rawTranscript, isRoom) {
-        if (isRoom) RoomThreadPills(RoomThreadRules.loadedReplies(rawTranscript)) { openThreadRoot = it } else null
+    var threadTakesFocus by remember(threadId) { mutableStateOf(false) }
+    fun openRoomThread(rootId: String, takesFocus: Boolean = false) {
+        focusManager.clearFocus()
+        threadTakesFocus = takesFocus
+        openThreadRoot = rootId
+    }
+    val startsThreads = isRoom && (chat as? Chat.RoomChat)?.room?.dm != true
+    val threadPills = remember(threadId, rawTranscript, isRoom, startsThreads) {
+        if (isRoom) {
+            RoomThreadPills(
+                loaded = RoomThreadRules.loadedReplies(rawTranscript),
+                open = { openRoomThread(it) },
+                reply = if (startsThreads) { { openRoomThread(it, takesFocus = true) } } else null,
+            )
+        } else {
+            null
+        }
     }
     var expandedTurns by remember(threadId) { mutableStateOf(emptySet<String>()) }
     var replyTarget by remember(threadId) { mutableStateOf<ReplyTarget?>(null) }
@@ -976,6 +991,10 @@ private fun LoadedChat(
         // Only the typed line carries a reply; a chip or a command is its own ask.
         val replied = replyTarget?.takeIf { explicitText == null }
         val replyToId = replied?.messageId?.takeIf { !text.startsWith("/") }
+        // Once the message has replies, a reply to it goes to its thread.
+        val threadRootId = threadPills?.let { pills ->
+            rawTranscript.firstOrNull { it.id == replyToId }?.let { RoomThreadRules.replyRootId(it, pills.loaded) }
+        }
         fun withReply(line: String) = ReplyQuote.outgoing(replied?.text, line)
         // With attachments waiting, the message is the attachments plus
         // whatever was typed; the draft is cleared only once they are sent.
@@ -988,7 +1007,7 @@ private fun LoadedChat(
             showingPlus = false
             scope.launch {
                 val sent = try {
-                    session.send(withReply(text), outgoing, chat, replyToId = replyToId)
+                    session.send(withReply(text), outgoing, chat, replyToId = replyToId, threadRootId = threadRootId)
                 } finally {
                     sendingMessage = false
                 }
@@ -1007,6 +1026,7 @@ private fun LoadedChat(
                 }
                 if (attachments.map { it.id } == outgoing.map { it.id }) attachments.clear()
                 haptics.play(HapticCue.SEND)
+                if (threadRootId != null) openRoomThread(threadRootId)
             }
             return
         }
@@ -1063,7 +1083,8 @@ private fun LoadedChat(
         // clearer answer than a dead button.
         if (replied != null) replyTarget = null
         recordPrompt(text)
-        scope.launch { session.send(withReply(text), chat, replyToId = replyToId) }
+        scope.launch { session.send(withReply(text), chat, replyToId = replyToId, threadRootId = threadRootId) }
+        if (threadRootId != null) openRoomThread(threadRootId)
     }
 
     fun insertCommand(command: SlashCommand) {
@@ -1571,6 +1592,7 @@ private fun LoadedChat(
                         chat = chat,
                         rootId = rootId,
                         messages = rawTranscript,
+                        takesFocus = threadTakesFocus,
                         onBack = ::closeRoomThread,
                         openLink = ::openLink,
                         openAttachment = ::openAttachment,

@@ -940,6 +940,8 @@
     <string name="room_thread_back">Wróć do pokoju</string>
     <string name="room_thread_reply_hint">Odpowiedz w wątku</string>
     <string name="room_thread_missing">Ta wiadomość nie jest wczytana.</string>
+    <string name="room_thread_also_room">Wyślij też do pokoju</string>
+    <string name="room_thread_replied_in_thread">Odpowiedź w wątku</string>
     <plurals name="room_thread_replies">
         <item quantity="one">%1$d odpowiedź</item>
         <item quantity="few">%1$d odpowiedzi</item>

@@ -98,6 +98,35 @@ Two things these checks cannot settle: this host has no hyphenation patterns,
 so only a device shows that no hyphen is added to a wrapped name, and TalkBack
 speech needs a real screen reader.
 
+## Room threads
+
+`RoomThreadRulesTest` covers the pill count, which lines the room and the
+thread show, which lines can start a thread, and where a plain reply goes.
+`RoomThreadViewTest` mounts the real chat over a loopback server. It checks
+Reply in thread from the message menu, the "Also send to room" switch (off by
+default and off again after a send), a refused send, and that Reply on a
+message with replies goes to its thread. It writes
+`room-thread-also-room-light.png` to `android/app/build/design-screens`.
+
+```sh
+./gradlew :app:testDebugUnitTest --tests '*RoomThreadRulesTest' --tests '*RoomThreadViewTest'
+```
+
+On a device or an emulator, use a test room on an isolated computer:
+
+1. Long-press a room message. Tap Reply in thread. Check the thread view with
+   the message pinned, no replies, and the keyboard up for the reply box.
+2. Send a reply with Also send to room off. Check the reply in the thread and
+   not in the room. Tap Back to room. Check the pill "1 reply".
+3. Open the thread from the pill. Turn on Also send to room and send. Check
+   that the room shows the reply with "Replied in a thread" and that the switch
+   is off again. Tap that line. Check that the same thread opens.
+4. Long-press the message that has replies. Tap Reply and send. Check that the
+   thread opens with the reply in it. Do the same on a message without replies.
+   Check that the reply stays in the room.
+5. Pair with a computer without room threads. Check that the room shows no
+   pills. A reply from the thread view shows in the room.
+
 ## Installable preview
 
 The output is `android/app/build/outputs/apk/preview/app-preview.apk`. This is

@@ -5,6 +5,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -17,6 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -49,6 +51,20 @@ internal object RoomThreadRules {
     /** The room shows a thread reply only when the person also sent it to the room. */
     fun shownInRoom(message: Message): Boolean = message.threadRootId == null || message.alsoInRoom == true
 
+    /** A line a thread can start from or continue: a kind the computer accepts, with words. */
+    fun canReplyInThread(message: Message): Boolean =
+        message.kind in THREAD_LINE_KINDS && !message.text.isNullOrBlank()
+
+    /** The thread "Reply in thread" opens: the thread the line is in, or its own. */
+    fun rootId(message: Message): String = message.threadRootId ?: message.id
+
+    /**
+     * The thread a plain "Reply" to this line joins: the thread it is in, or its own once it has
+     * replies. Null keeps the reply in the room.
+     */
+    fun replyRootId(message: Message, loaded: Map<String, Int>): String? =
+        message.threadRootId ?: message.id.takeIf { pillCount(message, loaded) > 0 }
+
     data class Lines(val root: Message?, val replies: List<Message>)
 
     /** The thread's first message and its replies, in the order they were said. Only loaded lines count. */
@@ -58,12 +74,18 @@ internal object RoomThreadRules {
     )
 }
 
-/** What a room row needs to draw its reply pill. Null outside a room transcript. */
-internal class RoomThreadPills(val loaded: Map<String, Int>, val open: (rootId: String) -> Unit)
+/** What a room row needs to draw its reply pill and open its thread. Null outside a room transcript. */
+internal class RoomThreadPills(
+    val loaded: Map<String, Int>,
+    val open: (rootId: String) -> Unit,
+    /** Opens a thread with the keyboard in its reply box. Null in a bot-to-bot room, which starts no threads. */
+    val reply: ((rootId: String) -> Unit)?,
+)
 
 internal val LocalRoomThreadPills = compositionLocalOf<RoomThreadPills?> { null }
 
 internal const val ROOM_THREAD_PILL_TAG = "room-thread-pill"
+internal const val ROOM_THREAD_COPY_TAG = "room-thread-copy"
 
 @Composable
 internal fun RoomThreadPill(count: Int, onClick: () -> Unit, modifier: Modifier = Modifier) {
@@ -87,6 +109,30 @@ internal fun RoomThreadPill(count: Int, onClick: () -> Unit, modifier: Modifier 
             lineHeight = 16.sp,
             fontWeight = FontWeight.SemiBold,
             color = colors.accentText,
+        )
+    }
+}
+
+/** Under a thread reply that was also sent to the room: the way back to its thread. */
+@Composable
+internal fun RoomThreadCopyLink(onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val colors = Seira.colors
+    Row(
+        modifier = modifier
+            .clip(RoundedCornerShape(8.dp))
+            .clickable(role = Role.Button, onClick = onClick)
+            .heightIn(min = 28.dp)
+            .padding(horizontal = 4.dp)
+            .testTag(ROOM_THREAD_COPY_TAG),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Icon(ChatIcons.CornerDownRight, contentDescription = null, tint = colors.ink2, modifier = Modifier.size(14.dp))
+        Text(
+            text = stringResource(R.string.room_thread_replied_in_thread),
+            fontSize = 12.sp,
+            lineHeight = 16.sp,
+            color = colors.ink2,
         )
     }
 }

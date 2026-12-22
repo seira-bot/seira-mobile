@@ -136,6 +136,7 @@ import bot.seira.companion.core.Message
 import bot.seira.companion.core.OptionCard
 import bot.seira.companion.core.ThreadRef
 import bot.seira.companion.ui.chat.LocalRoomThreadPills
+import bot.seira.companion.ui.chat.RoomThreadCopyLink
 import bot.seira.companion.ui.chat.RoomThreadPill
 import bot.seira.companion.ui.chat.RoomThreadRules
 import bot.seira.companion.core.UserBubbleTint
@@ -210,6 +211,7 @@ fun MessageRow(
     // the member who said it.
     val replyBot = bot ?: message.from?.botId?.let { id -> state.bots.firstOrNull { it.id == id } }
     val replyHandler = LocalReplyHandler.current
+    val threadPills = LocalRoomThreadPills.current
     val copyText = MessageActions.copyableText(message)
     val editableText = MessageActions.editableText(message)
     fun copyToClipboard(text: String) {
@@ -252,10 +254,13 @@ fun MessageRow(
                 runRef = runRef,
             )
 
-            val threadPills = LocalRoomThreadPills.current
             val threadReplies = threadPills?.let { RoomThreadRules.pillCount(message, it.loaded) } ?: 0
             if (threadPills != null && threadReplies > 0) {
                 RoomThreadPill(count = threadReplies, onClick = { threadPills.open(message.id) })
+            }
+            val copiedFrom = message.threadRootId?.takeIf { message.alsoInRoom == true }
+            if (threadPills != null && copiedFrom != null) {
+                RoomThreadCopyLink(onClick = { threadPills.open(copiedFrom) })
             }
 
             if (!isPendingEdit && message.bugOffer != null) BugDraftCard(session, chat.threadId, message)
@@ -393,6 +398,14 @@ fun MessageRow(
             },
             editEnabled = bot?.busy != true && editPending == null,
             onDismiss = { menuOpen = false },
+            onReplyInThread = threadPills?.reply
+                ?.takeIf { !isPendingEdit && RoomThreadRules.canReplyInThread(message) }
+                ?.let { openReply ->
+                    {
+                        menuOpen = false
+                        openReply(RoomThreadRules.rootId(message))
+                    }
+                },
         )
     }
 

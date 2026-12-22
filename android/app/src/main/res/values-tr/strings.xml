@@ -908,6 +908,8 @@
     <string name="room_thread_back">Odaya dön</string>
     <string name="room_thread_reply_hint">Konuda yanıtla</string>
     <string name="room_thread_missing">Bu mesaj yüklenmedi.</string>
+    <string name="room_thread_also_room">Odaya da gönder</string>
+    <string name="room_thread_replied_in_thread">Bir konuda yanıtlandı</string>
     <plurals name="room_thread_replies">
         <item quantity="one">%1$d yanıt</item>
         <item quantity="other">%1$d yanıt</item>

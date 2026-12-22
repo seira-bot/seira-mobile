@@ -908,6 +908,8 @@
     <string name="room_thread_back">रूम पर वापस</string>
     <string name="room_thread_reply_hint">थ्रेड में जवाब दें</string>
     <string name="room_thread_missing">यह संदेश लोड नहीं हुआ है।</string>
+    <string name="room_thread_also_room">रूम में भी भेजें</string>
+    <string name="room_thread_replied_in_thread">थ्रेड में जवाब दिया गया</string>
     <plurals name="room_thread_replies">
         <item quantity="one">%1$d जवाब</item>
         <item quantity="other">%1$d जवाब</item>

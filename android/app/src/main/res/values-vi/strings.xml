@@ -892,6 +892,8 @@
     <string name="room_thread_back">Quay lại phòng</string>
     <string name="room_thread_reply_hint">Trả lời trong luồng</string>
     <string name="room_thread_missing">Tin nhắn này chưa được tải.</string>
+    <string name="room_thread_also_room">Gửi cả vào phòng</string>
+    <string name="room_thread_replied_in_thread">Đã trả lời trong một luồng</string>
     <plurals name="room_thread_replies">
         <item quantity="other">%1$d phản hồi</item>
     </plurals>

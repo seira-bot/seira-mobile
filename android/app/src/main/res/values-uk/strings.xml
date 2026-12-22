@@ -940,6 +940,8 @@
     <string name="room_thread_back">Назад до кімнати</string>
     <string name="room_thread_reply_hint">Відповісти в гілці</string>
     <string name="room_thread_missing">Це повідомлення не завантажено.</string>
+    <string name="room_thread_also_room">Також надіслати в кімнату</string>
+    <string name="room_thread_replied_in_thread">Відповідь у гілці</string>
     <plurals name="room_thread_replies">
         <item quantity="one">%1$d відповідь</item>
         <item quantity="few">%1$d відповіді</item>
