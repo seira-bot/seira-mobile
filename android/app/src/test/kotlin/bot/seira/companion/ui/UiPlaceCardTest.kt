@@ -90,12 +90,13 @@ class UiPlaceCardTest {
         compose.waitForIdle()
     }
 
-    private fun count(tag: String): Int = compose.onAllNodesWithTag(tag).fetchSemanticsNodes().size
+    /** The message row merges its descendants, so the tag of the card is only in the unmerged tree. */
+    private fun count(tag: String): Int = compose.onAllNodesWithTag(tag, useUnmergedTree = true).fetchSemanticsNodes().size
 
     @Test
     fun aPlaceThatThisAppLacksShowsItsPathAndNoOpen() {
         show(line("page:ai", "Settings → AI."))
-        compose.onNodeWithTag(UI_PLACE_CARD_TAG).assertIsDisplayed()
+        compose.onNodeWithTag(UI_PLACE_CARD_TAG, useUnmergedTree = true).assertIsDisplayed()
         compose.onNodeWithText("Settings → AI").assertIsDisplayed()
         assertEquals(0, count(UI_PLACE_OPEN_TAG))
     }
@@ -128,7 +129,7 @@ class UiPlaceCardTest {
     @Test
     fun anUnknownPlaceShowsTheMessageTextInTheCard() {
         show(line("future.place", "A place that only a newer computer knows."))
-        compose.onNodeWithTag(UI_PLACE_CARD_TAG).assertIsDisplayed()
+        compose.onNodeWithTag(UI_PLACE_CARD_TAG, useUnmergedTree = true).assertIsDisplayed()
         compose.onNodeWithText("A place that only a newer computer knows.").assertIsDisplayed()
         assertEquals(0, count(UI_PLACE_OPEN_TAG))
     }
