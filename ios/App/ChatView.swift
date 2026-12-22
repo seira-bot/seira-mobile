@@ -916,6 +916,7 @@ struct ChatView: View {
             color: chat.color,
             botId: bot?.id,
             canAdminister: session.canAdminister,
+            advancedMode: advancedMode,
             busy: bot?.busy == true,
             editPending: editPending,
             claudeInstanceId: bot?.currentTaskModelSelection.instanceId,
@@ -1025,6 +1026,7 @@ struct ChatView: View {
         case .automations: openRoute(.automations(calendar: false))
         case .routineCalendar: openRoute(.automations(calendar: true))
         case .connectedApps: openRoute(.connectedApps)
+        case .estates: openRoute(.estates)
         case .settings: openRoute(.settings)
         case let .botProfile(tab): profileTab = tab
         case .botComputer: showingComputer = true
@@ -2980,7 +2982,8 @@ struct MessageRow: View, Equatable {
 
     private var placeCard: UiPlaceCard {
         let destination = UiPlaceRules.destination(
-            id: message.uiPlace?.id, inBotChat: context.isBot, canAdminister: context.canAdminister
+            id: message.uiPlace?.id, inBotChat: context.isBot, canAdminister: context.canAdminister,
+            advancedMode: context.advancedMode
         )
         let actions = actions
         return UiPlaceCard(

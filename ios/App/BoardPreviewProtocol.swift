@@ -2,7 +2,8 @@
 import Foundation
 
 /// Answers the requests of `-board-preview` from made-up data. `-board-preview-kind` picks the answer of the Board:
-/// full, empty, missing, refused or offline. Every request is intercepted, so no computer is reached.
+/// full, empty, missing, refused or offline. Estates answers for full and empty, and refuses a delete. Every request is
+/// intercepted, so no computer is reached.
 final class BoardPreviewProtocol: URLProtocol {
     override class func canInit(with request: URLRequest) -> Bool { true }
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
@@ -18,6 +19,12 @@ final class BoardPreviewProtocol: URLProtocol {
             answer(200, ["cards": [[String: Any]]()])
         case ("/api/board", "full"):
             answer(200, ["cards": Self.cards()])
+        case ("/api/published-apps", "full"):
+            answer(200, ["apps": Self.estates(), "included": ["used": 1, "max": 3]])
+        case ("/api/published-apps", "empty"):
+            answer(200, ["apps": [[String: Any]]()])
+        case ("/api/published-apps/delete", _):
+            answer(403, ["error": "This app isn't yours to delete.", "code": "forbidden"])
         case ("/api/routines", _):
             answer(200, ["routines": [[String: Any]](), "runs": [[String: Any]]()])
         case let (path, _):
@@ -35,6 +42,16 @@ final class BoardPreviewProtocol: URLProtocol {
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
         client?.urlProtocol(self, didLoad: (try? JSONSerialization.data(withJSONObject: body)) ?? Data())
         client?.urlProtocolDidFinishLoading(self)
+    }
+
+    private static func estates() -> [[String: Any]] {
+        let at = (Date().timeIntervalSince1970 - 3_600) * 1000
+        return [
+            ["id": "page-menu", "source": "page", "title": "Bakery menu", "url": "https://example.com/",
+             "bot": ["id": "preview-pixel", "name": "Pixel"], "publishedAt": at, "access": "link", "canDelete": true],
+            ["id": "included-shop", "source": "included", "title": "Shop", "url": "", "publishedAt": at,
+             "access": "unknown", "status": "not_live", "canDelete": false]
+        ]
     }
 
     private static func cards() -> [[String: Any]] {

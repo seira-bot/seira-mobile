@@ -319,6 +319,7 @@ struct TranscriptRowContext: Equatable {
     let botId: String?
     /// This phone may open the owner-only screens.
     let canAdminister: Bool
+    let advancedMode: Bool
     /// The bot is working this thread: no editing or switching versions.
     let busy: Bool
     /// An edit is on its way to the computer, so no second one.

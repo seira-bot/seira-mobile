@@ -85,8 +85,8 @@ final class UiPlaceTests: XCTestCase {
         }
     }
 
-    private func destination(_ id: String?, inBotChat: Bool = true, admin: Bool = false) -> UiPlaceDestination? {
-        UiPlaceRules.destination(id: id, inBotChat: inBotChat, canAdminister: admin)
+    private func destination(_ id: String?, inBotChat: Bool = true, admin: Bool = false, advanced: Bool = false) -> UiPlaceDestination? {
+        UiPlaceRules.destination(id: id, inBotChat: inBotChat, canAdminister: admin, advancedMode: advanced)
     }
 
     func testAPlaceOpensTheScreenThatThisAppHas() {
@@ -111,6 +111,12 @@ final class UiPlaceTests: XCTestCase {
         }
     }
 
+    func testEstatesNeedAdvancedMode() {
+        XCTAssertNil(destination("sidebar.published-apps", admin: true))
+        XCTAssertEqual(destination("sidebar.published-apps", advanced: true), .estates)
+        XCTAssertEqual(destination("sidebar.published-apps", inBotChat: false, advanced: true), .estates)
+    }
+
     func testABotsOwnPlacesOpenOnlyInItsChat() {
         let expected: [String: UiPlaceDestination] = [
             "chat.bot-name": .botProfile(.activity),
@@ -127,8 +133,8 @@ final class UiPlaceTests: XCTestCase {
     }
 
     func testAPlaceWithoutAScreenHereOpensNothing() {
-        for id in [nil, "", "page:ai", "providers", "page:usage", "sidebar.published-apps", "board.new-todo", "future.place"] {
-            XCTAssertNil(destination(id, admin: true), id ?? "nil")
+        for id in [nil, "", "page:ai", "providers", "page:usage", "board.new-todo", "future.place"] {
+            XCTAssertNil(destination(id, admin: true, advanced: true), id ?? "nil")
         }
     }
 }

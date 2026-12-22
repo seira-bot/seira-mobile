@@ -3657,6 +3657,28 @@ final class Session: ObservableObject {
         }
     }
 
+    // MARK: - Estates
+
+    /// What the person's bots put online. Nil when the read fails, with no action error: the page says so itself.
+    func publishedApps() async -> PublishedAppsList? {
+        let binding = bindRuntime()
+        do {
+            let list = try await withClient { try await $0.publishedApps() }
+            return isCurrent(binding) ? list : nil
+        } catch {
+            return nil
+        }
+    }
+
+    /// Takes one published app down for good. A failed request reads as a refusal, so the page says it couldn't delete.
+    func deletePublishedApp(id: String) async -> PublishedAppDeleteResult {
+        do {
+            return try await withClient { try await $0.deletePublishedApp(id: id) }
+        } catch {
+            return .refused(reason: "failed", manageUrl: nil)
+        }
+    }
+
     // MARK: - Routines
 
     /// The routines for the widgets. A failure is silent: the widgets keep what they hold.

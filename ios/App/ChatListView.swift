@@ -473,6 +473,7 @@ struct ChatListView: View {
         case .search: SearchPage { show($0) }
         case .settings: SettingsView()
         case .teamMap: TeamMapPage()
+        case .estates: EstatesPage()
         case .departmentMemory: DepartmentMemoryPage()
         case .computers: ComputersPage()
         case .botProfiles: BotProfilesPage()
