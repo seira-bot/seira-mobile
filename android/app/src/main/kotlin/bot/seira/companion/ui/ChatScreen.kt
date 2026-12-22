@@ -189,6 +189,8 @@ fun ChatScreen(
     /** The menu's Activity row opens the bot's profile on its Activity tab. */
     onOpenActivity: (String) -> Unit = {},
     onOpenAiUsage: () -> Unit = {},
+    /** Open on a place card; null draws the card without the button. */
+    onOpenPlace: ((Destination) -> Unit)? = null,
 ) {
     val session = LocalCompanion.current.session
     val state by session.state.collectAsState()
@@ -216,7 +218,7 @@ fun ChatScreen(
                     }
                 }
             }
-            CompositionLocalProvider(LocalSignInOpen provides signInOpen) {
+            CompositionLocalProvider(LocalSignInOpen provides signInOpen, LocalUiPlaceOpener provides onOpenPlace) {
                 LoadedChat(resolution.chat, state, onBack, onOpenComputer, onOpenOverview, retainsDraft, onResolved, onOpenChat, onOpenThreads, callsEnabled, onOpenActivity, onOpenAiUsage)
             }
         }

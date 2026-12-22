@@ -501,7 +501,11 @@ private fun MessageContent(
 ) {
     when (message.kind) {
         Message.Kind.TEXT -> {
-            TextBubble(chat, message, startsRun, replyBot, openLink, openAttachment)
+            if (UiPlaceRules.drawsCard(message)) {
+                UiPlaceCard(chat, message, startsRun, replyBot)
+            } else {
+                TextBubble(chat, message, startsRun, replyBot, openLink, openAttachment)
+            }
             if (isStoppedTurn(message)) FailedTurnActionRow(chat, message)
         }
         // A structured ask draws its own card: its answers are the model's

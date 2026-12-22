@@ -400,6 +400,9 @@ data class Message(
     val alsoInRoom: Boolean? = null,
     /** Rooms: on a thread's root message, how many lines its thread holds. Absent means no thread. */
     val replyCount: Int? = null,
+    /** `kind == TEXT`: a place of the app a bot pointed at. [text] says where it is, in English. */
+    @Serializable(with = UiPlaceSerializer::class)
+    val uiPlace: UiPlace? = null,
 ) {
     @Serializable(with = MessageKindSerializer::class)
     enum class Kind {

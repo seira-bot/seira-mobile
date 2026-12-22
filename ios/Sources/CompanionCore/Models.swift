@@ -426,6 +426,9 @@ public struct Message: Codable, Hashable, Identifiable, Sendable {
     /// On a thread reply only: the person also sent it to the room, so the
     /// room shows it too.
     public var alsoInRoom: Bool?
+    /// `kind == .text`: a place of the app a bot pointed at. The text says
+    /// where it is, in English.
+    public var uiPlace: UiPlace?
 
     public var date: Date { Date(timeIntervalSince1970: at / 1000) }
 
