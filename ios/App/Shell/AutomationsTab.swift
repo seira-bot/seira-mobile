@@ -11,7 +11,7 @@ struct AutomationsTab: View {
     }
 
     @EnvironmentObject private var session: Session
-    @State private var mode = Mode.list
+    @State private var mode: Mode
     @State private var routines: [Routine] = []
     @State private var loading = true
     @State private var editing: Routine?
@@ -21,6 +21,10 @@ struct AutomationsTab: View {
     @State private var pendingDraft: RoutineDraft?
     @State private var draft: RoutineDraft?
     @State private var acting: Routine?
+
+    init(showsCalendar: Bool = false) {
+        _mode = State(initialValue: showsCalendar ? .calendar : .list)
+    }
 
     var body: some View {
         VStack(spacing: 0) {

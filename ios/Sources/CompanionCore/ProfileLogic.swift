@@ -1,7 +1,9 @@
 import Foundation
 
-public enum ProfileTab: String, CaseIterable, Sendable {
+public enum ProfileTab: String, CaseIterable, Identifiable, Sendable {
     case activity, settings, library, computer
+
+    public var id: String { rawValue }
 
     public static func from(key: String?) -> ProfileTab {
         allCases.first { $0.rawValue == key } ?? .activity

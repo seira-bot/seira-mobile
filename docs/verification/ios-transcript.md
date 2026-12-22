@@ -38,6 +38,29 @@ The existing `scripts/verify-ios-thread-navigation-ci.sh` also runs this suite
 on disposable iPhone and iPad simulators. Keep the result bundles, then shut
 down and delete only the simulator IDs created for verification.
 
+## Place card
+
+A bot line with `uiPlace` shows a card with the place, its position and the
+clicks on the computer as numbered steps. Open shows only where this app has
+the screen and the pairing may open it: Search, Automations and its calendar,
+Settings, Connected apps (admin pairing), and in a bot's own chat its profile
+tabs and its computer. An id that this build does not know, or an empty id,
+shows the text of the message in the card without Open. A room thread shows
+the card without Open.
+
+- `UiPlaceTests` (`swift test`) checks the decoding, which lines draw a card,
+  the text rules, the fallback and the screen for each place id.
+- `TranscriptPresentationUITests/testPlaceCardShowsStepsAndOpensAScreenOfThisApp`
+  launches with `-chat-place-preview`. It checks a card without Open and a
+  card with Open, opens Automations, and goes back to the chat.
+- By hand: ask a bot where the AI settings are. The card shows "Settings → AI"
+  without Open. Ask where the automations are. Open shows Automations, and
+  Back returns to the chat. Ask where the calendar of the automations is. Open
+  shows Automations on Calendar. Ask for the Library tab of the bot. Open
+  shows the bot's page on Library.
+- By hand: ask for the Apps panel on a phone with an admin pairing, then on a
+  phone without one. Only the first shows Open.
+
 These checks prove native presentation with synthetic data. They do not
 exercise a physical iPhone, pairing, or actual webhook delivery.
 

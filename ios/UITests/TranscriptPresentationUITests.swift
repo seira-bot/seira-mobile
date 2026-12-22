@@ -120,6 +120,26 @@ final class TranscriptPresentationUITests: XCTestCase {
         XCTAssertTrue(app.buttons["assistant-turn.preview-turn"].exists)
     }
 
+    @MainActor
+    func testPlaceCardShowsStepsAndOpensAScreenOfThisApp() {
+        let app = launchPreview(detail: "hidden", place: true)
+        XCTAssertTrue(app.staticTexts["Automations"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["sidebar, a row under Board"].exists)
+        XCTAssertTrue(app.staticTexts["1. Click Automations in the sidebar"].exists)
+        XCTAssertTrue(app.staticTexts["New todo"].exists)
+        XCTAssertTrue(app.staticTexts["2. Click New todo, at the top right of the page"].exists)
+        let open = app.buttons.matching(identifier: "ui-place-open")
+        XCTAssertEqual(open.count, 1, "this app has no New todo screen")
+        XCTAssertEqual(open.firstMatch.label, "Open")
+        screenshot("Place cards", in: app)
+
+        open.firstMatch.tap()
+        XCTAssertTrue(app.buttons["automations-what-should-happen"].waitForExistence(timeout: 5))
+        screenshot("Automations opened from a place card", in: app)
+        app.buttons["Back"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["1. Click Automations in the sidebar"].waitForExistence(timeout: 5))
+    }
+
     /// The typing bubble is on screen, not merely in the tree: XCUITest
     /// reports an element scrolled out of sight as existing, so this asks
     /// for hittable, and for the bubble to end above the composer.
@@ -138,7 +158,7 @@ final class TranscriptPresentationUITests: XCTestCase {
     }
 
     @MainActor
-    private func launchPreview(detail: String, reasoning: Bool = false, focused: Bool = false, receipts: Bool = false, update: Bool = false, live: Bool = false, typing: Bool = false) -> XCUIApplication {
+    private func launchPreview(detail: String, reasoning: Bool = false, focused: Bool = false, receipts: Bool = false, update: Bool = false, live: Bool = false, typing: Bool = false, place: Bool = false) -> XCUIApplication {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launchArguments = [
@@ -158,6 +178,7 @@ final class TranscriptPresentationUITests: XCTestCase {
         if update { app.launchArguments.append("-chat-update-preview") }
         if live { app.launchArguments.append("-chat-live-narration-preview") }
         if typing { app.launchArguments.append("-chat-typing-preview") }
+        if place { app.launchArguments.append("-chat-place-preview") }
         app.launch()
         let threads = app.buttons["row-threads-toggle.preview-pepper"]
         XCTAssertTrue(threads.waitForExistence(timeout: 10))

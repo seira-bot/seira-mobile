@@ -41,6 +41,7 @@ enum HomeRoute: Hashable {
     case usage
     case templates
     case archivedBots
+    case automations(calendar: Bool)
     case botProfile(String)
 }
 

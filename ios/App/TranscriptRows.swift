@@ -29,6 +29,8 @@ enum TranscriptNavigation {
     case reply(messageId: String)
     /// A room thread's pill, its room copy, or "Reply in thread".
     case roomThread(RoomThreadTarget)
+    /// "Open" on a place card.
+    case place(UiPlaceDestination)
 }
 
 /// Where a row's taps go once they leave the row: ChatView's handlers, held
@@ -122,6 +124,9 @@ struct TranscriptActions: Equatable {
     func openRoomThread(rootId: String, focusesReply: Bool = false) {
         navigate(.roomThread(RoomThreadTarget(rootId: rootId, focusesReply: focusesReply)))
     }
+
+    @MainActor
+    func openPlace(_ destination: UiPlaceDestination) { navigate(.place(destination)) }
 
     @MainActor
     func worksOnConfig() async -> ConfigStatus? {
@@ -312,6 +317,8 @@ struct TranscriptRowContext: Equatable {
     let color: String
     /// The bot, in a bot chat; nil in a room.
     let botId: String?
+    /// This phone may open the owner-only screens.
+    let canAdminister: Bool
     /// The bot is working this thread: no editing or switching versions.
     let busy: Bool
     /// An edit is on its way to the computer, so no second one.

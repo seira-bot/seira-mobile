@@ -113,6 +113,8 @@ final class ThreadDrafts: ObservableObject, Hashable {
 
 struct ChatView: View {
     let chat: Chat
+    /// Pushes a page of the app over this chat.
+    private let openRoute: (HomeRoute) -> Void
     @State private var selectedThreadId: String
     @EnvironmentObject private var session: Session
     @EnvironmentObject private var liveCall: LiveCallController
@@ -138,7 +140,8 @@ struct ChatView: View {
     @State private var showingTasks = false
     @State private var showingComputer = false
     @State private var showingPlus = false
-    @State private var showingProfile = false
+    /// The bot's page over the chat, at this tab.
+    @State private var profileTab: ProfileTab?
     @State private var showingModel = false
     @State private var showingMembers = false
     /// The room thread on screen over the room, full screen.
@@ -214,8 +217,9 @@ struct ChatView: View {
     @AppStorage(PrefKey.activityDetail) private var activityDetail = ActivityDetail.phoneDefault.rawValue
     @AppStorage(PrefKey.quickReplies) private var quickReplies = ""
 
-    init(chat: Chat, drafts: ThreadDrafts) {
+    init(chat: Chat, drafts: ThreadDrafts, openRoute: @escaping (HomeRoute) -> Void) {
         self.chat = chat
+        self.openRoute = openRoute
         self.drafts = drafts
         _selectedThreadId = State(initialValue: chat.threadId)
     }
@@ -506,8 +510,8 @@ struct ChatView: View {
         .onValueChange(of: showingTasks) { shown in
             if shown { dictation.stop() }
         }
-        .onValueChange(of: showingProfile) { shown in
-            if shown { dictation.stop() }
+        .onValueChange(of: profileTab) { tab in
+            if tab != nil { dictation.stop() }
         }
         .onValueChange(of: showingPlus) { shown in
             if shown { dictation.stop() }
@@ -528,15 +532,15 @@ struct ChatView: View {
                 TaskManagerView(chat: current) { selectedThreadId = $0 }
             }
         }
-        .sheet(isPresented: $showingProfile) {
+        .sheet(item: $profileTab) { tab in
             if case let .bot(bot) = current {
                 NavigationStack {
-                    BotProfilePage(botId: bot.id, onDeleted: {
-                        showingProfile = false
+                    BotProfilePage(botId: bot.id, initialTab: tab, onDeleted: {
+                        profileTab = nil
                         dismiss()
                     }, onOpenChat: { created in
                         selectedThreadId = created.threadId
-                        showingProfile = false
+                        profileTab = nil
                     })
                 }
                 .environmentObject(session)
@@ -911,6 +915,7 @@ struct ChatView: View {
             name: chat.name,
             color: chat.color,
             botId: bot?.id,
+            canAdminister: session.canAdminister,
             busy: bot?.busy == true,
             editPending: editPending,
             claudeInstanceId: bot?.currentTaskModelSelection.instanceId,
@@ -1008,6 +1013,21 @@ struct ChatView: View {
         case let .roomThread(target):
             composerFocused = false
             roomThread = target
+        case let .place(destination):
+            composerFocused = false
+            openPlace(destination)
+        }
+    }
+
+    private func openPlace(_ destination: UiPlaceDestination) {
+        switch destination {
+        case .search: openRoute(.search)
+        case .automations: openRoute(.automations(calendar: false))
+        case .routineCalendar: openRoute(.automations(calendar: true))
+        case .connectedApps: openRoute(.connectedApps)
+        case .settings: openRoute(.settings)
+        case let .botProfile(tab): profileTab = tab
+        case .botComputer: showingComputer = true
         }
     }
 
@@ -1192,7 +1212,7 @@ struct ChatView: View {
         if ProcessInfo.processInfo.arguments.contains("-open-plus") { showingPlus = true }
         // Profile parity screenshots without automating a tap through the
         // animated island/header transition.
-        if ProcessInfo.processInfo.arguments.contains("-open-profile") { showingProfile = true }
+        if ProcessInfo.processInfo.arguments.contains("-open-profile") { profileTab = .activity }
         // `-chat-typing-preview`: the turn starts a beat after the chat
         // opens, so the typing bubble arrives with no new message to follow.
         if ProcessInfo.processInfo.arguments.contains("-chat-typing-preview"), !openedChat.busy {
@@ -1325,7 +1345,7 @@ struct ChatView: View {
             hidesFace: islandVisible,
             status: headerStatus,
             onBack: { dismiss() },
-            onProfile: { showingProfile = true },
+            onProfile: { profileTab = .activity },
             onComputer: { showingComputer = true },
             menuItems: ChatMenuRules.items(current, advanced: advancedMode),
             onMenu: { menuAction($0) }
@@ -1381,7 +1401,7 @@ struct ChatView: View {
         case .downloadMarkdown:
             Task { await downloadMarkdown() }
         case .activity:
-            showingProfile = true
+            profileTab = .activity
         }
     }
 
@@ -1641,7 +1661,7 @@ struct ChatView: View {
             out.append(AddToChatAction(
                 id: "settings", systemImage: "gearshape", title: "Bot settings",
                 subtitle: "Model, profile, voice and notifications"
-            ) { showingProfile = true })
+            ) { profileTab = .activity })
             out.append(AddToChatAction(
                 id: "computer", systemImage: "display", title: "Cloud desktop",
                 subtitle: "Watch \(bot.name) work on screen",
@@ -2867,7 +2887,11 @@ struct MessageRow: View, Equatable {
     private func content(_ presentation: MessagePresentation) -> some View {
         switch message.kind {
         case .text:
-            bubble(presentation)
+            if UiPlaceRules.drawsCard(message) {
+                placeCard
+            } else {
+                bubble(presentation)
+            }
             if isStoppedTurn(message) { retryCard }
         case .options:
             // A structured ask draws its own card: its answers are the
@@ -2952,6 +2976,17 @@ struct MessageRow: View, Equatable {
                 bubble(presentation)
             }
         }
+    }
+
+    private var placeCard: UiPlaceCard {
+        let destination = UiPlaceRules.destination(
+            id: message.uiPlace?.id, inBotChat: context.isBot, canAdminister: context.canAdminister
+        )
+        let actions = actions
+        return UiPlaceCard(
+            copy: UiPlaceRules.copy(message.text ?? ""),
+            open: destination.map { place in { actions.openPlace(place) } }
+        )
     }
 
     private func bubble(_ presentation: MessagePresentation) -> TextBubble {

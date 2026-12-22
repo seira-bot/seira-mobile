@@ -135,7 +135,9 @@ struct ChatListView: View {
         if route.drafts.runtime == session.currentRuntimeBinding() {
             switch route.page {
             case let .chat(chat):
-                ChatView(chat: chat, drafts: route.drafts)
+                ChatView(chat: chat, drafts: route.drafts) { page in
+                    stack.wrappedValue.append(page)
+                }
             case let .list(owner):
                 ThreadListPage(owner: owner) { selected in
                     guard route.drafts.runtime == session.currentRuntimeBinding() else { return }
@@ -477,6 +479,7 @@ struct ChatListView: View {
         case .briefing: BriefingPage()
         case .connectedApps: ConnectedAppsView()
         case .usage: UsageView()
+        case let .automations(calendar): AutomationsTab(showsCalendar: calendar).seiraPageChrome()
         case .templates:
             TemplatesPage { bot in
                 resetNavigation()

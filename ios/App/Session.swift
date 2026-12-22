@@ -441,6 +441,20 @@ final class Session: ObservableObject {
                 setPreviewTurn(busy: false, threadId: "preview-gmail")
                 state.apply(.message(threadId: "preview-gmail", message: sent))
             }
+            if arguments.contains("-chat-place-preview"),
+               let lines = try? JSONDecoder().decode([Message].self, from: Data(#"""
+               [
+                 {"id":"preview-place-todo","role":"bot","kind":"text","at":1789088461000,"parentId":"answer",
+                  "text":"New todo: top right of the Board page, a filled button. Clicks: Click Board in the sidebar → Click New todo, at the top right of the page.",
+                  "uiPlace":{"id":"board.new-todo"}},
+                 {"id":"preview-place-automations","role":"bot","kind":"text","at":1789088462000,"parentId":"preview-place-todo",
+                  "text":"Automations: sidebar, a row under Board. Clicks: Click Automations in the sidebar.",
+                  "uiPlace":{"id":"sidebar.automations"}}
+               ]
+               """#.utf8)) {
+                setPreviewTurn(busy: false, threadId: "preview-gmail")
+                for line in lines { state.apply(.message(threadId: "preview-gmail", message: line)) }
+            }
             if arguments.contains("-chat-compaction-preview"),
                var receipt = state.messages["preview-gmail"]?.last {
                 receipt.id = "preview-compaction"

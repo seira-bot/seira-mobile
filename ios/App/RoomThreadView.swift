@@ -261,7 +261,9 @@ private struct RoomThreadLine: View {
     @ViewBuilder
     private var lineText: some View {
         let text = message.text ?? ""
-        if message.role == .bot {
+        if UiPlaceRules.drawsCard(message) {
+            UiPlaceCard(copy: UiPlaceRules.copy(text))
+        } else if message.role == .bot {
             MarkdownText(source: text)
         } else {
             Text(verbatim: text)
