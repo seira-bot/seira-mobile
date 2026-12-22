@@ -1,0 +1,246 @@
+import Foundation
+import XCTest
+@testable import CompanionCore
+
+private final class BoardStub: URLProtocol {
+    static var statusCode = 200
+    static var responseBody = Data()
+    static var failure: URLError?
+    static var capturedRequest: URLRequest?
+
+    override class func canInit(with request: URLRequest) -> Bool { true }
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+
+    override func startLoading() {
+        Self.capturedRequest = request
+        if let failure = Self.failure {
+            client?.urlProtocol(self, didFailWithError: failure)
+            return
+        }
+        let response = HTTPURLResponse(
+            url: request.url!, statusCode: Self.statusCode, httpVersion: "HTTP/1.1",
+            headerFields: ["Content-Type": "application/json"]
+        )!
+        client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+        client?.urlProtocol(self, didLoad: Self.responseBody)
+        client?.urlProtocolDidFinishLoading(self)
+    }
+
+    override func stopLoading() {}
+}
+
+/// `board.json` and `board-empty.json` are the bodies that the server's own Board route gives for made-up work. The
+/// refusals hold the words of the server's request check and of the companion's route list.
+@MainActor
+final class BoardTests: XCTestCase {
+    private var session: URLSession!
+    private var client: CompanionClient!
+    private let binding = AccessBinding(runtime: RuntimeBinding(generation: 1, connectionID: "mac"), access: 0)
+
+    override func setUp() async throws {
+        BoardStub.statusCode = 200
+        BoardStub.responseBody = Data()
+        BoardStub.failure = nil
+        BoardStub.capturedRequest = nil
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [BoardStub.self]
+        session = URLSession(configuration: configuration)
+        client = CompanionClient(
+            connection: Connection(name: "Mac", host: "127.0.0.1", port: 8810),
+            token: "paired-token",
+            session: session
+        )
+    }
+
+    override func tearDown() async throws {
+        session.invalidateAndCancel()
+        session = nil
+        client = nil
+    }
+
+    private func fixture(_ name: String) throws -> Data {
+        guard let url = Bundle.module.url(forResource: name, withExtension: "json", subdirectory: "Fixtures")
+            ?? Bundle.module.url(forResource: name, withExtension: "json")
+        else { throw CocoaError(.fileNoSuchFile) }
+        return try Data(contentsOf: url)
+    }
+
+    private func answer(_ status: Int, _ name: String) throws {
+        BoardStub.statusCode = status
+        BoardStub.responseBody = try fixture(name)
+        BoardStub.failure = nil
+    }
+
+    private func refresh(_ model: BoardModel) async {
+        let client = client!
+        await model.refresh(for: binding, current: { self.binding }, read: { try await client.board() })
+    }
+
+    // MARK: - Decoding
+
+    func testReadsTheBoardTheServerSends() async throws {
+        try answer(200, "board")
+        let view = try await client.board()
+
+        let request = try XCTUnwrap(BoardStub.capturedRequest)
+        XCTAssertEqual(request.httpMethod, "GET")
+        XCTAssertEqual(request.url?.path, "/api/board")
+        XCTAssertEqual(request.value(forHTTPHeaderField: "Authorization"), "Bearer paired-token")
+        XCTAssertEqual(view.cards.count, 14)
+        XCTAssertTrue(view.cards.allSatisfy { $0.state != nil }, "every state of the contract is known")
+
+        let asked = try XCTUnwrap(view.cards.first { $0.id == "handoff:h4" })
+        XCTAssertEqual(asked.column, .needsYou)
+        XCTAssertEqual(asked.state, .needsInput)
+        XCTAssertEqual(asked.title, "Book the meeting room")
+        XCTAssertEqual(asked.botId, "bot-scout")
+        XCTAssertEqual(asked.threadId, "thread-h4")
+        XCTAssertEqual(asked.detail, "Morning or afternoon?")
+        XCTAssertEqual(asked.updatedAt, 1_767_225_120_000)
+    }
+
+    func testEveryColumnKeepsTheOrderOfTheServer() throws {
+        var state = BoardState()
+        state.take(.view(try JSONDecoder().decode(BoardView.self, from: try fixture("board"))))
+
+        XCTAssertEqual(BoardColumn.allCases, [.todo, .working, .needsYou, .done])
+        XCTAssertEqual(state.cards(in: .todo).map(\.id), ["handoff:h1", "todo:td1", "todo:td3"])
+        XCTAssertEqual(state.cards(in: .working).map(\.id), ["thread:thread-t1", "handoff:h2", "handoff:h3"])
+        XCTAssertEqual(state.cards(in: .needsYou).map(\.id), ["handoff:h4", "thread:thread-t2", "handoff:h7", "todo:td2"])
+        XCTAssertEqual(state.cards(in: .done).map(\.id), ["handoff:h5", "handoff:h6", "thread:thread-t3", "routine:r1"])
+    }
+
+    func testOnlyACardThatNeedsThePersonShowsItsDetail() throws {
+        let cards = try JSONDecoder().decode(BoardView.self, from: try fixture("board")).cards
+        let details = cards.filter { $0.detail != nil }.map(\.id)
+        XCTAssertEqual(details, ["handoff:h4", "handoff:h7"], "a closed card keeps its old error on the wire")
+        XCTAssertEqual(cards.first { $0.id == "handoff:h7" }?.detail, "The printer is offline.")
+    }
+
+    func testACardInAnUnknownColumnIsLeftOutAndAnUnknownStateStays() throws {
+        let json = """
+        {"cards":[
+          {"id":"a","column":"later","state":"queued","title":"New column","botId":"b","updatedAt":2},
+          {"id":"b","column":"working","state":"dreaming","title":"New state","botId":"b","updatedAt":1}
+        ]}
+        """
+        let cards = try JSONDecoder().decode(BoardView.self, from: Data(json.utf8)).cards
+        XCTAssertEqual(cards.map(\.id), ["b"])
+        XCTAssertNil(cards[0].state)
+    }
+
+    func testABodyWithoutCardsIsNotReadAsAnEmptyBoard() async {
+        BoardStub.responseBody = Data("{}".utf8)
+        let model = BoardModel()
+        await refresh(model)
+        XCTAssertEqual(model.state(for: binding).problem, .failed)
+        XCTAssertFalse(model.state(for: binding).isEmpty)
+    }
+
+    // MARK: - What the Inbox shows
+
+    func testTheBoardIsHiddenUntilTheFirstAnswer() {
+        XCTAssertFalse(BoardState().isOffered)
+    }
+
+    func testAnEmptyBoardStaysVisible() async throws {
+        try answer(200, "board-empty")
+        let model = BoardModel()
+        await refresh(model)
+        XCTAssertTrue(model.state(for: binding).isOffered)
+        XCTAssertTrue(model.state(for: binding).isEmpty)
+        XCTAssertNil(model.state(for: binding).problem)
+    }
+
+    func testAComputerWithoutTheRouteHidesTheBoard() async throws {
+        let model = BoardModel()
+        try answer(200, "board")
+        await refresh(model)
+        try answer(404, "board-no-route")
+        await refresh(model)
+        XCTAssertFalse(model.state(for: binding).isOffered)
+
+        BoardStub.failure = URLError(.cannotConnectToHost)
+        await refresh(model)
+        XCTAssertFalse(model.state(for: binding).isOffered, "a lost connection does not bring the Board back")
+    }
+
+    func testAnOlderServerThatAsksAClientForTheAdminScopeHidesTheBoard() async throws {
+        try answer(403, "board-admin-only")
+        let model = BoardModel()
+        await refresh(model)
+        XCTAssertFalse(model.state(for: binding).isOffered)
+    }
+
+    func testNoPermissionShowsInPlaceAndDropsTheCards() async throws {
+        let model = BoardModel()
+        try answer(200, "board")
+        await refresh(model)
+        try answer(403, "board-no-permission")
+        await refresh(model)
+        XCTAssertTrue(model.state(for: binding).isOffered)
+        XCTAssertEqual(model.state(for: binding).problem, .refused)
+        XCTAssertNil(model.state(for: binding).cards)
+    }
+
+    func testANetworkErrorShowsInPlaceAndKeepsTheCards() async throws {
+        let model = BoardModel()
+        BoardStub.failure = URLError(.cannotConnectToHost)
+        await refresh(model)
+        XCTAssertTrue(model.state(for: binding).isOffered)
+        XCTAssertEqual(model.state(for: binding).problem, .failed)
+
+        try answer(200, "board")
+        await refresh(model)
+        XCTAssertNil(model.state(for: binding).problem)
+
+        BoardStub.failure = URLError(.networkConnectionLost)
+        await refresh(model)
+        XCTAssertEqual(model.state(for: binding).problem, .failed)
+        XCTAssertEqual(model.state(for: binding).cards?.count, 14)
+    }
+
+    // MARK: - One computer at a time
+
+    func testAnotherComputerNeverShowsTheCardsOfTheLastOne() async throws {
+        let model = BoardModel()
+        try answer(200, "board")
+        await refresh(model)
+        let other = AccessBinding(runtime: RuntimeBinding(generation: 2, connectionID: "pro"), access: 0)
+        XCTAssertFalse(model.state(for: other).isOffered)
+        XCTAssertFalse(model.state(for: nil).isOffered)
+    }
+
+    func testAnAnswerThatArrivesAfterTheComputerChangedIsDropped() async {
+        let model = BoardModel()
+        await model.refresh(for: binding, current: { nil }, read: { BoardView(cards: []) })
+        XCTAssertFalse(model.state(for: binding).isOffered)
+    }
+
+    // MARK: - What a tap opens
+
+    func testATapOpensOnlyAThreadThePhoneLists() throws {
+        let bot = try JSONDecoder().decode(Bot.self, from: Data(#"""
+        {"id":"bot-scout","threadId":"thread-h4","name":"Scout","title":"","description":"",
+         "notifications":true,"color":"green","unread":false,"pinned":false,"createdAt":1,
+         "modelSelection":{"instanceId":"codex","model":"gpt-5"},
+         "tasks":[{"threadId":"thread-h4","title":"Book the meeting room","createdAt":1}]}
+        """#.utf8))
+        var state = CompanionState()
+        state.bots = [bot]
+        let cards = try JSONDecoder().decode(BoardView.self, from: try fixture("board")).cards
+        let opens = cards.compactMap { card in card.target(in: state).map { (card.id, $0) } }
+
+        XCTAssertEqual(opens.map(\.0), ["handoff:h4"])
+        XCTAssertEqual(opens.first?.1, NotificationTarget(botId: "bot-scout", threadId: "thread-h4"))
+    }
+
+    func testAClosedCardNamesWhoClosedIt() throws {
+        let cards = try JSONDecoder().decode(BoardView.self, from: try fixture("board")).cards
+        let state = CompanionState()
+        XCTAssertEqual(cards.first { $0.id == "handoff:h5" }?.closerName(in: state), "Ada")
+        XCTAssertNil(cards.first { $0.id == "thread:thread-t3" }?.closerName(in: state))
+        let byBot = BoardCard(id: "x", column: .done, state: .closed, closedBy: BoardCloser(kind: "bot", botId: "gone"))
+        XCTAssertNil(byBot.closerName(in: state))
+    }
+}

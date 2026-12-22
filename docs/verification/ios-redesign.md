@@ -2,7 +2,7 @@
 
 Use a simulator with the bundled offline fleet. The check needs no computer.
 
-Run `HomeTabBarUITests`, `DuoLayoutUITests`, `RosterDensityUITests`, `TeamMemoryUITests`,
+Run `HomeTabBarUITests`, `BoardUITests`, `DuoLayoutUITests`, `RosterDensityUITests`, `TeamMemoryUITests`,
 `ThreadNavigationUITests`, `LiveCallUITests` and `ImageAttachmentLayoutUITests`. Then check by hand, on iOS 26
 or later and on iOS 16 or 17, in Basic and in Advanced mode, in light and in dark.
 
@@ -18,6 +18,9 @@ or later and on iOS 16 or 17, in Basic and in Advanced mode, in light and in dar
 6. When a bot works, the updates pill sits above the tab bar. Tap it: the updates sheet opens.
 7. Inbox: decisions stack as cards. Swipe left: the card goes to the back. Swipe right: a confirmation asks
    before anything is sent. Nothing is answered by a swipe alone.
+   With `-board-preview`, an Inbox | Board switch sits under the title. The Board lists To do, Working, Needs you
+   and Done. Tap a card with a chevron: its chat opens. `-board-preview-kind` with `empty`, `refused` or `offline`
+   shows the empty Board, the permission text and the load error. `missing` hides the switch.
 8. Automations: List and Calendar segments. Tap a routine: Run now, Edit, Pause or Resume, Delete.
 9. Search: title, chips, grouped results, the field at the bottom. Swipe back.
 10. Chat: the pill in the middle shows the role and Idle or Working. Your messages are on the accent, a bot's

@@ -1,0 +1,69 @@
+#if DEBUG
+import Foundation
+
+/// Answers the requests of `-board-preview` from made-up data. `-board-preview-kind` picks the answer of the Board:
+/// full, empty, missing, refused or offline. Every request is intercepted, so no computer is reached.
+final class BoardPreviewProtocol: URLProtocol {
+    override class func canInit(with request: URLRequest) -> Bool { true }
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+
+    override func startLoading() {
+        let kind = UserDefaults.standard.string(forKey: "board-preview-kind") ?? "full"
+        switch (request.url?.path ?? "", kind) {
+        case ("/api/board", "offline"):
+            client?.urlProtocol(self, didFailWithError: URLError(.cannotConnectToHost))
+        case ("/api/board", "refused"):
+            answer(403, ["error": "forbidden: this session lacks the client scope"])
+        case ("/api/board", "empty"):
+            answer(200, ["cards": [[String: Any]]()])
+        case ("/api/board", "full"):
+            answer(200, ["cards": Self.cards()])
+        case ("/api/routines", _):
+            answer(200, ["routines": [[String: Any]](), "runs": [[String: Any]]()])
+        case let (path, _):
+            answer(404, ["error": "no route: \(request.httpMethod ?? "GET") \(path)"])
+        }
+    }
+
+    override func stopLoading() {}
+
+    private func answer(_ status: Int, _ body: [String: Any]) {
+        let response = HTTPURLResponse(
+            url: request.url!, statusCode: status, httpVersion: "HTTP/1.1",
+            headerFields: ["Content-Type": "application/json"]
+        )!
+        client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+        client?.urlProtocol(self, didLoad: (try? JSONSerialization.data(withJSONObject: body)) ?? Data())
+        client?.urlProtocolDidFinishLoading(self)
+    }
+
+    private static func cards() -> [[String: Any]] {
+        let scout = "preview-scout", pixel = "preview-pixel", forge = "preview-forge"
+        return [
+            card("handoff:1", "todo", "queued", "Draft the launch post", bot: pixel, minutes: 6),
+            card("todo:1", "todo", "open", "Find a venue for the team day", bot: "", minutes: 40),
+            card("thread:1", "working", "running", "Release build", bot: forge, thread: "preview-thread-forge", minutes: 2),
+            card("handoff:2", "needs-you", "needs-input", "App Store screenshots", bot: pixel, thread: "preview-thread-pixel",
+                 minutes: 9, more: ["question": "Light or dark background?"]),
+            card("handoff:3", "needs-you", "failed", "Upload the press kit", bot: forge, minutes: 25,
+                 more: ["error": "The folder is full."]),
+            card("handoff:4", "done", "completed", "Compare hotel prices", bot: scout, thread: "preview-thread-scout", minutes: 70),
+            card("handoff:5", "done", "closed", "Collect the invoices", bot: scout, minutes: 95,
+                 more: ["closedBy": ["kind": "person", "name": "Ada"]])
+        ]
+    }
+
+    private static func card(
+        _ id: String, _ column: String, _ state: String, _ title: String,
+        bot: String, thread: String? = nil, minutes: Double, more: [String: Any] = [:]
+    ) -> [String: Any] {
+        let at = (Date().timeIntervalSince1970 - minutes * 60) * 1000
+        var card: [String: Any] = [
+            "id": id, "kind": String(id.prefix { $0 != ":" }), "column": column, "state": state,
+            "title": title, "botId": bot, "createdAt": at, "updatedAt": at
+        ]
+        if let thread { card["threadId"] = thread }
+        return card.merging(more) { $1 }
+    }
+}
+#endif
