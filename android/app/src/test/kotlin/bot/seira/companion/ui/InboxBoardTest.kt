@@ -16,11 +16,13 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import bot.seira.companion.TestWaits
 import bot.seira.companion.core.ChatTarget
 import bot.seira.companion.core.CompanionJson
 import bot.seira.companion.core.Connection
 import bot.seira.companion.core.Fleet
 import bot.seira.companion.core.Frame
+import bot.seira.companion.core.Session
 import bot.seira.companion.core.StreamFrame
 import bot.seira.companion.storage.ChatPreferences
 import bot.seira.companion.ui.home.HomeShell
@@ -125,6 +127,25 @@ class InboxBoardTest {
 
         compose.onNodeWithTag("inbox-title").performClick()
         waitForTag("inbox-empty")
+        compose.onNodeWithTag("board-empty").assertDoesNotExist()
+    }
+
+    @Test
+    fun openingTheBoardReadsWhatChangedWhileTheInboxWasOpen() {
+        board = fixture("board-empty")
+        show()
+        waitForTag("inbox-segment-board")
+        compose.waitFor { scene.session.status.value == Session.Status.Live }
+        compose.waitForIdle()
+        // Let the read that going live starts finish, so that only the tap can bring the new card.
+        Thread.sleep(TestWaits.QUIET_MS)
+        compose.waitFor { scene.session.board.value.isEmpty }
+
+        val before = boardReads.get()
+        board = fixture("board")
+        openBoard()
+        compose.waitFor { boardReads.get() > before }
+        waitForTag("board-card-handoff:h1")
         compose.onNodeWithTag("board-empty").assertDoesNotExist()
     }
 

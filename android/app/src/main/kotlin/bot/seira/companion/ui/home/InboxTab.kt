@@ -65,7 +65,6 @@ import bot.seira.companion.ui.updates
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
@@ -105,10 +104,10 @@ internal fun InboxTab(navigator: CompanionNavigator) {
     LaunchedEffect(onBoard, runtime) {
         if (!onBoard) return@LaunchedEffect
         // The stream carries no Board frame. Work that starts, stops or asks replaces these lists.
+        // The first value reads the Board on opening it, and a change during a read starts one more.
         session.state
             .map { it.bots to it.rooms }
             .distinctUntilChanged { old, new -> old.first === new.first && old.second === new.second }
-            .drop(1)
             .conflate()
             .collect {
                 session.loadBoard()
