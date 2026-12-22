@@ -429,6 +429,8 @@ public struct Message: Codable, Hashable, Identifiable, Sendable {
     /// `kind == .text`: a place of the app a bot pointed at. The text says
     /// where it is, in English.
     public var uiPlace: UiPlace?
+    /// On a user line that answers another message: the id of that message.
+    public var replyToId: String?
 
     public var date: Date { Date(timeIntervalSince1970: at / 1000) }
 

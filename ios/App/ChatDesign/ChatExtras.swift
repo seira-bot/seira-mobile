@@ -41,6 +41,34 @@ struct ReplyStrip: View {
     }
 }
 
+/// The quote over a message that answers another one. A tap goes to the original.
+struct MessageQuote: View {
+    let target: ReplyTarget
+    let open: () -> Void
+
+    var body: some View {
+        Button(action: open) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(verbatim: target.who)
+                    .font(.seira(12, .semibold, relativeTo: .caption))
+                    .foregroundStyle(Color.seiraAccentText)
+                Text(verbatim: ReplyQuote.firstLine(target.text))
+                    .font(.seira(13, relativeTo: .footnote))
+                    .foregroundStyle(Color.seiraInk2)
+            }
+            .lineLimit(1)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 6)
+            .frame(minHeight: 44)
+            .overlay { RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(Color.seiraLine) }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .frame(maxWidth: 300, alignment: .trailing)
+        .accessibilityIdentifier("message-quote-\(target.id)")
+    }
+}
+
 /// A centred day label between messages.
 struct DaySeparator: View {
     let label: DayLabel

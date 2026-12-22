@@ -199,6 +199,13 @@ class DecodingTest {
     }
 
     @Test
+    fun decodesTheMessageThatALineAnswers() {
+        val messages = decodeFixture<ThreadPage>("app-messages").messages.associateBy(Message::id)
+        assertEquals("app-counter", messages.getValue("app-sent").replyToId)
+        assertNull(messages.getValue("app-too-large").replyToId)
+    }
+
+    @Test
     fun aPageWithoutThreadFieldsHasNoThread() {
         decodeFixture<ThreadPage>("thread-page").messages.forEach { message ->
             assertNull(message.threadRootId)

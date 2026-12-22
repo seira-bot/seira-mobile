@@ -1845,11 +1845,11 @@ class Session(
 
     // MARK: - Actions
 
-    suspend fun send(text: String, to: Chat, replyToId: String? = null, threadRootId: String? = null) {
+    suspend fun send(text: String, to: Chat, replyToId: String? = null) {
         perform {
             val receipt = when (to) {
                 is Chat.BotChat -> it.sendToBot(to.bot.id, text, to.threadId, replyToId)
-                is Chat.RoomChat -> it.sendToRoom(to.room.id, text, to.threadId, replyToId, threadRootId)
+                is Chat.RoomChat -> it.sendToRoom(to.room.id, text, to.threadId, replyToId)
             }
             record(receipt, text, to.threadId)
         }

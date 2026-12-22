@@ -113,4 +113,26 @@ final class ThreadDraftsTests: XCTestCase {
         drafts.finish(retry, error: nil)
         XCTAssertTrue(drafts.composer(for: "chat").text.isEmpty)
     }
+
+    func testAThreadReplyStaysApartFromTheRoomDraftAndSurvivesARefusal() async throws {
+        let runtime = RuntimeBinding(generation: 1, connectionID: "test")
+        let drafts = ThreadDrafts(runtime: runtime)
+        let key = ThreadDrafts.key(forRoot: "root", in: "room-thread")
+        drafts.composer(for: "room-thread").text = "for everyone"
+        drafts.composer(for: key).text = "in the thread"
+        drafts[key].alsoInRoom = true
+        XCTAssertTrue(drafts.composer(for: ThreadDrafts.key(forRoot: "other", in: "room-thread")).text.isEmpty)
+
+        let refused = try XCTUnwrap(drafts.beginSend(in: key, quoting: false, current: runtime))
+        drafts.finish(refused, error: "Not now.")
+        XCTAssertEqual(drafts.composer(for: key).text, "in the thread")
+        XCTAssertTrue(drafts[key].alsoInRoom)
+        XCTAssertEqual(drafts[key].error, "Not now.")
+
+        let sent = try XCTUnwrap(drafts.beginSend(in: key, quoting: false, current: runtime))
+        drafts.finish(sent, error: nil)
+        XCTAssertTrue(drafts.composer(for: key).text.isEmpty)
+        XCTAssertFalse(drafts[key].alsoInRoom)
+        XCTAssertEqual(drafts.composer(for: "room-thread").text, "for everyone")
+    }
 }

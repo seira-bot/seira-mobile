@@ -82,6 +82,26 @@ public enum ReplyQuote {
         return quote(replied) + "\n\n" + text
     }
 
+    /// `text` without the quote of `replied` that `wrap` put at its start.
+    public static func unwrap(_ replied: String, text: String) -> String {
+        let quoted = quote(replied)
+        guard text == quoted || text.hasPrefix(quoted + "\n") else { return text }
+        return String(text.dropFirst(quoted.count).drop { $0 == "\n" })
+    }
+
+    /// The message each user line answers, by the id of the line. A line
+    /// whose original is not in `messages` has no entry.
+    public static func originals(in messages: [Message]) -> [String: Message] {
+        let quoting = messages.filter { $0.role == .user && $0.replyToId != nil }
+        guard !quoting.isEmpty else { return [:] }
+        let byId = Dictionary(messages.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        var originals: [String: Message] = [:]
+        for line in quoting {
+            if let id = line.replyToId, let original = byId[id] { originals[line.id] = original }
+        }
+        return originals
+    }
+
     /// The first non-blank line, for the strip above the composer.
     public static func firstLine(_ text: String) -> String {
         text.trimmingCharacters(in: .whitespacesAndNewlines)

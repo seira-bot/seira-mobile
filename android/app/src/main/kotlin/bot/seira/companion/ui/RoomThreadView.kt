@@ -37,12 +37,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -73,7 +68,6 @@ import bot.seira.companion.ui.chat.RoomThreadRules
 import bot.seira.companion.ui.theme.Seira
 import bot.seira.companion.ui.theme.SeiraSwitch
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
 internal const val ROOM_THREAD_VIEW_TAG = "room-thread-view"
@@ -95,6 +89,10 @@ internal fun RoomThreadView(
     chat: Chat.RoomChat,
     rootId: String,
     messages: List<Message>,
+    /** The reply box of each thread of this chat. It outlives this view, so closing the thread loses nothing. */
+    replies: ThreadReplyDrafts,
+    /** Sends a reply that the box no longer holds. A failed send must give it back to [replies]. */
+    onSend: (ThreadReply) -> Unit,
     onBack: () -> Unit,
     openLink: (String, Message) -> Unit,
     openAttachment: (DisplayedMessageAttachment, Message, DownloadedFile?) -> Unit,
@@ -103,14 +101,11 @@ internal fun RoomThreadView(
     /** Opened from "Reply in thread": the reply box takes the keyboard at once. */
     takesFocus: Boolean = false,
 ) {
-    val session = LocalCompanion.current.session
-    val scope = rememberCoroutineScope()
     val focusManager = LocalFocusManager.current
     val colors = Seira.colors
     val lines = remember(messages, rootId) { RoomThreadRules.lines(messages, rootId) }
     val root = lines.root
-    var draft by rememberSaveable(rootId) { mutableStateOf("") }
-    var alsoInRoom by rememberSaveable(rootId) { mutableStateOf(false) }
+    val reply = replies[rootId]
     val listState = rememberLazyListState()
     val boxFocus = remember { FocusRequester() }
     val windowInfo = LocalWindowInfo.current
@@ -129,19 +124,7 @@ internal fun RoomThreadView(
     }
 
     fun send() {
-        val text = draft.trim()
-        if (text.isEmpty() || root == null) return
-        val copyToRoom = alsoInRoom
-        draft = ""
-        alsoInRoom = false
-        scope.launch {
-            // Keep the words and the choice when the send fails, as the main composer does.
-            val sent = session.send(text, emptyList(), chat, threadRootId = rootId, alsoInRoom = copyToRoom)
-            if (!sent && draft.isBlank()) {
-                draft = text
-                alsoInRoom = copyToRoom
-            }
-        }
+        if (root != null) replies.take(rootId)?.let(onSend)
     }
 
     Column(
@@ -262,8 +245,8 @@ internal fun RoomThreadView(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 OutlinedTextField(
-                    value = draft,
-                    onValueChange = { draft = it },
+                    value = reply.text,
+                    onValueChange = { replies[rootId] = reply.copy(text = it) },
                     enabled = root != null,
                     placeholder = { Text(stringResource(R.string.room_thread_reply_hint)) },
                     maxLines = 5,
@@ -278,7 +261,7 @@ internal fun RoomThreadView(
                         .focusRequester(boxFocus)
                         .testTag(ROOM_THREAD_BOX_TAG),
                 )
-                val canSend = root != null && draft.isNotBlank()
+                val canSend = root != null && reply.text.isNotBlank()
                 TouchTarget(
                     onClick = ::send,
                     enabled = canSend,
@@ -303,9 +286,9 @@ internal fun RoomThreadView(
                 }
             }
             AlsoSendToRoomRow(
-                checked = alsoInRoom,
+                checked = reply.alsoInRoom,
                 enabled = root != null,
-                onChange = { alsoInRoom = it },
+                onChange = { replies[rootId] = reply.copy(alsoInRoom = it) },
                 modifier = Modifier.windowInsetsPadding(chatBottomInsets()),
             )
         }

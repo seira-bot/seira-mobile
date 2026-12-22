@@ -403,6 +403,8 @@ data class Message(
     /** `kind == TEXT`: a place of the app a bot pointed at. [text] says where it is, in English. */
     @Serializable(with = UiPlaceSerializer::class)
     val uiPlace: UiPlace? = null,
+    /** On a user line that answers another message: the id of that message. */
+    val replyToId: String? = null,
 ) {
     @Serializable(with = MessageKindSerializer::class)
     enum class Kind {

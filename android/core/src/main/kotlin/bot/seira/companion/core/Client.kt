@@ -1223,13 +1223,12 @@ class CompanionClient(
         text: String,
         threadId: String? = null,
         replyToId: String? = null,
-        threadRootId: String? = null,
     ): SendReceipt =
         sendForReceipt(
             makeRequest(
                 "POST",
                 "/api/groups/${segment(groupId)}/messages",
-                body = jsonBody("text" to text, "threadId" to threadId, "replyToId" to replyToId, "threadRootId" to threadRootId),
+                body = jsonBody("text" to text, "threadId" to threadId, "replyToId" to replyToId),
             ),
         )
 

@@ -101,11 +101,14 @@ speech needs a real screen reader.
 ## Room threads
 
 `RoomThreadRulesTest` covers the pill count, which lines the room and the
-thread show, which lines can start a thread, and where a plain reply goes.
+thread show, and which lines can start a thread. `ThreadReplyDraftsTest` covers
+the unsent replies.
 `RoomThreadViewTest` mounts the real chat over a loopback server. It checks
 Reply in thread from the message menu, the "Also send to room" switch (off by
-default and off again after a send), a refused send, and that Reply on a
-message with replies goes to its thread. It writes
+default and off again after a send), an unsent reply after the thread closes and
+a refused send. It also checks that Reply in thread is the only reply action in
+a group chat, that a bot-to-bot room keeps Reply, and where the quote of an
+older reply leads. It writes
 `room-thread-also-room-light.png` to `android/app/build/design-screens`.
 
 ```sh
@@ -121,10 +124,17 @@ On a device or an emulator, use a test room on an isolated computer:
 3. Open the thread from the pill. Turn on Also send to room and send. Check
    that the room shows the reply with "Replied in a thread" and that the switch
    is off again. Tap that line. Check that the same thread opens.
-4. Long-press the message that has replies. Tap Reply and send. Check that the
-   thread opens with the reply in it. Do the same on a message without replies.
-   Check that the reply stays in the room.
-5. Pair with a computer without room threads. Check that the room shows no
+4. Long-press a message in the group chat. Check that the menu has Reply in
+   thread and no Reply. Check the same in the row under a bot message.
+5. Type in the reply box and do not send. Tap Back to room. Open the thread
+   again. Check that the words are still there.
+6. In a chat with one bot, and in a bot-to-bot room, long-press a message. Tap
+   Reply and send. Check that the message shows the quote. Tap the quote. Check
+   that the chat goes to the original message.
+7. Open a group chat with an older reply that quotes a message. Check that the
+   quote shows once. Tap it. Check that the chat goes to the original message, or
+   opens its thread when the room does not show the original.
+8. Pair with a computer without room threads. Check that the room shows no
    pills. A reply from the thread view shows in the room.
 
 ## Installable preview

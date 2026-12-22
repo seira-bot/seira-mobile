@@ -27,6 +27,8 @@ enum TranscriptNavigation {
     case botSettings
     /// "Reply" on a message: quote it above the composer.
     case reply(messageId: String)
+    /// The quote over a message: go to the message it answers.
+    case original(messageId: String)
     /// A room thread's pill, its room copy, or "Reply in thread".
     case roomThread(RoomThreadTarget)
     /// "Open" on a place card.
@@ -119,6 +121,9 @@ struct TranscriptActions: Equatable {
 
     @MainActor
     func reply(messageId: String) { navigate(.reply(messageId: messageId)) }
+
+    @MainActor
+    func openOriginal(messageId: String) { navigate(.original(messageId: messageId)) }
 
     @MainActor
     func openRoomThread(rootId: String, focusesReply: Bool = false) {
@@ -346,6 +351,9 @@ struct TranscriptRowContext: Equatable {
     let faceBot: Bot?
     let isChief: Bool
 
+    /// The messages here start threads, so "Reply in thread" is the way to answer one.
+    let hasThreads: Bool
+
     var isBot: Bool { botId != nil }
 }
 
@@ -370,6 +378,8 @@ struct TranscriptRowView: View, Equatable {
     let routineRun: ThreadRef?
     /// In a room: the replies in this line's thread, for its pill.
     var threadReplies = 0
+    /// The message this line answers, when it is loaded.
+    var quote: ReplyTarget?
     let context: TranscriptRowContext
     /// The message a search landed on, for the fold that holds it only.
     let revealedMessageId: String?
@@ -378,7 +388,8 @@ struct TranscriptRowView: View, Equatable {
     let actions: TranscriptActions
 
     static func == (lhs: Self, rhs: Self) -> Bool {
-        lhs.row == rhs.row && lhs.stamp == rhs.stamp && lhs.today == rhs.today
+        guard lhs.quote == rhs.quote else { return false }
+        return lhs.row == rhs.row && lhs.stamp == rhs.stamp && lhs.today == rhs.today
             && lhs.endsRun == rhs.endsRun && lhs.startsRun == rhs.startsRun
             && lhs.versions == rhs.versions
             && lhs.isPendingEdit == rhs.isPendingEdit && lhs.routineRun == rhs.routineRun
@@ -478,7 +489,7 @@ struct TranscriptRowView: View, Equatable {
             MessageRow(
                 message: message, versions: versions, endsRun: endsRun,
                 isPendingEdit: isPendingEdit, routineRun: routineRun, threadReplies: threadReplies,
-                context: context, actions: actions
+                quote: quote, context: context, actions: actions
             )
         case let .activityRun(items):
             ActivityRunChip(items: items, openThread: actions.openThread, faceBot: context.faceBot)

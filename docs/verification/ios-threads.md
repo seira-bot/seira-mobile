@@ -44,11 +44,24 @@ Use a test room on an isolated computer that sends `threadRootId` and
 3. Open the thread from the pill. Turn on Also send to room and send. Check that
    the room shows the reply with "Replied in a thread", and that the toggle is
    off again. Tap that line. Check that the same thread opens.
-4. Pair with a computer without room threads. Check that the room shows no
-   pills and that every message still shows.
+4. Long-press a message in the group chat. Check that the menu has Reply in
+   thread and no Reply.
+5. Type in the reply box and do not send. Tap Back to room. Open the thread
+   again. Check that the words are still there. Do the same after a refused send.
+6. In a chat with one bot, and in a bot-to-bot room, long-press a message. Check
+   that the menu has Reply and no Reply in thread. Tap Reply and send. Check that
+   the message shows the quote.
+7. Open a chat with an older reply from the desktop that quotes a message. Check
+   the quote above it. Tap it. Check that the chat goes to the original message,
+   or opens its thread when the room does not show the original.
+8. Pair with a computer without room threads. Check that the room shows no
+   pills and that every message still shows. A reply from the thread view shows
+   in the room.
 
 `swift test --filter RoomThreadsTests` covers decoding, the room filter, the
-pill count and the send body.
+pill count, the reply action of a message and the send body.
+`swift test --filter ChatRulesTests` covers the quotes. `ThreadDraftsTests`
+covers the unsent reply of a thread.
 
 ## Core and existing server contract
 

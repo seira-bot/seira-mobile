@@ -58,13 +58,6 @@ internal object RoomThreadRules {
     /** The thread "Reply in thread" opens: the thread the line is in, or its own. */
     fun rootId(message: Message): String = message.threadRootId ?: message.id
 
-    /**
-     * The thread a plain "Reply" to this line joins: the thread it is in, or its own once it has
-     * replies. Null keeps the reply in the room.
-     */
-    fun replyRootId(message: Message, loaded: Map<String, Int>): String? =
-        message.threadRootId ?: message.id.takeIf { pillCount(message, loaded) > 0 }
-
     data class Lines(val root: Message?, val replies: List<Message>)
 
     /** The thread's first message and its replies, in the order they were said. Only loaded lines count. */

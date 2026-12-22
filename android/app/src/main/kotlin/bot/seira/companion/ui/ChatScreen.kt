@@ -131,6 +131,8 @@ import bot.seira.companion.ui.chat.DayKind
 import bot.seira.companion.ui.chat.FindHighlight
 import bot.seira.companion.ui.chat.LocalFindHighlights
 import bot.seira.companion.ui.chat.LocalReplyHandler
+import bot.seira.companion.ui.chat.LocalReplyQuotes
+import bot.seira.companion.ui.chat.ReplyQuotes
 import bot.seira.companion.ui.chat.ReplyQuote
 import bot.seira.companion.ui.chat.ReplyTarget
 import bot.seira.companion.ui.chat.composer.ApprovalModeSheet
@@ -697,6 +699,9 @@ private fun LoadedChat(
     var hudOpen by remember(draftKey, chatDrafts) {
         mutableStateOf(SlashCommands.openOnEntry(composer.text))
     }
+    val threadReplies = rememberSaveable(
+        draftKey, chatDrafts, saver = remember(draftKey, chatDrafts) { ThreadReplyDrafts.saver(draftKey, chatDrafts) },
+    ) { chatDrafts.threadReplies(draftKey) }
     val listState = rememberLazyListState()
 
     fun publishFrom(composerDraft: ChatComposerDraft) {
@@ -817,23 +822,22 @@ private fun LoadedChat(
             }
         }
     }
+    /** Scrolls to a message, and opens the fold that holds it. Null when no row shows it. */
+    suspend fun revealRow(target: String): TranscriptRow? {
+        val index = transcript.indexOfFirst { row -> row.id == target || row.containsMessage(target) }
+        val row = transcript.getOrNull(index) ?: return null
+        val folded = row as? TranscriptRow.AssistantTurn
+        if (folded != null) expandedTurns = expandedTurns + folded.turnId
+        listState.scrollToItem(headerCount + index)
+        // The fold can span several screens. Its child brings the message itself into view.
+        if (folded != null) revealedTurnMessageId = target
+        return row
+    }
     // A search hit lands on its message.
     LaunchedEffect(focusedMessageId, transcript.size) {
         val target = focusedMessageId ?: return@LaunchedEffect
-        val index = transcript.indexOfFirst { row ->
-            row.id == target || row.containsMessage(target)
-        }
-        if (index < 0) return@LaunchedEffect
-        val turn = transcript[index] as? TranscriptRow.AssistantTurn
-        if (turn != null) expandedTurns = expandedTurns + turn.turnId
-        listState.scrollToItem(headerCount + index)
-        if (turn != null) {
-            // The fold can span several screens. Its child brings the actual
-            // search hit into view before retiring the pending focus.
-            revealedTurnMessageId = target
-        } else {
-            session.consumeFocus(target)
-        }
+        val row = revealRow(target) ?: return@LaunchedEffect
+        if (row !is TranscriptRow.AssistantTurn) session.consumeFocus(target)
         settled = true
     }
     // A new search starts at the newest match.
@@ -841,15 +845,7 @@ private fun LoadedChat(
         findIndex = if (findHits.isEmpty()) -1 else findHits.lastIndex
     }
     LaunchedEffect(findHits, findIndex) {
-        val target = findHits.getOrNull(findIndex) ?: return@LaunchedEffect
-        val index = transcript.indexOfFirst { row -> row.id == target || row.containsMessage(target) }
-        if (index < 0) return@LaunchedEffect
-        val turn = transcript[index] as? TranscriptRow.AssistantTurn
-        if (turn != null) {
-            expandedTurns = expandedTurns + turn.turnId
-            revealedTurnMessageId = target
-        }
-        listState.scrollToItem(headerCount + index)
+        revealRow(findHits.getOrNull(findIndex) ?: return@LaunchedEffect)
     }
 
     val bot = (chat as? Chat.BotChat)?.bot
@@ -993,10 +989,6 @@ private fun LoadedChat(
         // Only the typed line carries a reply; a chip or a command is its own ask.
         val replied = replyTarget?.takeIf { explicitText == null }
         val replyToId = replied?.messageId?.takeIf { !text.startsWith("/") }
-        // Once the message has replies, a reply to it goes to its thread.
-        val threadRootId = threadPills?.let { pills ->
-            rawTranscript.firstOrNull { it.id == replyToId }?.let { RoomThreadRules.replyRootId(it, pills.loaded) }
-        }
         fun withReply(line: String) = ReplyQuote.outgoing(replied?.text, line)
         // With attachments waiting, the message is the attachments plus
         // whatever was typed; the draft is cleared only once they are sent.
@@ -1009,7 +1001,7 @@ private fun LoadedChat(
             showingPlus = false
             scope.launch {
                 val sent = try {
-                    session.send(withReply(text), outgoing, chat, replyToId = replyToId, threadRootId = threadRootId)
+                    session.send(withReply(text), outgoing, chat, replyToId = replyToId)
                 } finally {
                     sendingMessage = false
                 }
@@ -1028,7 +1020,6 @@ private fun LoadedChat(
                 }
                 if (attachments.map { it.id } == outgoing.map { it.id }) attachments.clear()
                 haptics.play(HapticCue.SEND)
-                if (threadRootId != null) openRoomThread(threadRootId)
             }
             return
         }
@@ -1085,8 +1076,18 @@ private fun LoadedChat(
         // clearer answer than a dead button.
         if (replied != null) replyTarget = null
         recordPrompt(text)
-        scope.launch { session.send(withReply(text), chat, replyToId = replyToId, threadRootId = threadRootId) }
-        if (threadRootId != null) openRoomThread(threadRootId)
+        scope.launch { session.send(withReply(text), chat, replyToId = replyToId) }
+    }
+
+    fun sendThreadReply(reply: ThreadReply) {
+        scope.launch {
+            var sent = false
+            try {
+                sent = session.send(reply.text, emptyList(), chat, threadRootId = reply.rootId, alsoInRoom = reply.alsoInRoom)
+            } finally {
+                if (!sent) threadReplies.restore(reply)
+            }
+        }
     }
 
     fun insertCommand(command: SlashCommand) {
@@ -1150,6 +1151,7 @@ private fun LoadedChat(
         onBack()
         if (!retainsDraft(chatId)) {
             composer.onLeaveToRoster()
+            threadReplies.clear()
             publishFrom(composer)
         }
     }
@@ -1188,14 +1190,37 @@ private fun LoadedChat(
     val latestBackBySwipe = rememberUpdatedState(::backBySwipe)
 
     val youLabel = stringResource(R.string.chat2_reply_you)
-    val replyHandler: (Message) -> Unit = remember(chat.name, youLabel) {
+    val targetOf: (Message) -> ReplyTarget? = remember(chat.name, youLabel) {
         { message ->
-            val text = MessageActions.copyableText(message)
-            if (text != null) {
+            MessageActions.copyableText(message)?.let { text ->
                 val author = if (message.role == Message.Role.USER) youLabel else message.from?.name ?: chat.name
-                replyTarget = ReplyTarget(message.id, author, text)
+                ReplyTarget(message.id, author, text)
             }
         }
+    }
+    val replyHandler: ((Message) -> Unit)? = remember(targetOf, startsThreads) {
+        if (startsThreads) {
+            null
+        } else {
+            { message: Message ->
+                val target = targetOf(message)
+                if (target != null) replyTarget = target
+            }
+        }
+    }
+    val latestRevealRow = rememberUpdatedState(::revealRow)
+    val replyQuotes = remember(rawTranscript, targetOf, isRoom) {
+        ReplyQuotes(
+            original = { id -> rawTranscript.firstOrNull { it.id == id }?.let(targetOf) },
+            open = { id ->
+                val original = rawTranscript.firstOrNull { it.id == id }
+                if (isRoom && original != null && !RoomThreadRules.shownInRoom(original)) {
+                    openRoomThread(RoomThreadRules.rootId(original))
+                } else {
+                    scope.launch { latestRevealRow.value(id) }
+                }
+            },
+        )
     }
 
     Box(
@@ -1206,6 +1231,7 @@ private fun LoadedChat(
         CompositionLocalProvider(
             LocalFindHighlights provides findHighlights,
             LocalReplyHandler provides replyHandler,
+            LocalReplyQuotes provides replyQuotes,
             LocalRoomThreadPills provides threadPills,
         ) {
         LazyColumn(
@@ -1594,6 +1620,8 @@ private fun LoadedChat(
                         chat = chat,
                         rootId = rootId,
                         messages = rawTranscript,
+                        replies = threadReplies,
+                        onSend = ::sendThreadReply,
                         takesFocus = threadTakesFocus,
                         onBack = ::closeRoomThread,
                         openLink = ::openLink,

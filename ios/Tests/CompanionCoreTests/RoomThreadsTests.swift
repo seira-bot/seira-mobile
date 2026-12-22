@@ -148,6 +148,40 @@ final class RoomThreadsTests: XCTestCase {
         XCTAssertFalse(RoomThreads.canReplyInThread(activity))
     }
 
+    private func room(dm: Bool? = nil) -> Chat {
+        var room = Room(
+            id: "r", threadId: "rt", name: "Team", memberIds: ["b1", "b2"],
+            defaultResponder: GroupResponder(kind: "mentions"),
+            bulletin: "", unread: false, createdAt: 0, tasks: []
+        )
+        room.dm = dm
+        return .room(room)
+    }
+
+    func testOnlyAGroupChatHasThreads() {
+        XCTAssertTrue(RoomThreads.hasThreads(room()))
+        XCTAssertTrue(RoomThreads.hasThreads(room(dm: false)))
+        XCTAssertFalse(RoomThreads.hasThreads(room(dm: true)))
+    }
+
+    func testAGroupChatMessageOffersOnlyReplyInThread() {
+        XCTAssertEqual(
+            RoomThreads.replyAction(for: line("a"), hasThreads: true, hasText: true), .thread(rootId: "a")
+        )
+        XCTAssertEqual(
+            RoomThreads.replyAction(for: line("copy", root: "a", alsoInRoom: true), hasThreads: true, hasText: true),
+            .thread(rootId: "a")
+        )
+        var activity = line("tool")
+        activity.kind = .activity
+        XCTAssertNil(RoomThreads.replyAction(for: activity, hasThreads: true, hasText: true))
+    }
+
+    func testAChatWithoutThreadsStillQuotes() {
+        XCTAssertEqual(RoomThreads.replyAction(for: line("a"), hasThreads: false, hasText: true), .quote)
+        XCTAssertNil(RoomThreads.replyAction(for: line("a"), hasThreads: false, hasText: false))
+    }
+
     func testAPatchToARootKeepsItsReplyCount() {
         var state = CompanionState()
         state.apply(.message(threadId: "room-thread", message: line("root", replies: 4)))

@@ -58,11 +58,11 @@ struct RoomThreadView: View {
     let roomId: String
     let target: RoomThreadTarget
     let dismiss: () -> Void
+    /// Where the unsent reply lives. It outlives this view, so closing the thread loses nothing.
+    let draftKey: String
+    @ObservedObject var drafts: ThreadDrafts
+    @ObservedObject var draft: ComposerDraft
     @EnvironmentObject private var session: Session
-    @State private var draft = ""
-    @State private var alsoInRoom = false
-    @State private var sending = false
-    @State private var error: String?
     @FocusState private var replyFocused: Bool
 
     private var room: Room? { session.state.rooms.first { $0.id == roomId } }
@@ -159,7 +159,7 @@ struct RoomThreadView: View {
 
     private func replyBox(canSend: Bool) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            if let error {
+            if let error = drafts[draftKey].error {
                 Text(verbatim: error)
                     .font(.seira(13, relativeTo: .footnote))
                     .foregroundStyle(Color.seiraDangerText)
@@ -168,7 +168,7 @@ struct RoomThreadView: View {
                 replyField(canSend: canSend)
                 sendButton(canSend: canSend)
             }
-            Toggle("Also send to room", isOn: $alsoInRoom)
+            Toggle("Also send to room", isOn: alsoInRoom)
                 .font(.seira(14, relativeTo: .subheadline))
                 .foregroundStyle(Color.seiraInk2)
                 .tint(Color.seiraAccent)
@@ -183,7 +183,7 @@ struct RoomThreadView: View {
     }
 
     private func replyField(canSend: Bool) -> some View {
-        TextField("Reply…", text: $draft, axis: .vertical)
+        TextField("Reply…", text: $draft.text, axis: .vertical)
             .lineLimit(1...5)
             .font(.seira(16, relativeTo: .body))
             .focused($replyFocused)
@@ -195,7 +195,7 @@ struct RoomThreadView: View {
     }
 
     private func sendButton(canSend: Bool) -> some View {
-        let enabled = canSend && !sending && !trimmed.isEmpty
+        let enabled = canSend && !drafts[draftKey].sending && !trimmed.isEmpty
         let fill: Color = enabled ? Color.seiraAccent : Color.seiraS3
         return Button(action: send) {
             Image(systemName: "arrow.up")
@@ -210,22 +210,24 @@ struct RoomThreadView: View {
         .accessibilityIdentifier("room-thread-send")
     }
 
-    private var trimmed: String { draft.trimmingCharacters(in: .whitespacesAndNewlines) }
+    private var alsoInRoom: Binding<Bool> {
+        Binding(get: { drafts[draftKey].alsoInRoom }, set: { drafts[draftKey].alsoInRoom = $0 })
+    }
+
+    private var trimmed: String { draft.text.trimmingCharacters(in: .whitespacesAndNewlines) }
 
     private func send() {
         let text = trimmed
-        guard let room, !text.isEmpty, !sending else { return }
-        let copy = alsoInRoom
-        sending = true
-        error = nil
+        guard let room, !text.isEmpty,
+              let submission = drafts.beginSend(
+                in: draftKey, quoting: false, current: session.currentRuntimeBinding()
+              )
+        else { return }
+        let copy = drafts[draftKey].alsoInRoom
         Task {
             let failure = await session.sendThreadReply(text, in: room, rootId: target.rootId, alsoInRoom: copy)
-            sending = false
-            error = failure
-            guard failure == nil else { return }
-            Haptics.selection()
-            if draft.trimmingCharacters(in: .whitespacesAndNewlines) == text { draft = "" }
-            alsoInRoom = false
+            drafts.finish(submission, error: failure)
+            if failure == nil { Haptics.selection() }
         }
     }
 }
@@ -279,13 +281,19 @@ struct RoomThreadCover: ViewModifier {
     @Binding var target: RoomThreadTarget?
     /// The room; nil in a bot chat, which has no threads to show.
     let roomId: String?
+    let threadId: String
+    let drafts: ThreadDrafts
     @EnvironmentObject private var session: Session
 
     func body(content: Content) -> some View {
         content.fullScreenCover(item: $target) { shown in
             if let roomId {
-                RoomThreadView(roomId: roomId, target: shown) { target = nil }
-                    .environmentObject(session)
+                let key = ThreadDrafts.key(forRoot: shown.rootId, in: threadId)
+                RoomThreadView(
+                    roomId: roomId, target: shown, dismiss: { target = nil },
+                    draftKey: key, drafts: drafts, draft: drafts.composer(for: key)
+                )
+                .environmentObject(session)
             }
         }
     }
