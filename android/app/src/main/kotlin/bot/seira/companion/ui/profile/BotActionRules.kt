@@ -3,9 +3,9 @@ package bot.seira.companion.ui.profile
 import bot.seira.companion.core.Bot
 import bot.seira.companion.core.BotTask
 import bot.seira.companion.core.PauseState
-import kotlinx.serialization.json.JsonNull
+import bot.seira.companion.core.isDefaultBot
 
-internal enum class BotAction { NEW_THREAD, PIN, MARK_UNREAD, MARK_ALL_READ, MOVE, PAUSE, PAUSE_ALL, COPY_ID, ARCHIVE, DELETE_ALL }
+internal enum class BotAction { NEW_THREAD, PIN, MARK_UNREAD, MARK_ALL_READ, MOVE, PAUSE, PAUSE_ALL, COPY_ID, SIDEBAR, ARCHIVE, DELETE_ALL }
 
 /** Why Archive is off, in desktop's words. */
 internal enum class ArchiveBlock { CHIEF, LAST }
@@ -27,8 +27,8 @@ internal object BotActionRules {
             add(BotAction.PAUSE_ALL)
         }
         if (bot.threadId.isNotBlank()) add(BotAction.COPY_ID)
-        // The built-in bot is hidden from the sidebar on desktop, never archived.
-        if (canAdminister && !isDefault(bot)) add(BotAction.ARCHIVE)
+        // The built-in bot is hidden from the sidebar, never archived.
+        if (isDefault(bot)) add(BotAction.SIDEBAR) else if (canAdminister) add(BotAction.ARCHIVE)
         if (canAdminister && deletableThreads(bot).size >= 2) add(BotAction.DELETE_ALL)
     }
 
@@ -41,7 +41,7 @@ internal object BotActionRules {
 
     fun isChief(bot: Bot): Boolean = bot.chiefOfStaff == true
 
-    fun isDefault(bot: Bot): Boolean = bot.defaultBot != null && bot.defaultBot != JsonNull
+    fun isDefault(bot: Bot): Boolean = bot.isDefaultBot
 
     /** Desktop keeps a Chief of Staff and the last active bot out of the archive. */
     fun archiveBlock(bot: Bot, bots: List<Bot>): ArchiveBlock? = when {

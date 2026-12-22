@@ -20,6 +20,9 @@ import bot.seira.companion.ui.chat.ApprovalLabel
 import bot.seira.companion.ui.chat.ApprovalLook
 import bot.seira.companion.ui.chat.SESSION_ALLOW_TAG
 import bot.seira.companion.ui.chat.LocalReplyHandler
+import bot.seira.companion.ui.chat.LocalReplyQuotes
+import bot.seira.companion.ui.chat.MessageQuote
+import bot.seira.companion.ui.chat.ReplyQuote
 import bot.seira.companion.ui.chat.MessageActionRow
 import bot.seira.companion.ui.chat.MessageActionRules
 import bot.seira.companion.ui.chat.MessageActionsSheet
@@ -212,6 +215,14 @@ fun MessageRow(
     val replyBot = bot ?: message.from?.botId?.let { id -> state.bots.firstOrNull { it.id == id } }
     val replyHandler = LocalReplyHandler.current
     val threadPills = LocalRoomThreadPills.current
+    val quotes = LocalReplyQuotes.current
+    val quoted = message.replyToId?.takeIf { mine }?.let { quotes?.original?.invoke(it) }
+    val shownMessage = remember(message, quoted) {
+        if (quoted == null) message else message.copy(text = message.text?.let { ReplyQuote.unwrap(quoted.text, it) })
+    }
+    val replyInThread: (() -> Unit)? = threadPills?.reply
+        ?.takeIf { !isPendingEdit && RoomThreadRules.canReplyInThread(message) }
+        ?.let { open -> { open(RoomThreadRules.rootId(message)) } }
     val copyText = MessageActions.copyableText(message)
     val editableText = MessageActions.editableText(message)
     fun copyToClipboard(text: String) {
@@ -242,9 +253,12 @@ fun MessageRow(
             val runRef = remember(state, message.routineRun?.executionThreadId) {
                 message.routineRun?.let { state.routineExecutionRef(it) }
             }
+            if (quotes != null && quoted != null) {
+                MessageQuote(quoted, onClick = { quotes.open(quoted.messageId) })
+            }
             MessageContent(
                 chat = chat,
-                message = message,
+                message = shownMessage,
                 startsRun = startsRun,
                 replyBot = replyBot,
                 haptics = haptics,
@@ -273,6 +287,7 @@ fun MessageRow(
                     },
                     onReply = replyHandler?.let { reply -> { reply(message) } },
                     onMore = { menuOpen = true },
+                    onReplyInThread = replyInThread,
                 )
             }
 
@@ -398,14 +413,12 @@ fun MessageRow(
             },
             editEnabled = bot?.busy != true && editPending == null,
             onDismiss = { menuOpen = false },
-            onReplyInThread = threadPills?.reply
-                ?.takeIf { !isPendingEdit && RoomThreadRules.canReplyInThread(message) }
-                ?.let { openReply ->
-                    {
-                        menuOpen = false
-                        openReply(RoomThreadRules.rootId(message))
-                    }
-                },
+            onReplyInThread = replyInThread?.let { reply ->
+                {
+                    menuOpen = false
+                    reply()
+                }
+            },
         )
     }
 

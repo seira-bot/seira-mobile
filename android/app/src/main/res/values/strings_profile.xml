@@ -34,6 +34,12 @@
         <item quantity="other">%1$d tools</item>
     </plurals>
     <string name="profile_model_note">Provider accounts and API keys stay on your computer. Default lets the model choose.</string>
+    <string name="profile_backup_models">Backup models for this bot</string>
+    <string name="profile_backup_models_none">None</string>
+    <string name="profile_keep_warm">Keep prompt cache warm</string>
+    <string name="profile_keep_warm_follow">Same as Settings (%1$s)</string>
+    <string name="profile_keep_warm_on">On</string>
+    <string name="profile_keep_warm_off">Off</string>
     <string name="profile_reply_style">Reply style</string>
     <string name="profile_reply_default">Default</string>
     <string name="profile_reply_conversational">Conversational</string>

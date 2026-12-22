@@ -112,6 +112,36 @@ final class HomeLayoutTests: XCTestCase {
         XCTAssertEqual(layout.chief?.id, "chief")
     }
 
+    private func fleetWithDefault(hidden: Bool, section: String = "") -> CompanionState {
+        var state = CompanionState()
+        state.bots = [
+            bot("seira", ",\"chiefOfStaff\":true,\"section\":\"\(section)\",\"defaultBot\":{},\"sidebarHidden\":\(hidden)"),
+            bot("plain"),
+            bot("not-default", #","sidebarHidden":true"#),
+        ]
+        return state
+    }
+
+    private func ids(_ layout: HomeLayout) -> [String] {
+        let chief: [Bot] = layout.chief.map { [$0] } ?? []
+        return (chief + layout.groups.flatMap(\.bots)).map(\.id)
+    }
+
+    func testAdvancedModeFollowsSidebarHiddenOfTheDefaultBotOnly() {
+        let shown = HomeLayoutRules.layout(fleetWithDefault(hidden: false), advanced: true, department: nil)
+        XCTAssertEqual(ids(shown), ["seira", "plain", "not-default"])
+        let hidden = HomeLayoutRules.layout(fleetWithDefault(hidden: true), advanced: true, department: nil)
+        XCTAssertEqual(ids(hidden), ["plain", "not-default"])
+        let inOps = HomeLayoutRules.layout(fleetWithDefault(hidden: true, section: "Ops"), advanced: true, department: nil)
+        XCTAssertEqual(ids(inOps), ["plain", "not-default"])
+        XCTAssertFalse(inOps.groups.contains { $0.kind == .department })
+    }
+
+    func testSimpleModeKeepsADefaultBotThatIsOffTheSidebar() {
+        let layout = HomeLayoutRules.layout(fleetWithDefault(hidden: true), advanced: false, department: nil)
+        XCTAssertEqual(ids(layout), ["seira", "plain", "not-default"])
+    }
+
     func testADepartmentFilterKeepsOnlyThatDepartment() {
         let layout = HomeLayoutRules.layout(state, advanced: false, department: "Ops")
         XCTAssertEqual(layout.groups.map(\.key), ["department:Ops"])

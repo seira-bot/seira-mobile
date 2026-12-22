@@ -87,22 +87,8 @@ class RoomThreadRulesTest {
     }
 
     @Test
-    fun `a reply to a message without replies stays in the room`() {
-        assertNull(RoomThreadRules.replyRootId(line("plain"), emptyMap()))
-        assertNull(RoomThreadRules.replyRootId(line("plain", replyCount = 0), emptyMap()))
-    }
-
-    @Test
-    fun `a reply to a message with replies goes to its thread`() {
-        assertEquals("root", RoomThreadRules.replyRootId(line("root", replyCount = 1), emptyMap()))
-        assertEquals("root", RoomThreadRules.replyRootId(line("root"), mapOf("root" to 1)))
-    }
-
-    @Test
-    fun `a reply to a thread reply shown in the room goes to that thread`() {
-        val copy = line("r1", root = "root", alsoInRoom = true)
-        assertEquals("root", RoomThreadRules.replyRootId(copy, emptyMap()))
-        assertEquals("root", RoomThreadRules.rootId(copy))
+    fun `a reply to a room copy of a thread reply joins that thread`() {
+        assertEquals("root", RoomThreadRules.rootId(line("r1", root = "root", alsoInRoom = true)))
         assertEquals("plain", RoomThreadRules.rootId(line("plain")))
     }
 

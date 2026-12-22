@@ -34,6 +34,12 @@
         <item quantity="other">%1$d ferramentas</item>
     </plurals>
     <string name="profile_model_note">Contas de provedor e chaves de API ficam no seu computador. Padrão deixa o modelo escolher.</string>
+    <string name="profile_backup_models">Modelos de reserva deste bot</string>
+    <string name="profile_backup_models_none">Nenhum</string>
+    <string name="profile_keep_warm">Manter o cache do prompt aquecido</string>
+    <string name="profile_keep_warm_follow">Igual às Configurações (%1$s)</string>
+    <string name="profile_keep_warm_on">Ligado</string>
+    <string name="profile_keep_warm_off">Desligado</string>
     <string name="profile_reply_style">Estilo de resposta</string>
     <string name="profile_reply_default">Padrão</string>
     <string name="profile_reply_conversational">Conversacional</string>

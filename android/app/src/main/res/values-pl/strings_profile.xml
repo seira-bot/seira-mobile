@@ -36,6 +36,12 @@
         <item quantity="other">%1$d narzędzia</item>
     </plurals>
     <string name="profile_model_note">Konta dostawców i klucze API zostają na komputerze. Domyślny pozwala wybrać modelowi.</string>
+    <string name="profile_backup_models">Modele zapasowe dla tego bota</string>
+    <string name="profile_backup_models_none">Brak</string>
+    <string name="profile_keep_warm">Utrzymuj ciepłą pamięć podręczną zapytań</string>
+    <string name="profile_keep_warm_follow">Jak w ustawieniach (%1$s)</string>
+    <string name="profile_keep_warm_on">Włączone</string>
+    <string name="profile_keep_warm_off">Wyłączone</string>
     <string name="profile_reply_style">Styl odpowiedzi</string>
     <string name="profile_reply_default">Domyślny</string>
     <string name="profile_reply_conversational">Konwersacyjny</string>

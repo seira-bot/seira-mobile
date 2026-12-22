@@ -100,6 +100,24 @@ final class BotActionRulesTests: XCTestCase {
         XCTAssertEqual(ArchivedBots.of([plain, other, moved]).map(\.threadId), ["t2"])
     }
 
+    func testOnlyTheBuiltInBotCanLeaveTheSidebarForAnyPairing() {
+        let plain = bot(threadId: "t1")
+        var builtIn = bot(threadId: "t0")
+        builtIn.defaultBot = .object([:])
+        for admin in [false, true] {
+            XCTAssertTrue(BotActionRules.visible(for: builtIn, canAdminister: admin).contains(.sidebar))
+            XCTAssertFalse(BotActionRules.visible(for: plain, canAdminister: admin).contains(.sidebar))
+        }
+        XCTAssertFalse(BotActionRules.isOffSidebar(builtIn))
+        builtIn.sidebarHidden = true
+        XCTAssertTrue(BotActionRules.isOffSidebar(builtIn))
+        XCTAssertTrue(BotActionRules.visible(for: builtIn).contains(.sidebar))
+        var other = plain
+        other.sidebarHidden = true
+        XCTAssertFalse(BotActionRules.isOffSidebar(other))
+        XCTAssertFalse(BotActionRules.visible(for: other).contains(.sidebar))
+    }
+
     func testPinReadsFromTheBot() {
         XCTAssertFalse(BotActionRules.isPinned(bot(threadId: "t1")))
         XCTAssertTrue(BotActionRules.isPinned(bot(threadId: "t1", pinned: true)))

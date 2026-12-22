@@ -36,6 +36,12 @@
         <item quantity="other">%1$d инструмента</item>
     </plurals>
     <string name="profile_model_note">Аккаунты провайдеров и ключи API остаются на вашем компьютере. По умолчанию модель выбирает сама.</string>
+    <string name="profile_backup_models">Резервные модели для этого бота</string>
+    <string name="profile_backup_models_none">Нет</string>
+    <string name="profile_keep_warm">Поддерживать прогрев кеша промптов</string>
+    <string name="profile_keep_warm_follow">Как в настройках (%1$s)</string>
+    <string name="profile_keep_warm_on">Вкл</string>
+    <string name="profile_keep_warm_off">Выкл</string>
     <string name="profile_reply_style">Стиль ответов</string>
     <string name="profile_reply_default">По умолчанию</string>
     <string name="profile_reply_conversational">Разговорный</string>

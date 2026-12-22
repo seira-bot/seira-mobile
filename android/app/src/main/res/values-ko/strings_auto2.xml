@@ -58,4 +58,9 @@
     <string name="bot_action_delete_all_missing">이미 없어짐: %1$d개.</string>
     <string name="bot_action_delete_all_error">중간에 멈춤: %1$s</string>
     <string name="bot_action_cancel">취소</string>
+    <string name="bot_action_hide_from_sidebar">사이드바에서 숨기기</string>
+    <string name="bot_action_show_in_sidebar">사이드바에 %1$s 표시</string>
+    <string name="bot_action_sidebar_hint">나의 도우미예요. 숨겨도 계속 일하고 검색으로 찾을 수 있어요.</string>
+    <string name="bot_action_done_hidden">%1$s이(가) 사이드바에서 숨겨졌어요.</string>
+    <string name="bot_action_done_shown">%1$s이(가) 사이드바에 표시돼요.</string>
 </resources>

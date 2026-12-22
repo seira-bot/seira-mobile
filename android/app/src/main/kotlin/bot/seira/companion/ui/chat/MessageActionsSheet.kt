@@ -49,6 +49,7 @@ internal const val MESSAGE_SHEET_REPLY_THREAD_TAG = "message-sheet.reply-thread"
 internal const val MESSAGE_ACTION_ROW_TAG = "message-action-row"
 internal const val MESSAGE_ACTION_COPY_TAG = "message-action-copy"
 internal const val MESSAGE_ACTION_REPLY_TAG = "message-action-reply"
+internal const val MESSAGE_ACTION_REPLY_THREAD_TAG = "message-action-reply-thread"
 internal const val MESSAGE_ACTION_MORE_TAG = "message-action-more"
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -122,13 +123,14 @@ internal fun MessageActionsSheet(
     }
 }
 
-/** Copy, Reply and the full menu under a finished bot reply. */
+/** Copy, the reply action and the full menu under a finished bot reply. */
 @Composable
 internal fun MessageActionRow(
     onCopy: () -> Unit,
     onReply: (() -> Unit)?,
     onMore: () -> Unit,
     modifier: Modifier = Modifier,
+    onReplyInThread: (() -> Unit)? = null,
 ) {
     Row(
         modifier = modifier.testTag(MESSAGE_ACTION_ROW_TAG),
@@ -138,6 +140,12 @@ internal fun MessageActionRow(
         ActionGlyph(ChatIcons.Copy, stringResource(R.string.mobile_copy_af74f7c5), MESSAGE_ACTION_COPY_TAG, onCopy)
         if (onReply != null) {
             ActionGlyph(ChatIcons.Reply, stringResource(R.string.chat2_msg_reply), MESSAGE_ACTION_REPLY_TAG, onReply)
+        }
+        if (onReplyInThread != null) {
+            ActionGlyph(
+                SeiraIcons.MessageCircle, stringResource(R.string.room_thread_reply_hint),
+                MESSAGE_ACTION_REPLY_THREAD_TAG, onReplyInThread,
+            )
         }
         ActionGlyph(SeiraIcons.MoreHorizontal, stringResource(R.string.chat2_msg_more), MESSAGE_ACTION_MORE_TAG, onMore)
     }

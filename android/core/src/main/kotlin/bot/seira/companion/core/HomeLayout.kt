@@ -43,7 +43,8 @@ object HomeLayoutRules {
      * channels. A section that holds only channels is not a department, so its
      * channels join the group chats with the bot chats, which come last. A department filter keeps only that department.
      */
-    fun layout(state: CompanionState, advanced: Boolean, department: String?): HomeLayout {
+    fun layout(fleet: CompanionState, advanced: Boolean, department: String?): HomeLayout {
+        val state = fleet.listed(advanced)
         val declared = state.declaredSections.toSet()
         val departments = state.sidebarSections
             .filter { it.name in declared || it.chiefs.isNotEmpty() || it.bots.isNotEmpty() }
@@ -60,7 +61,7 @@ object HomeLayoutRules {
         val loose = state.pinnedBots + state.unsectionedBots
         val shown = departments.mapTo(mutableSetOf()) { it.name }
         val rooms = state.rooms.filter { it.dm != true && it.section?.trim() !in shown } + state.botChats
-        val fleetEmpty = state.bots.none { it.hidden != true } && state.rooms.isEmpty() && departments.isEmpty()
+        val fleetEmpty = fleet.bots.none { it.hidden != true } && state.rooms.isEmpty() && departments.isEmpty()
         val groups = buildList {
             if (advanced) {
                 if (loose.isNotEmpty()) add(HomeGroup(HomeGroupKind.BOTS, null, loose, emptyList()))

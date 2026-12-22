@@ -1845,11 +1845,11 @@ class Session(
 
     // MARK: - Actions
 
-    suspend fun send(text: String, to: Chat, replyToId: String? = null, threadRootId: String? = null) {
+    suspend fun send(text: String, to: Chat, replyToId: String? = null) {
         perform {
             val receipt = when (to) {
                 is Chat.BotChat -> it.sendToBot(to.bot.id, text, to.threadId, replyToId)
-                is Chat.RoomChat -> it.sendToRoom(to.room.id, text, to.threadId, replyToId, threadRootId)
+                is Chat.RoomChat -> it.sendToRoom(to.room.id, text, to.threadId, replyToId)
             }
             record(receipt, text, to.threadId)
         }
@@ -3267,6 +3267,23 @@ class Session(
             val updated = activeClient.setBotFlags(botId, pinned, unread)
             currentCoroutineContext().ensureActive()
             binding.commit { it.apply(Frame.Bot(updated)) }
+        } catch (error: Throwable) {
+            if (error is kotlinx.coroutines.CancellationException) throw error
+            false
+        }
+    }
+
+    /**
+     * Take the built-in bot off the sidebar or put it back. True only when the
+     * computer's answer shows the change: a computer shared by another person
+     * answers 200 and leaves the field as it was.
+     */
+    suspend fun setSidebarHidden(botId: String, hidden: Boolean): Boolean {
+        val (activeClient, binding) = bound() ?: return false
+        return try {
+            val updated = activeClient.setSidebarHidden(botId, hidden)
+            currentCoroutineContext().ensureActive()
+            binding.commit { it.apply(Frame.Bot(updated)) } && (updated.sidebarHidden == true) == hidden
         } catch (error: Throwable) {
             if (error is kotlinx.coroutines.CancellationException) throw error
             false

@@ -5,6 +5,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.serialization.json.JsonObject
 
 class HomeLayoutTest {
     private val state = CompanionState(
@@ -95,6 +96,35 @@ class HomeLayoutTest {
         val layout = HomeLayoutRules.layout(onlyChief, advanced = true, department = null)
         assertTrue(layout.groups.none { it.kind == HomeGroupKind.BOTS })
         assertEquals("chief", layout.chief?.id)
+    }
+
+    private fun fleetWithDefault(hidden: Boolean, section: String? = null) = CompanionState(
+        bots = listOf(
+            bot("seira").copy(
+                chiefOfStaff = true, section = section, defaultBot = JsonObject(emptyMap()), sidebarHidden = hidden,
+            ),
+            bot("plain"),
+            bot("not-default").copy(sidebarHidden = true),
+        ),
+    )
+
+    private fun ids(layout: HomeLayout) = listOfNotNull(layout.chief?.id) + layout.groups.flatMap { it.bots.map(Bot::id) }
+
+    @Test
+    fun `advanced mode follows sidebarHidden of the default bot only`() {
+        val shown = HomeLayoutRules.layout(fleetWithDefault(hidden = false), advanced = true, department = null)
+        assertEquals(listOf("seira", "plain", "not-default"), ids(shown))
+        val hidden = HomeLayoutRules.layout(fleetWithDefault(hidden = true), advanced = true, department = null)
+        assertEquals(listOf("plain", "not-default"), ids(hidden))
+        val inOps = HomeLayoutRules.layout(fleetWithDefault(hidden = true, section = "Ops"), advanced = true, department = null)
+        assertEquals(listOf("plain", "not-default"), ids(inOps))
+        assertTrue(inOps.groups.none { it.kind == HomeGroupKind.DEPARTMENT })
+    }
+
+    @Test
+    fun `simple mode keeps a default bot that is off the sidebar`() {
+        val layout = HomeLayoutRules.layout(fleetWithDefault(hidden = true), advanced = false, department = null)
+        assertEquals(listOf("seira", "plain", "not-default"), ids(layout))
     }
 
     @Test

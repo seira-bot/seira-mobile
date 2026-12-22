@@ -3189,6 +3189,20 @@ final class Session: ObservableObject {
         }
     }
 
+    /// Takes the built-in bot off the sidebar or puts it back. True only when the computer's answer shows the change:
+    /// a computer shared by another person answers 200 and leaves the field as it was.
+    func setSidebarHidden(botId: String, hidden: Bool) async -> Bool {
+        guard let client else { return false }
+        let binding = bindRuntime()
+        do {
+            let updated = try await client.setSidebarHidden(botId: botId, hidden: hidden)
+            guard commit(.bot(updated), for: binding) else { return false }
+            return (updated.sidebarHidden == true) == hidden
+        } catch {
+            return false
+        }
+    }
+
     /// Marks every unread conversation of one bot read, one request for each.
     /// True only after every request succeeds; a partial failure reloads the bot.
     func markAllRead(botId: String) async -> Bool {
@@ -3727,6 +3741,28 @@ final class Session: ObservableObject {
     func refreshBoard() async {
         await boardModel.refresh(for: accessBinding(), current: { accessBinding() }) {
             try await withClient { try await $0.board() }
+        }
+    }
+
+    // MARK: - Estates
+
+    /// What the person's bots put online. Nil when the read fails, with no action error: the page says so itself.
+    func publishedApps() async -> PublishedAppsList? {
+        let binding = bindRuntime()
+        do {
+            let list = try await withClient { try await $0.publishedApps() }
+            return isCurrent(binding) ? list : nil
+        } catch {
+            return nil
+        }
+    }
+
+    /// Takes one published app down for good. A failed request reads as a refusal, so the page says it couldn't delete.
+    func deletePublishedApp(id: String) async -> PublishedAppDeleteResult {
+        do {
+            return try await withClient { try await $0.deletePublishedApp(id: id) }
+        } catch {
+            return .refused(reason: "failed", manageUrl: nil)
         }
     }
 

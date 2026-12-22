@@ -32,6 +32,10 @@ import bot.seira.companion.core.Fleet
 import bot.seira.companion.core.Frame
 import bot.seira.companion.core.Message
 import bot.seira.companion.core.StreamFrame
+import bot.seira.companion.ui.chat.MESSAGE_ACTIONS_SHEET_TAG
+import bot.seira.companion.ui.chat.MESSAGE_ACTION_REPLY_TAG
+import bot.seira.companion.ui.chat.MESSAGE_ACTION_REPLY_THREAD_TAG
+import bot.seira.companion.ui.chat.MESSAGE_QUOTE_TAG
 import bot.seira.companion.ui.chat.MESSAGE_SHEET_REPLY_THREAD_TAG
 import bot.seira.companion.ui.chat.ROOM_THREAD_COPY_TAG
 import bot.seira.companion.ui.chat.ROOM_THREAD_PILL_TAG
@@ -251,24 +255,63 @@ class RoomThreadViewTest {
     }
 
     @Test
-    fun `Reply to a message with replies goes to its thread and opens it`() {
+    fun `an unsent thread reply is still there after the thread closes`() {
         mount()
-        replyFromComposer("Which date works for the launch?", "The 5th.")
-        val sent = nextSend()
-        assertEquals("root", sent.text("replyToId"))
-        assertEquals("root", sent.text("threadRootId"))
-        assertFalse("alsoInRoom" in sent)
-        compose.waitFor { compose.onAllNodesWithTagExists(ROOM_THREAD_VIEW_TAG) }
+        openFromPill()
+        compose.onNodeWithTag(ROOM_THREAD_BOX_TAG).performTextInput("Half a thought")
+        compose.onNodeWithTag(ROOM_THREAD_BACK_TAG).performClick()
+        compose.waitFor { !compose.onAllNodesWithTagExists(ROOM_THREAD_VIEW_TAG) }
+
+        openFromPill()
+        compose.onNode(hasTestTag(ROOM_THREAD_BOX_TAG) and hasText("Half a thought")).assertExists()
     }
 
     @Test
-    fun `Reply to a message without replies stays in the room`() {
+    fun `a group chat message offers Reply in thread as its only reply`() {
         mount()
-        replyFromComposer("Lunch at noon?", "Yes.")
-        val sent = nextSend()
-        assertEquals("plain", sent.text("replyToId"))
-        assertFalse("threadRootId" in sent)
+        longPress("Lunch at noon?")
+        compose.onNodeWithTag(MESSAGE_SHEET_REPLY_THREAD_TAG).assertExists()
+        compose.onNodeWithTag("message-sheet.reply").assertDoesNotExist()
+    }
+
+    @Test
+    fun `the row under a bot message in a group chat replies in its thread`() {
+        messages = listOf(messages.first(), Message("answer", Message.Role.BOT, Message.Kind.TEXT, 5.0, parentId = "root", text = "Noon it is."))
+        standup = room().copy(messages = messages)
+        mount()
+        compose.onNodeWithTag(MESSAGE_ACTION_REPLY_TAG).assertDoesNotExist()
+        compose.onNodeWithTag(MESSAGE_ACTION_REPLY_THREAD_TAG).performClick()
+        compose.waitFor { compose.onAllNodesWithTagExists(ROOM_THREAD_VIEW_TAG) }
+        compose.onNodeWithTag(ROOM_THREAD_BOX_TAG).performTextInput("Good.")
+        compose.onNodeWithTag(ROOM_THREAD_SEND_TAG).performClick()
+        assertEquals("answer", nextSend().text("threadRootId"))
+    }
+
+    @Test
+    fun `an older reply keeps its quote and shows it once`() {
+        messages = messages + Message(
+            "quoting", Message.Role.USER, Message.Kind.TEXT, 5.0, parentId = "plain",
+            text = "> Lunch at noon?\n\nYes, please.", replyToId = "plain",
+        )
+        standup = room().copy(messages = messages)
+        mount()
+        compose.onNodeWithTag(MESSAGE_QUOTE_TAG).assertExists()
+        compose.onNodeWithText("Yes, please.").assertExists()
+        compose.onNodeWithTag(MESSAGE_QUOTE_TAG).performClick()
+        compose.waitForIdle()
         compose.onNodeWithTag(ROOM_THREAD_VIEW_TAG).assertDoesNotExist()
+    }
+
+    @Test
+    fun `the quote of a message that only its thread shows opens that thread`() {
+        messages = messages + Message(
+            "quoting", Message.Role.USER, Message.Kind.TEXT, 5.0, parentId = "plain", text = "Agreed.", replyToId = "r1",
+        )
+        standup = room().copy(messages = messages)
+        mount()
+        compose.onNodeWithTag(MESSAGE_QUOTE_TAG).performClick()
+        compose.waitFor { compose.onAllNodesWithTagExists(ROOM_THREAD_VIEW_TAG) }
+        compose.onNodeWithText("The 6th is a holiday.").assertExists()
     }
 
     @Test
@@ -284,24 +327,28 @@ class RoomThreadViewTest {
     }
 
     @Test
-    fun `a bot-to-bot room offers no Reply in thread`() {
+    fun `a bot-to-bot room keeps the quoting Reply and offers no Reply in thread`() {
         standup = standup.copy(dm = true)
         mount()
         longPress("Lunch at noon?")
-        compose.onNodeWithTag("message-sheet.reply").assertExists()
         compose.onNodeWithTag(MESSAGE_SHEET_REPLY_THREAD_TAG).assertDoesNotExist()
+        compose.onNodeWithTag("message-sheet.reply").performClick()
+        compose.onNode(hasSetTextAction()).performTextInput("Yes.")
+        compose.onNodeWithTag("composer-round-send").performClick()
+        val sent = nextSend()
+        assertEquals("plain", sent.text("replyToId"))
+        assertEquals("> Lunch at noon?\n\nYes.", sent.text("text"))
+        assertFalse("threadRootId" in sent)
     }
 
     private fun longPress(text: String) {
         compose.onNodeWithText(text, useUnmergedTree = true).performTouchInput { longClick() }
-        compose.waitFor { compose.onAllNodesWithTagExists("message-sheet.reply") }
+        compose.waitFor { compose.onAllNodesWithTagExists(MESSAGE_ACTIONS_SHEET_TAG) }
     }
 
-    private fun replyFromComposer(to: String, words: String) {
-        longPress(to)
-        compose.onNodeWithTag("message-sheet.reply").performClick()
-        compose.onNode(hasSetTextAction()).performTextInput(words)
-        compose.onNodeWithTag("composer-round-send").performClick()
+    private fun openFromPill() {
+        compose.onNodeWithTag(ROOM_THREAD_PILL_TAG).performClick()
+        compose.waitFor { compose.onAllNodesWithTagExists(ROOM_THREAD_VIEW_TAG) }
     }
 
     private fun nextSend(): JsonObject {

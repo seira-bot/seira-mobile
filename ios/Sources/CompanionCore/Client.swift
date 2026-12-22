@@ -1537,6 +1537,14 @@ public struct CompanionClient: Sendable {
         return try await send(request, as: BotResponse.self).bot
     }
 
+    /// Takes the built-in bot off the sidebar or puts it back. The server refuses this for any other bot.
+    public func setSidebarHidden(botId: String, hidden: Bool) async throws -> Bot {
+        guard Self.validRouteID(botId) else { throw APIError.badURL }
+        var request = try makeRequest("PATCH", "/api/bots/\(botId)", body: ["sidebarHidden": hidden])
+        request.setValue("1", forHTTPHeaderField: "x-seira-companion")
+        return try await send(request, as: BotResponse.self).bot
+    }
+
     /// Archive (hidden) or restore one bot. Its conversations are kept. Admin pairing only.
     public func setArchived(botId: String, archived: Bool) async throws -> Bot {
         guard Self.validRouteID(botId) else { throw APIError.badURL }

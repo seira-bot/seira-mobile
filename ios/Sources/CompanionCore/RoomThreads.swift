@@ -8,6 +8,26 @@ public enum RoomThreads {
     /// The kinds the computer accepts as a thread's first message.
     static let rootKinds: Set<Message.Kind> = [.text, .app]
 
+    /// The one way to answer a message from its menu.
+    public enum ReplyAction: Equatable, Sendable {
+        /// Quote it above the composer.
+        case quote
+        /// Open the thread with this root.
+        case thread(rootId: String)
+    }
+
+    /// A group chat has threads. A chat with one bot and a two-party channel have none.
+    public static func hasThreads(_ chat: Chat) -> Bool {
+        if case let .room(room) = chat { return room.dm != true }
+        return false
+    }
+
+    /// How the menu of `message` offers to answer it, or nil when it cannot be answered.
+    public static func replyAction(for message: Message, hasThreads: Bool, hasText: Bool) -> ReplyAction? {
+        guard hasThreads else { return hasText ? .quote : nil }
+        return canReplyInThread(message) ? .thread(rootId: rootId(for: message)) : nil
+    }
+
     /// The room shows a thread reply only when the person also sent it to the room.
     public static func shownInRoom(_ message: Message) -> Bool {
         message.threadRootId == nil || message.alsoInRoom == true

@@ -58,4 +58,9 @@
     <string name="bot_action_delete_all_missing">Уже видалено: %1$d.</string>
     <string name="bot_action_delete_all_error">Зупинено раніше: %1$s</string>
     <string name="bot_action_cancel">Скасувати</string>
+    <string name="bot_action_hide_from_sidebar">Сховати з бічної панелі</string>
+    <string name="bot_action_show_in_sidebar">Показувати %1$s на бічній панелі</string>
+    <string name="bot_action_sidebar_hint">Ваш помічник. Прихований, він працює далі, і пошук усе одно його знаходить.</string>
+    <string name="bot_action_done_hidden">%1$s більше немає на бічній панелі.</string>
+    <string name="bot_action_done_shown">%1$s на бічній панелі.</string>
 </resources>

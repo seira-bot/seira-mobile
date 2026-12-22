@@ -58,4 +58,9 @@
     <string name="bot_action_delete_all_missing">Już nieistniejące: %1$d.</string>
     <string name="bot_action_delete_all_error">Zatrzymano przedwcześnie: %1$s</string>
     <string name="bot_action_cancel">Anuluj</string>
+    <string name="bot_action_hide_from_sidebar">Ukryj na pasku bocznym</string>
+    <string name="bot_action_show_in_sidebar">Pokaż %1$s na pasku bocznym</string>
+    <string name="bot_action_sidebar_hint">Twój pomocnik. Ukryty dalej pracuje, a wyszukiwanie wciąż go znajduje.</string>
+    <string name="bot_action_done_hidden">%1$s nie ma już na pasku bocznym.</string>
+    <string name="bot_action_done_shown">%1$s jest na pasku bocznym.</string>
 </resources>

@@ -130,6 +130,14 @@ class ReplyQuoteTest {
     }
 
     @Test
+    fun `unwrap takes off only the quote of the original`() {
+        assertEquals("Yes", ReplyQuote.unwrap("one\ntwo", ReplyQuote.wrap("one\ntwo", "Yes")))
+        assertEquals("", ReplyQuote.unwrap("Send it", "> Send it"))
+        assertEquals("> Send it now\n\nYes", ReplyQuote.unwrap("Send it", "> Send it now\n\nYes"))
+        assertEquals("Yes", ReplyQuote.unwrap("Send it", "Yes"))
+    }
+
+    @Test
     fun `with nothing to quote the text goes out unchanged`() {
         assertEquals("Yes", ReplyQuote.wrap(null, "Yes"))
         assertEquals("Yes", ReplyQuote.wrap("  ", "Yes"))

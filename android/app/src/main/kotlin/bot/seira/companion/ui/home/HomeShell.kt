@@ -95,8 +95,8 @@ internal fun HomeShell(navigator: CompanionNavigator, callsEnabled: Boolean = Bu
     )
 
     val waiting = remember(state) { state.waitingCount() }
-    val departments = remember(state.bots, state.rooms, state.declaredSections) {
-        state.sidebarSections.map { DrawerDepartment(it.name, it.chiefs.size + it.bots.size) }
+    val departments = remember(state.bots, state.rooms, state.declaredSections, advanced) {
+        state.listed(advanced).sidebarSections.map { DrawerDepartment(it.name, it.chiefs.size + it.bots.size) }
     }
     val sectionFilter = navigator.sectionFilter
     val fleetLoaded = state.bots.isNotEmpty() || state.rooms.isNotEmpty()

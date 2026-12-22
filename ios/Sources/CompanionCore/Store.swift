@@ -290,6 +290,14 @@ public struct CompanionState: Sendable {
         declaredSections = seen
     }
 
+    /// The fleet as the chat list shows it: Advanced mode leaves out a built-in bot that is off the sidebar.
+    public func listed(advanced: Bool) -> CompanionState {
+        guard advanced, bots.contains(where: BotActionRules.isOffSidebar) else { return self }
+        var next = self
+        next.bots.removeAll(where: BotActionRules.isOffSidebar)
+        return next
+    }
+
     public var unsectionedChief: Bot? {
         bots.first {
             $0.hidden != true

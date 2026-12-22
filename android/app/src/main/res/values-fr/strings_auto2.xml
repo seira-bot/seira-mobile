@@ -58,4 +58,9 @@
     <string name="bot_action_delete_all_missing">Déjà supprimés : %1$d.</string>
     <string name="bot_action_delete_all_error">Arrêté avant la fin : %1$s</string>
     <string name="bot_action_cancel">Annuler</string>
+    <string name="bot_action_hide_from_sidebar">Masquer de la barre latérale</string>
+    <string name="bot_action_show_in_sidebar">Afficher %1$s dans la barre latérale</string>
+    <string name="bot_action_sidebar_hint">Votre assistant. Masqué, il continue de travailler et la recherche le trouve toujours.</string>
+    <string name="bot_action_done_hidden">%1$s n\'est plus dans la barre latérale.</string>
+    <string name="bot_action_done_shown">%1$s est dans la barre latérale.</string>
 </resources>

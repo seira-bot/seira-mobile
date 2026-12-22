@@ -434,6 +434,8 @@ public struct Message: Codable, Hashable, Identifiable, Sendable {
     /// `kind == .text`: a place of the app a bot pointed at. The text says
     /// where it is, in English.
     public var uiPlace: UiPlace?
+    /// On a user line that answers another message: the id of that message.
+    public var replyToId: String?
 
     public var date: Date { Date(timeIntervalSince1970: at / 1000) }
 
@@ -687,6 +689,8 @@ public struct Bot: Codable, Hashable, Identifiable, Sendable {
     public var chiefOfStaff: Bool?
     /// Set on the workspace's built-in bot, which is hidden from the sidebar instead of archived.
     public var defaultBot: JSONValue?
+    /// The person took the built-in bot off the sidebar. It keeps working.
+    public var sidebarHidden: Bool?
     /// Set once a team holds or has taken the bot. Such a bot is not listed under Archived bots.
     public var movedTo: JSONValue?
     /// ask, auto, full, or custom. Missing on older harnesses; autoApprove
@@ -720,6 +724,10 @@ public struct Bot: Codable, Hashable, Identifiable, Sendable {
     public var soul: String?
     /// `default` or `conversational`. Older computers omit it, and a newer one may add values.
     public var replyStyle: String?
+    /// The backup models in order. Raw, so an unknown shape cannot fail the bot; read it through `BotModelSettings`.
+    public var fallback: JSONValue?
+    /// true or false overrides the workspace, absent follows it. Raw like `fallback`.
+    public var cacheKeepWarm: JSONValue?
 
     /// Routine results are ordinary tasks; only their per-run executions are hidden.
     public var visibleTasks: [BotTask] {
@@ -1719,6 +1727,8 @@ public struct ConfigStatus: Codable, Sendable {
     public var phoneWorksOn: Bool?
     /// Feature switches. Absent on an older computer.
     public var features: ConfigFeatures?
+    /// The workspace's prompt-cache setting. Raw, so an unknown shape cannot fail the config; read it through `BotModelSettings`.
+    public var cacheKeepWarm: JSONValue?
 
     /// Whether synthesis is available on the paired computer. Deliberately
     /// provider-neutral: under ElevenLabs this is a key on file, while under

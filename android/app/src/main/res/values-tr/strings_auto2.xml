@@ -58,4 +58,9 @@
     <string name="bot_action_delete_all_missing">Zaten silinmiş: %1$d.</string>
     <string name="bot_action_delete_all_error">Erken durduruldu: %1$s</string>
     <string name="bot_action_cancel">İptal</string>
+    <string name="bot_action_hide_from_sidebar">Kenar çubuğundan gizle</string>
+    <string name="bot_action_show_in_sidebar">%1$s kenar çubuğunda görünsün</string>
+    <string name="bot_action_sidebar_hint">Yardımcın. Gizliyken çalışmaya devam eder ve arama onu yine bulur.</string>
+    <string name="bot_action_done_hidden">%1$s kenar çubuğundan gizlendi.</string>
+    <string name="bot_action_done_shown">%1$s kenar çubuğunda.</string>
 </resources>

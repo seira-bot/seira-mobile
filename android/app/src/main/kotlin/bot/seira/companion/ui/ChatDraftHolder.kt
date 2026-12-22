@@ -35,6 +35,7 @@ class ChatDraftHolder {
 
     private val owners = mutableMapOf<String, MutableSet<String>>()
     private val attachments = mutableMapOf<String, Attachments>()
+    private val threadReplies = mutableMapOf<String, ThreadReplyDrafts>()
     private val composers = mutableMapOf<String, ChatComposerDraft>()
 
     fun composer(conversationId: String, initialSaveable: String = ""): ChatComposerDraft =
@@ -46,6 +47,9 @@ class ChatDraftHolder {
 
     fun attachments(conversationId: String): Attachments =
         attachments.getOrPut(conversationId) { Attachments() }
+
+    fun threadReplies(conversationId: String): ThreadReplyDrafts =
+        threadReplies.getOrPut(conversationId) { ThreadReplyDrafts() }
 
     fun clearOwner(ownerId: String) {
         owners.remove(ownerId)?.forEach(::clear)
@@ -82,6 +86,7 @@ class ChatDraftHolder {
     fun clear(chatId: String) {
         entries.remove(chatId)
         attachments.remove(chatId)
+        threadReplies.remove(chatId)
         composers.remove(chatId)
     }
 }

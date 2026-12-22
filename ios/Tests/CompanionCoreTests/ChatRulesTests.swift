@@ -97,6 +97,24 @@ final class ChatRulesTests: XCTestCase {
         XCTAssertNil(ChatDaySeparators.label(rows: [], index: 0, now: now, calendar: calendar))
     }
 
+    func testUnwrapTakesOffOnlyTheQuoteOfTheOriginal() {
+        XCTAssertEqual(ReplyQuote.unwrap("one\ntwo", text: ReplyQuote.wrap("one\ntwo", text: "Yes")), "Yes")
+        XCTAssertEqual(ReplyQuote.unwrap("Send it", text: "> Send it"), "")
+        XCTAssertEqual(ReplyQuote.unwrap("Send it", text: "> Send it now\n\nYes"), "> Send it now\n\nYes")
+        XCTAssertEqual(ReplyQuote.unwrap("Send it", text: "Yes"), "Yes")
+    }
+
+    func testAReplyFindsTheMessageItAnswers() throws {
+        let page = try JSONDecoder().decode(ThreadPage.self, from: Data("""
+        {"messages":[
+          {"id":"first","role":"bot","kind":"text","at":1,"text":"Who checks the numbers?"},
+          {"id":"quoting","role":"user","kind":"text","at":2,"text":"I do","replyToId":"first"},
+          {"id":"lost","role":"user","kind":"text","at":3,"text":"Me too","replyToId":"gone"}
+        ],"hasMore":false}
+        """.utf8))
+        XCTAssertEqual(ReplyQuote.originals(in: page.messages).mapValues(\.id), ["quoting": "first"])
+    }
+
     func testEveryLineOfAReplyStartsWithAQuoteMark() {
         XCTAssertEqual(ReplyQuote.quote("one\ntwo"), "> one\n> two")
         XCTAssertEqual(ReplyQuote.quote("one\r\ntwo"), "> one\n> two")

@@ -58,4 +58,9 @@
     <string name="bot_action_delete_all_missing">पहले से हटे हुए: %1$d।</string>
     <string name="bot_action_delete_all_error">बीच में रुक गया: %1$s</string>
     <string name="bot_action_cancel">रद्द करें</string>
+    <string name="bot_action_hide_from_sidebar">साइडबार से छिपाएँ</string>
+    <string name="bot_action_show_in_sidebar">%1$s को साइडबार में दिखाएँ</string>
+    <string name="bot_action_sidebar_hint">आपका सहायक। छिपा होने पर भी यह काम करता रहता है और सर्च इसे ढूँढ लेता है।</string>
+    <string name="bot_action_done_hidden">%1$s अब साइडबार में नहीं है।</string>
+    <string name="bot_action_done_shown">%1$s अब साइडबार में है।</string>
 </resources>

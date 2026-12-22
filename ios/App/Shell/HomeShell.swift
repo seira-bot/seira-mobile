@@ -33,6 +33,7 @@ enum HomeRoute: Hashable {
     case search
     case settings
     case teamMap
+    case estates
     case departmentMemory
     case computers
     case botProfiles
@@ -111,6 +112,7 @@ struct HomeTopBar: View {
                     }
                 }
                 Button { route(.teamMap) } label: { Label { Text("Team map") } icon: { SeiraIcon.map.menuImage() } }
+                estatesItem
                 if session.canAdminister {
                     Button { route(.departmentMemory) } label: { Label { Text("Department memory") } icon: { SeiraIcon.book.menuImage() } }
                 }
@@ -160,6 +162,13 @@ struct HomeTopBar: View {
         .glassCapsule()
         .accessibilityLabel(Text("Computer and workspace"))
         .accessibilityIdentifier("home-menu")
+    }
+
+    @ViewBuilder private var estatesItem: some View {
+        if advancedMode {
+            Button { route(.estates) } label: { Label { Text("Estates") } icon: { SeiraIcon.globe.menuImage() } }
+                .accessibilityIdentifier("home-menu-estates")
+        }
     }
 
     private var planRings: [PlanRing] { planUsage.rings(for: session) }

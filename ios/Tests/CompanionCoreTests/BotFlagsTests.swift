@@ -83,6 +83,18 @@ final class BotFlagsClientTests: XCTestCase {
         XCTAssertEqual(bot.pinned, true)
     }
 
+    func testHidingAndShowingSendOnlySidebarHiddenAndThePairedHeader() async throws {
+        for hidden in [true, false] {
+            _ = try await client.setSidebarHidden(botId: "bot-1", hidden: hidden)
+            let request = try XCTUnwrap(BotFlagsRequestStub.capturedRequest)
+            XCTAssertEqual(request.httpMethod, "PATCH")
+            XCTAssertEqual(request.url?.path, "/api/bots/bot-1")
+            XCTAssertEqual(request.value(forHTTPHeaderField: "x-seira-companion"), "1")
+            let data = try XCTUnwrap(BotFlagsRequestStub.capturedBody)
+            XCTAssertEqual(try JSONDecoder().decode([String: Bool].self, from: data), ["sidebarHidden": hidden])
+        }
+    }
+
     func testMarkUnreadSendsOnlyUnread() async throws {
         _ = try await client.setBotFlags(botId: "bot-1", unread: true)
         let request = try XCTUnwrap(BotFlagsRequestStub.capturedRequest)

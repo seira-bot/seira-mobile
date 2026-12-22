@@ -34,6 +34,12 @@
         <item quantity="other">%1$d टूल</item>
     </plurals>
     <string name="profile_model_note">प्रदाता खाते और API कुंजियाँ आपके कंप्यूटर पर ही रहती हैं। डिफ़ॉल्ट में मॉडल खुद चुनता है।</string>
+    <string name="profile_backup_models">इस बॉट के बैकअप मॉडल</string>
+    <string name="profile_backup_models_none">कोई नहीं</string>
+    <string name="profile_keep_warm">प्रॉम्प्ट कैश को गर्म रखें</string>
+    <string name="profile_keep_warm_follow">सेटिंग्स जैसा ही (%1$s)</string>
+    <string name="profile_keep_warm_on">चालू</string>
+    <string name="profile_keep_warm_off">बंद</string>
     <string name="profile_reply_style">उत्तर की शैली</string>
     <string name="profile_reply_default">डिफ़ॉल्ट</string>
     <string name="profile_reply_conversational">बातचीत जैसी</string>

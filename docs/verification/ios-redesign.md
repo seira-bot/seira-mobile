@@ -2,14 +2,17 @@
 
 Use a simulator with the bundled offline fleet. The check needs no computer.
 
-Run `HomeTabBarUITests`, `BoardUITests`, `DuoLayoutUITests`, `RosterDensityUITests`, `TeamMemoryUITests`,
-`ThreadNavigationUITests`, `LiveCallUITests` and `ImageAttachmentLayoutUITests`. Then check by hand, on iOS 26
-or later and on iOS 16 or 17, in Basic and in Advanced mode, in light and in dark.
+Run `HomeTabBarUITests`, `BoardUITests`, `EstatesUITests`, `DuoLayoutUITests`, `RosterDensityUITests`,
+`TeamMemoryUITests`, `ThreadNavigationUITests`, `LiveCallUITests` and `ImageAttachmentLayoutUITests`. Then check by
+hand, on iOS 26 or later and on iOS 16 or 17, in Basic and in Advanced mode, in light and in dark.
 
 ## iPhone
 
 1. Home: the glass pill on the left shows the computer with a green dot when it is live. It opens Computers,
    Pair a computer and the workspace pages. The capsule on the right holds + and Settings.
+   In Advanced mode the workspace pages include Estates; in Basic they do not. With `-board-preview`, Estates lists
+   two apps, and Delete asks first and then shows a refusal. `-board-preview-kind` with `empty` shows the empty
+   page, and `missing` shows the line for a computer that does not offer the list.
 2. Chats, Basic: Bots first with the chief and its orange crown, then each department, then Group chats.
    Tiles are 70 points with a dot for waiting, working or a problem.
 3. Chats, Advanced: plain rows, the chief first with no highlight and a gold crown. The chevron opens threads.

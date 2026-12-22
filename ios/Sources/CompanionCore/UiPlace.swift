@@ -41,6 +41,7 @@ public enum UiPlaceDestination: Hashable, Sendable {
     case automations
     case routineCalendar
     case connectedApps
+    case estates
     case settings
     case botProfile(ProfileTab)
     case botComputer
@@ -74,14 +75,17 @@ public enum UiPlaceRules {
     }
 
     /// The screen of this app for a place id, or nil when this app has none,
-    /// this pairing may not open it, or the id is unknown. `inBotChat` is
-    /// false in a room, which has no bot of its own to open.
-    public static func destination(id: String?, inBotChat: Bool, canAdminister: Bool) -> UiPlaceDestination? {
+    /// this pairing or mode may not open it, or the id is unknown. `inBotChat`
+    /// is false in a room, which has no bot of its own to open.
+    public static func destination(
+        id: String?, inBotChat: Bool, canAdminister: Bool, advancedMode: Bool
+    ) -> UiPlaceDestination? {
         switch id {
         case "sidebar.search": return .search
         case "sidebar.automations", "automations.page", "automations.list": return .automations
         case "automations.calendar": return .routineCalendar
         case "sidebar.apps", "apps.panel", "apps.connected": return canAdminister ? .connectedApps : nil
+        case "sidebar.published-apps": return advancedMode ? .estates : nil
         case "sidebar.settings", "page:appearance", "light-dark", "text-size", "language", "notifications":
             return .settings
         case "chat.bot-name", "panel.tab-activity": return inBotChat ? .botProfile(.activity) : nil

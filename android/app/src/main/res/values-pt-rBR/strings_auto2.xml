@@ -58,4 +58,9 @@
     <string name="bot_action_delete_all_missing">Conversas que já não existiam: %1$d.</string>
     <string name="bot_action_delete_all_error">Parou antes do fim: %1$s</string>
     <string name="bot_action_cancel">Cancelar</string>
+    <string name="bot_action_hide_from_sidebar">Ocultar da barra lateral</string>
+    <string name="bot_action_show_in_sidebar">Mostrar %1$s na barra lateral</string>
+    <string name="bot_action_sidebar_hint">Seu ajudante. Mesmo oculto, continua trabalhando e aparece na busca.</string>
+    <string name="bot_action_done_hidden">%1$s saiu da barra lateral.</string>
+    <string name="bot_action_done_shown">%1$s está na barra lateral.</string>
 </resources>

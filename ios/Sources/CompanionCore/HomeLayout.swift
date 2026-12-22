@@ -48,7 +48,8 @@ public struct HomeLayout: Equatable, Sendable {
 public enum HomeLayoutRules {
     public static let tileColumns = 4
 
-    public static func layout(_ state: CompanionState, advanced: Bool, department: String?) -> HomeLayout {
+    public static func layout(_ fleet: CompanionState, advanced: Bool, department: String?) -> HomeLayout {
+        let state = fleet.listed(advanced: advanced)
         let sections = departments(state)
         if let department {
             let kept = sections.filter { $0.name == department }
@@ -60,7 +61,7 @@ public enum HomeLayoutRules {
         let rooms = state.rooms.filter {
             $0.dm != true && !shown.contains($0.section?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "")
         } + state.botChats
-        let fleetEmpty = state.bots.allSatisfy { $0.hidden == true } && state.rooms.isEmpty && sections.isEmpty
+        let fleetEmpty = fleet.bots.allSatisfy { $0.hidden == true } && state.rooms.isEmpty && sections.isEmpty
         var groups: [HomeGroup] = []
         if advanced {
             if !others.isEmpty {

@@ -403,6 +403,8 @@ data class Message(
     /** `kind == TEXT`: a place of the app a bot pointed at. [text] says where it is, in English. */
     @Serializable(with = UiPlaceSerializer::class)
     val uiPlace: UiPlace? = null,
+    /** On a user line that answers another message: the id of that message. */
+    val replyToId: String? = null,
 ) {
     @Serializable(with = MessageKindSerializer::class)
     enum class Kind {
@@ -646,6 +648,8 @@ data class Bot(
     val chiefOfStaff: Boolean? = null,
     /** Set on the workspace's built-in bot, which is hidden from the sidebar instead of archived. */
     val defaultBot: JsonElement? = null,
+    /** The person took the built-in bot off the sidebar. It keeps working. */
+    val sidebarHidden: Boolean? = null,
     /** Set once a team holds or has taken the bot. Such a bot is not listed under Archived bots. */
     val movedTo: JsonElement? = null,
     /** ask, auto, full, or custom; null when paired to an older harness. */
@@ -675,7 +679,18 @@ data class Bot(
     val soul: String? = null,
     /** The wire name of the reply style, when the computer sends it; see [ReplyStyle.wire]. */
     val replyStyle: String? = null,
+    /** The backup models in order. Raw, so an unknown shape cannot fail the bot; read it through [BotModelSettings]. */
+    val fallback: JsonElement? = null,
+    /** true or false overrides the workspace, absent follows it. Raw like [fallback]. */
+    val cacheKeepWarm: JsonElement? = null,
 )
+
+val Bot.isDefaultBot: Boolean
+    get() = defaultBot != null && defaultBot != JsonNull
+
+/** Only the built-in bot can be off the sidebar; the server refuses the field on any other bot. */
+val Bot.isOffSidebar: Boolean
+    get() = isDefaultBot && sidebarHidden == true
 
 /** Project only task-local controls; the original fleet record stays profile-global. */
 fun Bot.forTask(requestedThreadId: String): Bot? {
@@ -1194,6 +1209,8 @@ data class ConfigStatus(
     /** Feature switches. Absent on an older computer. */
     val features: ConfigFeatures? = null,
     val reader: String? = null,
+    /** The workspace's prompt-cache setting. Raw, so an unknown shape cannot fail the config; read it through [BotModelSettings]. */
+    val cacheKeepWarm: JsonElement? = null,
 ) {
     /**
      * "This engine can speak", not "a key is on file" — under the built-in

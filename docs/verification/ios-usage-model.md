@@ -32,6 +32,10 @@ serves usage.
 8. Send a message. The card goes away.
 9. When a usage-limit offer card is open in the chat, the failed row shows no
    "Switch model".
+10. Turn on Advanced mode and open Bot settings. The Model section also shows
+    "Backup models for this bot" and "Keep prompt cache warm", with the values
+    from the computer. Each row says to change it on the computer. Turn off
+    Advanced mode: both rows go away.
 
 ## `--client` phone
 

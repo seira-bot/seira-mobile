@@ -58,4 +58,9 @@
     <string name="bot_action_delete_all_missing">Ya no existían: %1$d.</string>
     <string name="bot_action_delete_all_error">Se detuvo antes de tiempo: %1$s</string>
     <string name="bot_action_cancel">Cancelar</string>
+    <string name="bot_action_hide_from_sidebar">Ocultar de la barra lateral</string>
+    <string name="bot_action_show_in_sidebar">Mostrar a %1$s en la barra lateral</string>
+    <string name="bot_action_sidebar_hint">Tu ayudante. Oculto, sigue trabajando y la búsqueda lo sigue encontrando.</string>
+    <string name="bot_action_done_hidden">%1$s ya no está en la barra lateral.</string>
+    <string name="bot_action_done_shown">%1$s está en la barra lateral.</string>
 </resources>

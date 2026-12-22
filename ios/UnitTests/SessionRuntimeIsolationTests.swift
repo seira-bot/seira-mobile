@@ -192,6 +192,25 @@ final class SessionRuntimeIsolationTests: XCTestCase {
         XCTAssertNil(run.session.state.bot("bot-1"))
     }
 
+    // MARK: - setSidebarHidden
+
+    func testHidingTheDefaultBotFoldsTheAnswerIn() async {
+        let reply = botReply.replacingOccurrences(of: "\"id\":\"bot-1\"", with: "\"id\":\"bot-1\",\"defaultBot\":{},\"sidebarHidden\":true")
+        let run = await drive(status: 200, body: reply, switching: false) { session in
+            await session.setSidebarHidden(botId: "bot-1", hidden: true)
+        }
+        XCTAssertTrue(run.result)
+        XCTAssertEqual(run.session.state.bot("bot-1")?.sidebarHidden, true)
+    }
+
+    func testHidingFailsWhenTheComputerLeavesTheFieldAsItWas() async {
+        let run = await drive(status: 200, body: botReply, switching: false) { session in
+            await session.setSidebarHidden(botId: "bot-1", hidden: true)
+        }
+        XCTAssertFalse(run.result)
+        XCTAssertNotNil(run.session.state.bot("bot-1"))
+    }
+
     // MARK: - moveToDepartment
 
     func testMoveToDepartmentControlFoldsTheBotIn() async {
