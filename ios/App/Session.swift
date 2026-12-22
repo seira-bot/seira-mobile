@@ -455,6 +455,22 @@ final class Session: ObservableObject {
                 setPreviewTurn(busy: false, threadId: "preview-gmail")
                 for line in lines { state.apply(.message(threadId: "preview-gmail", message: line)) }
             }
+            if arguments.contains("-chat-burst-preview"),
+               let lines = try? JSONDecoder().decode([Message].self, from: Data(#"""
+               [
+                 {"id":"preview-burst-running","role":"bot","kind":"burst","at":1789088461000,"parentId":"answer","text":"Burst running.",
+                  "burst":{"version":1,"burstId":"preview-running","botId":"preview-pepper","task":"Summarise every invoice","phase":"running",
+                  "total":5,"requested":5,"parallel":2,"modelName":"Fast model","estimateMinutes":4,
+                  "counts":{"queued":1,"running":2,"done":1,"failed":1,"cancelled":0},"sample":["Invoice March","Invoice April"]}},
+                 {"id":"preview-burst-plan","role":"bot","kind":"burst","at":1789088462000,"parentId":"preview-burst-running","text":"Burst ready.",
+                  "burst":{"version":1,"burstId":"preview-plan","botId":"preview-pepper","task":"Review the docs","phase":"preview",
+                  "total":4,"requested":6,"parallel":2,"taskLimit":4,"smallPlan":true,"modelName":"Fast model","estimateMinutes":6,
+                  "counts":{"queued":4,"running":0,"done":0,"failed":0,"cancelled":0},"sample":["Intro","Setup","FAQ"]}}
+               ]
+               """#.utf8)) {
+                setPreviewTurn(busy: false, threadId: "preview-gmail")
+                for line in lines { state.apply(.message(threadId: "preview-gmail", message: line)) }
+            }
             if arguments.contains("-chat-compaction-preview"),
                var receipt = state.messages["preview-gmail"]?.last {
                 receipt.id = "preview-compaction"
@@ -1412,6 +1428,11 @@ final class Session: ObservableObject {
                             state.resetCursor(cursor)
                         }
                         guard !Task.isCancelled else { return }
+                        // The computer may have restarted into a version with the burst route.
+                        if !resumed {
+                            burstRouteAskedFor = nil
+                            burstRouteMissingFor = nil
+                        }
                         reportGeneration &+= 1
                         status = .live
                         archiveAccess = botArchiveRestore ? accessBinding() : nil
@@ -2649,6 +2670,58 @@ final class Session: ObservableObject {
             guard isCurrent(binding) else { return nil }
             return error.localizedDescription
         }
+    }
+
+    /// The runtime whose computer has no burst route for a phone.
+    @Published private var burstRouteMissingFor: RuntimeBinding?
+    private var burstRouteAskedFor: RuntimeBinding?
+
+    var drawsBurstCards: Bool { burstRouteMissingFor != bindRuntime() }
+
+    /// Asks once per runtime whether the computer lets a phone read a burst.
+    func checkBurstRoute(_ burstId: String) async {
+        guard let client else { return }
+        let binding = bindRuntime()
+        guard burstRouteAskedFor != binding else { return }
+        burstRouteAskedFor = binding
+        do {
+            _ = try await client.burst(burstId)
+        } catch {
+            if case APIError.transport(_) = error, burstRouteAskedFor == binding { burstRouteAskedFor = nil }
+            noteBurstFailure(error, for: binding)
+        }
+    }
+
+    /// The plan and the parts of a burst, or nil when the computer cannot be asked right now.
+    func burstView(_ burstId: String) async -> BurstView? {
+        guard let client else { return nil }
+        let binding = bindRuntime()
+        do {
+            let view = try await client.burst(burstId)
+            return isCurrent(binding) ? view : nil
+        } catch {
+            noteBurstFailure(error, for: binding)
+            return nil
+        }
+    }
+
+    /// Press one button of a burst card. The card shows the failure; nothing goes to `actionError`.
+    func burstAction(_ burstId: String, action: BurstAction) async -> BurstOutcome {
+        guard let client else { return .failed(String(localized: "This computer is offline.")) }
+        let binding = bindRuntime()
+        do {
+            try await client.burstAction(burstId, action: action)
+            return .done
+        } catch {
+            noteBurstFailure(error, for: binding)
+            return BurstOutcome(error: error)
+        }
+    }
+
+    private func noteBurstFailure(_ error: any Error, for binding: RuntimeBinding) {
+        guard isCurrent(binding), let error = error as? APIError else { return }
+        if error.isUnauthorized { status = .unauthorized }
+        if error.lacksBurstRoute { burstRouteMissingFor = binding }
     }
 
     /// Stop the turn running in this conversation — a bot's thread or a room.

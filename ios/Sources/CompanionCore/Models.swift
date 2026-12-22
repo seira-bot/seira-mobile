@@ -329,6 +329,8 @@ public struct Message: Codable, Hashable, Identifiable, Sendable {
         case app
         /// A website sign-in a bot asks for. `signIn` carries the card.
         case signin
+        /// One task split into parts that run at once. `burst` carries the card.
+        case burst
         /// A kind this build has never heard of.
         ///
         /// Not decorative. `kind` is not optional, so without this a single
@@ -384,6 +386,9 @@ public struct Message: Codable, Hashable, Identifiable, Sendable {
     /// `kind == "goal.run"`: the group goal run, patched in place. This build
     /// draws no card for it; the chip above the composer reads its status.
     public var goalRun: GoalRunCard?
+    /// `kind == .burst`: a preview, then the progress card. Absent leaves the
+    /// message's text.
+    public var burst: BurstCard?
     /// The message this one follows; nil at the thread root. Two messages
     /// sharing a parent are a fork.
     public var parentId: String?

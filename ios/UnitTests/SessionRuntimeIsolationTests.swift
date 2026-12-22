@@ -427,6 +427,79 @@ final class SessionRuntimeIsolationTests: XCTestCase {
         XCTAssertNil(run.session.actionError)
     }
 
+    // MARK: - Burst
+
+    private let noBurstRoute = #"{"error":"no route: GET /api/bursts/bu-1"}"#
+
+    func testABurstPressReportsTheComputersWordsWithoutAnAlert() async {
+        let run = await drive(status: 409, body: #"{"error":"Already running"}"#, switching: false) { session in
+            await session.burstAction("bu-1", action: .run)
+        }
+        XCTAssertEqual(run.result, .failed("Already running"))
+        XCTAssertNil(run.session.actionError)
+        XCTAssertTrue(run.session.drawsBurstCards)
+    }
+
+    func testABurstPressThatTheComputerTakesIsDone() async {
+        let run = await drive(status: 200, body: "{}", switching: false) { session in
+            await session.burstAction("bu-1", action: .cancel)
+        }
+        XCTAssertEqual(run.result, .done)
+        XCTAssertEqual(GateProtocol.paths, ["/api/bursts/bu-1/cancel"])
+    }
+
+    func testAnUnpairedSessionFailsABurstPressWithoutAskingTheComputer() async {
+        let session = Session()
+        let outcome = await session.burstAction("bu-1", action: .run)
+        XCTAssertEqual(outcome, .failed(String(localized: "This computer is offline.")))
+        let view = await session.burstView("bu-1")
+        XCTAssertNil(view)
+        XCTAssertTrue(GateProtocol.paths.isEmpty)
+    }
+
+    func testABurstThatCannotBeReadIsNil() async {
+        let session = Session()
+        session.adoptRuntimeForTesting(connection: air, client: client(for: air))
+        let body = #"{"burstId":"bu-1","phase":"done","children":[{"seq":1,"title":"a","status":"done"}]}"#
+        GateProtocol.configure(status: 200, body: body, holdsRequests: false)
+        let view = await session.burstView("bu-1")
+        XCTAssertEqual(view?.children.map(\.title), ["a"])
+        GateProtocol.configure(status: 404, body: #"{"error":"That burst is gone."}"#, holdsRequests: false)
+        let gone = await session.burstView("bu-1")
+        XCTAssertNil(gone)
+        let unsafe = await session.burstView("../x")
+        XCTAssertNil(unsafe)
+        XCTAssertTrue(session.drawsBurstCards)
+        XCTAssertNil(session.actionError)
+    }
+
+    func testAComputerWithoutTheBurstRouteIsAskedOnceAndGetsPlainRows() async {
+        let session = Session()
+        session.adoptRuntimeForTesting(connection: air, client: client(for: air))
+        GateProtocol.configure(status: 404, body: noBurstRoute, holdsRequests: false)
+        await session.checkBurstRoute("bu-1")
+        await session.checkBurstRoute("bu-2")
+        XCTAssertFalse(session.drawsBurstCards)
+        XCTAssertEqual(GateProtocol.paths, ["/api/bursts/bu-1"])
+
+        session.adoptRuntimeForTesting(connection: pro, client: client(for: pro))
+        XCTAssertTrue(session.drawsBurstCards)
+    }
+
+    func testAnOldComputerWithoutTheBurstRouteDoesNotHideTheCardsOfTheNewOne() async {
+        let run = await drive(status: 404, body: noBurstRoute, switching: true) { session in
+            await session.checkBurstRoute("bu-1")
+        }
+        XCTAssertTrue(run.session.drawsBurstCards)
+    }
+
+    func testABurst401OfTheOldComputerDoesNotSignTheNewOneOut() async {
+        let run = await drive(status: 401, body: oldComputerError, switching: true) { session in
+            await session.burstAction("bu-1", action: .run)
+        }
+        XCTAssertEqual(run.session.status, .live)
+    }
+
     // MARK: - Harness
 
     /// Pairs a new `Session` with the air computer, parks the call's request,

@@ -233,6 +233,17 @@ struct TranscriptActions: Equatable {
         )
     }
 
+    @MainActor
+    func checkBurstRoute(_ burstId: String) async { await session.checkBurstRoute(burstId) }
+
+    @MainActor
+    func burstView(_ burstId: String) async -> BurstView? { await session.burstView(burstId) }
+
+    @MainActor
+    func burstAction(_ burstId: String, action: BurstAction) async -> BurstOutcome {
+        await session.burstAction(burstId, action: action)
+    }
+
     /// Ask the computer to continue this thread's turn when the usage limit resets.
     @MainActor
     func continueAtLimitReset() async {
@@ -339,6 +350,8 @@ struct TranscriptRowContext: Equatable {
     let retryMessage: Message?
     /// This phone may ask the computer to continue a turn at the limit reset.
     let limitResetAllowed: Bool
+    /// False on a computer that lets no phone read a burst: its text shows instead.
+    let drawsBurstCards: Bool
     let credentials: CredentialAccess
     let reportAccess: AccessBinding?
     let reportGeneration: Int

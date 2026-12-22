@@ -925,6 +925,7 @@ struct ChatView: View {
             retryOfferId: bot != nil && bot?.busy != true && !editPending ? snapshot.retryOfferId : nil,
             retryMessage: snapshot.retryMessage,
             limitResetAllowed: bot != nil && session.canAdminister && !session.limitResetForbidden,
+            drawsBurstCards: session.drawsBurstCards,
             credentials: CredentialAccess(
                 connectionId: connection?.id,
                 pairedForSecrets: connection.map { $0.secretPublicKey != nil && $0.companionDeviceId != nil } ?? false,
@@ -2924,6 +2925,12 @@ struct MessageRow: View, Equatable {
         case .signin:
             if let card = message.signIn, card.isReadable {
                 SignInCardView(message: message, card: card, context: context, actions: actions)
+            } else if let text = message.text, !text.isEmpty {
+                bubble(presentation)
+            }
+        case .burst:
+            if let card = message.burst, card.isReadable, context.drawsBurstCards {
+                BurstCardView(card: card, actions: actions)
             } else if let text = message.text, !text.isEmpty {
                 bubble(presentation)
             }

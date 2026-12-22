@@ -61,6 +61,24 @@ the card without Open.
 - By hand: ask for the Apps panel on a phone with an admin pairing, then on a
   phone without one. Only the first shows Open.
 
+## Burst card
+
+A line of kind `burst` shows a preview with Run, Edit and Cancel. After Run it
+shows the progress with Show tasks, and with Retry failed and Cancel all when
+they apply. A line without a readable card shows the text of the message. A
+computer that answers "no route" to `GET /api/bursts/:id` also gets the text.
+The app asks this once, when the first card shows.
+
+- `BurstCardTests` and `BurstClientTests` (`swift test`) check the decoding,
+  the rules, the button runner, the requests and the missing route.
+- `SessionRuntimeIsolationTests` checks the calls of the app session.
+- `TranscriptPresentationUITests/testBurstCardsShowThePlanTheProgressAndTheFailureOfAPress`
+  launches with `-chat-burst-preview`. It checks both cards and a failed press.
+- By hand: ask a bot for `/burst` with a few tasks. Edit the plan, save, and
+  press Run. Open Show tasks, then open the conversation of one part. Press
+  Cancel all. Compare each step with the card on the computer.
+- By hand: pair a computer without the route. The chat shows the text line.
+
 These checks prove native presentation with synthetic data. They do not
 exercise a physical iPhone, pairing, or actual webhook delivery.
 
