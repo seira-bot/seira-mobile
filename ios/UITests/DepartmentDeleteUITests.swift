@@ -3,7 +3,7 @@ import XCTest
 /// Department deletion on the home screen, against two made-up servers. No computer is paired.
 final class DepartmentDeleteUITests: XCTestCase {
     @MainActor
-    func testTheConfirmationClosesAndSendsNothingWhenAdminAccessIsRemoved() {
+    func testTheConfirmationClosesWithoutADeleteWhenAdminAccessIsRemoved() {
         let app = launchPreview()
         openConfirmation(app)
         recordScreenshot("Delete department confirmation", in: app)

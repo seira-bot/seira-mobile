@@ -1,4 +1,5 @@
 #if DEBUG
+import CompanionCore
 import Foundation
 import os
 
@@ -58,6 +59,11 @@ final class DepartmentDeletePreviewProtocol: URLProtocol {
     override func startLoading() {
         guard request.httpMethod == "DELETE", request.url?.path == "/api/sidebar-sections" else {
             answer(404, ["error": "not in the offline fixture"])
+            return
+        }
+        let url = request.url.flatMap { URLComponents(url: $0, resolvingAgainstBaseURL: false) }
+        guard url?.queryItems?.first(where: { $0.name == "section" })?.value == "Research" else {
+            answer(400, ["error": "the request names another department"])
             return
         }
         if request.value(forHTTPHeaderField: "Authorization") == "Bearer \(Self.oldToken)" {

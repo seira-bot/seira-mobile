@@ -622,6 +622,16 @@ final class SessionRuntimeIsolationTests: XCTestCase {
         XCTAssertTrue(GateProtocol.paths.isEmpty)
     }
 
+    func testDeleteSectionSendsNothingToAComputerThatIsNotAServer() async {
+        GateProtocol.configure(status: 200, body: sectionsLeft)
+        let session = Session()
+        session.adoptRuntimeForTesting(connection: air, client: client(for: air))
+        let deleted = await session.deleteSection(name: "Research", expected: session.accessBinding()!)
+        XCTAssertFalse(deleted)
+        XCTAssertFalse(session.canDeleteDepartment)
+        XCTAssertTrue(GateProtocol.paths.isEmpty)
+    }
+
     func testDeleteSectionSendsNothingAfterAComputerChangeBeforeConfirmation() async {
         GateProtocol.configure(status: 200, body: sectionsLeft)
         let session = Session()
