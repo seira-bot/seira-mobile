@@ -53,10 +53,11 @@ final class ApprovalSwipeUITests: XCTestCase {
             forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: 160)),
             withVelocity: .default, thenHoldForDuration: 0.3
         )
-        let moved = !summary.exists || summary.frame.minY > before + 60
-        XCTAssertTrue(moved, "the transcript follows a vertical drag that starts on the card")
-        XCTAssertFalse(app.staticTexts["approval-swipe-prompt"].exists)
         record("Chat scrolled from the card", app)
+        XCTAssertTrue(summary.exists)
+        XCTAssertGreaterThan(
+            summary.frame.minY, before + 60, "the transcript follows a vertical drag that starts on the card")
+        XCTAssertFalse(app.staticTexts["approval-swipe-prompt"].exists)
     }
 
     /// A press that slides along a wide button and ends on it is a swipe, not a tap.

@@ -46,6 +46,17 @@ enum CardSwipe {
         return following || abs(translation.width) > abs(translation.height)
     }
 
+    /// Whether the card takes a touch that starts to move. A recognizer can ask before it has measured a distance;
+    /// the speed then gives the direction.
+    static func takes(_ translation: CGSize, velocity: CGSize, startX: CGFloat) -> Bool {
+        follows(translation == .zero ? velocity : translation, startX: startX, following: false)
+    }
+
+    /// Where a drag would end by its speed, for a recognizer that does not say so itself.
+    static func predictedEnd(_ travel: CGFloat, velocity: CGFloat) -> CGFloat {
+        travel + velocity * 0.25
+    }
+
     /// The side a finished drag asks for. `predicted` is where the drag would end by its speed, so a fling back over
     /// the card is a change of mind.
     static func verdict(_ translation: CGSize, predicted: CGFloat, width: CGFloat) -> CardSwipeSide? {
@@ -93,7 +104,8 @@ struct CardSwipeFrame: ViewModifier {
     @Binding var swiping: Bool
     let onDecision: (CardSwipeSide) -> Void
 
-    @GestureState private var travel: CGFloat
+    @GestureState private var dragTravel: CGFloat
+    @State private var panTravel: CGFloat = 0
     @State private var width: CGFloat = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -101,22 +113,14 @@ struct CardSwipeFrame: ViewModifier {
         self.enabled = enabled
         _swiping = swiping
         self.onDecision = onDecision
-        _travel = GestureState(initialValue: 0, reset: { _, transaction in
+        _dragTravel = GestureState(initialValue: 0, reset: { _, transaction in
             transaction.animation = SeiraMotion.animation(
                 SeiraMotion.base, reduceMotion: UIAccessibility.isReduceMotionEnabled)
         })
     }
 
     func body(content: Content) -> some View {
-        content
-            .overlay(alignment: travel > 0 ? .topLeading : .topTrailing) {
-                CardSwipeHint(side: travel > 0 ? .allow : .deny, progress: progress)
-            }
-            .background(measure)
-            .rotationEffect(.degrees(tilt))
-            .offset(x: reduceMotion ? 0 : travel)
-            .opacity(reduceMotion ? 1 - Double(progress) * 0.3 : 1)
-            .simultaneousGesture(drag, including: enabled ? .all : .subviews)
+        swipeable(card(content))
             .onValueChange(of: progress >= 1) { past in
                 if past { Haptics.selection() }
             }
@@ -125,6 +129,45 @@ struct CardSwipeFrame: ViewModifier {
                 try? await Task.sleep(nanoseconds: 300_000_000)
                 if !Task.isCancelled { swiping = false }
             }
+    }
+
+    private var travel: CGFloat { panTravel != 0 ? panTravel : dragTravel }
+
+    private func card(_ content: Content) -> some View {
+        content
+            .overlay(alignment: travel > 0 ? .topLeading : .topTrailing) {
+                CardSwipeHint(side: travel > 0 ? .allow : .deny, progress: progress)
+            }
+            .background(measure)
+            .rotationEffect(.degrees(tilt))
+            .offset(x: reduceMotion ? 0 : travel)
+            .opacity(reduceMotion ? 1 - Double(progress) * 0.3 : 1)
+    }
+
+    /// From iOS 18 a `DragGesture` on a row holds back the scroll view around it, also when it is simultaneous and
+    /// the drag is vertical: the chat did not move under a finger on the card. A pan recognizer that fails on a
+    /// vertical drag leaves that drag to the chat.
+    @ViewBuilder
+    private func swipeable(_ card: some View) -> some View {
+        if #available(iOS 18.0, *) {
+            card.gesture(CardPan(enabled: enabled, onMove: panMoved, onEnd: panEnded))
+        } else {
+            card.simultaneousGesture(drag, including: enabled ? .all : .subviews)
+        }
+    }
+
+    private func panMoved(_ x: CGFloat) {
+        if !swiping { swiping = true }
+        panTravel = x
+    }
+
+    /// `translation` is nil when the drag was cancelled.
+    private func panEnded(_ translation: CGSize?, predicted: CGFloat) {
+        withSeiraAnimation(SeiraMotion.base) { panTravel = 0 }
+        guard enabled, let translation,
+            let side = CardSwipe.verdict(translation, predicted: predicted, width: width)
+        else { return }
+        onDecision(side)
     }
 
     private var progress: CGFloat { CardSwipe.progress(travel, width: width) }
@@ -141,7 +184,7 @@ struct CardSwipeFrame: ViewModifier {
 
     private var drag: some Gesture {
         DragGesture(minimumDistance: 12, coordinateSpace: .global)
-            .updating($travel) { value, travel, _ in
+            .updating($dragTravel) { value, travel, _ in
                 if CardSwipe.follows(value.translation, startX: value.startLocation.x, following: travel != 0) {
                     travel = value.translation.width
                 }
@@ -158,6 +201,75 @@ struct CardSwipeFrame: ViewModifier {
                     onDecision(side)
                 }
             }
+    }
+}
+
+/// A pan that begins only on a drag across the card, away from the left edge. Any other drag stays with the views
+/// around the card.
+@available(iOS 18.0, *)
+private struct CardPan: UIGestureRecognizerRepresentable {
+    let enabled: Bool
+    let onMove: (CGFloat) -> Void
+    let onEnd: (CGSize?, CGFloat) -> Void
+
+    func makeCoordinator(converter: CoordinateSpaceConverter) -> Coordinator { Coordinator() }
+
+    func makeUIGestureRecognizer(context: Context) -> UIPanGestureRecognizer {
+        let pan = UIPanGestureRecognizer()
+        pan.maximumNumberOfTouches = 1
+        pan.delegate = context.coordinator
+        pan.isEnabled = enabled
+        return pan
+    }
+
+    func updateUIGestureRecognizer(_ pan: UIPanGestureRecognizer, context: Context) {
+        if pan.isEnabled != enabled { pan.isEnabled = enabled }
+    }
+
+    func handleUIGestureRecognizerAction(_ pan: UIPanGestureRecognizer, context: Context) {
+        // In the window: the card itself moves and tilts during the drag.
+        let moved = pan.translation(in: nil)
+        switch pan.state {
+        case .began, .changed:
+            onMove(moved.x)
+        case .ended:
+            onEnd(
+                CGSize(width: moved.x, height: moved.y),
+                CardSwipe.predictedEnd(moved.x, velocity: pan.velocity(in: nil).x))
+        case .cancelled, .failed:
+            onEnd(nil, 0)
+        default:
+            break
+        }
+    }
+
+    final class Coordinator: NSObject, UIGestureRecognizerDelegate {
+        func gestureRecognizerShouldBegin(_ recognizer: UIGestureRecognizer) -> Bool {
+            guard let pan = recognizer as? UIPanGestureRecognizer else { return false }
+            let moved = pan.translation(in: nil)
+            let speed = pan.velocity(in: nil)
+            return CardSwipe.takes(
+                CGSize(width: moved.x, height: moved.y),
+                velocity: CGSize(width: speed.x, height: speed.y),
+                startX: pan.location(in: nil).x - moved.x)
+        }
+
+        /// A button under the finger must not hold the swipe back; the card ignores its buttons during one.
+        /// Another pan, such as the scroll of the chat, never runs together with the swipe.
+        func gestureRecognizer(
+            _ recognizer: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer
+        ) -> Bool {
+            !(other is UIPanGestureRecognizer)
+        }
+
+        /// A back swipe that can start anywhere on the screen waits for the card. The one from the edge does not.
+        func gestureRecognizer(
+            _ recognizer: UIGestureRecognizer, shouldBeRequiredToFailBy other: UIGestureRecognizer
+        ) -> Bool {
+            other is UIPanGestureRecognizer
+                && !(other is UIScreenEdgePanGestureRecognizer)
+                && !(other.view is UIScrollView)
+        }
     }
 }
 

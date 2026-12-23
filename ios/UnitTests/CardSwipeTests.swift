@@ -48,6 +48,23 @@ final class CardSwipeTests: XCTestCase {
         XCTAssertFalse(CardSwipe.follows(across, startX: CardSwipe.edgeGuard - 1, following: false), "the edge is Back's")
     }
 
+    func testTheCardTakesOnlyATouchThatMovesAcross() {
+        let across = CGSize(width: 12, height: 3)
+        let down = CGSize(width: 3, height: 12)
+        XCTAssertTrue(CardSwipe.takes(across, velocity: down, startX: 100), "the distance decides")
+        XCTAssertFalse(CardSwipe.takes(down, velocity: across, startX: 100), "a vertical drag is the chat's")
+        XCTAssertTrue(CardSwipe.takes(.zero, velocity: across, startX: 100), "no distance yet: the speed decides")
+        XCTAssertFalse(CardSwipe.takes(.zero, velocity: down, startX: 100))
+        XCTAssertFalse(CardSwipe.takes(.zero, velocity: .zero, startX: 100))
+        XCTAssertFalse(CardSwipe.takes(across, velocity: across, startX: CardSwipe.edgeGuard - 1), "the edge is Back's")
+    }
+
+    func testThePredictedEndFollowsTheSpeed() {
+        XCTAssertEqual(CardSwipe.predictedEnd(120, velocity: 0), 120)
+        XCTAssertEqual(CardSwipe.predictedEnd(40, velocity: 800), 240)
+        XCTAssertEqual(CardSwipe.predictedEnd(40, velocity: -800), -160)
+    }
+
     func testProgressIsFullAtTheThreshold() {
         XCTAssertEqual(CardSwipe.progress(0, width: width), 0)
         XCTAssertEqual(CardSwipe.progress(-width * CardSwipe.threshold / 2, width: width), 0.5, accuracy: 0.001)
