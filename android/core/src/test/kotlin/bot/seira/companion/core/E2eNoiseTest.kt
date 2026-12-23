@@ -66,6 +66,11 @@ class E2eNoiseTest {
         assertTrue(E2eKeys.isPublicKey(first.message1.copyOf(65)))
         val answer = assertNotNull(computer().accept(second.message1)).message2
         assertRefused(E2eException.Reason.AUTHENTICATION_FAILED) { first.finish(answer) }
+
+        val conns = mutableListOf<String>()
+        repeat(2) { computer { conn -> conns.add(conn).toString() }.accept(phone().message1) }
+        assertEquals(listOf(22, 22), conns.map(String::length))
+        assertEquals(2, conns.toSet().size, "each attempt has its own random conn")
     }
 
     @Test
@@ -246,6 +251,33 @@ class E2eNoiseTest {
         assertTrue(phone.isOpen)
         phone.close()
         assertDead(phone, computer)
+    }
+
+    @Test
+    fun closingOrFailingErasesBothKeys() {
+        val key = ByteArray(32) { 7 }
+        val text = "text".toByteArray()
+        fun sealedWith(key: ByteArray) = NoiseCipherState(key).encrypt(ByteArray(0), text)
+        val endings = mapOf<String, (E2eSession) -> Unit>(
+            "closed" to { it.close() },
+            "bad record" to { assertRefused(E2eException.Reason.AUTHENTICATION_FAILED) { it.open(ByteArray(16)) } },
+            "too large to send" to { assertRefused(E2eException.Reason.RECORD_SIZE) { it.seal(ByteArray(65_520)) } },
+        )
+        endings.forEach { (name, end) ->
+            val sending = NoiseCipherState(key)
+            val receiving = NoiseCipherState(key)
+            end(E2eSession(sending, receiving, ByteArray(32)))
+            listOf(sending, receiving).forEach { state ->
+                assertContentEquals(sealedWith(ByteArray(32)), state.encrypt(ByteArray(0), text), name)
+            }
+        }
+    }
+
+    @Test
+    fun aCallerCannotChangeTheHandshakeHash() {
+        val (phone, computer) = sessions()
+        phone.handshakeHash.fill(0)
+        assertContentEquals(computer.handshakeHash, phone.handshakeHash)
     }
 
     @Test
