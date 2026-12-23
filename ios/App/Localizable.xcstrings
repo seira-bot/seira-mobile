@@ -25054,6 +25054,90 @@
         }
       }
     },
+    "Delete department": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hapus departemen"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Excluir departamento"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "删除部门"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "刪除部門"
+          }
+        }
+      }
+    },
+    "Delete %@ department?": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hapus departemen %@?"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Excluir o departamento %@?"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "要删除 %@ 部门吗？"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "要刪除 %@ 部門嗎？"
+          }
+        }
+      }
+    },
+    "Any bots and group chats in this department move outside it and keep their conversations. The department and its shared instructions are deleted. This cannot be undone.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bot dan chat grup di departemen ini akan dipindahkan ke luar departemen. Percakapan mereka tetap tersimpan. Departemen dan instruksi bersamanya akan dihapus. Tindakan ini tidak dapat dibatalkan."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Os bots e chats em grupo deste departamento são movidos para fora dele e mantêm suas conversas. O departamento e suas instruções compartilhadas serão excluídos. Isso não pode ser desfeito."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "该部门中的机器人和群聊会移出该部门，并保留对话记录。 部门及其共享指示会被删除，且无法复原。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "該部門中的機器人和群組聊天會移出該部門，並保留對話記錄。 部門及其共用指示會被刪除，且無法復原。"
+          }
+        }
+      }
+    },
     "Delete %@?": {
       "localizations": {
         "id": {
