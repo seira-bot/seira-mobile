@@ -1,0 +1,159 @@
+{
+  "bots": [
+    {
+      "id": "preview-scout",
+      "threadId": "preview-thread-scout",
+      "name": "Scout",
+      "title": "Researcher",
+      "description": "Finds the facts and brings back sources.",
+      "notifications": true,
+      "color": "cyan",
+      "unread": true,
+      "busy": false,
+      "modelSelection": {
+        "instanceId": "preview",
+        "model": "preview"
+      },
+      "createdAt": 1787028000000,
+      "tasks": [
+        {
+          "threadId": "preview-thread-scout",
+          "title": "Release checklist",
+          "createdAt": 1787028000000,
+          "modelSelection": {
+            "instanceId": "preview",
+            "model": "preview"
+          },
+          "busy": false,
+          "unread": true,
+          "activity": "waiting-on-you"
+        }
+      ],
+      "messages": [
+        {
+          "id": "swipe-question-0",
+          "role": "user",
+          "kind": "text",
+          "text": "What changed in the release branch?",
+          "at": 1787028000000
+        },
+        {
+          "id": "swipe-answer-0",
+          "role": "bot",
+          "kind": "text",
+          "text": "Three files changed: the parser, its tests and the changelog. The parser now accepts an empty line at the end of a file, and the tests cover that case with two samples.",
+          "parentId": "swipe-question-0",
+          "at": 1787028060000
+        },
+        {
+          "id": "swipe-question-1",
+          "role": "user",
+          "kind": "text",
+          "text": "Is the changelog complete?",
+          "parentId": "swipe-answer-0",
+          "at": 1787028120000
+        },
+        {
+          "id": "swipe-answer-1",
+          "role": "bot",
+          "kind": "text",
+          "text": "Yes. It lists the parser fix and the new samples. The version number is still the old one, so change it before the release.",
+          "parentId": "swipe-question-1",
+          "at": 1787028180000
+        },
+        {
+          "id": "swipe-question-2",
+          "role": "user",
+          "kind": "text",
+          "text": "Who asked for the fix?",
+          "parentId": "swipe-answer-1",
+          "at": 1787028240000
+        },
+        {
+          "id": "swipe-answer-2",
+          "role": "bot",
+          "kind": "text",
+          "text": "It came from the support inbox. Two reports describe the same file, and both have a sample attached.",
+          "parentId": "swipe-question-2",
+          "at": 1787028300000
+        },
+        {
+          "id": "swipe-question-3",
+          "role": "user",
+          "kind": "text",
+          "text": "What is left to do?",
+          "parentId": "swipe-answer-2",
+          "at": 1787028360000
+        },
+        {
+          "id": "swipe-answer-3",
+          "role": "bot",
+          "kind": "text",
+          "text": "Two things are left: run the tests on the release branch, and change the version number. The tests take about one minute.",
+          "parentId": "swipe-question-3",
+          "at": 1787028420000
+        },
+        {
+          "id": "swipe-question-4",
+          "role": "user",
+          "kind": "text",
+          "text": "Can the release go out today?",
+          "parentId": "swipe-answer-3",
+          "at": 1787028480000
+        },
+        {
+          "id": "swipe-answer-4",
+          "role": "bot",
+          "kind": "text",
+          "text": "It can, when the tests pass. I will write a short summary for you after the run.",
+          "parentId": "swipe-question-4",
+          "at": 1787028540000
+        },
+        {
+          "id": "swipe-user",
+          "role": "user",
+          "kind": "text",
+          "text": "Run the tests on the release branch.",
+          "parentId": "swipe-answer-4",
+          "at": 1787028600000
+        },
+        {
+          "id": "swipe-approval",
+          "role": "bot",
+          "kind": "options",
+          "card": {
+            "title": "Approval needed",
+            "subtitle": "npm test",
+            "options": [
+              "Allow",
+              "Deny"
+            ],
+            "requestId": "swipe-request",
+            "requestType": "permission",
+            "tool": "Bash",
+            "allowKey": "Bash"
+          },
+          "parentId": "swipe-user",
+          "at": 1787028660000
+        }
+      ],
+      "activeLeafId": "swipe-approval",
+      "activity": "waiting-on-you"
+    }
+  ],
+  "groups": [],
+  "demo": {
+    "threadId": "preview-thread-scout",
+    "held": [
+      "swipe-approval"
+    ],
+    "reply": {
+      "id": "swipe-reply",
+      "parentId": "swipe-approval",
+      "role": "bot",
+      "kind": "text",
+      "at": 1787028900000,
+      "text": "Your answer arrived."
+    }
+  }
+}

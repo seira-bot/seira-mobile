@@ -79,6 +79,26 @@ The app asks this once, when the first card shows.
   Cancel all. Compare each step with the card on the computer.
 - By hand: pair a computer without the route. The chat shows the text line.
 
+## Swipe on an approval card
+
+A swipe to the right on a plain permission card asks to allow it once, and a
+swipe to the left asks to deny it. The question, with Confirm and Cancel, takes
+the place of the buttons on the same card. Only Confirm sends an answer. A card
+that sends something out, a card held for another reason than the question of
+the provider, and "Always allow" keep their buttons only.
+
+- `CardSwipeTests` checks the distance, the fling, the left edge, the cards
+  that can be swiped, and the VoiceOver actions. The VoiceOver test skips when
+  the test host builds no accessibility tree.
+- `ApprovalSwipeUITests` launches with `-approval-swipe-preview` and
+  `-listing-demo`. It checks both sides, Cancel, a vertical scroll that starts
+  on the card, a swipe along a button, and a card that does not swipe.
+- By hand: turn on VoiceOver and focus the title of the card. The Actions rotor
+  has Allow once and Deny. Each one opens the question and moves the focus to
+  it.
+- By hand: start a swipe at the left edge of the screen. The chat goes back and
+  the card does not move.
+
 These checks prove native presentation with synthetic data. They do not
 exercise a physical iPhone, pairing, or actual webhook delivery.
 

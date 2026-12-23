@@ -184,10 +184,19 @@ struct TranscriptActions: Equatable {
     // MARK: Cards
 
     @MainActor
-    func answer(_ card: OptionCard, choice: String, rememberingPermission: Bool = true) async {
+    func currentRuntime() -> RuntimeBinding { session.currentRuntimeBinding() }
+
+    @MainActor
+    func answer(
+        _ card: OptionCard,
+        choice: String,
+        rememberingPermission: Bool = true,
+        confirmedFor runtime: RuntimeBinding? = nil
+    ) async {
         guard let chat = liveChat else { return }
         await session.answer(
-            chat: chat, card: card, choice: choice, rememberingPermission: rememberingPermission
+            chat: chat, card: card, choice: choice, rememberingPermission: rememberingPermission,
+            confirmedFor: runtime
         )
     }
 
