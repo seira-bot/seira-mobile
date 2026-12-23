@@ -2,7 +2,7 @@
 
 Use a simulator with the bundled offline fleet. The check needs no computer.
 
-Run `HomeTabBarUITests`, `BoardUITests`, `EstatesUITests`, `DuoLayoutUITests`, `RosterDensityUITests`,
+Run `HomeTabBarUITests`, `BoardUITests`, `EstatesUITests`, `DepartmentDeleteUITests`, `DuoLayoutUITests`, `RosterDensityUITests`,
 `TeamMemoryUITests`, `ThreadNavigationUITests`, `LiveCallUITests` and `ImageAttachmentLayoutUITests`. Then check by
 hand, on iOS 26 or later and on iOS 16 or 17, in Basic and in Advanced mode, in light and in dark.
 
@@ -17,7 +17,9 @@ hand, on iOS 26 or later and on iOS 16 or 17, in Basic and in Advanced mode, in 
    Tiles are 70 points with a dot for waiting, working or a problem.
 3. Chats, Advanced: plain rows, the chief first with no highlight and a gold crown. The chevron opens threads.
 4. Long press a bot: Open chat, Profile, Talk, New thread, Pin, Change look.
-5. A department's "…" opens a menu with Add bots and New bot here.
+5. A department's "…" opens a menu with Add bots and New bot here. On a server paired with admin access it also has
+   Rename and Delete department. Delete asks first; Cancel changes nothing. With `-department-delete-preview` and
+   `-board-preview`, the servers are made up.
 6. When a bot works, the updates pill sits above the tab bar. Tap it: the updates sheet opens.
 7. Inbox: decisions stack as cards. Swipe left: the card goes to the back. Swipe right: a confirmation asks
    before anything is sent. Nothing is answered by a swipe alone.

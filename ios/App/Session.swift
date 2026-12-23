@@ -63,6 +63,7 @@ final class Session: ObservableObject {
     var canArchiveBots: Bool {
         status == .live && canAdminister && pairedWithServer && archiveAccess.map(isServing) == true
     }
+    var canDeleteDepartment: Bool { status == .live && pairedWithServer && canAdminister }
     var canChangeVoiceEngine: Bool { connection?.canChangeVoiceEngine ?? false }
     /// Paired with a server directly rather than through the companion
     /// sidecar: see `Connection.pairedWithServer`.
@@ -520,6 +521,7 @@ final class Session: ObservableObject {
             }
             if arguments.contains("-busy-fleet-preview") { startBusyFleetPreview() }
             status = .live
+            if arguments.contains("-department-delete-preview") { DepartmentDeletePreview.start(self) }
             return
         }
         if offlineAttachmentPreview {
@@ -1203,6 +1205,17 @@ final class Session: ObservableObject {
         state = initialState
         status = .live
         archiveAccess = botArchiveRestore ? accessBinding() : nil
+    }
+
+    /// Test seam. Set the status as the stream does. Access that ends and comes back on the same
+    /// pairing keeps the runtime generation and moves only the access count.
+    func setStatusForTesting(_ newStatus: Status) {
+        status = newStatus
+    }
+
+    /// Test seam. Change what the paired server lets this phone do, on the same pairing and runtime.
+    func setServerScopesForTesting(_ scopes: [String]) {
+        connection?.serverScopes = scopes
     }
 #endif
 
@@ -2609,6 +2622,26 @@ final class Session: ObservableObject {
         } catch {
             if reportsError { report(error, for: binding) }
             return nil
+        }
+    }
+
+    /// Delete one department on the paired server. `expected` is the access the person confirmed with.
+    /// The answer applies only while that access is still served. A 401 that comes back after access
+    /// ended and recovered on the same pairing and runtime does not end the recovered access.
+    func deleteSection(name: String, expected: AccessBinding) async -> Bool {
+        guard canDeleteDepartment, isServing(expected), let client else { return false }
+        do {
+            let sections = try await client.deleteSection(name: name)
+            guard !Task.isCancelled, isServing(expected) else { return false }
+            state.setDeclaredSections(sections)
+            return true
+        } catch let error as APIError where error.isUnauthorized {
+            guard !Task.isCancelled, isServing(expected) else { return false }
+            status = .unauthorized
+            return false
+        } catch {
+            if !Task.isCancelled, isServing(expected) { actionError = error.localizedDescription }
+            return false
         }
     }
 

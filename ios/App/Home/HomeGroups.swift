@@ -265,6 +265,7 @@ struct DepartmentMenuButton: View {
     let addBots: () -> Void
     let newBot: () -> Void
     var rename: (() -> Void)? = nil
+    var delete: (() -> Void)? = nil
 
     var body: some View {
         Menu {
@@ -272,6 +273,11 @@ struct DepartmentMenuButton: View {
             Button(action: newBot) { Label { Text("New bot here") } icon: { SeiraIcon.user.menuImage() } }
             if let rename {
                 Button(action: rename) { Label("Rename", systemImage: "pencil") }
+            }
+            if let delete {
+                Button(role: .destructive, action: delete) {
+                    Label("Delete department", systemImage: "trash")
+                }
             }
         } label: {
             SeiraGlyph(icon: .more, size: 21)
