@@ -331,6 +331,11 @@ final class Session: ObservableObject {
                 config.protocolClasses = [ImagePreviewProtocol.self]
                 client = CompanionClient(connection: preview, token: "image-fixture-token", session: URLSession(configuration: config))
             }
+            if arguments.contains("-approval-swipe-preview") {
+                let config = URLSessionConfiguration.ephemeral
+                config.protocolClasses = [ImagePreviewProtocol.self]
+                client = CompanionClient(connection: preview, token: "swipe-fixture-token", session: URLSession(configuration: config))
+            }
             if arguments.contains("-voice-preview") {
                 let config = URLSessionConfiguration.ephemeral
                 config.protocolClasses = [VoicePreviewProtocol.self]
@@ -532,6 +537,7 @@ final class Session: ObservableObject {
 
 #if DEBUG
     private static func listingFixtureName(_ arguments: [String]) -> String? {
+        if arguments.contains("-approval-swipe-preview") { return "ApprovalSwipePreview" }
         guard arguments.contains("-listing-preview") else { return nil }
         return arguments.contains("-listing-id") ? "ListingPreview-id" : "ListingPreview"
     }

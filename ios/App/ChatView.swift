@@ -3869,6 +3869,10 @@ struct CardView: View {
     @State private var showingDetails = false
     /// A question's answer in the person's own words.
     @State private var typedAnswer = ""
+    /// The side a swipe asked for, until Confirm or Cancel.
+    @State private var armed: ArmedCardAnswer?
+    /// Security: while true, a release over a button belongs to a swipe and must not press it.
+    @State private var swiping = false
     @FocusState private var answerFocused: Bool
     @AppStorage(PrefKey.advancedMode) private var advancedMode = false
 
@@ -3902,6 +3906,7 @@ struct CardView: View {
                     .font(.seira(15, .semibold))
                     .foregroundStyle(Color.seiraInk)
                     .fixedSize(horizontal: false, vertical: true)
+                    .modifier(CardSwipeActions(enabled: canSwipe(card), onDecision: arm))
                 requestText(card)
                 skillReview(card)
                 if card.showsHeldNote, let held = card.held {
@@ -3914,7 +3919,32 @@ struct CardView: View {
             .padding(14)
             .frame(maxWidth: .infinity, alignment: .leading)
             .seiraCard(radius: 22)
+            .modifier(CardSwipeFrame(enabled: canSwipe(card), swiping: $swiping, onDecision: arm))
             .feedback(.success, trigger: card.outcome?.isPositive == true)
+        }
+    }
+
+    private func canSwipe(_ card: OptionCard) -> Bool {
+        !answering && armed?.card != card && CardSwipe.isSwipeable(card)
+    }
+
+    private func arm(_ side: CardSwipeSide) {
+        guard let card = message.card, canSwipe(card),
+              let answer = ArmedCardAnswer(side, card: card, runtime: actions.currentRuntime())
+        else { return }
+        withSeiraAnimation(SeiraMotion.base) { armed = answer }
+    }
+
+    private func confirm(_ answer: ArmedCardAnswer) {
+        guard !answering, message.card == answer.card else { return }
+        Haptics.selection()
+        answering = true
+        Task {
+            await actions.answer(
+                answer.card, choice: answer.choice, rememberingPermission: false, confirmedFor: answer.runtime
+            )
+            armed = nil
+            answering = false
         }
     }
 
@@ -4027,7 +4057,14 @@ struct CardView: View {
     }
 
     @ViewBuilder private func footer(_ card: OptionCard) -> some View {
-        if card.isPending {
+        if card.isPending, let armed, armed.card == card {
+            CardSwipeConfirmRow(
+                side: armed.side,
+                busy: answering,
+                onConfirm: { confirm(armed) },
+                onCancel: { withSeiraAnimation(SeiraMotion.base) { self.armed = nil } }
+            )
+        } else if card.isPending {
             pendingFooter(card)
         } else if let outcome = card.outcome {
             answeredPill(outcome)
@@ -4053,6 +4090,7 @@ struct CardView: View {
     @ViewBuilder private func sessionAllowButton(_ card: OptionCard) -> some View {
         if card.offersSessionAllow(advancedMode: advancedMode), !card.stacksOptions, card.skillRequest == nil {
             Button {
+                guard !swiping else { return }
                 Haptics.selection()
                 answering = true
                 Task {
@@ -4103,6 +4141,7 @@ struct CardView: View {
     @ViewBuilder private func alwaysAllowButton(_ card: OptionCard) -> some View {
         if showsAlwaysAllow(card), let allow = allowChoice {
             Button("Always allow this tool") {
+                guard !swiping else { return }
                 Haptics.selection()
                 answering = true
                 Task {
@@ -4166,6 +4205,7 @@ struct CardView: View {
     }
 
     private func choose(_ option: String, card: OptionCard) {
+        guard !swiping else { return }
         Haptics.selection()
         answering = true
         Task {
