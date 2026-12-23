@@ -22,4 +22,13 @@
     <string name="board_untitled">Thread ohne Titel</string>
     <string name="board_load_failed">Das Board konnte nicht geladen werden.</string>
     <string name="board_not_allowed">Dieses Telefon darf das Board nicht sehen.</string>
+    <string name="board_move_menu">%1$s verschieben</string>
+    <string name="board_move_to_done">Nach „Erledigt“ verschieben</string>
+    <string name="board_move_start">Jetzt starten</string>
+    <string name="board_move_to_todo">Nach „Zu erledigen“ verschieben</string>
+    <string name="board_move_failed">Diese Karte konnte nicht verschoben werden.</string>
+    <string name="board_move_failed_reason">Diese Karte konnte nicht verschoben werden: %1$s</string>
+    <string name="board_redo_title">Diese Arbeit noch einmal machen?</string>
+    <string name="board_redo_text">Das Ergebnis wird gelöscht, und der Bot macht die Arbeit noch einmal.</string>
+    <string name="board_redo_confirm">Noch einmal machen</string>
 </resources>

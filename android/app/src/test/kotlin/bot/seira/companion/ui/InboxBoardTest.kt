@@ -13,6 +13,8 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -29,6 +31,7 @@ import bot.seira.companion.ui.home.HomeShell
 import bot.seira.companion.ui.theme.ThemeMode
 import bot.seira.companion.waitFor
 import java.io.File
+import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -60,6 +63,11 @@ class InboxBoardTest {
     )
 
     @Volatile private var board: MockResponse = MockResponse().setResponseCode(404)
+    /** Answers a move of a card; the question whether the computer has the route is answered by [moveRoute]. */
+    @Volatile private var move: MockResponse = MockResponse().setResponseCode(500)
+    @Volatile private var moveRoute: MockResponse = MockResponse().setResponseCode(404)
+    private val moved = CopyOnWriteArrayList<String>()
+    private val asked = AtomicInteger()
     private val boardReads = AtomicInteger()
     private lateinit var server: MockWebServer
     private lateinit var scene: WiringScene
@@ -73,6 +81,15 @@ class InboxBoardTest {
                 if (request.path == "/api/board") {
                     boardReads.incrementAndGet()
                     board
+                } else if (request.path == "/api/board/move") {
+                    val body = request.body.readUtf8()
+                    if (body == "{}") {
+                        asked.incrementAndGet()
+                        moveRoute
+                    } else {
+                        moved += body
+                        move
+                    }
                 } else {
                     MockResponse().setResponseCode(404)
                 }
@@ -173,6 +190,81 @@ class InboxBoardTest {
     }
 
     @Test
+    fun aComputerWithoutTheMoveRouteShowsTheBoardWithoutMenus() {
+        board = fixture("board")
+        moveRoute = fixture("board-move-no-route", code = 404)
+        show()
+        openBoard()
+        waitForTag("board-card-handoff:h1")
+        compose.waitFor { asked.get() > 0 }
+        compose.waitForIdle()
+        compose.onNodeWithTag("board-move-todo:td3").assertDoesNotExist()
+    }
+
+    @Test
+    fun aMenuShowsOnlyOnACardThatCanMoveAndStartsATodo() {
+        showMovable("board")
+        waitForTag("board-move-todo:td3")
+        compose.onNodeWithContentDescription("Move Renew the domain").assertHasClickAction()
+        for (id in listOf("handoff:h1", "todo:td1", "handoff:h2", "handoff:h6", "routine:r1")) {
+            compose.onNodeWithTag("board-move-$id").assertDoesNotExist()
+        }
+
+        move = ok()
+        val before = boardReads.get()
+        choose("todo:td3", "Start now")
+        compose.waitFor { moved.isNotEmpty() && boardReads.get() > before }
+        assertEquals(listOf("""{"cardId":"todo:td3","column":"working"}"""), moved.toList())
+        assertEquals<Destination>(Destination.Roster, navigator.current)
+    }
+
+    @Test
+    fun aRefusedMoveShowsTheReasonOnTheCard() {
+        showMovable("board")
+        move = fixture("board-move-refused", code = 409)
+        choose("handoff:h7", "Move to Done")
+        val reason = "Couldn\'t move this card: only a todo in To do can start"
+        compose.waitFor { compose.onAllNodesWithText(reason).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText(reason).assertIsDisplayed()
+
+        move = ok()
+        choose("handoff:h7", "Move to Done")
+        compose.waitFor { moved.size == 2 }
+        compose.waitForIdle()
+        compose.onNodeWithText(reason).assertDoesNotExist()
+    }
+
+    @Test
+    fun aFinishedTodoGoesBackOnlyAfterAYes() {
+        showMovable("board-todos")
+        move = ok()
+        choose("todo:td4", "Move to To do")
+        compose.onNodeWithText("Do this work again?").assertIsDisplayed()
+        compose.onNodeWithText("Cancel").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Do this work again?").assertDoesNotExist()
+        assertTrue(moved.isEmpty())
+
+        choose("todo:td4", "Move to To do")
+        compose.onNodeWithTag("board-redo-confirm").performClick()
+        compose.waitFor { moved.isNotEmpty() }
+        assertEquals(listOf("""{"cardId":"todo:td4","column":"todo"}"""), moved.toList())
+    }
+
+    @Test
+    @Config(sdk = [34], qualifiers = "w390dp-h1400dp-xxhdpi")
+    fun lightBoardWithMovesIsWritten() = captureMoves(ThemeMode.LIGHT)
+
+    @Test
+    @Config(sdk = [34], qualifiers = "w390dp-h1400dp-xxhdpi")
+    fun darkBoardWithMovesIsWritten() = captureMoves(ThemeMode.DARK)
+
+    private fun captureMoves(mode: ThemeMode) {
+        moveRoute = fixture("board-move-empty-body", code = 400)
+        capture("board", mode, "board-move-todo:td3", file = "board-moves")
+    }
+
+    @Test
     fun lightFullBoardIsWritten() = capture("board", ThemeMode.LIGHT, "board-card-handoff:h1")
 
     @Test
@@ -186,11 +278,27 @@ class InboxBoardTest {
     @Config(sdk = [34], qualifiers = "w390dp-h844dp-xxhdpi")
     fun darkEmptyBoardIsWritten() = capture("board-empty", ThemeMode.DARK, "board-empty")
 
-    private fun capture(name: String, mode: ThemeMode, ready: String) {
+    private fun showMovable(name: String) {
+        board = fixture(name)
+        moveRoute = fixture("board-move-empty-body", code = 400)
+        show()
+        openBoard()
+    }
+
+    private fun choose(card: String, action: String) {
+        waitForTag("board-move-$card")
+        compose.waitForIdle()
+        compose.onNodeWithTag("board-move-$card").performClick()
+        compose.onNodeWithText(action).performClick()
+    }
+
+    private fun ok(): MockResponse = MockResponse().setHeader("Content-Type", "application/json").setBody("""{"ok":true}""")
+
+    private fun capture(name: String, mode: ThemeMode, ready: String, file: String = name) {
         board = fixture(name)
         start(CompanionNavigator(homeTab = HomeTab.Inbox, boardOpen = true))
-        val file = compose.captureDesign(name, mode, beforeCapture = { waitForTag(ready) }) { Home() }
-        assertTrue(file.length() > 0)
+        val written = compose.captureDesign(file, mode, beforeCapture = { waitForTag(ready) }) { Home() }
+        assertTrue(written.length() > 0)
     }
 
     private fun show() {

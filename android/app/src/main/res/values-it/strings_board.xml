@@ -22,4 +22,13 @@
     <string name="board_untitled">Thread senza titolo</string>
     <string name="board_load_failed">Impossibile caricare la bacheca.</string>
     <string name="board_not_allowed">Questo telefono non è autorizzato a vedere la bacheca.</string>
+    <string name="board_move_menu">Sposta %1$s</string>
+    <string name="board_move_to_done">Sposta in Fatto</string>
+    <string name="board_move_start">Inizia ora</string>
+    <string name="board_move_to_todo">Sposta in Da fare</string>
+    <string name="board_move_failed">Impossibile spostare questa scheda.</string>
+    <string name="board_move_failed_reason">Impossibile spostare questa scheda: %1$s</string>
+    <string name="board_redo_title">Rifare questo lavoro?</string>
+    <string name="board_redo_text">Il risultato viene cancellato e il bot rifà il lavoro.</string>
+    <string name="board_redo_confirm">Rifai</string>
 </resources>

@@ -709,6 +709,17 @@ class CompanionClient(
 
     suspend fun board(): BoardView = send(makeRequest("GET", "/api/board"))
 
+    suspend fun moveBoardCard(cardId: String, to: BoardColumn) {
+        val body = buildJsonObject {
+            put("cardId", cardId)
+            put("column", to.wire)
+        }
+        sendUnit(makeRequest("POST", "/api/board/move", body = body))
+    }
+
+    /** Asks for a move of no card. A computer with the route answers 400 and changes nothing. */
+    suspend fun askBoardMoveRoute() = sendUnit(makeRequest("POST", "/api/board/move", body = buildJsonObject {}))
+
     suspend fun publishedApps(): PublishedAppsList = send(makeRequest("GET", "/api/published-apps"))
 
     /** Takes one published app down for good. The computer's "gone" means it is already deleted. */

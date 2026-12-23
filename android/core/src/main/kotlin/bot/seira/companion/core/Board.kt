@@ -38,7 +38,7 @@ enum class BoardCardState(val wire: String) {
 @Serializable
 data class BoardCloser(val kind: String, val name: String? = null, val botId: String? = null)
 
-/** One piece of work on the Board, with the fields a read-only list shows. */
+/** One piece of work on the Board, with the fields the list shows and the moves need. */
 data class BoardCard(
     val id: String,
     val column: BoardColumn,
@@ -55,7 +55,23 @@ data class BoardCard(
     val closedBy: BoardCloser? = null,
     /** Milliseconds since 1970. */
     val updatedAt: Double = 0.0,
+    /** A todo, the only kind that a person can start or send back to its bot. */
+    val isTodo: Boolean = false,
+    /** The automation behind the work. The computer starts such a todo only at its set time. */
+    val routineId: String? = null,
 ) {
+    /** Where a person may move this card. The computer refuses every other move. */
+    val move: BoardColumn?
+        get() {
+            if (column == BoardColumn.NEEDS_YOU) return BoardColumn.DONE
+            if (!isTodo || botId.isEmpty() || routineId != null) return null
+            return when (column) {
+                BoardColumn.TODO -> BoardColumn.WORKING
+                BoardColumn.DONE -> BoardColumn.TODO
+                else -> null
+            }
+        }
+
     /** The bot's question or the failure's own words, only while the card asks for them. */
     val detail: String?
         get() = when (state) {
@@ -95,6 +111,8 @@ private data class BoardCardWire(
     val error: String? = null,
     val closedBy: JsonElement? = null,
     val updatedAt: Double? = null,
+    val kind: String? = null,
+    val routineId: String? = null,
 )
 
 object BoardViewSerializer : KSerializer<BoardView> {
@@ -122,6 +140,8 @@ object BoardViewSerializer : KSerializer<BoardView> {
             error = wire.error,
             closedBy = wire.closedBy?.let { runCatching { input.json.decodeFromJsonElement<BoardCloser>(it) }.getOrNull() },
             updatedAt = wire.updatedAt ?: 0.0,
+            isTodo = wire.kind == "todo",
+            routineId = wire.routineId,
         )
     }
 
@@ -156,6 +176,17 @@ sealed interface BoardAnswer {
             else -> Failed
         }
     }
+}
+
+/** How a move of a card ended. */
+sealed interface BoardMoveOutcome {
+    data object Moved : BoardMoveOutcome
+
+    /** The person can no longer see the card. */
+    data object Gone : BoardMoveOutcome
+
+    /** Nothing changed. [reason] is the computer's own words, or null when it gave none. */
+    data class Failed(val reason: String?) : BoardMoveOutcome
 }
 
 /** What the Inbox shows of the Board. */

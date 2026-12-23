@@ -22,4 +22,13 @@
     <string name="board_untitled">제목 없는 스레드</string>
     <string name="board_load_failed">보드를 불러오지 못했습니다.</string>
     <string name="board_not_allowed">이 휴대폰은 보드를 볼 권한이 없습니다.</string>
+    <string name="board_move_menu">%1$s 이동</string>
+    <string name="board_move_to_done">완료로 이동</string>
+    <string name="board_move_start">지금 시작</string>
+    <string name="board_move_to_todo">할 일로 이동</string>
+    <string name="board_move_failed">이 카드를 이동하지 못했습니다.</string>
+    <string name="board_move_failed_reason">이 카드를 이동하지 못했습니다: %1$s</string>
+    <string name="board_redo_title">이 작업을 다시 할까요?</string>
+    <string name="board_redo_text">결과가 지워지고 봇이 작업을 다시 합니다.</string>
+    <string name="board_redo_confirm">다시 하기</string>
 </resources>

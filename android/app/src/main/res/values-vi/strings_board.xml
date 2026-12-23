@@ -22,4 +22,13 @@
     <string name="board_untitled">Luồng chưa có tên</string>
     <string name="board_load_failed">Không tải được Bảng.</string>
     <string name="board_not_allowed">Điện thoại này không được phép xem Bảng.</string>
+    <string name="board_move_menu">Di chuyển %1$s</string>
+    <string name="board_move_to_done">Chuyển sang Xong</string>
+    <string name="board_move_start">Bắt đầu ngay</string>
+    <string name="board_move_to_todo">Chuyển sang Cần làm</string>
+    <string name="board_move_failed">Không di chuyển được thẻ này.</string>
+    <string name="board_move_failed_reason">Không di chuyển được thẻ này: %1$s</string>
+    <string name="board_redo_title">Làm lại công việc này?</string>
+    <string name="board_redo_text">Kết quả sẽ bị xóa và bot làm lại công việc.</string>
+    <string name="board_redo_confirm">Làm lại</string>
 </resources>

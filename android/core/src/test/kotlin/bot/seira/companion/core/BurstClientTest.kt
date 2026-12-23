@@ -131,9 +131,9 @@ class BurstClientTest {
             Triple(null, 404, false),
         )
         for ((message, code, lacks) in answers) {
-            assertEquals(lacks, APIError.Status(code, message).lacksBurstRoute, "$code $message")
+            assertEquals(lacks, APIError.Status(code, message).lacksRoute, "$code $message")
         }
-        assertFalse(APIError.Transport("no route to host").lacksBurstRoute)
+        assertFalse(APIError.Transport("no route to host").lacksRoute)
     }
 
     @Test

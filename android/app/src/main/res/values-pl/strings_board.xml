@@ -22,4 +22,13 @@
     <string name="board_untitled">Wątek bez tytułu</string>
     <string name="board_load_failed">Nie udało się wczytać tablicy.</string>
     <string name="board_not_allowed">Ten telefon nie ma uprawnień do wyświetlania tablicy.</string>
+    <string name="board_move_menu">Przenieś: %1$s</string>
+    <string name="board_move_to_done">Przenieś do Gotowe</string>
+    <string name="board_move_start">Zacznij teraz</string>
+    <string name="board_move_to_todo">Przenieś do Do zrobienia</string>
+    <string name="board_move_failed">Nie udało się przenieść tej karty.</string>
+    <string name="board_move_failed_reason">Nie udało się przenieść tej karty: %1$s</string>
+    <string name="board_redo_title">Wykonać tę pracę ponownie?</string>
+    <string name="board_redo_text">Wynik zostanie usunięty, a bot wykona pracę ponownie.</string>
+    <string name="board_redo_confirm">Wykonaj ponownie</string>
 </resources>

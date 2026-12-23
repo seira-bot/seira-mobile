@@ -22,4 +22,13 @@
     <string name="board_untitled">未命名的對話</string>
     <string name="board_load_failed">無法載入看板。</string>
     <string name="board_not_allowed">此手機沒有檢視看板的權限。</string>
+    <string name="board_move_menu">移動%1$s</string>
+    <string name="board_move_to_done">移到「已完成」</string>
+    <string name="board_move_start">立即開始</string>
+    <string name="board_move_to_todo">移到「待辦」</string>
+    <string name="board_move_failed">無法移動此卡片。</string>
+    <string name="board_move_failed_reason">無法移動此卡片：%1$s</string>
+    <string name="board_redo_title">重新做這項工作？</string>
+    <string name="board_redo_text">結果會被清除，機器人會重新做這項工作。</string>
+    <string name="board_redo_confirm">重新做</string>
 </resources>

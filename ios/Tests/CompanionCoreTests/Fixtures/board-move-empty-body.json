@@ -1,0 +1,3 @@
+{
+  "error": "cardId and a column of the Board are required, and reason is at most 200 characters"
+}

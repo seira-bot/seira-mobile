@@ -25,6 +25,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -43,6 +44,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import bot.seira.companion.R
 import bot.seira.companion.core.BriefingRules
+import bot.seira.companion.core.BoardCard
+import bot.seira.companion.core.BoardColumn
+import bot.seira.companion.core.BoardMoveOutcome
 import bot.seira.companion.core.BriefingView
 import bot.seira.companion.core.Routine
 import bot.seira.companion.core.RoutineRun
@@ -57,6 +61,9 @@ import bot.seira.companion.ui.home.inbox.InboxDecisions
 import bot.seira.companion.ui.home.inbox.InboxNews
 import bot.seira.companion.ui.home.inbox.NewsItem
 import bot.seira.companion.ui.home.inbox.TitleSegment
+import bot.seira.companion.ui.home.inbox.BoardMoveFailure
+import bot.seira.companion.ui.home.inbox.BoardMoves
+import bot.seira.companion.ui.home.inbox.BoardRedoDialog
 import bot.seira.companion.ui.home.inbox.boardItems
 import bot.seira.companion.ui.localizedMobileCopy
 import bot.seira.companion.ui.localizedUpdateLine
@@ -97,10 +104,33 @@ internal fun InboxTab(navigator: CompanionNavigator) {
     LaunchedEffect(Unit) { reload() }
 
     val board by session.board.collectAsState()
+    val movesOffered by session.boardMovesOffered.collectAsState()
     val status by session.status.collectAsState()
     val runtime by session.runtimeEpoch.collectAsState()
     val onBoard = navigator.boardOpen && board.isOffered
-    LaunchedEffect(status == Session.Status.Live, runtime) { session.loadBoard() }
+    val moving = remember(runtime) { mutableStateListOf<String>() }
+    val moveFailures = remember(runtime) { mutableStateMapOf<String, BoardMoveFailure>() }
+    var redoing by remember(runtime) { mutableStateOf<BoardCard?>(null) }
+
+    suspend fun reloadBoard() {
+        session.loadBoard()
+        session.checkBoardMoves()
+    }
+
+    fun move(card: BoardCard, to: BoardColumn) {
+        if (card.id in moving) return
+        moving += card.id
+        moveFailures -= card.id
+        scope.launch {
+            try {
+                val outcome = session.moveBoardCard(card.id, to)
+                if (outcome is BoardMoveOutcome.Failed) moveFailures[card.id] = BoardMoveFailure(card.column, outcome)
+            } finally {
+                moving -= card.id
+            }
+        }
+    }
+    LaunchedEffect(status == Session.Status.Live, runtime) { reloadBoard() }
     LaunchedEffect(onBoard, runtime) {
         if (!onBoard) return@LaunchedEffect
         // The stream carries no Board frame. Work that starts, stops or asks replaces these lists.
@@ -110,7 +140,7 @@ internal fun InboxTab(navigator: CompanionNavigator) {
             .distinctUntilChanged { old, new -> old.first === new.first && old.second === new.second }
             .conflate()
             .collect {
-                session.loadBoard()
+                reloadBoard()
                 delay(BOARD_REREAD_MS)
             }
     }
@@ -122,12 +152,22 @@ internal fun InboxTab(navigator: CompanionNavigator) {
     }
     val now = remember(news, board) { System.currentTimeMillis() }
 
+    redoing?.let { card ->
+        BoardRedoDialog(
+            onConfirm = {
+                redoing = null
+                move(card, BoardColumn.TODO)
+            },
+            onDismiss = { redoing = null },
+        )
+    }
+
     PullToRefreshBox(
         isRefreshing = refreshing,
         onRefresh = {
             scope.launch {
                 refreshing = true
-                if (onBoard) session.loadBoard() else reload()
+                if (onBoard) reloadBoard() else reload()
                 refreshing = false
             }
         },
@@ -164,8 +204,15 @@ internal fun InboxTab(navigator: CompanionNavigator) {
                     board = board,
                     state = state,
                     now = now,
-                    onRetry = { scope.launch { session.loadBoard() } },
+                    onRetry = { scope.launch { reloadBoard() } },
                     onOpen = navigator::open,
+                    moves = if (movesOffered) {
+                        BoardMoves(moving, moveFailures) { card, to ->
+                            if (to == BoardColumn.TODO) redoing = card else move(card, to)
+                        }
+                    } else {
+                        null
+                    },
                 )
                 return@LazyColumn
             }

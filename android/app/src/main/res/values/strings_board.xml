@@ -22,4 +22,13 @@
     <string name="board_untitled">Untitled thread</string>
     <string name="board_load_failed">Couldn\'t load the Board.</string>
     <string name="board_not_allowed">This phone has no permission to see the Board.</string>
+    <string name="board_move_menu">Move %1$s</string>
+    <string name="board_move_to_done">Move to Done</string>
+    <string name="board_move_start">Start now</string>
+    <string name="board_move_to_todo">Move to To do</string>
+    <string name="board_move_failed">Couldn\'t move this card.</string>
+    <string name="board_move_failed_reason">Couldn\'t move this card: %1$s</string>
+    <string name="board_redo_title">Do this work again?</string>
+    <string name="board_redo_text">The result is cleared, and the bot does the work again.</string>
+    <string name="board_redo_confirm">Do it again</string>
 </resources>

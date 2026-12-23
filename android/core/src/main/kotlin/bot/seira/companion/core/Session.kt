@@ -237,6 +237,14 @@ class Session(
     private var boardReads = 0
     private var boardCommitted = 0
 
+    private val _boardMovesOffered = MutableStateFlow(false)
+
+    /** True once the active computer said that a phone may move Board cards. */
+    val boardMovesOffered: StateFlow<Boolean> = _boardMovesOffered.asStateFlow()
+
+    /** The runtime [checkBoardMoves] already asked. Guarded by [runtimeLock]. */
+    private var boardMovesAskedFor: RuntimeBinding? = null
+
     private val _burstRouteMissing = MutableStateFlow(false)
 
     /** True once the active computer said that it has no burst route for a phone. */
@@ -301,6 +309,8 @@ class Session(
     private fun retireRuntimeLocked() {
         _archiveAccess.value = null
         _board.value = BoardState()
+        boardMovesAskedFor = null
+        _boardMovesOffered.value = false
         forgetBurstRouteLocked()
         _runtimeEpoch.value += 1
     }
@@ -1422,8 +1432,11 @@ class Session(
                                 if (generation != streamGeneration) return@collect
                                 _reportContext.update { it + 1 }
                                 turnRecovery.value = recovery
-                                // The computer may have restarted into a version with the burst route.
-                                if (!hello.resumed) forgetBurstRouteLocked()
+                                // The computer may have restarted into another version.
+                                if (!hello.resumed) {
+                                    forgetBurstRouteLocked()
+                                    boardMovesAskedFor = null
+                                }
                                 _status.value = Status.Live
                                 val directAdmin = _connection.value?.let { it.pairedWithServer && it.canAdminister } == true
                                 _archiveAccess.value = if (hello.botArchiveRestore && directAdmin && activeClient === client) {
@@ -2565,7 +2578,7 @@ class Session(
     private fun RuntimeBinding.noteBurstFailure(error: Throwable) {
         if (error !is APIError) return
         if (error.isUnauthorized) markUnauthorized()
-        if (error.lacksBurstRoute) synchronized(runtimeLock) { if (isCurrentLocked()) _burstRouteMissing.value = true }
+        if (error.lacksRoute) synchronized(runtimeLock) { if (isCurrentLocked()) _burstRouteMissing.value = true }
     }
 
     /** The parts of a burst, or null when the computer cannot be asked right now. */
@@ -3866,6 +3879,54 @@ class Session(
             boardCommitted = read
             _board.update { it.after(answer) }
         }
+    }
+
+    /** Asks once per runtime whether a phone may move Board cards. A check that got no clear answer is asked again. */
+    suspend fun checkBoardMoves() {
+        val (activeClient, binding) = synchronized(runtimeLock) {
+            val current = bound() ?: return
+            if (_board.value.cards == null || boardMovesAskedFor == current.binding) return
+            boardMovesAskedFor = current.binding
+            current
+        }
+        var offered: Boolean? = null
+        try {
+            activeClient.askBoardMoveRoute()
+        } catch (error: APIError) {
+            if (error.isUnauthorized) binding.markUnauthorized()
+            if (error.lacksRoute) offered = false
+            if (error is APIError.Status && error.code == 400) offered = true
+        } finally {
+            synchronized(runtimeLock) {
+                val answer = offered
+                if (answer == null) {
+                    if (boardMovesAskedFor == binding) boardMovesAskedFor = null
+                } else if (binding.isCurrentLocked()) {
+                    _boardMovesOffered.value = answer
+                }
+            }
+        }
+    }
+
+    /** Moves a card and reads the Board again. The Board shows a failure in place, with no action error. */
+    suspend fun moveBoardCard(cardId: String, to: BoardColumn): BoardMoveOutcome {
+        val (activeClient, binding) = bound() ?: return BoardMoveOutcome.Failed(OFFLINE_MESSAGE)
+        val outcome = try {
+            activeClient.moveBoardCard(cardId, to)
+            BoardMoveOutcome.Moved
+        } catch (error: APIError) {
+            if (error.isUnauthorized) binding.markUnauthorized()
+            when {
+                error.lacksRoute -> {
+                    synchronized(runtimeLock) { if (binding.isCurrentLocked()) _boardMovesOffered.value = false }
+                    BoardMoveOutcome.Failed(null)
+                }
+                error is APIError.Status && error.code == 404 -> BoardMoveOutcome.Gone
+                else -> BoardMoveOutcome.Failed((error as? APIError.Status)?.serverMessage)
+            }
+        }
+        if (outcome !is BoardMoveOutcome.Failed) loadBoard()
+        return outcome
     }
 
     /** What the viewer's bots put online; null when the read fails, with no action error. */

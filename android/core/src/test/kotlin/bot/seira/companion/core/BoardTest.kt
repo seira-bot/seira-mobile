@@ -217,6 +217,144 @@ class BoardTest {
         assertNull(chat(null))
     }
 
+    @Test
+    fun onlyTheMovesOfTheComputerAreOffered() {
+        val moves = decodeFixture<BoardView>("board").cards.mapNotNull { card -> card.move?.let { card.id to it } }
+        assertEquals(
+            listOf(
+                "todo:td3" to BoardColumn.WORKING,
+                "handoff:h4" to BoardColumn.DONE,
+                "thread:thread-t2" to BoardColumn.DONE,
+                "handoff:h7" to BoardColumn.DONE,
+                "todo:td2" to BoardColumn.DONE,
+            ),
+            moves,
+        )
+        assertEquals(
+            mapOf("todo:td3" to BoardColumn.WORKING, "todo:td4" to BoardColumn.TODO),
+            decodeFixture<BoardView>("board-todos").cards.associate { it.id to it.move },
+        )
+        assertTrue(decodeFixture<BoardView>("board-empty").cards.isEmpty())
+    }
+
+    @Test
+    fun aRepeatingTodoMovesOnlyToDone() {
+        val view = CompanionJson.decodeFromString<BoardView>(
+            """{"cards":[${listOf("todo", "needs-you", "done").joinToString(",") {
+                """{"id":"$it","kind":"todo","column":"$it","botId":"b","routineId":"r"}"""
+            }}]}""",
+        )
+        assertEquals(listOf(null, BoardColumn.DONE, null), view.cards.map { it.move })
+    }
+
+    @Test
+    fun aComputerWithTheMoveRouteIsAskedOnceAndNothingMoves() = runTest {
+        val session = session()
+        session.checkBoardMoves()
+        assertEquals(0, server.requestCount, "no Board, no question")
+
+        server.enqueue(fixture("board"))
+        session.loadBoard()
+        server.takeRequest()
+        server.enqueue(fixture("board-move-empty-body", code = 400))
+        session.checkBoardMoves()
+        session.checkBoardMoves()
+
+        val request = server.takeRequest()
+        assertEquals("POST /api/board/move", "${request.method} ${request.path}")
+        assertEquals("{}", request.body.readUtf8())
+        assertEquals(2, server.requestCount)
+        assertTrue(session.boardMovesOffered.value)
+
+        session.signOutAndAwait()
+        assertFalse(session.boardMovesOffered.value)
+    }
+
+    @Test
+    fun aComputerWithoutTheMoveRouteKeepsTheBoardReadable() = runTest {
+        for ((name, code) in listOf("board-move-no-route" to 404, "board-admin-only" to 403)) {
+            val session = session()
+            server.enqueue(fixture("board"))
+            session.loadBoard()
+            server.enqueue(fixture(name, code))
+            session.checkBoardMoves()
+            val asked = server.requestCount
+            session.checkBoardMoves()
+
+            assertEquals(asked, server.requestCount, "$name is a clear answer")
+            assertFalse(session.boardMovesOffered.value)
+            assertEquals(14, session.board.value.cards?.size)
+        }
+    }
+
+    @Test
+    fun anUnclearAnswerIsAskedAgain() = runTest {
+        val session = session()
+        server.enqueue(fixture("board"))
+        session.loadBoard()
+        server.enqueue(MockResponse().setResponseCode(502))
+        session.checkBoardMoves()
+        assertFalse(session.boardMovesOffered.value)
+        server.enqueue(fixture("board-move-empty-body", code = 400))
+        session.checkBoardMoves()
+        assertTrue(session.boardMovesOffered.value)
+        assertNull(session.actionError)
+    }
+
+    @Test
+    fun aMoveIsSentAndTheBoardIsReadAgain() = runTest {
+        val session = session()
+        server.enqueue(json("""{"ok":true}"""))
+        server.enqueue(fixture("board-todos"))
+
+        assertEquals(BoardMoveOutcome.Moved, session.moveBoardCard("todo:td3", BoardColumn.WORKING))
+
+        val request = server.takeRequest()
+        assertEquals("POST /api/board/move", "${request.method} ${request.path}")
+        assertEquals("""{"cardId":"todo:td3","column":"working"}""", request.body.readUtf8())
+        assertEquals("GET /api/board", server.takeRequest().let { "${it.method} ${it.path}" })
+        assertEquals(2, session.board.value.cards?.size)
+    }
+
+    @Test
+    fun aRefusedMoveKeepsTheCardsAndTheReason() = runTest {
+        val session = session()
+        server.enqueue(fixture("board"))
+        session.loadBoard()
+        val before = session.board.value
+        server.enqueue(fixture("board-move-refused", code = 409))
+
+        assertEquals(
+            BoardMoveOutcome.Failed("only a todo in To do can start"),
+            session.moveBoardCard("todo:td3", BoardColumn.WORKING),
+        )
+        assertEquals(before, session.board.value)
+        assertEquals(2, server.requestCount)
+        assertNull(session.actionError)
+    }
+
+    @Test
+    fun aCardThatIsGoneReadsTheBoardAgain() = runTest {
+        val session = session()
+        server.enqueue(fixture("board-move-card-gone", code = 404))
+        server.enqueue(fixture("board-empty"))
+        assertEquals(BoardMoveOutcome.Gone, session.moveBoardCard("todo:gone", BoardColumn.WORKING))
+        assertTrue(session.board.value.isEmpty)
+    }
+
+    @Test
+    fun aMoveOnAComputerThatLostTheRouteHidesTheMoves() = runTest {
+        val session = session()
+        server.enqueue(fixture("board"))
+        session.loadBoard()
+        server.enqueue(fixture("board-move-empty-body", code = 400))
+        session.checkBoardMoves()
+        server.enqueue(fixture("board-move-no-route", code = 404))
+        assertEquals(BoardMoveOutcome.Failed(null), session.moveBoardCard("todo:td3", BoardColumn.WORKING))
+        assertFalse(session.boardMovesOffered.value)
+        assertEquals(14, session.board.value.cards?.size)
+    }
+
     private fun bot(id: String, vararg threads: String): Bot = CompanionJson.decodeFromString(
         """{"id":"$id","threadId":"${threads.first()}","name":"$id","title":"","description":"","notifications":true,
             "color":"#000000","unread":false,"createdAt":1.0,"modelSelection":{"instanceId":"codex","model":"m"},

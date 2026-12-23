@@ -14,15 +14,25 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -33,14 +43,17 @@ import bot.seira.companion.R
 import bot.seira.companion.core.BoardCard
 import bot.seira.companion.core.BoardCardState
 import bot.seira.companion.core.BoardColumn
+import bot.seira.companion.core.BoardMoveOutcome
 import bot.seira.companion.core.BoardState
 import bot.seira.companion.core.Chat
 import bot.seira.companion.core.CompanionState
 import bot.seira.companion.ui.BotAvatar
+import bot.seira.companion.ui.ChromeButton
 import bot.seira.companion.ui.RelativeStamp
 import bot.seira.companion.ui.localizedMobileCopy
 import bot.seira.companion.ui.profile.ProfileNotice
 import bot.seira.companion.ui.theme.Seira
+import bot.seira.companion.ui.theme.SeiraIcons
 
 @StringRes
 private fun BoardColumn.label(): Int = when (this) {
@@ -65,13 +78,25 @@ private fun BoardCardState.label(): Int = when (this) {
     BoardCardState.UNASSIGNED -> R.string.board_state_unassigned
 }
 
-/** The Board as a list, read only: a problem first, then the four columns one under the other. */
+/** A move that failed while its card was in [column]. */
+internal data class BoardMoveFailure(val column: BoardColumn, val outcome: BoardMoveOutcome.Failed)
+
+/** The moves the list offers, with the cards on their way and the moves that failed, by card id. */
+internal class BoardMoves(
+    val moving: Collection<String>,
+    val failures: Map<String, BoardMoveFailure>,
+    val onMove: (BoardCard, BoardColumn) -> Unit,
+)
+
+/** The Board as a list: a problem first, then the four columns one under the other. */
 internal fun LazyListScope.boardItems(
     board: BoardState,
     state: CompanionState,
     now: Long,
     onRetry: () -> Unit,
     onOpen: (Chat) -> Unit,
+    /** Null on a computer that does not let a phone move cards. */
+    moves: BoardMoves? = null,
 ) {
     board.problem?.let { problem ->
         item(key = "board-problem") {
@@ -98,7 +123,13 @@ internal fun LazyListScope.boardItems(
         val cards = board.cardsIn(column)
         item(key = "board-column-${column.wire}") { ColumnHeader(column, cards.size) }
         items(cards, key = { "board-card-${it.id}" }) { card ->
-            BoardCardRow(card = card, state = state, now = now, onClick = card.chat(state)?.let { chat -> { onOpen(chat) } })
+            BoardCardRow(
+                card = card,
+                state = state,
+                now = now,
+                moves = moves,
+                onClick = card.chat(state)?.let { chat -> { onOpen(chat) } },
+            )
         }
     }
 }
@@ -152,7 +183,7 @@ private fun BoardEmpty() {
 }
 
 @Composable
-private fun BoardCardRow(card: BoardCard, state: CompanionState, now: Long, onClick: (() -> Unit)?) {
+private fun BoardCardRow(card: BoardCard, state: CompanionState, now: Long, moves: BoardMoves?, onClick: (() -> Unit)?) {
     val colors = Seira.colors
     val shape = RoundedCornerShape(16.dp)
     val bot = state.bot(card.botId)
@@ -189,25 +220,100 @@ private fun BoardCardRow(card: BoardCard, state: CompanionState, now: Long, onCl
                 Text(text = time, fontSize = 12.sp, color = colors.ink3, modifier = Modifier.padding(top = 2.dp))
             }
         }
-        if (bot != null) {
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                BotAvatar(bot = bot, size = 18.dp, animated = false)
-                Text(text = bot.name, fontSize = 13.sp, color = colors.ink2, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Row(verticalAlignment = Alignment.Bottom) {
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                if (bot != null) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        BotAvatar(bot = bot, size = 18.dp, animated = false)
+                        Text(text = bot.name, fontSize = 13.sp, color = colors.ink2, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+                if (stateLabel != null) {
+                    Text(
+                        text = stateLabel,
+                        fontSize = 13.sp,
+                        color = when {
+                            card.state == BoardCardState.FAILED -> colors.danger
+                            card.column == BoardColumn.NEEDS_YOU -> colors.accentText
+                            else -> colors.ink3
+                        },
+                    )
+                }
+                card.detail?.let { detail ->
+                    Text(text = detail, fontSize = 13.sp, color = colors.ink2, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                }
+                moves?.failures?.get(card.id)?.takeIf { it.column == card.column }?.let { failure ->
+                    val reason = failure.outcome.reason?.let { localizedMobileCopy(it) }
+                    Text(
+                        text = if (reason == null) {
+                            stringResource(R.string.board_move_failed)
+                        } else {
+                            stringResource(R.string.board_move_failed_reason, reason)
+                        },
+                        fontSize = 13.sp,
+                        color = colors.danger,
+                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                    )
+                }
+            }
+            val to = card.move
+            if (moves != null && to != null) {
+                BoardMoveMenu(card, to, enabled = card.id !in moves.moving, onMove = { moves.onMove(card, to) })
             }
         }
-        if (stateLabel != null) {
-            Text(
-                text = stateLabel,
-                fontSize = 13.sp,
-                color = when {
-                    card.state == BoardCardState.FAILED -> colors.danger
-                    card.column == BoardColumn.NEEDS_YOU -> colors.accentText
-                    else -> colors.ink3
+    }
+}
+
+@Composable
+private fun BoardMoveMenu(card: BoardCard, to: BoardColumn, enabled: Boolean, onMove: () -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    val title = card.title.ifBlank { stringResource(R.string.board_untitled) }
+    Box {
+        ChromeButton(
+            icon = SeiraIcons.MoreHorizontal,
+            contentDescription = stringResource(R.string.board_move_menu, title),
+            onClick = { open = true },
+            size = 36.dp,
+            glyph = 18.dp,
+            enabled = enabled,
+            modifier = Modifier.testTag("board-move-${card.id}"),
+        )
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            DropdownMenuItem(
+                text = {
+                    Text(
+                        stringResource(
+                            when (to) {
+                                BoardColumn.WORKING -> R.string.board_move_start
+                                BoardColumn.TODO -> R.string.board_move_to_todo
+                                else -> R.string.board_move_to_done
+                            },
+                        ),
+                    )
+                },
+                onClick = {
+                    open = false
+                    onMove()
                 },
             )
         }
-        card.detail?.let { detail ->
-            Text(text = detail, fontSize = 13.sp, color = colors.ink2, maxLines = 3, overflow = TextOverflow.Ellipsis)
-        }
     }
+}
+
+/** A finished todo loses its result when it goes back to To do, so the person confirms first. */
+@Composable
+internal fun BoardRedoDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.board_redo_title)) },
+        text = { Text(stringResource(R.string.board_redo_text)) },
+        confirmButton = {
+            TextButton(onClick = onConfirm, modifier = Modifier.testTag("board-redo-confirm")) {
+                Text(stringResource(R.string.board_redo_confirm))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.mobile_cancel_77dfd213)) }
+        },
+    )
 }

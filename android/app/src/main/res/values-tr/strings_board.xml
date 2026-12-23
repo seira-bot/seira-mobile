@@ -22,4 +22,13 @@
     <string name="board_untitled">Başlıksız konu</string>
     <string name="board_load_failed">Pano yüklenemedi.</string>
     <string name="board_not_allowed">Bu telefonun panoyu görme izni yok.</string>
+    <string name="board_move_menu">Taşı: %1$s</string>
+    <string name="board_move_to_done">Bitti sütununa taşı</string>
+    <string name="board_move_start">Şimdi başlat</string>
+    <string name="board_move_to_todo">Yapılacak sütununa taşı</string>
+    <string name="board_move_failed">Bu kart taşınamadı.</string>
+    <string name="board_move_failed_reason">Bu kart taşınamadı: %1$s</string>
+    <string name="board_redo_title">Bu iş yeniden yapılsın mı?</string>
+    <string name="board_redo_text">Sonuç silinir ve bot işi yeniden yapar.</string>
+    <string name="board_redo_confirm">Yeniden yap</string>
 </resources>

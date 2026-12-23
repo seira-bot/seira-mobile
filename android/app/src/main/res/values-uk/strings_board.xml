@@ -22,4 +22,13 @@
     <string name="board_untitled">Гілка без назви</string>
     <string name="board_load_failed">Не вдалося завантажити дошку.</string>
     <string name="board_not_allowed">Цьому телефону не дозволено переглядати дошку.</string>
+    <string name="board_move_menu">Перемістити: %1$s</string>
+    <string name="board_move_to_done">Перемістити до «Готово»</string>
+    <string name="board_move_start">Почати зараз</string>
+    <string name="board_move_to_todo">Перемістити до «До виконання»</string>
+    <string name="board_move_failed">Не вдалося перемістити цю картку.</string>
+    <string name="board_move_failed_reason">Не вдалося перемістити цю картку: %1$s</string>
+    <string name="board_redo_title">Виконати цю роботу ще раз?</string>
+    <string name="board_redo_text">Результат буде видалено, і бот виконає роботу ще раз.</string>
+    <string name="board_redo_confirm">Виконати ще раз</string>
 </resources>

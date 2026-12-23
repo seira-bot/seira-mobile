@@ -22,4 +22,13 @@
     <string name="board_untitled">無題のスレッド</string>
     <string name="board_load_failed">ボードを読み込めませんでした。</string>
     <string name="board_not_allowed">このスマートフォンにはボードを見る権限がありません。</string>
+    <string name="board_move_menu">%1$sを移動</string>
+    <string name="board_move_to_done">「完了」に移動</string>
+    <string name="board_move_start">今すぐ開始</string>
+    <string name="board_move_to_todo">「未着手」に移動</string>
+    <string name="board_move_failed">このカードを移動できませんでした。</string>
+    <string name="board_move_failed_reason">このカードを移動できませんでした: %1$s</string>
+    <string name="board_redo_title">この作業をもう一度行いますか？</string>
+    <string name="board_redo_text">結果は消去され、ボットが作業をもう一度行います。</string>
+    <string name="board_redo_confirm">もう一度行う</string>
 </resources>

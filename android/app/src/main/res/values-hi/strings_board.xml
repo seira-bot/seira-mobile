@@ -22,4 +22,13 @@
     <string name="board_untitled">बिना शीर्षक का थ्रेड</string>
     <string name="board_load_failed">बोर्ड लोड नहीं हो सका।</string>
     <string name="board_not_allowed">इस फ़ोन को बोर्ड देखने की अनुमति नहीं है।</string>
+    <string name="board_move_menu">%1$s को ले जाएँ</string>
+    <string name="board_move_to_done">पूरा हुआ में ले जाएँ</string>
+    <string name="board_move_start">अभी शुरू करें</string>
+    <string name="board_move_to_todo">करना है में ले जाएँ</string>
+    <string name="board_move_failed">यह कार्ड नहीं ले जाया जा सका।</string>
+    <string name="board_move_failed_reason">यह कार्ड नहीं ले जाया जा सका: %1$s</string>
+    <string name="board_redo_title">यह काम फिर से करें?</string>
+    <string name="board_redo_text">नतीजा मिटा दिया जाएगा और बॉट यह काम फिर से करेगा।</string>
+    <string name="board_redo_confirm">फिर से करें</string>
 </resources>

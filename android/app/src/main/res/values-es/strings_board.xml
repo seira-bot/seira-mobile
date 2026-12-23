@@ -22,4 +22,13 @@
     <string name="board_untitled">Hilo sin título</string>
     <string name="board_load_failed">No se pudo cargar el tablero.</string>
     <string name="board_not_allowed">Este teléfono no tiene permiso para ver el tablero.</string>
+    <string name="board_move_menu">Mover %1$s</string>
+    <string name="board_move_to_done">Mover a Hecho</string>
+    <string name="board_move_start">Empezar ahora</string>
+    <string name="board_move_to_todo">Mover a Por hacer</string>
+    <string name="board_move_failed">No se pudo mover esta tarjeta.</string>
+    <string name="board_move_failed_reason">No se pudo mover esta tarjeta: %1$s</string>
+    <string name="board_redo_title">¿Hacer este trabajo otra vez?</string>
+    <string name="board_redo_text">El resultado se borra y el bot vuelve a hacer el trabajo.</string>
+    <string name="board_redo_confirm">Hacerlo otra vez</string>
 </resources>

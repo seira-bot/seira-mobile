@@ -1,7 +1,7 @@
 # Android Board
 
-The Inbox tab shows a read-only Board next to the list of what needs you. It
-comes from `GET /api/board`. The tests use made-up data and a loopback server.
+The Inbox tab shows the Board next to the list of what needs you. It comes from
+`GET /api/board`. A menu on a card moves it with `POST /api/board/move`. The tests use made-up data and a loopback server.
 Do not pair a verification build with a live desktop.
 
 ## Tests
@@ -15,8 +15,9 @@ From `android/`:
 
 `BoardTest` reads the server fixtures `board*.json`: a full Board, an empty
 Board, a computer without the route (404, or 403 that asks a client for the
-admin scope), and no permission. `InboxBoardTest` drives the real Inbox tab. It
-also writes a full and an empty Board, light and dark, to
+admin scope), and no permission. It also reads the answers to a move: refused, a
+card that is gone, and a computer without the route. `InboxBoardTest` drives the real Inbox tab. It
+also writes a full Board, an empty one and one with menus, light and dark, to
 `app/build/design-screens/`.
 
 ## By hand
@@ -31,4 +32,10 @@ also writes a full and an empty Board, light and dark, to
 5. Stop Seira on the computer and pull down: the error shows above the last
    cards. Start it again and tap **Try again**: the error goes away.
 6. Older computer without the Board: only **Inbox** shows.
-7. No card has a control to move or close it.
+7. Menu of a card in Needs you: **Move to Done**. Menu of a todo with a bot in
+   To do: **Start now**. Menu of a finished todo with a bot: **Move to To do**,
+   which asks first because the result is cleared. Other cards, and todos of an
+   automation, have no menu there.
+8. Finish a todo on the computer while its menu is open on the phone, then tap
+   the action: the card stays and shows why it did not move.
+9. Computer with the Board but without the move route: no card has a menu.

@@ -22,4 +22,13 @@
     <string name="board_untitled">Fil sans titre</string>
     <string name="board_load_failed">Impossible de charger le tableau.</string>
     <string name="board_not_allowed">Ce téléphone n’est pas autorisé à voir le tableau.</string>
+    <string name="board_move_menu">Déplacer %1$s</string>
+    <string name="board_move_to_done">Déplacer vers Terminé</string>
+    <string name="board_move_start">Commencer maintenant</string>
+    <string name="board_move_to_todo">Déplacer vers À faire</string>
+    <string name="board_move_failed">Impossible de déplacer cette carte.</string>
+    <string name="board_move_failed_reason">Impossible de déplacer cette carte : %1$s</string>
+    <string name="board_redo_title">Refaire ce travail ?</string>
+    <string name="board_redo_text">Le résultat est effacé et le bot refait le travail.</string>
+    <string name="board_redo_confirm">Refaire</string>
 </resources>

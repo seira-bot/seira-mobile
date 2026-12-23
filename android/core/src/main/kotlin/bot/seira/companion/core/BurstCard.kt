@@ -75,10 +75,10 @@ sealed interface BurstOutcome {
 }
 
 /**
- * The computer is older than the burst route. Its companion answers an unlisted route with 404 "no route: …"; a
- * server asks a client session for the admin scope. A 404 with other words is about the burst.
+ * The computer is older than the route. Its companion answers an unlisted route with 404 "no route: …"; a
+ * server asks a client session for the admin scope. A 404 with other words is about the item asked for.
  */
-internal val APIError.lacksBurstRoute: Boolean
+internal val APIError.lacksRoute: Boolean
     get() {
         val status = this as? APIError.Status ?: return false
         val message = status.serverMessage ?: return false
