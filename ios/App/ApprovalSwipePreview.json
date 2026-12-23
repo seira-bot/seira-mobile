@@ -153,7 +153,15 @@
       "role": "bot",
       "kind": "text",
       "at": 1787028900000,
-      "text": "Your answer arrived."
+      "text": "Your answer arrived. The tests are running."
+    },
+    "denyReply": {
+      "id": "swipe-deny-reply",
+      "parentId": "swipe-approval",
+      "role": "bot",
+      "kind": "text",
+      "at": 1787028900000,
+      "text": "Your answer arrived. The tests did not run."
     }
   }
 }

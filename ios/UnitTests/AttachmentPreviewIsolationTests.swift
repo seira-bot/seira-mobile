@@ -4,12 +4,13 @@ import XCTest
 
 @MainActor
 final class AttachmentPreviewIsolationTests: XCTestCase {
-    func testAttachmentPreviewsDoNotStartLiveStream() {
-        for flag in ["-text-preview", "-images-preview"] {
+    func testOfflinePreviewsDoNotStartLiveStream() {
+        for flag in ["-text-preview", "-images-preview", "-approval-swipe-preview"] {
             let session = Session(arguments: ["-store-preview", flag])
             defer { session.disconnect() }
             XCTAssertEqual(session.status, .live, flag)
             XCTAssertEqual(session.connection?.id, "preview-current", flag)
+            XCTAssertEqual(session.connection?.host, "preview.invalid", flag)
             XCTAssertFalse(session.hasStreamTaskForTesting, flag)
 
             // Check before yielding to the main actor. If this regresses, the

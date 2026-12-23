@@ -1,7 +1,8 @@
 import XCTest
 
 /// The swipe on the approval card in a chat, against the bundled ApprovalSwipePreview fleet: Scout asks to run a
-/// command, and the reply "Your answer arrived." shows only after an answer was sent.
+/// command, and a reply that starts with "Your answer arrived." shows only after an answer was sent. The rest of the
+/// reply tells which answer it was.
 final class ApprovalSwipeUITests: XCTestCase {
     @MainActor
     func testRightSwipeSendsOnlyAfterConfirm() {
@@ -24,7 +25,7 @@ final class ApprovalSwipeUITests: XCTestCase {
         swipe(app, from: 0.2, to: 0.85)
         XCTAssertTrue(prompt.waitForExistence(timeout: 5))
         app.buttons["approval-swipe-confirm"].tap()
-        XCTAssertTrue(reply(app).waitForExistence(timeout: 10), "Confirm sends the answer")
+        assertAnswered(app, outcome: "Allowed", reply: "The tests are running")
         XCTAssertFalse(prompt.exists)
         record("Chat after Confirm", app)
     }
@@ -40,7 +41,9 @@ final class ApprovalSwipeUITests: XCTestCase {
         XCTAssertFalse(reply(app).waitForExistence(timeout: 3), "nothing is sent before Confirm")
         record("Confirm step after a left swipe", app)
         app.buttons["approval-swipe-confirm"].tap()
-        XCTAssertTrue(reply(app).waitForExistence(timeout: 10), "Confirm sends the answer")
+        assertAnswered(app, outcome: "Denied", reply: "The tests did not run")
+        XCTAssertFalse(prompt.exists)
+        record("Chat after a confirmed deny", app)
     }
 
     @MainActor
@@ -87,7 +90,10 @@ final class ApprovalSwipeUITests: XCTestCase {
 
     @MainActor
     private func openSwipeChat() -> XCUIApplication {
-        let app = openChat("preview-scout", fixture: ["-approval-swipe-preview", "-listing-demo"])
+        // Below full detail an answered permission card leaves the chat, and its outcome with it.
+        let app = openChat("preview-scout", fixture: [
+            "-approval-swipe-preview", "-listing-demo", "-companion.prefs.activityDetail", "full"
+        ])
         XCTAssertTrue(app.buttons["Allow"].waitForExistence(timeout: 15), "the request arrives in the open chat")
         XCTAssertTrue(app.staticTexts["approval-summary"].firstMatch.exists)
         // The card slides in; a frame read during that is already stale at the touch.
@@ -128,9 +134,22 @@ final class ApprovalSwipeUITests: XCTestCase {
     }
 
     @MainActor
-    private func reply(_ app: XCUIApplication) -> XCUIElement {
+    private func reply(_ app: XCUIApplication, _ text: String = "Your answer arrived") -> XCUIElement {
         app.descendants(matching: .any)
-            .matching(NSPredicate(format: "label CONTAINS %@", "Your answer arrived")).firstMatch
+            .matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
+    }
+
+    @MainActor
+    private func assertAnswered(
+        _ app: XCUIApplication, outcome: String, reply text: String, file: StaticString = #filePath, line: UInt = #line
+    ) {
+        let pill = app.descendants(matching: .any)["approval-outcome"].firstMatch
+        XCTAssertTrue(pill.waitForExistence(timeout: 10), "the card shows its outcome", file: file, line: line)
+        XCTAssertTrue(pill.label.contains(outcome), "the outcome is \(pill.label)", file: file, line: line)
+        XCTAssertTrue(
+            reply(app, text).waitForExistence(timeout: 10), "Confirm sends the answer of its side",
+            file: file, line: line
+        )
     }
 
     @MainActor

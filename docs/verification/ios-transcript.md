@@ -88,11 +88,16 @@ that sends something out, a card held for another reason than the question of
 the provider, and "Always allow" keep their buttons only.
 
 - `CardSwipeTests` checks the distance, the fling, the left edge, the cards
-  that can be swiped, and the VoiceOver actions. The VoiceOver test skips when
-  the test host builds no accessibility tree.
+  that can be swiped, and when a confirmation is void: the card changed, or
+  another computer is active. It also calls both VoiceOver actions. For that it
+  turns on accessibility automation in the simulator with a private function,
+  in the test bundle only. The test fails when SwiftUI builds no accessibility
+  tree.
 - `ApprovalSwipeUITests` launches with `-approval-swipe-preview` and
-  `-listing-demo`. It checks both sides, Cancel, a vertical scroll that starts
-  on the card, a swipe along a button, and a card that does not swipe.
+  `-listing-demo`, without a live connection. It checks both sides with the
+  outcome on the card and the reply for that answer, Cancel, a vertical scroll
+  that starts on the card, a swipe along a button, and a card that does not
+  swipe.
 - By hand: turn on VoiceOver and focus the title of the card. The Actions rotor
   has Allow once and Deny. Each one opens the question and moves the focus to
   it.

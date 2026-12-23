@@ -22,9 +22,15 @@ enum CardSwipe {
     static func isSwipeable(_ card: OptionCard) -> Bool {
         card.isPending
             && Glance.isPlainPermission(card)
-            && (card.held == nil || card.heldCode == "approval.held.native")
+            && isFreeOrHeldByProvider(card)
             && choice(.allow, in: card) != nil
             && choice(.deny, in: card) != nil
+    }
+
+    /// Security: a code without a reason text is still a hold.
+    private static func isFreeOrHeldByProvider(_ card: OptionCard) -> Bool {
+        guard let code = card.heldCode else { return card.held == nil }
+        return code == "approval.held.native"
     }
 
     /// The card's own option for a side. Security: "Always allow" and labels outside these lists never match.
@@ -89,15 +95,30 @@ struct ArmedCardAnswer: Equatable {
         self.card = card
         self.runtime = runtime
     }
+
+    /// Security: a confirmation counts only for the card as it was shown, on the computer it was shown for.
+    func isCurrent(card: OptionCard?, runtime current: RuntimeBinding) -> Bool {
+        self.card == card && runtime.isCurrent(against: current)
+    }
+
+    /// Security: `sender` gets the runtime of the swipe, not the active one, so it can check it again before it sends.
+    @MainActor
+    func send(through sender: @MainActor (OptionCard, String, RuntimeBinding) async -> Void) async {
+        await sender(card, choice, runtime)
+    }
+}
+
+/// When a card listens to its buttons again after a swipe.
+struct CardSwipeHold: Equatable {
+    var swiping: Bool
+    /// The distance does not tell this: a finger that comes back to where it started is still down.
+    var touching: Bool
+
+    var canRelease: Bool { swiping && !touching }
 }
 
 /// Moves a card with the finger and reports the side. The card always springs back: a swipe decides nothing.
 struct CardSwipeFrame: ViewModifier {
-    private struct Settling: Equatable {
-        var swiping: Bool
-        var following: Bool
-    }
-
     let enabled: Bool
     /// True from the first movement until shortly after the release. A button under the finger still fires on
     /// release, so the card ignores its buttons while this is true.
@@ -105,7 +126,10 @@ struct CardSwipeFrame: ViewModifier {
     let onDecision: (CardSwipeSide) -> Void
 
     @GestureState private var dragTravel: CGFloat
+    /// SwiftUI resets a gesture state when the drag ends and also when the system cancels it.
+    @GestureState private var dragging = false
     @State private var panTravel: CGFloat = 0
+    @State private var panning = false
     @State private var width: CGFloat = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -124,12 +148,14 @@ struct CardSwipeFrame: ViewModifier {
             .onValueChange(of: progress >= 1) { past in
                 if past { Haptics.selection() }
             }
-            .task(id: Settling(swiping: swiping, following: travel != 0)) {
-                guard swiping, travel == 0 else { return }
+            .task(id: hold) {
+                guard hold.canRelease else { return }
                 try? await Task.sleep(nanoseconds: 300_000_000)
                 if !Task.isCancelled { swiping = false }
             }
     }
+
+    private var hold: CardSwipeHold { CardSwipeHold(swiping: swiping, touching: panning || dragging) }
 
     private var travel: CGFloat { panTravel != 0 ? panTravel : dragTravel }
 
@@ -158,11 +184,13 @@ struct CardSwipeFrame: ViewModifier {
 
     private func panMoved(_ x: CGFloat) {
         if !swiping { swiping = true }
+        if !panning { panning = true }
         panTravel = x
     }
 
     /// `translation` is nil when the drag was cancelled.
     private func panEnded(_ translation: CGSize?, predicted: CGFloat) {
+        panning = false
         withSeiraAnimation(SeiraMotion.base) { panTravel = 0 }
         guard enabled, let translation,
             let side = CardSwipe.verdict(translation, predicted: predicted, width: width)
@@ -189,6 +217,7 @@ struct CardSwipeFrame: ViewModifier {
                     travel = value.translation.width
                 }
             }
+            .updating($dragging) { _, dragging, _ in dragging = true }
             .onChanged { value in
                 if !swiping, CardSwipe.follows(value.translation, startX: value.startLocation.x, following: false) {
                     swiping = true

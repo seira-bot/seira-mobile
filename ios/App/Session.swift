@@ -273,6 +273,7 @@ final class Session: ObservableObject {
 #if DEBUG
     private let offlineAttachmentPreview: Bool
     private let boardPreview: Bool
+    private let approvalSwipePreview: Bool
     var hasStreamTaskForTesting: Bool { streamTask != nil }
 #endif
 
@@ -280,6 +281,7 @@ final class Session: ObservableObject {
 #if DEBUG
         offlineAttachmentPreview = arguments.contains("-images-preview") || arguments.contains("-text-preview")
         boardPreview = arguments.contains("-board-preview")
+        approvalSwipePreview = arguments.contains("-approval-swipe-preview")
 #endif
         Self.removeStaleFilePreviews()
         pathWatcher.start { [weak self] in self?.networkPathChanged() }
@@ -310,7 +312,7 @@ final class Session: ObservableObject {
                 host: "preview.tailnet.ts.net",
                 port: 8810
             )
-            if offlineAttachmentPreview { preview.host = "preview.invalid" }
+            if offlineAttachmentPreview || approvalSwipePreview { preview.host = "preview.invalid" }
             connection = preview
             if arguments.contains("-computer-switcher-preview") {
                 let other = Connection(
@@ -332,7 +334,7 @@ final class Session: ObservableObject {
                 config.protocolClasses = [ImagePreviewProtocol.self]
                 client = CompanionClient(connection: preview, token: "image-fixture-token", session: URLSession(configuration: config))
             }
-            if arguments.contains("-approval-swipe-preview") {
+            if approvalSwipePreview {
                 let config = URLSessionConfiguration.ephemeral
                 config.protocolClasses = [ImagePreviewProtocol.self]
                 client = CompanionClient(connection: preview, token: "swipe-fixture-token", session: URLSession(configuration: config))
@@ -550,11 +552,13 @@ final class Session: ObservableObject {
 
     /// The `demo` of a listing fixture, played with `-listing-demo` for the
     /// App Store preview video: the `held` messages of `threadId` arrive once
-    /// its chat opens, and `reply` streams after the card is allowed.
+    /// its chat opens, and `reply` streams after the card is answered.
+    /// A refusal streams `denyReply` instead when the fixture has one.
     private struct ListingDemo: Decodable, Sendable {
         var threadId: String
         var held: [String]
         var reply: Message
+        var denyReply: Message?
     }
 
     private struct ListingDemoFile: Decodable {
@@ -584,12 +588,14 @@ final class Session: ObservableObject {
               var asked = state.messages[threadId]?.first(where: { $0.card?.requestId == requestId })
         else { return false }
         listingDemo = nil
+        let refused = asked.card?.refuses(choice) == true
+        let reply = refused ? demo.denyReply ?? demo.reply : demo.reply
         asked.card?.answered = choice
         deliver([StreamFrame(frame: .messagePatch(threadId: threadId, message: asked), seq: nil)])
         Task { [weak self] in
             try? await Task.sleep(nanoseconds: 800_000_000)
             guard let self else { return }
-            await self.streamListingDemo(demo.reply, threadId: threadId)
+            await self.streamListingDemo(reply, threadId: threadId)
             self.deliver([StreamFrame(frame: .runtime(RuntimeEvent(type: "turn.completed", threadId: threadId)), seq: nil)])
             self.setPreviewTurn(busy: false, threadId: threadId)
         }
@@ -1267,7 +1273,7 @@ final class Session: ObservableObject {
 #if DEBUG
         // These fixtures have no live event stream. The request session's
         // URL protocol does not cover the separate stream session.
-        if offlineAttachmentPreview || boardPreview { return }
+        if offlineAttachmentPreview || boardPreview || approvalSwipePreview { return }
 #endif
         // A restore that found the keychain locked left `client` nil on
         // purpose. Coming to the front is the moment worth retrying on: the

@@ -3936,13 +3936,17 @@ struct CardView: View {
     }
 
     private func confirm(_ answer: ArmedCardAnswer) {
-        guard !answering, message.card == answer.card else { return }
+        guard !answering else { return }
+        guard answer.isCurrent(card: message.card, runtime: actions.currentRuntime()) else {
+            armed = nil
+            return
+        }
         Haptics.selection()
         answering = true
         Task {
-            await actions.answer(
-                answer.card, choice: answer.choice, rememberingPermission: false, confirmedFor: answer.runtime
-            )
+            await answer.send { card, choice, runtime in
+                await actions.answer(card, choice: choice, rememberingPermission: false, confirmedFor: runtime)
+            }
             armed = nil
             answering = false
         }
