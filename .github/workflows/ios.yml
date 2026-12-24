@@ -139,6 +139,10 @@ jobs:
           read -r runtime_id type_id <<< "$picks"
           simulator_id=$(xcrun simctl create "seira-unit-${GITHUB_RUN_ID}" "$type_id" "$runtime_id")
           trap 'xcrun simctl delete "$simulator_id" >/dev/null 2>&1 || true' EXIT
+          # The first boot of a new simulator can take minutes. When xcodebuild does it, that time counts
+          # against its limit for the test runner, and it stops tests that already run.
+          xcrun simctl boot "$simulator_id"
+          xcrun simctl bootstatus "$simulator_id" -b
           xcodebuild \
             -project SeiraCompanion.xcodeproj \
             -scheme SeiraCompanion \
