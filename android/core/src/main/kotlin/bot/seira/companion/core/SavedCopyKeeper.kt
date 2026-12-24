@@ -2,7 +2,6 @@ package bot.seira.companion.core
 
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.sample
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -19,7 +18,7 @@ class SavedCopyKeeper(private val session: Session) {
 
     @OptIn(FlowPreview::class)
     suspend fun run() = coroutineScope {
-        launch { session.state.conflate().collect { turn.withLock { follow(it) } } }
+        launch { session.state.collect { turn.withLock { follow(it) } } }
         launch { session.state.sample(SAVE_EVERY_MILLIS).collect { saveNow() } }
         Unit
     }
