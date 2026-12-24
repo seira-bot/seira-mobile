@@ -7,12 +7,13 @@ struct InboxBoard: View {
     let moves: BoardMoves
     let retry: () -> Void
     let move: (BoardCard) -> Void
+    let openGoal: (BoardCard) -> Void
 
     @EnvironmentObject private var session: Session
 
     var body: some View {
         if let problem = board.problem {
-            problemCard(problem)
+            BoardProblemCard(problem: problem, retry: retry)
         }
         if board.isEmpty {
             Text("Work you hand to bots shows up here.")
@@ -27,14 +28,22 @@ struct InboxBoard: View {
         } else if board.cards != nil {
             ForEach(BoardColumn.allCases, id: \.self) { column in
                 let cards = board.cards(in: column)
-                header(column, count: cards.count)
+                header(column, count: board.count(in: column))
                 if cards.isEmpty {
                     Text("Nothing here")
                         .font(.seira(14, relativeTo: .subheadline))
                         .foregroundStyle(Color.seiraInk3)
                         .padding(.horizontal, HomeRowMetrics.side + 2)
                 } else {
-                    ForEach(cards, id: \.place) { row($0) }
+                    ForEach(cards, id: \.place) { card in
+                        if card.isGoal {
+                            goalRow(card)
+                        } else {
+                            BoardCardPanel(card: card, detail: card.detail, moves: moves, move: move) { target in
+                                Task { await session.openNotification(target) }
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -64,10 +73,48 @@ struct InboxBoard: View {
         }
     }
 
-    @ViewBuilder
-    private func row(_ card: BoardCard) -> some View {
+    private func goalRow(_ goal: BoardCard) -> some View {
+        Button { openGoal(goal) } label: {
+            BoardCardRow(
+                card: goal, bot: session.state.bot(goal.botId), opens: true,
+                summary: BoardGoalSummary.text(goal, on: board)
+            )
+        }
+        .buttonStyle(.plain)
+        .inboxPanel()
+        .padding(.horizontal, HomeRowMetrics.side)
+        .accessibilityIdentifier("board-goal.\(goal.id)")
+    }
+}
+
+/// "2 of 3 done · 1 needs you".
+enum BoardGoalSummary {
+    static func text(_ goal: BoardCard, on board: BoardState) -> Text {
+        let progress = board.progress(of: goal)
+        let asking = board.needsYou(in: goal.id)
+        var text = Text("\(progress.done) of \(progress.total) done")
+        if asking > 0 { text = text + Text(verbatim: " · ") + Text("\(asking) need you") }
+        // A goal works between two hand-offs too, when every part so far is done.
+        if goal.column == .working, progress.done == progress.total {
+            text = text + Text(verbatim: " · ") + Text("Working")
+        }
+        return text
+    }
+}
+
+/// One piece of work with its menu. A tap opens its conversation.
+struct BoardCardPanel: View {
+    let card: BoardCard
+    let detail: String?
+    let moves: BoardMoves
+    let move: (BoardCard) -> Void
+    let open: (NotificationTarget) -> Void
+
+    @EnvironmentObject private var session: Session
+
+    var body: some View {
         HStack(spacing: 0) {
-            content(card)
+            content
             if let column = moves.target(of: card) {
                 BoardMoveMenu(card: card, column: column) { move(card) }
                     .disabled(moves.isMoving(card))
@@ -78,25 +125,29 @@ struct InboxBoard: View {
         .padding(.horizontal, HomeRowMetrics.side)
     }
 
-    @ViewBuilder
-    private func content(_ card: BoardCard) -> some View {
-        let bot = session.state.bot(card.botId)
-        let closer = card.closerName(in: session.state)
-        let failure = moves.failure(of: card)
+    @ViewBuilder private var content: some View {
         if let target = card.target(in: session.state) {
-            Button {
-                Task { await session.openNotification(target) }
-            } label: {
-                BoardCardRow(card: card, bot: bot, closer: closer, failure: failure, opens: true)
-            }
-            .buttonStyle(.plain)
+            Button { open(target) } label: { row(opens: true) }
+                .buttonStyle(.plain)
         } else {
-            BoardCardRow(card: card, bot: bot, closer: closer, failure: failure, opens: false)
+            row(opens: false)
                 .accessibilityElement(children: .combine)
         }
     }
 
-    private func problemCard(_ problem: BoardState.Problem) -> some View {
+    private func row(opens: Bool) -> some View {
+        BoardCardRow(
+            card: card, bot: session.state.bot(card.botId), opens: opens,
+            closer: card.closerName(in: session.state), failure: moves.failure(of: card), detail: detail
+        )
+    }
+}
+
+struct BoardProblemCard: View {
+    let problem: BoardState.Problem
+    let retry: () -> Void
+
+    var body: some View {
         VStack(spacing: 10) {
             Text(Self.text(problem))
                 .font(.seira(15, relativeTo: .body))
@@ -127,7 +178,46 @@ struct InboxBoard: View {
     }
 }
 
-private extension BoardCard {
+/// A finished todo that waits for the person's word, with the computer it is on.
+struct BoardRedo {
+    let card: BoardCard
+    let binding: AccessBinding?
+}
+
+/// A finished todo loses its result when it goes back to To do, so the person confirms first.
+struct BoardRedoAlert: ViewModifier {
+    @Binding var redo: BoardRedo?
+    @EnvironmentObject private var session: Session
+
+    func body(content: Content) -> some View {
+        content
+            .onValueChange(of: session.accessBinding()) { _ in redo = nil }
+            .alert(
+                "Do this work again?",
+                isPresented: Binding(get: { redo != nil }, set: { if !$0 { redo = nil } }),
+                presenting: redo
+            ) { redo in
+                Button("Do it again", role: .destructive) {
+                    Task { await session.moveBoardCard(redo.card, for: redo.binding) }
+                }
+                Button("Cancel", role: .cancel) {}
+            } message: { _ in
+                Text("The result is cleared, and the bot does the work again.")
+            }
+    }
+}
+
+extension Session {
+    /// Moves a card, or returns the question to ask first.
+    func startBoardMove(_ card: BoardCard) -> BoardRedo? {
+        let binding = accessBinding()
+        if card.move == .todo { return BoardRedo(card: card, binding: binding) }
+        Task { await moveBoardCard(card, for: binding) }
+        return nil
+    }
+}
+
+extension BoardCard {
     struct Place: Hashable {
         let id: String
         let column: BoardColumn
@@ -173,9 +263,13 @@ private struct BoardMoveMenu: View {
 private struct BoardCardRow: View {
     let card: BoardCard
     let bot: Bot?
-    let closer: String?
-    let failure: BoardMoves.Failure?
     let opens: Bool
+    var closer: String?
+    var failure: BoardMoves.Failure?
+    /// The text under the state.
+    var detail: String?
+    /// Replaces the bot and the state, for a goal.
+    var summary: Text?
 
     var body: some View {
         HStack(spacing: 13) {
@@ -186,11 +280,11 @@ private struct BoardCardRow: View {
                     .font(.seira(16.5, .medium, relativeTo: .body))
                     .foregroundStyle(Color.seiraInk)
                     .lineLimit(2)
-                line
+                (summary ?? line)
                     .font(.seira(13.5, relativeTo: .caption))
                     .foregroundStyle(lineTint)
                     .lineLimit(2)
-                if let detail = card.detail {
+                if let detail {
                     Text(verbatim: detail)
                         .font(.seira(13.5, relativeTo: .caption))
                         .foregroundStyle(Color.seiraInk2)
@@ -250,6 +344,8 @@ private struct BoardCardRow: View {
         if let bot { parts.append(Text(verbatim: bot.name)) }
         if let closer {
             parts.append(Text("Closed by \(closer)"))
+        } else if card.isStuck {
+            parts.append(Text("No progress for a while"))
         } else if let state = card.state {
             parts.append(Text(Self.label(state)))
         }

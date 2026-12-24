@@ -36,6 +36,17 @@ public struct BoardCloser: Decodable, Equatable, Sendable {
     }
 }
 
+/// How many hand-offs of a goal are done, of those the person may see.
+public struct BoardProgress: Decodable, Equatable, Sendable {
+    public var done: Int
+    public var total: Int
+
+    public init(done: Int, total: Int) {
+        self.done = done
+        self.total = total
+    }
+}
+
 /// One piece of work on the Board (`BoardCard` of the server's `shared/board.ts`), with the fields the list uses.
 public struct BoardCard: Decodable, Equatable, Identifiable, Sendable {
     public var id: String
@@ -56,6 +67,18 @@ public struct BoardCard: Decodable, Equatable, Identifiable, Sendable {
     public var isTodo: Bool
     /// The automation a todo belongs to.
     public var routineId: String?
+    /// The parent of the hand-offs of one goal.
+    public var isGoal: Bool
+    /// The goal that this card is a part of.
+    public var parentCardId: String?
+    /// Only on a goal.
+    public var progress: BoardProgress?
+    /// A conversation that made no progress for a day. The computer puts it in Needs you.
+    public var isStuck: Bool
+    /// A conversation in Working whose bot does nothing now.
+    public var isIdle: Bool
+    /// The bot's newest words.
+    public var statusLine: String?
 
     public init(
         id: String,
@@ -69,7 +92,13 @@ public struct BoardCard: Decodable, Equatable, Identifiable, Sendable {
         closedBy: BoardCloser? = nil,
         updatedAt: Double = 0,
         isTodo: Bool = false,
-        routineId: String? = nil
+        routineId: String? = nil,
+        isGoal: Bool = false,
+        parentCardId: String? = nil,
+        progress: BoardProgress? = nil,
+        isStuck: Bool = false,
+        isIdle: Bool = false,
+        statusLine: String? = nil
     ) {
         self.id = id
         self.column = column
@@ -83,10 +112,17 @@ public struct BoardCard: Decodable, Equatable, Identifiable, Sendable {
         self.updatedAt = updatedAt
         self.isTodo = isTodo
         self.routineId = routineId
+        self.isGoal = isGoal
+        self.parentCardId = parentCardId
+        self.progress = progress
+        self.isStuck = isStuck
+        self.isIdle = isIdle
+        self.statusLine = statusLine
     }
 
     private enum CodingKeys: String, CodingKey {
         case id, column, state, title, botId, threadId, question, error, closedBy, updatedAt, kind, routineId
+        case parentCardId, children, stuck, idle, statusLine
     }
 
     public init(from decoder: Decoder) throws {
@@ -101,13 +137,21 @@ public struct BoardCard: Decodable, Equatable, Identifiable, Sendable {
         error = try container.decodeIfPresent(String.self, forKey: .error)
         closedBy = try? container.decodeIfPresent(BoardCloser.self, forKey: .closedBy)
         updatedAt = try container.decodeIfPresent(Double.self, forKey: .updatedAt) ?? 0
-        isTodo = try container.decodeIfPresent(String.self, forKey: .kind) == "todo"
+        let kind = try container.decodeIfPresent(String.self, forKey: .kind)
+        isTodo = kind == "todo"
+        isGoal = kind == "goal"
         routineId = try container.decodeIfPresent(String.self, forKey: .routineId)
+        parentCardId = try? container.decodeIfPresent(String.self, forKey: .parentCardId)
+        progress = try? container.decodeIfPresent(BoardProgress.self, forKey: .children)
+        isStuck = (try? container.decodeIfPresent(Bool.self, forKey: .stuck)) ?? false
+        isIdle = (try? container.decodeIfPresent(Bool.self, forKey: .idle)) ?? false
+        statusLine = try? container.decodeIfPresent(String.self, forKey: .statusLine)
     }
 
     /// The one column the computer lets a person move this card to, or nil. Only a todo with a bot starts or goes
-    /// back to To do, and a todo of an automation does neither.
+    /// back to To do, and a todo of an automation does neither. A goal has no move of its own.
     public var move: BoardColumn? {
+        if isGoal { return nil }
         if column == .needsYou { return .done }
         guard isTodo, !botId.isEmpty, routineId == nil else { return nil }
         switch column {
@@ -126,6 +170,13 @@ public struct BoardCard: Decodable, Equatable, Identifiable, Sendable {
         default: text = nil
         }
         let trimmed = text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        return trimmed.isEmpty ? nil : trimmed
+    }
+
+    /// What a part of a goal says for itself: the question, the problem, or else the bot's newest words.
+    public var words: String? {
+        if let detail { return detail }
+        let trimmed = statusLine?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         return trimmed.isEmpty ? nil : trimmed
     }
 
@@ -162,7 +213,7 @@ public struct BoardView: Decodable, Equatable, Sendable {
 
 extension CompanionClient {
     public func board() async throws -> BoardView {
-        try await send(try makeRequest("GET", "/api/board"), as: BoardView.self)
+        try await send(try makeRequest("GET", "/api/board", query: [URLQueryItem(name: "goals", value: "1")]), as: BoardView.self)
     }
 
     public func moveBoardCard(_ cardId: String, to column: BoardColumn) async throws {
@@ -254,7 +305,8 @@ public struct BoardState: Equatable, Sendable {
     /// Nil until the computer sent a Board.
     public private(set) var cards: [BoardCard]?
     public private(set) var problem: Problem?
-    private var unavailable = false
+    /// The computer said that it has no Board.
+    public private(set) var isUnavailable = false
 
     public init() {}
 
@@ -262,9 +314,48 @@ public struct BoardState: Equatable, Sendable {
     public var isOffered: Bool { cards != nil || problem != nil }
     public var isEmpty: Bool { cards?.isEmpty == true }
 
-    /// The cards of one column, in the order the computer sent them.
+    /// The cards that a column shows, in the order the computer sent them. A part of a goal shows on the page of its
+    /// goal, and only a part whose goal is missing shows here.
     public func cards(in column: BoardColumn) -> [BoardCard] {
-        (cards ?? []).filter { $0.column == column }
+        let all = cards ?? []
+        let goals = Set(all.filter(\.isGoal).map(\.id))
+        return all.filter { card in
+            card.column == column && (card.isGoal || card.parentCardId.map { !goals.contains($0) } ?? true)
+        }
+    }
+
+    /// The number on a column. In Needs you, every part of a goal that needs the person counts.
+    public func count(in column: BoardColumn) -> Int {
+        let shown = cards(in: column)
+        guard column == .needsYou else { return shown.count }
+        return shown.reduce(0) { $0 + ($1.isGoal ? max(needsYou(in: $1.id), 1) : 1) }
+    }
+
+    public func goal(_ id: String) -> BoardCard? {
+        cards?.first { $0.isGoal && $0.id == id }
+    }
+
+    /// The parts of one goal: those that need the person first, and the newest first among equals.
+    public func parts(of goalId: String) -> [BoardCard] {
+        let order: [BoardColumn] = [.needsYou, .working, .todo, .done]
+        func rank(_ card: BoardCard) -> Int {
+            card.isIdle ? order.count : order.firstIndex(of: card.column) ?? order.count
+        }
+        return (cards ?? [])
+            .filter { !$0.isGoal && $0.parentCardId == goalId }
+            .sorted { (rank($0), -$0.updatedAt) < (rank($1), -$1.updatedAt) }
+    }
+
+    /// How many parts of one goal need the person.
+    public func needsYou(in goalId: String) -> Int {
+        parts(of: goalId).filter { $0.column == .needsYou }.count
+    }
+
+    /// What the computer counted, or a count of the parts when it sent none.
+    public func progress(of goal: BoardCard) -> BoardProgress {
+        if let progress = goal.progress { return progress }
+        let parts = self.parts(of: goal.id)
+        return BoardProgress(done: parts.filter { $0.column == .done }.count, total: parts.count)
     }
 
     /// A failed read keeps the last cards, and does not bring back a Board that the computer said it does not have.
@@ -273,17 +364,17 @@ public struct BoardState: Equatable, Sendable {
         case let .view(view):
             cards = view.cards
             problem = nil
-            unavailable = false
+            isUnavailable = false
         case .unavailable:
             cards = nil
             problem = nil
-            unavailable = true
+            isUnavailable = true
         case .refused:
             cards = nil
             problem = .refused
-            unavailable = false
+            isUnavailable = false
         case .failed:
-            if !unavailable { problem = .failed }
+            if !isUnavailable { problem = .failed }
         }
     }
 }

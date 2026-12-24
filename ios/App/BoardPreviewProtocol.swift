@@ -2,7 +2,7 @@
 import Foundation
 
 /// Answers the requests of `-board-preview` from made-up data. `-board-preview-kind` picks the answer of the Board:
-/// full, empty, missing, refused or offline. A move of the full Board lasts until the app ends. Estates answers for
+/// full, goals, empty, missing, refused or offline. A move of the full Board or of a part of a goal lasts until the app ends. Estates answers for
 /// full and empty, and refuses a delete. Every request is intercepted, so no computer is reached.
 final class BoardPreviewProtocol: URLProtocol {
     override class func canInit(with request: URLRequest) -> Bool { true }
@@ -21,7 +21,9 @@ final class BoardPreviewProtocol: URLProtocol {
             answer(200, ["cards": [[String: Any]]()])
         case ("/api/board", "full"):
             answer(200, ["cards": Self.cards()])
-        case ("/api/board/move", "full"):
+        case ("/api/board", "goals"):
+            answer(200, ["cards": Self.goalCards()])
+        case ("/api/board/move", "full"), ("/api/board/move", "goals"):
             move()
         case ("/api/published-apps", "full"):
             answer(200, ["apps": Self.estates(), "included": ["used": 1, "max": 3]])
@@ -96,6 +98,21 @@ final class BoardPreviewProtocol: URLProtocol {
             card("todo:3", "done", "completed", "Write the plan", bot: pixel, minutes: 80),
             card("handoff:5", "done", "closed", "Collect the invoices", bot: scout, minutes: 95,
                  more: ["closedBy": ["kind": "person", "name": "Ada"]])
+        ]
+    }
+
+    private static func goalCards() -> [[String: Any]] {
+        let scout = "preview-scout", pixel = "preview-pixel", forge = "preview-forge"
+        let launch = ["parentCardId": "goal:1"]
+        return [
+            card("goal:1", "needs-you", "needs-input", "Launch the bakery site", bot: forge, thread: "preview-thread-forge",
+                 minutes: 4, more: ["children": ["done": 1, "total": 3], "statusLine": "Light or dark background?"]),
+            card("handoff:11", "done", "completed", "Write the menu text", bot: scout, minutes: 50, more: launch),
+            card("handoff:12", "working", "running", "Build the order form", bot: forge, thread: "preview-thread-forge",
+                 minutes: 2, more: launch),
+            card("handoff:13", "needs-you", "needs-input", "Draw the header", bot: pixel, thread: "preview-thread-pixel",
+                 minutes: 4, more: ["parentCardId": "goal:1", "question": "Light or dark background?"]),
+            card("handoff:14", "done", "completed", "Compare hotel prices", bot: scout, minutes: 70)
         ]
     }
 

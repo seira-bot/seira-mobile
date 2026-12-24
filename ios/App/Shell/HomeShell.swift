@@ -48,6 +48,8 @@ enum HomeRoute: Hashable {
     case teamFiles(path: String)
     case workflow(String)
     case workflowRun(String)
+    /// A goal of the Board, by the id of its card.
+    case boardGoal(String)
 }
 
 /// What the + in the home bar can make.
