@@ -7,9 +7,11 @@ data class InlineSpan(
     val text: String,
     val styles: Set<InlineStyle> = emptySet(),
     val link: String? = null,
+    /** Set on the runs of one `~~` spoiler; runs that share a number are revealed together. */
+    val spoiler: Int? = null,
 )
 
-enum class InlineStyle { BOLD, ITALIC, CODE, STRIKE }
+enum class InlineStyle { BOLD, ITALIC, CODE }
 
 /**
  * The inline half of markdown, in-house.
@@ -18,8 +20,8 @@ enum class InlineStyle { BOLD, ITALIC, CODE, STRIKE }
  * list items, quotes and fences; this walks one block's text and produces styled
  * runs. iOS hands the same job to Foundation
  * (`AttributedString(markdown:options:.inlineOnlyPreservingWhitespace)`), whose
- * supported set is bold, italic, code spans, strikethrough and links — so that is
- * exactly the set understood here. Markwon would be a 300KB dependency and a
+ * supported set is bold, italic, code spans and links. `~~` marks a spoiler, as
+ * on the desktop, so that is the set understood here. Markwon would be a 300KB dependency and a
  * second block parser competing with `:core`'s.
  *
  * Two rules matter more than completeness, because this renders a reply while it
@@ -33,20 +35,28 @@ enum class InlineStyle { BOLD, ITALIC, CODE, STRIKE }
  */
 object InlineMarkdown {
 
-    fun parse(source: String): List<InlineSpan> =
-        merge(render(MarkdownAutolinks.rewrite(source), emptySet(), null))
+    fun parse(source: String): List<InlineSpan> {
+        var spoilers = 0
+        return merge(render(MarkdownAutolinks.rewrite(source), emptySet(), null, null) { spoilers++ })
+    }
 
     /** Flatten the runs back to the text they render. */
     fun plain(spans: List<InlineSpan>): String = spans.joinToString("") { it.text }
 
-    private fun render(source: String, styles: Set<InlineStyle>, link: String?): List<InlineSpan> {
+    private fun render(
+        source: String,
+        styles: Set<InlineStyle>,
+        link: String?,
+        spoiler: Int?,
+        nextSpoiler: () -> Int,
+    ): List<InlineSpan> {
         val out = mutableListOf<InlineSpan>()
         val buffer = StringBuilder()
         var index = 0
 
         fun flush() {
             if (buffer.isEmpty()) return
-            out += InlineSpan(buffer.toString(), styles, link)
+            out += InlineSpan(buffer.toString(), styles, link, spoiler)
             buffer.setLength(0)
         }
 
@@ -69,6 +79,7 @@ object InlineMarkdown {
                         stripCodeSpacing(source.substring(index + fence, close)),
                         styles + InlineStyle.CODE,
                         link,
+                        spoiler,
                     )
                     index = close + fence
                     continue
@@ -78,16 +89,24 @@ object InlineMarkdown {
                 continue
             }
 
-            if (character == '~' && runLength(source, index, '~') >= 2) {
-                val close = findRun(source, index + 2, '~', 2)
-                if (close > index + 2) {
+            if (character == '~') {
+                val run = runLength(source, index, '~')
+                val opens = run == 2 && source.getOrNull(index + 2)?.isWhitespace() == false
+                val close = if (opens) findSpoilerClose(source, index + 2) else -1
+                if (close >= 0) {
                     flush()
-                    out += render(source.substring(index + 2, close), styles + InlineStyle.STRIKE, link)
+                    out += render(
+                        source.substring(index + 2, close),
+                        styles,
+                        link,
+                        spoiler ?: nextSpoiler(),
+                        nextSpoiler,
+                    )
                     index = close + 2
                     continue
                 }
-                buffer.append(character)
-                index += 1
+                buffer.append(source, index, index + run)
+                index += run
                 continue
             }
 
@@ -114,7 +133,7 @@ object InlineMarkdown {
                     val inner = source.substring(index + width, close)
                     if (inner.isNotEmpty()) {
                         flush()
-                        out += render(inner, styles + emphasisStyles(width), link)
+                        out += render(inner, styles + emphasisStyles(width), link, spoiler, nextSpoiler)
                         index = close + width
                         continue
                     }
@@ -130,7 +149,13 @@ object InlineMarkdown {
                     val tail = parseLinkTail(source, labelEnd + 2)
                     if (tail != null) {
                         flush()
-                        out += render(source.substring(index + 1, labelEnd), styles, tail.destination)
+                        out += render(
+                            source.substring(index + 1, labelEnd),
+                            styles,
+                            tail.destination,
+                            spoiler,
+                            nextSpoiler,
+                        )
                         index = tail.end + 1
                         continue
                     }
@@ -159,7 +184,12 @@ object InlineMarkdown {
         for (span in spans) {
             if (span.text.isEmpty()) continue
             val last = out.lastOrNull()
-            if (last != null && last.styles == span.styles && last.link == span.link) {
+            if (
+                last != null &&
+                last.styles == span.styles &&
+                last.link == span.link &&
+                last.spoiler == span.spoiler
+            ) {
                 out[out.lastIndex] = last.copy(text = last.text + span.text)
             } else {
                 out += span
@@ -211,6 +241,19 @@ object InlineMarkdown {
                 continue
             }
             index += 1
+        }
+        return -1
+    }
+
+    /** The next `~~` of exactly two tildes that follows a non-space, or -1. */
+    private fun findSpoilerClose(source: String, from: Int): Int {
+        var search = from
+        while (search < source.length) {
+            val at = findRun(source, search, '~', 2)
+            if (at < 0) return -1
+            val run = runLength(source, at, '~')
+            if (run == 2 && at > from && !source[at - 1].isWhitespace()) return at
+            search = at + run
         }
         return -1
     }

@@ -7,4 +7,14 @@
     <string name="composer_tool_goal_sub">Hedef tamamlanana kadar bu botun çalışmasını sağlayın</string>
     <string name="composer_tool_goal_room_sub">Hedef tamamlanana kadar ekibin çalışmasını sağlayın</string>
     <string name="composer_tool_teach_sub">Bu sohbetten yeniden kullanılabilir bir beceri taslağı oluşturun</string>
+    <string name="composer_format">Biçimlendirme</string>
+    <string name="composer_format_show">Biçim düğmelerini göster</string>
+    <string name="composer_format_hide">Biçim düğmelerini gizle</string>
+    <string name="composer_format_bold">Kalın</string>
+    <string name="composer_format_italic">İtalik</string>
+    <string name="composer_format_code">Kod</string>
+    <string name="composer_format_code_block">Kod bloğu</string>
+    <string name="composer_format_quote">Alıntı</string>
+    <string name="composer_format_list">Liste</string>
+    <string name="composer_format_link">Bağlantı</string>
 </resources>

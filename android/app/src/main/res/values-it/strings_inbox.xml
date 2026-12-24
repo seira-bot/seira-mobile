@@ -22,4 +22,8 @@
     <string name="automations_status_failed">Non riuscito</string>
     <string name="inbox_review_skill_in_chat">Apri la chat per rivedere questa skill.</string>
     <string name="routines_header_footer">Ogni esecuzione usa il modello, gli strumenti, i permessi, il computer e le app collegate già impostati per l’agente. Gli orari seguono il fuso orario locale del computer collegato.</string>
+    <string name="inbox_decided">Decise</string>
+    <string name="inbox_decided_allowed">Consentito</string>
+    <string name="inbox_decided_denied">Negato</string>
+    <string name="inbox_decided_by">da %1$s</string>
 </resources>

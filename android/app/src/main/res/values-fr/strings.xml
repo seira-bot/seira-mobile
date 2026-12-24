@@ -106,6 +106,7 @@
     <string name="mobile_file_b4915d3a">FICHIER</string>
     <string name="mobile_file_video">VIDÉO</string>
     <string name="mobile_file_audio">AUDIO</string>
+    <string name="mobile_reveal_spoiler_68fe8467">Afficher le spoiler</string>
     <string name="mobile_tap_to_play">Appuyez pour lire</string>
     <string name="mobile_for_example_summarize_this_and_lis_12b3d099">Par exemple : résume ceci et liste les prochaines étapes</string>
     <string name="mobile_from_5_minutes_to_24_hours_a6bafa40">De 5 minutes à 24 heures</string>

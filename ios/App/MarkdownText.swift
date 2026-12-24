@@ -1,8 +1,9 @@
 // Bot replies, rendered.
 //
 // `Markdown.blocks` does the splitting; this draws each block and hands the
-// inline run to Foundation, which knows emphasis, code spans, strikethrough
-// and links. SwiftUI makes the links tappable on its own, which is most of
+// inline run to Foundation, which knows emphasis, code spans and links.
+// `MarkdownSpoilers` hides `~~` spoilers. SwiftUI makes the links tappable on
+// its own, which is most of
 // why this is worth doing at all — a reply full of sources was previously a
 // wall of bracketed URLs.
 //
@@ -19,6 +20,19 @@ private struct OptionalIdentifier: ViewModifier {
     func body(content: Content) -> some View {
         if let identifier {
             content.accessibilityIdentifier(identifier)
+        } else {
+            content
+        }
+    }
+}
+
+private struct SpoilerAction: ViewModifier {
+    let name: String?
+    let toggle: () -> Void
+
+    func body(content: Content) -> some View {
+        if let name {
+            content.accessibilityAction(named: Text(name), toggle)
         } else {
             content
         }
@@ -99,6 +113,7 @@ struct MarkdownText: View {
     var scrollIdentifier: String? = nil
     var openLink: ((URL) -> OpenURLAction.Result)?
     private var caretVisible = true
+    @State private var revealed: Set<String> = []
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private static let caretImage: Image = {
@@ -147,6 +162,7 @@ struct MarkdownText: View {
             ForEach(Array(blocks.enumerated()), id: \.offset) { item in
                 view(
                     for: item.element,
+                    scope: "\(item.offset)",
                     tail: caret && item.offset == blocks.count - 1,
                     scrollIdentifier: item.offset == firstTable ? scrollIdentifier : nil
                 )
@@ -158,16 +174,22 @@ struct MarkdownText: View {
     /// Without an `openLink`, only a web address goes to the system. A desktop
     /// path must never reach it.
     private func handleLink(_ url: URL) -> OpenURLAction.Result {
+        if let key = MarkdownSpoilers.key(from: url) {
+            revealed.formSymmetricDifference([key])
+            return .handled
+        }
         if let openLink { return openLink(url) }
         let scheme = url.scheme?.lowercased()
         return scheme == "http" || scheme == "https" ? .systemAction(url) : .discarded
     }
 
     @ViewBuilder
-    private func view(for block: MarkdownBlock, tail: Bool, scrollIdentifier: String?) -> some View {
+    private func view(
+        for block: MarkdownBlock, scope: String, tail: Bool, scrollIdentifier: String?
+    ) -> some View {
         switch block {
         case let .paragraph(text):
-            inline(text, tail: tail)
+            inline(text, scope: scope, tail: tail)
                 .font(.seira(15))
                 .lineSpacing(4)
                 .fixedSize(horizontal: false, vertical: true)
@@ -175,29 +197,31 @@ struct MarkdownText: View {
         case let .heading(level, text):
             // Three sizes, not six. A chat bubble is not a document, and an
             // h4 that looks exactly like body text is a heading that failed.
-            inline(text, tail: tail)
+            inline(text, scope: scope, tail: tail)
                 .font(.seira(level <= 1 ? 19 : level == 2 ? 17 : 15, .semibold, relativeTo: .headline))
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, 2)
 
         case let .bullet(indent, text):
-            marker("•", indent: indent, text: text, tail: tail)
+            marker("•", indent: indent, text: text, scope: scope, tail: tail)
 
         case let .ordered(indent, number, text):
-            marker("\(number).", indent: indent, text: text, tail: tail)
+            marker("\(number).", indent: indent, text: text, scope: scope, tail: tail)
 
         case let .task(indent, number, checked, text):
-            taskRow(indent: indent, number: number, checked: checked, text: text, tail: tail)
+            taskRow(
+                indent: indent, number: number, checked: checked, text: text, scope: scope, tail: tail
+            )
 
         case let .table(table):
-            tableView(table, tail: tail, scrollIdentifier: scrollIdentifier)
+            tableView(table, scope: scope, tail: tail, scrollIdentifier: scrollIdentifier)
 
         case let .quote(text):
             HStack(alignment: .top, spacing: 8) {
                 RoundedRectangle(cornerRadius: 1.5)
                     .fill(Color.seiraChatHairline)
                     .frame(width: 3)
-                inline(text, tail: tail)
+                inline(text, scope: scope, tail: tail)
                     .font(.seira(15))
                     .lineSpacing(4)
                     .foregroundStyle(Color.seiraInk2)
@@ -234,9 +258,12 @@ struct MarkdownText: View {
         }
     }
 
-    private func taskRow(indent: Int, number: Int?, checked: Bool, text: String, tail: Bool) -> some View {
+    private func taskRow(
+        indent: Int, number: Int?, checked: Bool, text: String, scope: String, tail: Bool
+    ) -> some View {
         let state = String(localized: checked ? "completed" : "not completed")
-        let attributed = attributedInline(text, live: tail)
+        let parsed = parsedInline(text, live: tail)
+        let attributed = spoiled(parsed, scope: scope)
         let words = String(attributed.characters)
         let label = words.isEmpty ? state : "\(state), \(words)"
         return HStack(alignment: .firstTextBaseline, spacing: 6) {
@@ -254,6 +281,7 @@ struct MarkdownText: View {
             }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(label)
+            .modifier(spoilerAction(parsed, scope: scope))
         }
         .padding(.leading, CGFloat(indent) * 14)
         .fixedSize(horizontal: false, vertical: true)
@@ -261,15 +289,17 @@ struct MarkdownText: View {
 
     /// `tail` is set on the live reply's last block: the caret goes after its
     /// last cell, and nothing measured from it is kept with settled tables.
-    private func tableView(_ table: MarkdownTable, tail: Bool, scrollIdentifier: String?) -> some View {
+    private func tableView(
+        _ table: MarkdownTable, scope: String, tail: Bool, scrollIdentifier: String?
+    ) -> some View {
         let widths = columnWidths(table, live: tail)
         return ScrollView(.horizontal, showsIndicators: false) {
             Grid(alignment: .leading, horizontalSpacing: 0, verticalSpacing: 0) {
-                headerRow(table, widths: widths, tail: tail, scrollIdentifier: scrollIdentifier)
+                headerRow(table, scope: scope, widths: widths, tail: tail, scrollIdentifier: scrollIdentifier)
                 ForEach(Array(table.rows.enumerated()), id: \.offset) { rowIndex, row in
                     Color.seiraChatHairline.frame(height: 1).gridCellColumns(max(table.headers.count, 1))
                     bodyRow(
-                        row, rowIndex: rowIndex, table: table, widths: widths,
+                        row, rowIndex: rowIndex, table: table, scope: scope, widths: widths,
                         tail: tail, scrollIdentifier: scrollIdentifier
                     )
                 }
@@ -290,12 +320,13 @@ struct MarkdownText: View {
     }
 
     private func headerRow(
-        _ table: MarkdownTable, widths: [CGFloat], tail: Bool, scrollIdentifier: String?
+        _ table: MarkdownTable, scope: String, widths: [CGFloat], tail: Bool, scrollIdentifier: String?
     ) -> some View {
         GridRow {
             ForEach(Array(table.headers.enumerated()), id: \.offset) { index, header in
                 cell(
                     header,
+                    scope: "\(scope):0:\(index)",
                     width: widths[index],
                     alignment: table.alignments[index],
                     isHeader: true,
@@ -308,7 +339,7 @@ struct MarkdownText: View {
     }
 
     private func bodyRow(
-        _ row: [String], rowIndex: Int, table: MarkdownTable, widths: [CGFloat],
+        _ row: [String], rowIndex: Int, table: MarkdownTable, scope: String, widths: [CGFloat],
         tail: Bool, scrollIdentifier: String?
     ) -> some View {
         GridRow {
@@ -316,6 +347,7 @@ struct MarkdownText: View {
                 let isLast = rowIndex == table.rows.count - 1 && index == row.count - 1
                 cell(
                     value,
+                    scope: "\(scope):\(rowIndex + 1):\(index)",
                     width: widths[index],
                     alignment: table.alignments[index],
                     isHeader: false,
@@ -329,6 +361,7 @@ struct MarkdownText: View {
 
     private func cell(
         _ text: String,
+        scope: String,
         width: CGFloat,
         alignment: MarkdownTableAlignment,
         isHeader: Bool,
@@ -337,7 +370,8 @@ struct MarkdownText: View {
         identifier: String?
     ) -> some View {
         // One inline render serves both the drawn words and the spoken ones.
-        let attributed = attributedInline(text, live: live)
+        let parsed = parsedInline(text, live: live)
+        let attributed = spoiled(parsed, scope: scope)
         let font: Font = isHeader
             ? .seira(12, .medium, relativeTo: .caption)
             : .seira(13, .regular, relativeTo: .footnote)
@@ -355,6 +389,7 @@ struct MarkdownText: View {
             .padding(.vertical, 10)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(String(attributed.characters))
+            .modifier(spoilerAction(parsed, scope: scope))
             .modifier(OptionalIdentifier(identifier: identifier))
     }
 
@@ -398,22 +433,29 @@ struct MarkdownText: View {
     }
 
     private func textWidth(_ text: String, font: UIFont, live: Bool) -> CGFloat {
-        let plain = String(attributedInline(text, live: live).characters)
-        var width = ceil((plain as NSString).size(withAttributes: [.font: font]).width)
-        if text.contains("`") {
-            let mono = UIFont.monospacedSystemFont(ofSize: font.pointSize, weight: .regular)
-            width = max(width, ceil((plain as NSString).size(withAttributes: [.font: mono]).width))
+        let parsed = parsedInline(text, live: live)
+        let mono = UIFont.monospacedSystemFont(ofSize: font.pointSize, weight: .regular)
+        // Room for both states, so a column does not move when a spoiler opens.
+        var width: CGFloat = 0
+        for shown in [false, true] {
+            let plain = String(spoiled(parsed, scope: "", isRevealed: { _ in shown }).characters)
+            width = max(width, ceil((plain as NSString).size(withAttributes: [.font: font]).width))
+            if text.contains("`") {
+                width = max(width, ceil((plain as NSString).size(withAttributes: [.font: mono]).width))
+            }
         }
         return width
     }
 
-    private func marker(_ symbol: String, indent: Int, text: String, tail: Bool) -> some View {
+    private func marker(
+        _ symbol: String, indent: Int, text: String, scope: String, tail: Bool
+    ) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 6) {
             Text(symbol)
                 .font(.seira(15))
                 .foregroundStyle(Color.seiraInk2)
                 .frame(minWidth: 16, alignment: .trailing)
-            inline(text, tail: tail).font(.seira(15)).lineSpacing(4)
+            inline(text, scope: scope, tail: tail).font(.seira(15)).lineSpacing(4)
         }
         .padding(.leading, CGFloat(indent) * 14)
         .fixedSize(horizontal: false, vertical: true)
@@ -429,23 +471,58 @@ struct MarkdownText: View {
     ///
     /// `tail` is only ever set on the live reply's last block, which is also
     /// the one block whose text is still changing.
-    private func inline(_ text: String, tail: Bool = false) -> Text {
-        inline(attributedInline(text, live: tail), tail: tail)
+    private func inline(_ text: String, scope: String, tail: Bool = false) -> Text {
+        inline(spoiled(parsedInline(text, live: tail), scope: scope), tail: tail)
     }
 
     private func inline(_ attributed: AttributedString, tail: Bool) -> Text {
         Text(attributed) + caretText(tail)
     }
 
+    /// Applies what has been revealed. The cache holds the parsed text, which
+    /// is the same in every state.
+    private func spoiled(
+        _ parsed: AttributedString, scope: String, isRevealed: ((String) -> Bool)? = nil
+    ) -> AttributedString {
+        var out = MarkdownSpoilers.render(
+            parsed,
+            scope: scope,
+            revealLabel: String(localized: "Reveal spoiler"),
+            hideLabel: String(localized: "Hide"),
+            isRevealed: isRevealed ?? { revealed.contains($0) }
+        )
+        let toggles = out.runs.filter { $0.link?.scheme == MarkdownSpoilers.scheme }.map(\.range)
+        for range in toggles {
+            out[range].backgroundColor = Color.seiraTint
+        }
+        return out
+    }
+
+    /// A table cell and a task row are one VoiceOver element, so their links
+    /// cannot be reached; this opens and closes their spoilers instead.
+    private func spoilerAction(_ parsed: AttributedString, scope: String) -> SpoilerAction {
+        let keys = MarkdownSpoilers.keys(in: parsed, scope: scope)
+        let allOpen = keys.allSatisfy { revealed.contains($0) }
+        return SpoilerAction(
+            name: keys.isEmpty ? nil : allOpen ? String(localized: "Hide") : String(localized: "Reveal spoiler")
+        ) {
+            if allOpen {
+                revealed.subtract(keys)
+            } else {
+                revealed.formUnion(keys)
+            }
+        }
+    }
+
     /// The words VoiceOver should hear are this with the markers gone:
     /// `String(attributed.characters)`. The visible text still goes through
     /// Foundation so emphasis stays styled.
-    private func attributedInline(_ text: String, live: Bool) -> AttributedString {
+    private func parsedInline(_ text: String, live: Bool) -> AttributedString {
         let key = text as NSString
         if let cached = Self.inlineCache.object(forKey: key) { return cached.text }
         if live, let cached = Self.liveInlineCache.object(forKey: key) { return cached.text }
         let attributed = (try? AttributedString(
-            markdown: MarkdownAutolinks.rewrite(text),
+            markdown: MarkdownSpoilers.mark(MarkdownAutolinks.rewrite(text)),
             options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace)
         )) ?? AttributedString(text)
         let bytes = text.utf8.count

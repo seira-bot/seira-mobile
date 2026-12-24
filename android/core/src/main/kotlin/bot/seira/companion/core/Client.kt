@@ -252,12 +252,17 @@ internal class ScopedIpv6Dns(
     }
 }
 
-class CompanionClient(
+class CompanionClient internal constructor(
     val connection: Connection,
     private val token: String?,
-    baseClient: OkHttpClient = OkHttpClient(),
+    baseClient: OkHttpClient,
+    /** Replaces the address of [connection], for requests that travel inside an end-to-end encrypted session. */
+    private val origin: ConnectionEndpoint?,
 ) {
-    private val endpoint = connection.httpEndpoint(baseClient.dns)
+    constructor(connection: Connection, token: String?, baseClient: OkHttpClient = OkHttpClient()) :
+        this(connection, token, baseClient, origin = null)
+
+    private val endpoint = origin ?: connection.httpEndpoint(baseClient.dns)
 
     private val actionClient = baseClient.newBuilder()
         .followRedirects(baseClient.followRedirects && !connection.pairedWithServer)
@@ -365,7 +370,7 @@ class CompanionClient(
     /** Read identity without sending the saved bearer to a potentially replaced server. */
     suspend fun environment(): ServerEnvironment {
         connection.requireServerTransport()
-        val publicClient = CompanionClient(connection, null, actionClient)
+        val publicClient = CompanionClient(connection, null, actionClient, origin)
         val noRedirects = publicClient.actionClient.newBuilder()
             .followRedirects(false)
             .followSslRedirects(false)
@@ -587,6 +592,10 @@ class CompanionClient(
         )
     }
 
+    /** What was answered in the last 30 days, newest first. A computer without the list answers 404. */
+    suspend fun answeredAsks(): List<AnsweredAsk> =
+        send<AnsweredAsksResponse>(makeRequest("GET", "/api/needs-you/answered")).items
+
     /** One folder of a Team Cloud's files; "" is the top. Off a Team Cloud the server answers 404. */
     suspend fun teamFiles(path: String): TeamFilesListing =
         send(makeRequest("GET", "/api/team-files", query = listOf("path" to path)))
@@ -676,6 +685,19 @@ class CompanionClient(
         if (error.code == 404) null else throw error
     }
 
+    /**
+     * The computer answers this once for each switch, and only inside an end-to-end encrypted session. The session
+     * proves who asks: call it on a client without a token.
+     */
+    internal suspend fun workspaceSwitchProof(operationId: String, nonce: String): PhoneWorkspaceSwitchProof =
+        send<PhoneWorkspaceSwitchProofAnswer>(
+            makeRequest(
+                "POST",
+                "/api/phones/self/workspaces/switch/${segment(operationId)}/proof",
+                body = buildJsonObject { put("nonce", nonce) },
+            ),
+        ).proof
+
     /** Offers the phone's own apps to the bots of the computer. The computer answers 403 or 404 when it does not take them. */
     suspend fun registerPhone(registration: PhoneRegistration) = sendUnit(
         makeRequest(
@@ -729,7 +751,8 @@ class CompanionClient(
         )
     }
 
-    suspend fun board(): BoardView = send(makeRequest("GET", "/api/board"))
+    /** An older computer ignores `goals` and sends every hand-off as a card of its own. */
+    suspend fun board(): BoardView = send(makeRequest("GET", "/api/board", listOf("goals" to "1")))
 
     suspend fun moveBoardCard(cardId: String, to: BoardColumn) {
         val body = buildJsonObject {

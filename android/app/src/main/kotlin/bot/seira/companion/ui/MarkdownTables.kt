@@ -157,7 +157,7 @@ internal fun MarkdownTableView(table: MarkdownSegment.Table, modifier: Modifier 
             content = {
                 table.headers.forEach { text ->
                     Text(
-                        text = plain(text),
+                        text = inline(text, tail = false, muted = colors.ink3, unstyled = true),
                         style = SeiraType.caption.copy(fontWeight = FontWeight.Medium),
                         color = colors.ink3,
                         softWrap = false,
@@ -166,7 +166,7 @@ internal fun MarkdownTableView(table: MarkdownSegment.Table, modifier: Modifier 
                 table.rows.forEach { row ->
                     row.forEachIndexed { column, text ->
                         Text(
-                            text = plain(text),
+                            text = inline(text, tail = false, muted = colors.ink3, unstyled = true),
                             style = SeiraType.callout,
                             color = if (column == 0 && column !in table.endAligned) colors.ink2 else colors.ink,
                             softWrap = false,
@@ -182,9 +182,6 @@ internal fun MarkdownTableView(table: MarkdownSegment.Table, modifier: Modifier 
         )
     }
 }
-
-private fun plain(text: String): String =
-    InlineMarkdown.parse(text).joinToString("") { it.text }
 
 private val TABLE_EDGE = 14.dp
 private val TABLE_GAP = 16.dp

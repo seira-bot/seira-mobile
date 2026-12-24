@@ -65,8 +65,8 @@ private val TILE_IDS = listOf(ChatActionId.CAMERA, ChatActionId.PHOTOS, ChatActi
 /** The first card: the things a bot does with you, live or later. */
 private val LIVE_IDS = listOf(ChatActionId.LIVE_CALL, ChatActionId.SCHEDULE, ChatActionId.WATCH_COMPUTER)
 
-/** Advanced mode's composer tools, right under the attachments as on desktop. */
-private val TOOL_IDS = listOf(ChatActionId.GOAL, ChatActionId.TEACH, ChatActionId.APPROVAL)
+/** Advanced mode's composer tools, right under the attachments as on desktop, then Formatting in every mode. */
+private val TOOL_IDS = listOf(ChatActionId.GOAL, ChatActionId.TEACH, ChatActionId.APPROVAL, ChatActionId.FORMATTING)
 
 /** How the sheet splits [ChatActions.sheet]: tiles, the tools card, the live card, the rest. */
 internal object ChatSheetLayout {
@@ -104,6 +104,8 @@ internal fun BoxScope.ChatPlusSheet(
     onAction: (ChatActionId) -> Unit,
     /** The thread's approval level, which the Before-it-acts row shows. */
     approvalMode: ApprovalMode? = null,
+    /** Whether the format row is open, which the Formatting row says. */
+    formatOpen: Boolean = false,
 ) {
     val colors = Seira.colors
     AnimatedVisibility(
@@ -178,7 +180,7 @@ internal fun BoxScope.ChatPlusSheet(
                     }
                 }
                 val tools = ChatSheetLayout.tools(actions)
-                if (tools.isNotEmpty()) ActionCard(tools, chat, onAction, approvalMode, Modifier.testTag("chat-sheet-tools"))
+                if (tools.isNotEmpty()) ActionCard(tools, chat, onAction, approvalMode, Modifier.testTag("chat-sheet-tools"), formatOpen)
                 val live = ChatSheetLayout.live(actions)
                 if (live.isNotEmpty()) ActionCard(live, chat, onAction, approvalMode)
                 val rest = ChatSheetLayout.rest(actions)
@@ -221,6 +223,7 @@ private fun ActionCard(
     onAction: (ChatActionId) -> Unit,
     approvalMode: ApprovalMode?,
     modifier: Modifier = Modifier,
+    formatOpen: Boolean = false,
 ) {
     val colors = Seira.colors
     val shape = RoundedCornerShape(CARD_RADIUS)
@@ -248,7 +251,7 @@ private fun ActionCard(
                         maxLines = 1,
                     )
                     Text(
-                        text = chatActionSubtitle(action.id, chat, approvalMode),
+                        text = chatActionSubtitle(action.id, chat, approvalMode, formatOpen),
                         style = SeiraType.caption,
                         color = colors.ink3.copy(alpha = alpha),
                         maxLines = 1,
@@ -299,10 +302,11 @@ internal fun chatActionTitle(id: ChatActionId, chat: Chat? = null): String = whe
     ChatActionId.GOAL -> stringResource(if (chat is Chat.RoomChat) R.string.composer_tool_goal_room else R.string.composer_tool_goal)
     ChatActionId.TEACH -> stringResource(R.string.composer_tool_teach)
     ChatActionId.APPROVAL -> stringResource(R.string.composer_tool_before_acts, chat?.name.orEmpty())
+    ChatActionId.FORMATTING -> stringResource(R.string.composer_format)
 }
 
 @Composable
-internal fun chatActionSubtitle(id: ChatActionId, chat: Chat, approvalMode: ApprovalMode? = null): String = when (id) {
+internal fun chatActionSubtitle(id: ChatActionId, chat: Chat, approvalMode: ApprovalMode? = null, formatOpen: Boolean = false): String = when (id) {
     ChatActionId.CAMERA -> stringResource(R.string.chat_sheet_camera)
     ChatActionId.PHOTOS -> stringResource(R.string.mobile_action_add_photo)
     ChatActionId.FILES -> stringResource(R.string.mobile_action_add_document)
@@ -321,6 +325,7 @@ internal fun chatActionSubtitle(id: ChatActionId, chat: Chat, approvalMode: Appr
     ChatActionId.GOAL -> stringResource(if (chat is Chat.RoomChat) R.string.composer_tool_goal_room_sub else R.string.composer_tool_goal_sub)
     ChatActionId.TEACH -> stringResource(R.string.composer_tool_teach_sub)
     ChatActionId.APPROVAL -> stringResource(ModeChip.nameRes(approvalMode))
+    ChatActionId.FORMATTING -> stringResource(if (formatOpen) R.string.composer_format_hide else R.string.composer_format_show)
 }
 
 private fun chatActionIcon(id: ChatActionId): ImageVector = when (id) {
@@ -338,4 +343,5 @@ private fun chatActionIcon(id: ChatActionId): ImageVector = when (id) {
     ChatActionId.GOAL -> SeiraIcons.Target
     ChatActionId.TEACH -> SeiraIcons.GraduationCap
     ChatActionId.APPROVAL -> SeiraIcons.Shield
+    ChatActionId.FORMATTING -> SeiraIcons.TextFormat
 }

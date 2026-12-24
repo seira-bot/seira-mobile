@@ -22,4 +22,8 @@
     <string name="automations_status_failed">Failed</string>
     <string name="inbox_review_skill_in_chat">Open the chat to review this skill.</string>
     <string name="routines_header_footer">Every run uses the agent\'s existing model, tools, permissions, computer, and connected apps. Times follow the paired computer\'s local timezone.</string>
+    <string name="inbox_decided">Decided</string>
+    <string name="inbox_decided_allowed">Allowed</string>
+    <string name="inbox_decided_denied">Denied</string>
+    <string name="inbox_decided_by">by %1$s</string>
 </resources>

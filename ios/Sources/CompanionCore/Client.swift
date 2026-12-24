@@ -703,6 +703,7 @@ public struct CompanionClient: Sendable {
     private let token: String?
     private let session: URLSession
     private let requestTimeout: TimeInterval
+    private let origin: E2eOrigin?
 
     public init(
         connection: Connection,
@@ -710,10 +711,40 @@ public struct CompanionClient: Sendable {
         session: URLSession = .shared,
         requestTimeout: TimeInterval = 20
     ) {
+        self.init(
+            connection: connection, token: token, session: session, requestTimeout: requestTimeout, origin: nil
+        )
+    }
+
+    /// With an `origin`, every request goes to it and none to the address of `connection`.
+    init(
+        connection: Connection,
+        token: String?,
+        session: URLSession,
+        requestTimeout: TimeInterval = 20,
+        origin: E2eOrigin?
+    ) {
         self.connection = connection
         self.token = token
         self.session = session
         self.requestTimeout = min(max(requestTimeout, 1), 150)
+        self.origin = origin
+    }
+
+    private func baseURL() throws -> URL {
+        if let origin { return try origin.url() }
+        guard let url = connection.baseURL else { throw APIError.badURL }
+        return url
+    }
+
+    var streamingSession: URLSession { origin?.streaming ?? Self.streaming }
+
+    /// Security invariant: a redirect would leave the encrypted session and take the headers of the request with it.
+    var mayFollowRedirects: Bool { origin == nil }
+
+    private func authorize(_ request: inout URLRequest) {
+        if let token { request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }
+        if let origin { request.setValue(origin.loopback.secret, forHTTPHeaderField: E2eOrigin.header) }
     }
 
     // MARK: - Requests
@@ -722,6 +753,7 @@ public struct CompanionClient: Sendable {
     func privateReportSession() -> URLSession {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.protocolClasses = session.configuration.protocolClasses
+        configuration.connectionProxyDictionary = session.configuration.connectionProxyDictionary
         configuration.urlCache = nil
         configuration.httpCookieStorage = nil
         configuration.urlCredentialStorage = nil
@@ -729,8 +761,7 @@ public struct CompanionClient: Sendable {
     }
 
     func makeRequest(_ method: String, _ path: String, query: [URLQueryItem] = [], body: [String: Any]? = nil) throws -> URLRequest {
-        guard let base = connection.baseURL,
-              var components = URLComponents(url: base, resolvingAgainstBaseURL: false)
+        guard var components = URLComponents(url: try baseURL(), resolvingAgainstBaseURL: false)
         else { throw APIError.badURL }
         components.path = path
         components.queryItems = query.isEmpty ? nil : query
@@ -750,9 +781,7 @@ public struct CompanionClient: Sendable {
         // to. The default sixty leaves someone watching a spinner long
         // enough to assume the app is broken rather than the address wrong.
         request.timeoutInterval = requestTimeout
-        if let token {
-            request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
-        }
+        authorize(&request)
         if let body {
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
             request.httpBody = try JSONSerialization.data(withJSONObject: body)
@@ -821,7 +850,7 @@ public struct CompanionClient: Sendable {
 
     func perform(_ request: URLRequest, followRedirects: Bool = true) async throws -> (Data, URLResponse) {
         do {
-            if followRedirects { return try await session.data(for: request) }
+            if followRedirects && mayFollowRedirects { return try await session.data(for: request) }
             return try await session.data(for: request, delegate: RejectRedirects())
         } catch {
             throw APIError.transport(error.localizedDescription)
@@ -1192,6 +1221,18 @@ public struct CompanionClient: Sendable {
         }
     }
 
+    /// The computer answers this once for each switch, and only inside an end-to-end encrypted session. The session
+    /// proves who asks: call it on a client without a token.
+    func workspaceSwitchProof(_ operationId: String, nonce: String) async throws -> PhoneWorkspaceSwitchProof {
+        guard Self.validRouteID(operationId) else { throw APIError.badURL }
+        return try await send(
+            try makeRequest(
+                "POST", "/api/phones/self/workspaces/switch/\(operationId)/proof", body: ["nonce": nonce]
+            ),
+            as: PhoneWorkspaceSwitchProofAnswer.self
+        ).proof
+    }
+
     /// The image capability is intentionally queried independently from the
     /// general Instance model: older servers omit it, which must mean false
     /// for a share that would otherwise send an unreadable image prompt.
@@ -1277,6 +1318,14 @@ public struct CompanionClient: Sendable {
             ? AttachmentPolicy.normalizedMIME(rawContentType)
             : "application/octet-stream"
         return DownloadedFile(data: data, filename: filename, contentType: contentType)
+    }
+
+    /// What was answered in the last 30 days, newest first. A computer without the list answers 404.
+    public func answeredAsks() async throws -> [AnsweredAsk] {
+        try await send(
+            try makeRequest("GET", "/api/needs-you/answered"),
+            as: AnsweredAsksResponse.self
+        ).items
     }
 
     /// One folder of a Team Cloud's files; "" is the top. Off a Team Cloud the server answers 404.
@@ -2418,8 +2467,7 @@ public struct CompanionClient: Sendable {
     /// proxied: same host and token as every other call, `ws` or `wss` to
     /// match.
     public func viewerSocketRequest(_ viewer: LocalVmViewerSession) throws -> URLRequest {
-        guard let base = connection.baseURL,
-              var components = URLComponents(url: base, resolvingAgainstBaseURL: false)
+        guard var components = URLComponents(url: try baseURL(), resolvingAgainstBaseURL: false)
         else { throw APIError.badURL }
         components.scheme = components.scheme == "https" ? "wss" : "ws"
         components.path = "/" + viewer.socketPath
@@ -2428,7 +2476,7 @@ public struct CompanionClient: Sendable {
         guard let url = components.url else { throw APIError.badURL }
         var request = URLRequest(url: url)
         request.timeoutInterval = requestTimeout
-        if let token { request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }
+        authorize(&request)
         // websockify carries RFB in binary frames, and the sidecar relays
         // that subprotocol. The server's own proxy answers without one, and
         // a handshake that asked for one would be refused.
@@ -2483,7 +2531,9 @@ public struct CompanionClient: Sendable {
     public func probeRoute(timeout: TimeInterval = 10, session probeSession: URLSession? = nil) async throws {
         var request = try makeRequest("GET", "/api/health")
         request.timeoutInterval = timeout
-        let (_, response) = try await (probeSession ?? session).data(for: request)
+        let (_, response) = try await (probeSession ?? session).data(
+            for: request, delegate: mayFollowRedirects ? nil : RejectRedirects()
+        )
         if let http = response as? HTTPURLResponse {
             let failure = APIError.status(code: http.statusCode, message: nil)
             if ConnectionAdvice.shouldTryAnotherRoute(after: failure) { throw failure }
@@ -2520,7 +2570,11 @@ public struct CompanionClient: Sendable {
         // first quiet gap and reconnect, forever, looking like a flaky network
         // rather than a number in the wrong place.
         streamRequest.timeoutInterval = 90
-        return eventStream(request: streamRequest, session: streamingSession ?? Self.streaming)
+        return eventStream(
+            request: streamRequest,
+            session: streamingSession ?? self.streamingSession,
+            followRedirects: mayFollowRedirects
+        )
     }
 }
 

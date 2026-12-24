@@ -106,6 +106,7 @@
     <string name="mobile_file_b4915d3a">파일</string>
     <string name="mobile_file_video">동영상</string>
     <string name="mobile_file_audio">오디오</string>
+    <string name="mobile_reveal_spoiler_68fe8467">스포일러 보기</string>
     <string name="mobile_tap_to_play">탭하여 재생</string>
     <string name="mobile_for_example_summarize_this_and_lis_12b3d099">예: 이 내용을 요약하고 다음 단계를 정리해 줘</string>
     <string name="mobile_from_5_minutes_to_24_hours_a6bafa40">5분에서 24시간까지</string>

@@ -112,7 +112,7 @@ class BoardTest {
 
         val request = server.takeRequest()
         assertEquals("GET", request.method)
-        assertEquals("/api/board", request.path)
+        assertEquals("/api/board?goals=1", request.path)
         assertTrue(session.board.value.isOffered)
         assertEquals(14, session.board.value.cards?.size)
     }
@@ -238,6 +238,111 @@ class BoardTest {
     }
 
     @Test
+    fun aGoalIsOneCardAndItsPartsAreNot() {
+        val state = goals()
+        assertEquals(emptyList(), state.cardsIn(BoardColumn.TODO))
+        assertEquals(listOf("goal:t1", "goal:t2"), state.cardsIn(BoardColumn.NEEDS_YOU).map { it.id })
+        assertEquals(listOf("goal:t3"), state.cardsIn(BoardColumn.DONE).map { it.id })
+        assertEquals(0, state.countIn(BoardColumn.TODO))
+        assertEquals(1, state.countIn(BoardColumn.DONE))
+
+        val trip = requireNotNull(state.goal("goal:t1"))
+        assertEquals("Plan the summer trip", trip.title)
+        assertEquals(BoardProgress(done = 1, total = 4), state.progressOf(trip))
+        assertNull(state.goal("handoff:h1"))
+    }
+
+    @Test
+    fun everyQuestionOfAGoalCountsInNeedsYou() {
+        val state = goals()
+        assertEquals(2, state.needsYouIn("goal:t1"))
+        assertEquals(1, state.needsYouIn("goal:t2"))
+        assertEquals(0, state.needsYouIn("goal:t3"))
+        assertEquals(3, state.countIn(BoardColumn.NEEDS_YOU))
+
+        val alone = BoardState(cards = listOf(BoardCard(id = "g", column = BoardColumn.NEEDS_YOU, isGoal = true)))
+        assertEquals(1, alone.countIn(BoardColumn.NEEDS_YOU), "a goal that is shown counts, also without its parts")
+    }
+
+    @Test
+    fun thePartsThatNeedThePersonComeFirst() {
+        assertEquals(
+            listOf("handoff:h4", "handoff:h2", "handoff:h3", "handoff:h1"),
+            goals().partsOf("goal:t1").map { it.id },
+        )
+        fun part(id: String, column: BoardColumn, idle: Boolean = false, at: Double = 0.0) =
+            BoardCard(id = id, column = column, parentCardId = "g", isIdle = idle, updatedAt = at)
+        val mixed = BoardState(
+            cards = listOf(
+                part("idle", BoardColumn.WORKING, idle = true, at = 9.0),
+                part("done", BoardColumn.DONE, at = 8.0),
+                part("old", BoardColumn.WORKING, at = 1.0),
+                part("new", BoardColumn.WORKING, at = 2.0),
+                BoardCard(id = "g", column = BoardColumn.WORKING, isGoal = true, parentCardId = "g"),
+            ),
+        )
+        assertEquals(listOf("new", "old", "done", "idle"), mixed.partsOf("g").map { it.id })
+        assertEquals(listOf("g"), mixed.cardsIn(BoardColumn.WORKING).map { it.id }, "a goal is never hidden as a part")
+        assertEquals(BoardProgress(done = 1, total = 4), mixed.progressOf(requireNotNull(mixed.goal("g"))))
+    }
+
+    @Test
+    fun aPartSaysItsQuestionElseTheNewestWords() {
+        val parts = goals().partsOf("goal:t1") + goals().partsOf("goal:t2")
+        assertEquals(
+            mapOf(
+                "handoff:h4" to "Which week?",
+                "handoff:h2" to "Sea view or garden view?",
+                "handoff:h3" to null,
+                "handoff:h1" to null,
+                "thread:thread-t2" to "I will look at the albums next.",
+                "handoff:h5" to null,
+            ),
+            parts.associate { it.id to it.words },
+        )
+    }
+
+    @Test
+    fun aStuckConversationIsMarked() {
+        assertEquals(listOf("thread:thread-t2"), goals().cards.orEmpty().filter { it.isStuck }.map { it.id })
+    }
+
+    @Test
+    fun onlyThePartsOfAGoalOfferAMove() {
+        val moves = goals().cards.orEmpty().filter { it.move != null }.map { it.id }
+        assertEquals(listOf("handoff:h4", "handoff:h2", "thread:thread-t2"), moves)
+    }
+
+    @Test
+    fun aComputerWithoutGoalsShowsEveryHandOff() {
+        val cards = decodeFixture<BoardView>("board").cards
+        val state = BoardState(cards = cards)
+        BoardColumn.entries.forEach { column ->
+            assertEquals(cards.filter { it.column == column }, state.cardsIn(column))
+            assertEquals(cards.count { it.column == column }, state.countIn(column))
+        }
+    }
+
+    @Test
+    fun aPartWhoseGoalIsMissingShowsAsItsOwnCard() {
+        val state = BoardState(cards = goals().cards.orEmpty().filter { it.id != "goal:t1" })
+        assertEquals(listOf("handoff:h3"), state.cardsIn(BoardColumn.TODO).map { it.id })
+        assertEquals(listOf("handoff:h4", "handoff:h2", "goal:t2"), state.cardsIn(BoardColumn.NEEDS_YOU).map { it.id })
+        assertEquals(3, state.countIn(BoardColumn.NEEDS_YOU))
+        assertEquals(listOf("goal:t3", "handoff:h1"), state.cardsIn(BoardColumn.DONE).map { it.id })
+    }
+
+    @Test
+    fun oddGoalFieldsDoNotDropTheCard() {
+        val view = CompanionJson.decodeFromString<BoardView>(
+            """{"cards":[{"id":"g","kind":"goal","column":"working","children":"many","stuck":"yes","idle":1,"statusLine":{}}]}""",
+        )
+        assertEquals(listOf(BoardCard(id = "g", column = BoardColumn.WORKING, isGoal = true)), view.cards)
+    }
+
+    private fun goals() = BoardState().after(BoardAnswer.View(decodeFixture<BoardView>("board-goals")))
+
+    @Test
     fun aRepeatingTodoMovesOnlyToDone() {
         val view = CompanionJson.decodeFromString<BoardView>(
             """{"cards":[${listOf("todo", "needs-you", "done").joinToString(",") {
@@ -312,7 +417,7 @@ class BoardTest {
         val request = server.takeRequest()
         assertEquals("POST /api/board/move", "${request.method} ${request.path}")
         assertEquals("""{"cardId":"todo:td3","column":"working"}""", request.body.readUtf8())
-        assertEquals("GET /api/board", server.takeRequest().let { "${it.method} ${it.path}" })
+        assertEquals("GET /api/board?goals=1", server.takeRequest().let { "${it.method} ${it.path}" })
         assertEquals(2, session.board.value.cards?.size)
     }
 

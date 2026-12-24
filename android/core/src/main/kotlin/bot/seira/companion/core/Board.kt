@@ -10,6 +10,8 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonDecoder
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.decodeFromJsonElement
 
 /** The four columns of the Board, in the order it shows them. */
@@ -38,6 +40,10 @@ enum class BoardCardState(val wire: String) {
 @Serializable
 data class BoardCloser(val kind: String, val name: String? = null, val botId: String? = null)
 
+/** How many hand-offs of a goal are done, of those the person may see. */
+@Serializable
+data class BoardProgress(val done: Int, val total: Int)
+
 /** One piece of work on the Board, with the fields the list shows and the moves need. */
 data class BoardCard(
     val id: String,
@@ -59,10 +65,23 @@ data class BoardCard(
     val isTodo: Boolean = false,
     /** The automation behind the work. The computer starts such a todo only at its set time. */
     val routineId: String? = null,
+    /** The parent of the hand-offs of one goal. */
+    val isGoal: Boolean = false,
+    /** The goal that this card is a part of. */
+    val parentCardId: String? = null,
+    /** Only on a goal. */
+    val progress: BoardProgress? = null,
+    /** A conversation that made no progress for a day. The computer puts it in Needs you. */
+    val isStuck: Boolean = false,
+    /** A conversation in Working whose bot does nothing now. */
+    val isIdle: Boolean = false,
+    /** The bot's newest words. */
+    val statusLine: String? = null,
 ) {
     /** Where a person may move this card. The computer refuses every other move. */
     val move: BoardColumn?
         get() {
+            if (isGoal) return null
             if (column == BoardColumn.NEEDS_YOU) return BoardColumn.DONE
             if (!isTodo || botId.isEmpty() || routineId != null) return null
             return when (column) {
@@ -79,6 +98,10 @@ data class BoardCard(
             BoardCardState.FAILED -> error
             else -> null
         }?.trim()?.takeIf { it.isNotEmpty() }
+
+    /** What a part of a goal says for itself: the question, the problem, or else the bot's newest words. */
+    val words: String?
+        get() = detail ?: statusLine?.trim()?.takeIf { it.isNotEmpty() }
 
     /** The exact conversation a tap opens, or null when this phone does not know it. */
     fun chat(state: CompanionState): Chat? {
@@ -113,6 +136,11 @@ private data class BoardCardWire(
     val updatedAt: Double? = null,
     val kind: String? = null,
     val routineId: String? = null,
+    val parentCardId: String? = null,
+    val children: JsonElement? = null,
+    val stuck: JsonElement? = null,
+    val idle: JsonElement? = null,
+    val statusLine: JsonElement? = null,
 )
 
 object BoardViewSerializer : KSerializer<BoardView> {
@@ -142,8 +170,16 @@ object BoardViewSerializer : KSerializer<BoardView> {
             updatedAt = wire.updatedAt ?: 0.0,
             isTodo = wire.kind == "todo",
             routineId = wire.routineId,
+            isGoal = wire.kind == "goal",
+            parentCardId = wire.parentCardId,
+            progress = wire.children?.let { runCatching { input.json.decodeFromJsonElement<BoardProgress>(it) }.getOrNull() },
+            isStuck = wire.stuck.isTrue(),
+            isIdle = wire.idle.isTrue(),
+            statusLine = (wire.statusLine as? JsonPrimitive)?.takeIf { it.isString }?.content,
         )
     }
+
+    private fun JsonElement?.isTrue(): Boolean = (this as? JsonPrimitive)?.booleanOrNull == true
 
     override fun serialize(encoder: Encoder, value: BoardView): Unit =
         throw SerializationException("The phone only reads the Board")
@@ -194,7 +230,8 @@ data class BoardState(
     /** Null until the computer sent a Board. */
     val cards: List<BoardCard>? = null,
     val problem: Problem? = null,
-    private val unavailable: Boolean = false,
+    /** The computer said that it has no Board. */
+    val isUnavailable: Boolean = false,
 ) {
     enum class Problem { REFUSED, FAILED }
 
@@ -202,14 +239,49 @@ data class BoardState(
     val isOffered: Boolean get() = cards != null || problem != null
     val isEmpty: Boolean get() = cards?.isEmpty() == true
 
-    /** The cards of one column, in the order the computer sent them. */
-    fun cardsIn(column: BoardColumn): List<BoardCard> = cards.orEmpty().filter { it.column == column }
+    /**
+     * The cards that a column shows, in the order the computer sent them. A part of a goal shows on the screen of its
+     * goal, and only a part whose goal is missing shows here.
+     */
+    fun cardsIn(column: BoardColumn): List<BoardCard> {
+        val goals = cards.orEmpty().filter { it.isGoal }.mapTo(HashSet()) { it.id }
+        return cards.orEmpty().filter { it.column == column && (it.isGoal || it.parentCardId !in goals) }
+    }
+
+    /** The number on a column. In Needs you, every part of a goal that needs the person counts. */
+    fun countIn(column: BoardColumn): Int {
+        val shown = cardsIn(column)
+        if (column != BoardColumn.NEEDS_YOU) return shown.size
+        return shown.sumOf { card -> if (card.isGoal) needsYouIn(card.id).coerceAtLeast(1) else 1 }
+    }
+
+    fun goal(id: String): BoardCard? = cards?.firstOrNull { it.isGoal && it.id == id }
+
+    /** The parts of one goal, those that need the person first, and the newest first among equals. */
+    fun partsOf(goalId: String): List<BoardCard> = cards.orEmpty()
+        .filter { !it.isGoal && it.parentCardId == goalId }
+        .sortedWith(compareBy<BoardCard> { it.partRank }.thenByDescending { it.updatedAt })
+
+    /** How many parts of one goal need the person. */
+    fun needsYouIn(goalId: String): Int =
+        cards.orEmpty().count { !it.isGoal && it.parentCardId == goalId && it.column == BoardColumn.NEEDS_YOU }
+
+    /** What the computer counted, or a count of the parts when it sent none. */
+    fun progressOf(goal: BoardCard): BoardProgress = goal.progress
+        ?: partsOf(goal.id).let { parts -> BoardProgress(parts.count { it.column == BoardColumn.DONE }, parts.size) }
+
+    private val BoardCard.partRank: Int
+        get() = if (isIdle) PART_ORDER.size else PART_ORDER.indexOf(column)
 
     /** A failed read keeps the last cards, and does not bring back a Board that the computer said it does not have. */
     fun after(answer: BoardAnswer): BoardState = when (answer) {
         is BoardAnswer.View -> BoardState(cards = answer.view.cards)
-        BoardAnswer.Unavailable -> BoardState(unavailable = true)
+        BoardAnswer.Unavailable -> BoardState(isUnavailable = true)
         BoardAnswer.Refused -> BoardState(problem = Problem.REFUSED)
-        BoardAnswer.Failed -> if (unavailable) this else copy(problem = Problem.FAILED)
+        BoardAnswer.Failed -> if (isUnavailable) this else copy(problem = Problem.FAILED)
+    }
+
+    private companion object {
+        val PART_ORDER = listOf(BoardColumn.NEEDS_YOU, BoardColumn.WORKING, BoardColumn.TODO, BoardColumn.DONE)
     }
 }

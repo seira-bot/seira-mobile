@@ -1,0 +1,155 @@
+{
+  "cards": [
+    {
+      "id": "handoff:h3",
+      "kind": "handoff",
+      "title": "Pack the bags",
+      "botId": "bot-scout",
+      "threadId": "thread-h3",
+      "fromBotId": "bot-atlas",
+      "brief": "Pack the bags",
+      "createdAt": 1767223200000,
+      "updatedAt": 1767223200000,
+      "column": "todo",
+      "state": "queued",
+      "group": "next",
+      "parentCardId": "goal:t1"
+    },
+    {
+      "id": "goal:t1",
+      "kind": "goal",
+      "column": "needs-you",
+      "state": "needs-input",
+      "title": "Plan the summer trip",
+      "botId": "bot-atlas",
+      "threadId": "thread-t1",
+      "statusLine": "Which week?",
+      "children": {
+        "done": 1,
+        "total": 4
+      },
+      "createdAt": 1767222000000,
+      "updatedAt": 1767223200000
+    },
+    {
+      "id": "handoff:h4",
+      "kind": "handoff",
+      "title": "Ask for time off",
+      "botId": "bot-scout",
+      "threadId": "thread-h4",
+      "fromBotId": "bot-atlas",
+      "brief": "Ask for time off",
+      "createdAt": 1767222900000,
+      "updatedAt": 1767222900000,
+      "column": "needs-you",
+      "state": "needs-input",
+      "question": "Which week?",
+      "parentCardId": "goal:t1"
+    },
+    {
+      "id": "handoff:h2",
+      "kind": "handoff",
+      "title": "Book the hotel",
+      "botId": "bot-scout",
+      "threadId": "thread-h2",
+      "fromBotId": "bot-atlas",
+      "brief": "Book the hotel",
+      "createdAt": 1767222600000,
+      "updatedAt": 1767222600000,
+      "column": "needs-you",
+      "state": "needs-input",
+      "question": "Sea view or garden view?",
+      "parentCardId": "goal:t1"
+    },
+    {
+      "id": "goal:t2",
+      "kind": "goal",
+      "column": "needs-you",
+      "state": "waiting-on-you",
+      "title": "Clean up the photos",
+      "botId": "bot-atlas",
+      "threadId": "thread-t2",
+      "children": {
+        "done": 1,
+        "total": 1
+      },
+      "createdAt": 1767052800000,
+      "updatedAt": 1767052800000,
+      "statusLine": "I will look at the albums next."
+    },
+    {
+      "id": "thread:thread-t2",
+      "kind": "thread",
+      "title": "Photos",
+      "botId": "bot-atlas",
+      "threadId": "thread-t2",
+      "createdAt": 1767052800000,
+      "column": "needs-you",
+      "state": "waiting-on-you",
+      "updatedAt": 1767052800000,
+      "stuck": true,
+      "parentCardId": "goal:t2",
+      "statusLine": "I will look at the albums next."
+    },
+    {
+      "id": "goal:t3",
+      "kind": "goal",
+      "column": "done",
+      "state": "completed",
+      "title": "Write the invitation",
+      "botId": "bot-atlas",
+      "threadId": "thread-gone",
+      "children": {
+        "done": 1,
+        "total": 1
+      },
+      "createdAt": 1767222000000,
+      "updatedAt": 1767222000000
+    },
+    {
+      "id": "handoff:h1",
+      "kind": "handoff",
+      "title": "Find the train times",
+      "botId": "bot-scout",
+      "threadId": "thread-h1",
+      "fromBotId": "bot-atlas",
+      "brief": "Find the train times",
+      "createdAt": 1767222000000,
+      "updatedAt": 1767222000000,
+      "column": "done",
+      "state": "completed",
+      "result": "Two trains fit.",
+      "parentCardId": "goal:t1"
+    },
+    {
+      "id": "handoff:h6",
+      "kind": "handoff",
+      "title": "Draft the invitation",
+      "botId": "bot-scout",
+      "threadId": "thread-h6",
+      "fromBotId": "bot-atlas",
+      "brief": "Draft the invitation",
+      "createdAt": 1767222000000,
+      "updatedAt": 1767222000000,
+      "column": "done",
+      "state": "completed",
+      "result": "Done.",
+      "parentCardId": "goal:t3"
+    },
+    {
+      "id": "handoff:h5",
+      "kind": "handoff",
+      "title": "Sort the photos",
+      "botId": "bot-scout",
+      "threadId": "thread-h5",
+      "fromBotId": "bot-atlas",
+      "brief": "Sort the photos",
+      "createdAt": 1767052800000,
+      "updatedAt": 1767052800000,
+      "column": "done",
+      "state": "completed",
+      "result": "Sorted.",
+      "parentCardId": "goal:t2"
+    }
+  ]
+}

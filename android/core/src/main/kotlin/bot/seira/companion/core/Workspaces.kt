@@ -128,10 +128,9 @@ sealed interface WorkspaceSwitchResult {
  *
  * [proof] is the capability that turns the switch path on. It reads how the computer proves, after the switch, that it
  * is the one the phone paired with, and it returns a completion whose `authenticatedByPairing` is true only for an
- * answer that a server at the same address cannot forge (a proof from the paired computer's key). The contract of
- * seira#525 has no such proof, and the transport has no authenticated peer yet (seira#540, seira#546). So the default
- * is null: the path is inert, and `Session.switchWorkspace` sends no request of the switch. An address, a redirect or
- * an identity probe is not a proof.
+ * answer that a server at the same address cannot forge: [E2eLink.proveWorkspaceSwitch]. The default is null: the path
+ * is inert, and `Session.switchWorkspace` sends no request of the switch. An address, a redirect or an identity probe
+ * is not a proof.
  */
 class WorkspaceSwitchSeams(
     val now: () -> Long = System::currentTimeMillis,

@@ -11,7 +11,7 @@ import kotlin.test.assertTrue
  *
  * The supported set mirrors Foundation's `.inlineOnlyPreservingWhitespace`, which
  * is what `ios/App/MarkdownText.swift` hands its runs to: bold, italic, code
- * spans, strikethrough, links.
+ * spans, links. `~~` marks a spoiler, as on the desktop.
  */
 class InlineMarkdownTest {
 
@@ -72,10 +72,41 @@ class InlineMarkdownTest {
     }
 
     @Test
-    fun `strikethrough uses a double tilde`() {
+    fun `a double tilde is a spoiler`() {
         assertEquals(
-            listOf("gone" to setOf(InlineStyle.STRIKE), " here" to emptySet()),
-            styles("~~gone~~ here"),
+            listOf(InlineSpan("gone", spoiler = 0), InlineSpan(" here")),
+            InlineMarkdown.parse("~~gone~~ here"),
+        )
+    }
+
+    @Test
+    fun `each spoiler has its own number and may hold styled text`() {
+        assertEquals(
+            listOf(
+                InlineSpan("a ", spoiler = 0),
+                InlineSpan("b", setOf(InlineStyle.BOLD), spoiler = 0),
+                InlineSpan("c", spoiler = 1),
+            ),
+            InlineMarkdown.parse("~~a **b**~~ then ~~c~~").filter { it.spoiler != null },
+        )
+    }
+
+    @Test
+    fun `a lone tilde in a range is literal`() {
+        assertEquals(listOf(InlineSpan("77~82 and 90~95")), InlineMarkdown.parse("77~82 and 90~95"))
+    }
+
+    @Test
+    fun `an unclosed double tilde stays literal while a reply streams`() {
+        assertEquals(listOf(InlineSpan("the answer is ~~for")), InlineMarkdown.parse("the answer is ~~for"))
+        assertEquals(listOf(InlineSpan("the answer is ~~forty~")), InlineMarkdown.parse("the answer is ~~forty~"))
+    }
+
+    @Test
+    fun `double tildes inside code are not a spoiler`() {
+        assertEquals(
+            listOf(InlineSpan("~~a~~", setOf(InlineStyle.CODE))),
+            InlineMarkdown.parse("`~~a~~`"),
         )
     }
 

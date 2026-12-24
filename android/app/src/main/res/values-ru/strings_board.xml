@@ -19,6 +19,15 @@
     <string name="board_state_open">Ждёт бота</string>
     <string name="board_state_scheduled">Запланировано</string>
     <string name="board_state_unassigned">Нужен бот</string>
+    <string name="board_state_stuck">Давно нет продвижения</string>
+    <string name="board_goal_done">Готово: %1$d из %2$d</string>
+    <plurals name="board_goal_needs_you">
+        <item quantity="one">%1$d ждёт вас</item>
+        <item quantity="few">%1$d ждут вас</item>
+        <item quantity="many">%1$d ждут вас</item>
+        <item quantity="other">%1$d ждёт вас</item>
+    </plurals>
+    <string name="board_goal_gone">Этой цели больше нет на доске.</string>
     <string name="board_untitled">Ветка без названия</string>
     <string name="board_load_failed">Не удалось загрузить доску.</string>
     <string name="board_not_allowed">Этому телефону не разрешено просматривать доску.</string>

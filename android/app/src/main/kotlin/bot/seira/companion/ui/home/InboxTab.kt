@@ -25,7 +25,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
-import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -43,10 +42,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import bot.seira.companion.R
+import bot.seira.companion.core.AnsweredAsk
+import bot.seira.companion.core.AnsweredAsksResult
 import bot.seira.companion.core.BriefingRules
-import bot.seira.companion.core.BoardCard
-import bot.seira.companion.core.BoardColumn
-import bot.seira.companion.core.BoardMoveOutcome
 import bot.seira.companion.core.BriefingView
 import bot.seira.companion.core.Routine
 import bot.seira.companion.core.RoutineRun
@@ -59,24 +57,16 @@ import bot.seira.companion.ui.RelativeStamp
 import bot.seira.companion.ui.home.inbox.DecisionDeck
 import bot.seira.companion.ui.home.inbox.InboxDecisions
 import bot.seira.companion.ui.home.inbox.InboxNews
+import bot.seira.companion.ui.home.inbox.KeepBoardCurrent
 import bot.seira.companion.ui.home.inbox.NewsItem
 import bot.seira.companion.ui.home.inbox.TitleSegment
-import bot.seira.companion.ui.home.inbox.BoardMoveFailure
-import bot.seira.companion.ui.home.inbox.BoardMoves
-import bot.seira.companion.ui.home.inbox.BoardRedoDialog
 import bot.seira.companion.ui.home.inbox.boardItems
+import bot.seira.companion.ui.home.inbox.rememberBoardActions
 import bot.seira.companion.ui.localizedMobileCopy
 import bot.seira.companion.ui.localizedUpdateLine
 import bot.seira.companion.ui.theme.Seira
 import bot.seira.companion.ui.updates
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.conflate
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
-
-/** The shortest time between two reads of an open Board. */
-private const val BOARD_REREAD_MS = 2_000L
 
 /** The Inbox tab: what waits for your answer, then the news. Next to it, the Board, when the computer has one. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -108,66 +98,40 @@ internal fun InboxTab(navigator: CompanionNavigator) {
     val status by session.status.collectAsState()
     val runtime by session.runtimeEpoch.collectAsState()
     val onBoard = navigator.boardOpen && board.isOffered
-    val moving = remember(runtime) { mutableStateListOf<String>() }
-    val moveFailures = remember(runtime) { mutableStateMapOf<String, BoardMoveFailure>() }
-    var redoing by remember(runtime) { mutableStateOf<BoardCard?>(null) }
-
-    suspend fun reloadBoard() {
-        session.loadBoard()
-        session.checkBoardMoves()
-    }
-
-    fun move(card: BoardCard, to: BoardColumn) {
-        if (card.id in moving) return
-        moving += card.id
-        moveFailures -= card.id
-        scope.launch {
-            try {
-                val outcome = session.moveBoardCard(card.id, to)
-                if (outcome is BoardMoveOutcome.Failed) moveFailures[card.id] = BoardMoveFailure(card.column, outcome)
-            } finally {
-                moving -= card.id
-            }
-        }
-    }
-    LaunchedEffect(status == Session.Status.Live, runtime) { reloadBoard() }
-    LaunchedEffect(onBoard, runtime) {
-        if (!onBoard) return@LaunchedEffect
-        // The stream carries no Board frame. Work that starts, stops or asks replaces these lists.
-        // The first value reads the Board on opening it, and a change during a read starts one more.
-        session.state
-            .map { it.bots to it.rooms }
-            .distinctUntilChanged { old, new -> old.first === new.first && old.second === new.second }
-            .conflate()
-            .collect {
-                reloadBoard()
-                delay(BOARD_REREAD_MS)
-            }
-    }
+    val boardActions = rememberBoardActions(session)
+    KeepBoardCurrent(session, boardActions, open = onBoard)
 
     val updates = remember(state, activityDetail) { state.updates(activityDetail) }
     val decisions = remember(updates) { InboxDecisions.decisions(updates) }
+    var decided by remember(runtime) { mutableStateOf<List<AnsweredAsk>>(emptyList()) }
+
+    suspend fun reloadDecided() {
+        when (val result = session.loadAnsweredAsks()) {
+            is AnsweredAsksResult.Loaded -> decided = result.items
+            AnsweredAsksResult.Unavailable -> decided = emptyList()
+            AnsweredAsksResult.Failed -> Unit
+        }
+    }
+    // An ask that leaves the deck was answered, so the list is read again.
+    LaunchedEffect(status == Session.Status.Live, runtime, decisions.map { it.chat to it.line }) { reloadDecided() }
     val news = remember(updates, routines, runs) {
         InboxNews.build(updates, routines, runs, System.currentTimeMillis())
     }
     val now = remember(news, board) { System.currentTimeMillis() }
 
-    redoing?.let { card ->
-        BoardRedoDialog(
-            onConfirm = {
-                redoing = null
-                move(card, BoardColumn.TODO)
-            },
-            onDismiss = { redoing = null },
-        )
-    }
+    boardActions.RedoDialog()
 
     PullToRefreshBox(
         isRefreshing = refreshing,
         onRefresh = {
             scope.launch {
                 refreshing = true
-                if (onBoard) reloadBoard() else reload()
+                if (onBoard) {
+                    boardActions.reload()
+                } else {
+                    reload()
+                    reloadDecided()
+                }
                 refreshing = false
             }
         },
@@ -204,15 +168,10 @@ internal fun InboxTab(navigator: CompanionNavigator) {
                     board = board,
                     state = state,
                     now = now,
-                    onRetry = { scope.launch { reloadBoard() } },
+                    onRetry = boardActions::retry,
                     onOpen = navigator::open,
-                    moves = if (movesOffered) {
-                        BoardMoves(moving, moveFailures) { card, to ->
-                            if (to == BoardColumn.TODO) redoing = card else move(card, to)
-                        }
-                    } else {
-                        null
-                    },
+                    onOpenGoal = { navigator.push(Destination.BoardGoal(it.id)) },
+                    moves = boardActions.moves.takeIf { movesOffered },
                 )
                 return@LazyColumn
             }
@@ -245,6 +204,15 @@ internal fun InboxTab(navigator: CompanionNavigator) {
                         },
                         onOpenChat = { navigator.open(it.chat) },
                     )
+                }
+            }
+
+            if (decided.isNotEmpty()) {
+                item(key = "decided-header") {
+                    SectionLabel(stringResource(R.string.inbox_decided), modifier = Modifier.padding(top = 6.dp))
+                }
+                items(decided, key = { "decided-${it.id}" }) { ask ->
+                    DecidedRow(ask, botName = state.bot(ask.botId)?.name)
                 }
             }
 
@@ -355,6 +323,41 @@ private fun InboxEmpty() {
             color = colors.ink2,
             textAlign = TextAlign.Center,
         )
+    }
+}
+
+@Composable
+private fun DecidedRow(ask: AnsweredAsk, botName: String?) {
+    val colors = Seira.colors
+    val answer = if (ask.answer == "answer") {
+        ask.text.orEmpty()
+    } else {
+        val verdict = stringResource(
+            if (ask.answer == "allow") R.string.inbox_decided_allowed else R.string.inbox_decided_denied,
+        )
+        listOfNotNull(verdict, ask.tool).joinToString(" · ")
+    }
+    val by = ask.answeredBy?.name?.let { stringResource(R.string.inbox_decided_by, it) }
+    val who = listOfNotNull(botName, by).joinToString(" · ")
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .semantics(mergeDescendants = true) {}
+            .testTag("decided-row"),
+        verticalArrangement = Arrangement.spacedBy(3.dp),
+    ) {
+        Text(
+            text = ask.title,
+            fontSize = 14.5.sp,
+            fontWeight = FontWeight.Medium,
+            color = colors.ink,
+            maxLines = 3,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Text(text = answer, fontSize = 13.sp, color = colors.ink2, maxLines = 3, overflow = TextOverflow.Ellipsis)
+        if (who.isNotEmpty()) {
+            Text(text = who, fontSize = 12.sp, color = colors.ink3, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
     }
 }
 

@@ -22,4 +22,8 @@
     <string name="automations_status_failed">Thất bại</string>
     <string name="inbox_review_skill_in_chat">Mở cuộc trò chuyện để xem kỹ năng này.</string>
     <string name="routines_header_footer">Mỗi lần chạy dùng mô hình, công cụ, quyền, máy tính và ứng dụng đã kết nối sẵn có của tác nhân. Giờ tuân theo múi giờ cục bộ của máy tính đã ghép nối.</string>
+    <string name="inbox_decided">Đã quyết định</string>
+    <string name="inbox_decided_allowed">Đã cho phép</string>
+    <string name="inbox_decided_denied">Đã từ chối</string>
+    <string name="inbox_decided_by">bởi %1$s</string>
 </resources>

@@ -22,4 +22,8 @@
     <string name="automations_status_failed">Başarısız</string>
     <string name="inbox_review_skill_in_chat">Bu beceriyi incelemek için sohbeti açın.</string>
     <string name="routines_header_footer">Her çalıştırma ajanın mevcut modelini, araçlarını, izinlerini, bilgisayarını ve bağlı uygulamalarını kullanır. Saatler eşlenen bilgisayarın yerel saat dilimine uyar.</string>
+    <string name="inbox_decided">Karar verilenler</string>
+    <string name="inbox_decided_allowed">İzin verildi</string>
+    <string name="inbox_decided_denied">Reddedildi</string>
+    <string name="inbox_decided_by">Yanıtlayan: %1$s</string>
 </resources>
