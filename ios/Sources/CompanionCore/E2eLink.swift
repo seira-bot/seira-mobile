@@ -52,7 +52,8 @@ public final class E2eLink: Sendable {
     /// only when the switch is done.
     ///
     /// Security invariant: this moves no pin and allows no switch. A server that is not the paired computer cannot make
-    /// the proof, whatever environment id it shows. No bearer leaves the phone, because the address can already show
+    /// the proof, whatever environment id it shows. The computer can sign another switch than `finished`, so only the
+    /// guard says whether the completion fits. No bearer leaves the phone, because the address can already show
     /// another workspace.
     public func proveWorkspaceSwitch(
         _ finished: PhoneWorkspaceSwitch,

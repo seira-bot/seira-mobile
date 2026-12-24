@@ -57,6 +57,7 @@ class E2eLinkTest {
         psks: List<ByteArray> = listOf(E2eKeys.psk(TOKEN, E2eKeys.keyId(key.publicKey))),
         private val subprotocol: String = "seira-e2e.v1",
         private val message2: (ByteArray) -> ByteArray = { it },
+        private val drops: (Received) -> Boolean = { false },
         private val reply: (Received) -> ByteArray? = { ok("""{"ok":true}""") },
     ) : WebSocketListener(), YamuxMux.Events {
         val plainRequests = CopyOnWriteArrayList<RecordedRequest>()
@@ -69,6 +70,7 @@ class E2eLinkTest {
             E2eTestComputer(transport.privateKey, transport.publicKey, E2eRoute.DIRECT, psks)
         private val mux = YamuxMux(YamuxMux.Role.COMPUTER, this)
         private val opened = mutableListOf<Long>()
+        private val dropped = mutableListOf<Long>()
         private val requests = HashMap<Long, StringBuilder>()
         private val outgoing = LinkedHashMap<Long, ByteArray>()
         private var session: E2eSession? = null
@@ -106,6 +108,8 @@ class E2eLinkTest {
             mux.receive(open.open(bytes.toByteArray()))
             opened.forEach(mux::accept)
             opened.clear()
+            dropped.forEach(mux::reset)
+            dropped.clear()
             pump()
         }
 
@@ -139,17 +143,18 @@ class E2eLinkTest {
 
         override fun data(streamId: Long, bytes: ByteArray) {
             received.write(bytes)
-            val request = requests.getOrPut(streamId) { StringBuilder() }
-            request.append(bytes.toString(Charsets.ISO_8859_1))
-            val end = request.indexOf("\r\n\r\n")
+            val text = requests.getOrPut(streamId) { StringBuilder() }
+            text.append(bytes.toString(Charsets.ISO_8859_1))
+            val end = text.indexOf("\r\n\r\n")
             if (end < 0) return
-            val head = request.substring(0, end)
-            val body = request.substring(end + 4)
+            val head = text.substring(0, end)
+            val body = text.substring(end + 4)
             val length = Regex("(?im)^content-length: (\\d+)").find(head)?.groupValues?.get(1)?.toInt() ?: 0
             if (body.length < length) return
             heads += head
             requests.remove(streamId)
-            reply(Received(head, body, checkNotNull(session).handshakeHash))?.let { outgoing[streamId] = it }
+            val request = Received(head, body, checkNotNull(session).handshakeHash)
+            if (drops(request)) dropped += streamId else reply(request)?.let { outgoing[streamId] = it }
         }
 
         override fun ended(streamId: Long) = Unit
@@ -432,6 +437,15 @@ class E2eLinkTest {
         val link = open(connection(Computer(reply = { proof(it) }).endpoint))
         link.close()
         assertNull(link.proveWorkspaceSwitch(finished))
+    }
+
+    @Test
+    fun aLostAnswerIsNotAskedForAgain() = runBlocking<Unit> {
+        val computer = Computer(drops = { it.head.startsWith("POST") })
+        val link = open(connection(computer.endpoint))
+        link.client.health()
+        assertNull(link.proveWorkspaceSwitch(finished))
+        assertEquals(1, computer.heads.count { it.startsWith("POST") })
     }
 
     @Test

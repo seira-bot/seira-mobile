@@ -43,7 +43,8 @@ class E2eLink private constructor(
      * Null means no valid proof. The computer answers once for each switch, so ask only when the switch is done.
      *
      * Security invariant: this moves no pin and allows no switch. A server that is not the paired computer cannot make
-     * the proof, whatever environment id it shows. No bearer leaves the phone, because the address can already show
+     * the proof, whatever environment id it shows. The computer can sign another switch than [switch], so only the guard
+     * says whether the completion fits. No bearer leaves the phone, because the address can already show
      * another workspace.
      */
     suspend fun proveWorkspaceSwitch(
@@ -179,12 +180,14 @@ class E2eLink private constructor(
                 .build()
             val origin = ConnectionEndpoint(HttpUrl.Builder().scheme("http").host(host).build(), dns)
             val dialed = connection.dialing(endpoint)
+            // The computer answers a proof request once, so a request that is sent again loses its answer.
+            val once = carrier.newBuilder().retryOnConnectionFailure(false).build()
             return E2eLink(
                 channel,
                 carrier,
                 endpoint,
                 client = CompanionClient(dialed, token, carrier, origin),
-                withoutBearer = CompanionClient(dialed, token = null, carrier, origin),
+                withoutBearer = CompanionClient(dialed, token = null, once, origin),
                 transportPublicKey = pin,
             )
         }
