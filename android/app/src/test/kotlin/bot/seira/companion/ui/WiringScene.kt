@@ -17,6 +17,7 @@ import bot.seira.companion.core.ConnectionRegistry
 import bot.seira.companion.core.ConnectionRegistryRestore
 import bot.seira.companion.core.ConnectionStore
 import bot.seira.companion.core.Fleet
+import bot.seira.companion.core.Frame
 import bot.seira.companion.core.Session
 import bot.seira.companion.core.StreamFrame
 import bot.seira.companion.core.TokenStore
@@ -216,3 +217,14 @@ internal class WiringScene(
         val SCENES = AtomicInteger(0)
     }
 }
+
+/** A connected scene with no chats. Its empty lists are known to be empty once `state.answered` is true. */
+internal fun answeredEmptyScene(): WiringScene = WiringScene(
+    connection = Connection(id = "empty-fixture", name = "Offline fixture", host = "127.0.0.1", port = 8810),
+    events = {
+        flow {
+            emit(StreamFrame(Frame.Hello(cursor = "fixture:1", resumed = false), seq = 1))
+            awaitCancellation()
+        }
+    },
+).also { it.session.connect() }

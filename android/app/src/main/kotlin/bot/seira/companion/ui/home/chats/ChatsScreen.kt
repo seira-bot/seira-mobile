@@ -38,6 +38,7 @@ import bot.seira.companion.R
 import bot.seira.companion.core.Bot
 import bot.seira.companion.core.Chat
 import bot.seira.companion.core.ChatSummary
+import bot.seira.companion.core.ChatTarget
 import bot.seira.companion.core.DepartmentRules
 import bot.seira.companion.core.FoldRules
 import bot.seira.companion.core.HomeDot
@@ -48,6 +49,8 @@ import bot.seira.companion.core.HomeLayoutRules
 import bot.seira.companion.core.PlacementOutcome
 import bot.seira.companion.core.RosterDensity
 import bot.seira.companion.core.RosterBotRow
+import bot.seira.companion.core.SavedChat
+import bot.seira.companion.core.SavedCopyOwner
 import bot.seira.companion.core.Session
 import bot.seira.companion.core.WorkspacePickerModel
 import bot.seira.companion.core.chat
@@ -148,6 +151,27 @@ internal fun ChatsScreen(
     }
     LaunchedEffect(workspaces.visible) {
         if (!workspaces.visible) showingWorkspaces = false
+    }
+
+    val saved = state.savedCopy
+    var openedCopy by remember { mutableStateOf<SavedCopyOwner?>(null) }
+    var openedChat by remember { mutableStateOf<SavedChat?>(null) }
+    LaunchedEffect(saved, openedCopy, state.answered) {
+        val owner = openedCopy ?: return@LaunchedEffect
+        if (saved != null && saved.owner == owner) {
+            openedChat = saved.chat
+            return@LaunchedEffect
+        }
+        // The live chat takes the place of the saved one, only in the workspace the saved one came from.
+        val target = openedChat
+        openedCopy = null
+        openedChat = null
+        if (target == null || !state.answered || connection?.id != owner.connectionId ||
+            state.servedFor?.environmentId != owner.environmentId
+        ) return@LaunchedEffect
+        val live = state.chat(ChatTarget.Bot(target.ownerId, target.threadId))
+            ?: state.chat(ChatTarget.Room(target.ownerId, target.threadId))
+        live?.let(navigator::openWithThreads)
     }
 
     val fleet = remember(
@@ -253,6 +277,7 @@ internal fun ChatsScreen(
             contentPadding = PaddingValues(bottom = 24.dp),
         ) {
             item(key = "banner") { StatusBanner() }
+            if (saved != null) savedChats(saved, syncing = status !is Session.Status.Offline, groupStart) { openedCopy = saved.owner }
             if (workspaces.visible) {
                 item(key = "workspace") {
                     ChatsWorkspaceChip(
@@ -304,7 +329,7 @@ internal fun ChatsScreen(
                 }
             }
 
-            layout.groups.forEach { group ->
+            (if (saved == null) layout.groups else emptyList()).forEach { group ->
                 val open = FoldRules.isOpen(folded, group.key)
                 val foldable = group.kind != HomeGroupKind.BOTS && (advanced || group.kind == HomeGroupKind.DEPARTMENT)
                 item(key = "header-${group.key}") {
@@ -455,10 +480,11 @@ internal fun ChatsScreen(
                 }
             }
 
-            if (layout.isEmpty && summaries.isEmpty()) {
+            val empty = rosterEmpty(status, phoneOnline, state.answered)
+            if (saved == null && empty != null && layout.isEmpty && summaries.isEmpty()) {
                 item(key = "empty") {
                     RosterEmptyState(
-                        empty = rosterEmpty(status, phoneOnline),
+                        empty = empty,
                         refreshing = refreshing,
                         onNewChat = onNewChat,
                         onPairComputer = { session.beginPairing() },
@@ -469,6 +495,9 @@ internal fun ChatsScreen(
             }
         }
     }
+
+    val savedChat = saved?.takeIf { it.owner == openedCopy }?.chat
+    if (savedChat != null) SavedChatSheet(savedChat, onDismiss = { openedCopy = null })
 
     if (showingNewGroup) {
         NewGroupSheet(

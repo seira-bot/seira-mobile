@@ -228,7 +228,7 @@ internal fun UpdatesList(
             }
         }
 
-        if (sections.isEmpty()) {
+        if (sections.isEmpty() && state.answered) {
             item(key = "empty") {
                 UpdatesEmptyState(onBack = onEmptyBack, modifier = Modifier.padding(top = 24.dp))
             }

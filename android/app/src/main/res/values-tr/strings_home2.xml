@@ -48,4 +48,6 @@
     <string name="home2_try_again">Tekrar dene</string>
     <string name="home2_not_now">Şimdi değil</string>
     <string name="home2_waiting_count">%1$d bekliyor</string>
+    <string name="home2_syncing">Eşitleniyor…</string>
+    <string name="home2_saved_chat_note">Bu telefonda kayıtlı. Bilgisayarınız yanıt verince yazabilirsiniz.</string>
 </resources>

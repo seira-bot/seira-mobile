@@ -15,6 +15,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import bot.seira.companion.core.Session
+import bot.seira.companion.waitFor
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import org.junit.Rule
@@ -54,11 +55,19 @@ class EmptyStatesTest {
     @Test
     fun `the state follows the connection and the phone's internet`() {
         val offline = Session.Status.Offline("No route")
-        assertEquals(RosterEmpty.CHATS, rosterEmpty(Session.Status.Live, phoneOnline = true))
-        assertEquals(RosterEmpty.CHATS, rosterEmpty(Session.Status.Live, phoneOnline = false))
-        assertEquals(RosterEmpty.CHATS, rosterEmpty(Session.Status.Connecting, phoneOnline = false))
-        assertEquals(RosterEmpty.NOT_CONNECTED, rosterEmpty(offline, phoneOnline = true))
-        assertEquals(RosterEmpty.OFFLINE, rosterEmpty(offline, phoneOnline = false))
+        assertEquals(RosterEmpty.CHATS, rosterEmpty(Session.Status.Live, phoneOnline = true, answered = true))
+        assertEquals(RosterEmpty.CHATS, rosterEmpty(Session.Status.Live, phoneOnline = false, answered = true))
+        assertEquals(RosterEmpty.CHATS, rosterEmpty(Session.Status.Connecting, phoneOnline = false, answered = true))
+        assertEquals(RosterEmpty.NOT_CONNECTED, rosterEmpty(offline, phoneOnline = true, answered = true))
+        assertEquals(RosterEmpty.OFFLINE, rosterEmpty(offline, phoneOnline = false, answered = true))
+    }
+
+    @Test
+    fun `an empty home says nothing about chats before the computer answered`() {
+        val offline = Session.Status.Offline("No route")
+        assertEquals(null, rosterEmpty(Session.Status.Connecting, phoneOnline = true, answered = false))
+        assertEquals(null, rosterEmpty(Session.Status.Live, phoneOnline = true, answered = false))
+        assertEquals(RosterEmpty.NOT_CONNECTED, rosterEmpty(offline, phoneOnline = true, answered = false))
     }
 
     @Test
@@ -112,13 +121,14 @@ class EmptyStatesTest {
 
     @Test
     fun `the Updates sheet with nothing to show closes from Back to chats`() {
-        val scene = WiringScene()
+        val scene = answeredEmptyScene()
         var dismissed = 0
         compose.setContent {
             CompositionLocalProvider(LocalCompanion provides scene.environment) {
                 CompanionTheme(darkTheme = false) { UpdatesSheet(onOpen = {}, onDismiss = { dismissed++ }) }
             }
         }
+        compose.waitFor { scene.session.state.value.answered }
         compose.onNodeWithText("All caught up").assertIsDisplayed()
         compose.onNodeWithTag(EMPTY_PRIMARY_TAG).performClick()
         assertEquals(1, dismissed)

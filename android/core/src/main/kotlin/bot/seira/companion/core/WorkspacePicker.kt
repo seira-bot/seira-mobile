@@ -48,8 +48,11 @@ interface WorkspaceSource {
      */
     suspend fun workspaces(pairingId: String): List<PhoneWorkspace>?
 
-    /** The computer now serves another workspace: drop what the old one showed and read the new one. A stale pairing does nothing. */
-    suspend fun workspaceChanged(pairingId: String)
+    /**
+     * The computer now serves another workspace: drop what the old one showed and read the new one. A stale pairing does
+     * nothing. [environmentId] is the identity of the new workspace, or null when the list does not say.
+     */
+    suspend fun workspaceChanged(pairingId: String, environmentId: String?)
 }
 
 data class WorkspacePickerState(
@@ -98,6 +101,8 @@ class WorkspacePickerModel(
         val before = WorkspacePicker.currentId(_state.value.workspaces)
         val after = WorkspacePicker.currentId(normalized)
         _state.value = WorkspacePickerState(normalized)
-        if (before != null && after != null && before != after && current) source.workspaceChanged(pairingId)
+        if (before != null && after != null && before != after && current) {
+            source.workspaceChanged(pairingId, normalized.firstOrNull { it.current }?.environmentId)
+        }
     }
 }
