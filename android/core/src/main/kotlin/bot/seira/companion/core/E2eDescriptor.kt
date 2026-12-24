@@ -1,10 +1,13 @@
 package bot.seira.companion.core
 
+import java.io.IOException
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.longOrNull
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.doubleOrNull
+import kotlinx.serialization.json.put
 
 /**
  * The `e2e` pairing descriptor, version 1, from the pairing QR or from the computer's endpoint list. The whole
@@ -20,7 +23,8 @@ sealed interface E2eDescriptor {
     data object Malformed : E2eDescriptor
 
     companion object {
-        private const val VERSION = 1L
+        private const val VERSION = 1.0
+        private const val MAX_SAFE_INTEGER = 9_007_199_254_740_991.0
         private const val MAX_ENCODED_CHARACTERS = 1_024
         private const val MAX_RELAYS = 4
         private val RELAY_HOST = Regex("relay[1-9][0-9]?\\.seira\\.bot")
@@ -38,14 +42,20 @@ sealed interface E2eDescriptor {
         /** The object of a JSON answer. */
         fun read(value: JsonElement): E2eDescriptor {
             val fields = value as? JsonObject ?: return Malformed
-            val version = (fields["v"] as? JsonPrimitive)?.takeUnless { it.isString }?.longOrNull ?: return Malformed
-            if (version < VERSION) return Malformed
+            // JSON has one number type: 1.0 is the integer 1, as in the reference parser.
+            val version = (fields["v"] as? JsonPrimitive)?.takeUnless { it.isString }?.doubleOrNull ?: return Malformed
+            if (version % 1.0 != 0.0 || version !in VERSION..MAX_SAFE_INTEGER) return Malformed
             if (version > VERSION) return UpdateApp
             val key = fields["k"].text() ?: return Malformed
             if (PhoneSecretCrypto.canonicalBase64Url(key)?.let(E2eKeys::isPublicKey) != true) return Malformed
             if (!relaysAreValid(fields)) return Malformed
             if ("routes" in fields && fields["routes"].text() !in setOf("any", "local")) return Malformed
             return Valid(key)
+        }
+
+        internal fun write(transportPublicKey: String): JsonObject = buildJsonObject {
+            put("v", 1)
+            put("k", transportPublicKey)
         }
 
         private fun relaysAreValid(fields: JsonObject): Boolean {
@@ -64,9 +74,15 @@ sealed interface E2eDescriptor {
  * Whether the computer announced another transport key than the pinned one. An answer without a readable key says
  * nothing about the pin and leaves it as it is.
  */
-fun Connection.refusesTransportKey(metadata: CompanionConnectionMetadata): Boolean =
-    transportPublicKey != null && metadata.transportPublicKey != null &&
-        transportPublicKey != metadata.transportPublicKey
+fun Connection.refusesTransportKey(announced: String?): Boolean =
+    transportPublicKey != null && announced != null && transportPublicKey != announced
+
+/** The computer is not the one that the pairing or its QR names. */
+class ComputerNotVerifiedException : IOException(MESSAGE) {
+    companion object {
+        const val MESSAGE = "Couldn't verify your computer. Pair again from your computer's Settings."
+    }
+}
 
 /**
  * Security invariant: trust on first use is only for a pairing saved before pairings recorded where their pin comes
@@ -83,7 +99,7 @@ internal fun Connection.transportKeyAfterFirstUse(metadata: CompanionConnectionM
  * Close trust on first use for a new pairing: its pin is the key of its own QR, or the pin of the pairing it replaces
  * ([saved]), or none. A pairing by code or with an older computer stays without a pin until a QR brings one.
  */
-fun Connection.settlingTransportPin(saved: Connection?): Connection = copy(
+internal fun Connection.settlingTransportPin(saved: Connection?): Connection = copy(
     transportPublicKey = if (pairedWithServer) null else transportPublicKey ?: saved?.transportPublicKey,
     transportPinSettled = true,
 )

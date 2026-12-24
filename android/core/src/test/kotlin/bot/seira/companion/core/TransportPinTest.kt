@@ -1,8 +1,12 @@
 package bot.seira.companion.core
 
 import java.util.Base64
+import java.util.concurrent.AbstractExecutorService
+import java.util.concurrent.TimeUnit
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -16,6 +20,12 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.jsonPrimitive
+import okhttp3.Dispatcher
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Protocol
+import okhttp3.Response
+import okhttp3.ResponseBody.Companion.toResponseBody
 
 private val KEY = E2eVectors.v1.text("transportPublicB64u")
 private val OTHER_KEY =
@@ -72,11 +82,32 @@ class TransportPinTest {
         listOf(
             """{"v":true,"k":"$KEY"}""",
             """{"v":1.5,"k":"$KEY"}""",
+            """{"v":0.0,"k":"$KEY"}""",
+            """{"v":1e999,"k":"$KEY"}""",
             """{"v":1,"k":null}""",
             """{"v":1,"k":"$KEY","h":null,"r":null}""",
             """{"v":1,"k":"$KEY","routes":null}""",
             """{"v":1,"k":"$KEY","h":"nTiyIIOLgw_EhVI7ABlfQQ","r":[7]}""",
         ).forEach { assertEquals(E2eDescriptor.Malformed, E2eDescriptor.read(CompanionJson.parseToJsonElement(it)), it) }
+    }
+
+    @Test
+    fun aWholeNumberWrittenWithAFractionIsTheSameVersion() {
+        fun read(version: String) =
+            E2eDescriptor.read(CompanionJson.parseToJsonElement("""{"v":$version,"k":"$KEY"}"""))
+        assertEquals(E2eDescriptor.Valid(KEY), read("1.0"))
+        assertEquals(E2eDescriptor.UpdateApp, read("2.0"))
+    }
+
+    @Test
+    fun aDescriptorThatIsNotUtf8IsMalformed() {
+        fun encoded(byte: Int): String {
+            val text = """{"v":1,"k":"$KEY","x":"_"}""".toByteArray()
+            text[text.lastIndexOf('_'.code.toByte())] = byte.toByte()
+            return Base64.getUrlEncoder().withoutPadding().encodeToString(text)
+        }
+        assertEquals(E2eDescriptor.Valid(KEY), E2eDescriptor.parse(encoded('y'.code)))
+        assertEquals(E2eDescriptor.Malformed, E2eDescriptor.parse(encoded(0xFF)))
     }
 
     @Test
@@ -94,7 +125,7 @@ class TransportPinTest {
         assertEquals(KEY, restored.transportPublicKey)
 
         val other = metadata("""{"v":1,"k":"$OTHER_KEY"}""", url = "http://10.0.0.9:8810")
-        assertTrue(restored.refusesTransportKey(other))
+        assertTrue(restored.refusesTransportKey(other.transportPublicKey))
         assertEquals(restored, restored.reconciling(other), "no route, name or key of the other computer is taken")
         assertEquals(KEY, restored.reconciling(metadata(null)).transportPublicKey)
     }
@@ -145,6 +176,13 @@ class TransportPinTest {
         testScheduler.advanceTimeBy(60_000)
         runCurrent()
         assertEquals(1, f.streams, "the refused connection is not retried")
+        assertEquals(1, f.closedStreams, "the stream to the refused computer is closed")
+        assertTrue(f.session.computerNotVerified.value)
+
+        f.session.connect()
+        runCurrent()
+        assertEquals(2, f.streams, "opening the app again connects again")
+        assertTrue(f.session.computerNotVerified.value)
     }
 
     @Test
@@ -198,7 +236,7 @@ class TransportPinTest {
     fun anAddressEditMadeBeforeThePinWasStoredKeepsThePin() = runTest {
         val answer = CompletableDeferred<CompanionConnectionMetadata>()
         var asked = 0
-        val f = Fixture(this, saved = old, answers = { if (asked++ == 0) answer.await() else metadata(null) })
+        val f = Fixture(this, saved = old, answers = { if (asked++ == 0) answer.await() else announcing(OTHER_KEY) })
         f.session.connect()
         runCurrent()
 
@@ -214,6 +252,82 @@ class TransportPinTest {
         runCurrent()
         assertEquals("10.0.0.9", f.stored()?.host)
         assertEquals(KEY, f.stored()?.transportPublicKey)
+        assertEquals(KEY, f.session.connection.value?.transportPublicKey)
+        assertEquals(Session.Status.Unauthorized, f.session.status.value, "the edited pairing still refuses another key")
+    }
+
+    @Test
+    fun theReasonOfARefusalEndsWhenAccessComesBack() = runTest {
+        var announced = OTHER_KEY
+        val f = Fixture(this, saved = old.copy(transportPublicKey = KEY), answers = { announcing(announced) })
+        f.session.connect()
+        runCurrent()
+        assertTrue(f.session.computerNotVerified.value)
+
+        announced = KEY
+        f.session.connect()
+        runCurrent()
+        assertEquals(Session.Status.Live, f.session.status.value)
+        assertFalse(f.session.computerNotVerified.value)
+
+        f.removed = true
+        f.session.refresh()
+        runCurrent()
+        assertEquals(Session.Status.Unauthorized, f.session.status.value)
+        assertFalse(f.session.computerNotVerified.value, "a removed phone is not an unverified computer")
+    }
+
+    @Test
+    fun aRefusalEndsTheRightToRestoreBots() = runTest {
+        val answer = CompletableDeferred<CompanionConnectionMetadata>()
+        val saved = old.copy(serverEnvironmentId = "env", serverScopes = listOf("admin"), transportPublicKey = KEY)
+        val f = Fixture(this, saved = saved, answers = { answer.await() })
+        f.session.connect()
+        runCurrent()
+        assertNotNull(f.session.archiveAccess.value)
+        answer.complete(announcing(OTHER_KEY))
+        runCurrent()
+        assertEquals(Session.Status.Unauthorized, f.session.status.value)
+        assertNull(f.session.archiveAccess.value)
+    }
+
+    @Test
+    fun aPairingAnswerWithAnotherKeyThanTheQrIsRefused() = runTest {
+        val f = Fixture(this, answers = { announcing(KEY) }, pairingKey = OTHER_KEY)
+        val invite = assertNotNull(PairingInvite.parse(link(descriptor(KEY))))
+        assertFailsWith<ComputerNotVerifiedException> { f.session.pair(invite) }
+        assertEquals(ComputerNotVerifiedException.MESSAGE, f.session.actionError)
+        assertTrue(f.registry.connections.isEmpty())
+        assertEquals(0, f.streams)
+    }
+
+    @Test
+    fun aPairingAnswerWithAnotherKeyDoesNotJoinThePinnedPairing() = runTest {
+        val f = Fixture(
+            this,
+            saved = old.copy(transportPublicKey = KEY),
+            answers = { announcing(OTHER_KEY) },
+            pairingKey = OTHER_KEY,
+        )
+        f.session.pair(assertNotNull(PairingInvite.parse(link(null))))
+        runCurrent()
+        assertNotEquals("c1", f.stored()?.id)
+        assertNull(f.stored()?.transportPublicKey, "the key of a pairing answer is never a pin")
+        assertEquals(KEY, f.registry.connection("c1")?.transportPublicKey)
+        assertEquals(Session.Status.Live, f.session.status.value)
+        assertFalse(f.session.computerNotVerified.value)
+    }
+
+    @Test
+    fun thePairingAnswerCarriesTheKeyAndSurvivesADescriptorThatDoesNotRead() {
+        fun answer(e2e: String) = CompanionJson.decodeFromString<PairResponse>(
+            """{"token":"t","device":{"id":"d","name":"Pixel","createdAt":1,"lastSeenAt":1},"serverName":"Mac","e2e":$e2e}""",
+        )
+        val read = answer("""{"v":1,"k":"$KEY"}""")
+        assertEquals(KEY, read.transportPublicKey)
+        assertEquals(read, CompanionJson.decodeFromString<PairResponse>(CompanionJson.encodeToString(read)))
+        assertNull(answer("null").transportPublicKey)
+        assertNull(answer("""{"v":1}""").transportPublicKey)
     }
 
     @Test
@@ -228,12 +342,31 @@ class TransportPinTest {
     private inner class Fixture(
         scope: TestScope,
         saved: Connection? = null,
+        pairingKey: String? = null,
         answers: suspend () -> CompanionConnectionMetadata,
     ) {
         var registry = ConnectionRegistry(listOfNotNull(saved), saved?.id)
         var saveGate: CompletableDeferred<Unit>? = null
         var reads = 0
         var streams = 0
+        var closedStreams = 0
+        var removed = false
+
+        // Runs each call at once on the test thread, so the test clock covers it.
+        private val inline = object : AbstractExecutorService() {
+            override fun execute(command: Runnable) = command.run()
+            override fun shutdown() = Unit
+            override fun shutdownNow(): List<Runnable> = emptyList()
+            override fun isShutdown() = false
+            override fun isTerminated() = false
+            override fun awaitTermination(timeout: Long, unit: TimeUnit) = true
+        }
+
+        private val http = OkHttpClient.Builder().dispatcher(Dispatcher(inline)).addInterceptor { chain ->
+            Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(200).message("OK")
+                .body("""{"environmentId":"env","label":"Mac"}""".toResponseBody("application/json".toMediaType()))
+                .build()
+        }.build()
 
         fun stored(): Connection? = registry.activeConnection
 
@@ -264,15 +397,21 @@ class TransportPinTest {
             tokenStore = tokens,
             onboardingStore = InMemoryOnboardingStore(),
             deviceNameProvider = { "Pixel" },
+            httpClient = http,
             pairFn = { invited, _, _, _ ->
                 val device = PairedDevice("device-1", "Pixel", 1.0, 1.0)
-                PairingOutcome(PairResponse("new-token", device, "Mac", endpoints = listOf(lan)), invited)
+                PairingOutcome(PairResponse("new-token", device, "Mac", null, listOf(lan), pairingKey), invited)
             },
             eventsFn = { _, _, _ ->
                 flow {
                     streams += 1
-                    emit(StreamFrame(Frame.Hello(cursor = "s:1", resumed = true), seq = 1))
-                    awaitCancellation()
+                    if (removed) throw APIError.Status(401, "Unauthorized")
+                    emit(StreamFrame(Frame.Hello(cursor = "s:1", resumed = true, botArchiveRestore = true), seq = 1))
+                    try {
+                        awaitCancellation()
+                    } finally {
+                        closedStreams += 1
+                    }
                 }
             },
             metadataFn = {

@@ -269,7 +269,7 @@ data class Connection(
      */
     fun reconciling(metadata: CompanionConnectionMetadata): Connection {
         // Security invariant: a computer that is not the pinned one changes nothing in the pairing.
-        if (refusesTransportKey(metadata)) return this
+        if (refusesTransportKey(metadata.transportPublicKey)) return this
         val previousActive = activeEndpoint?.takeIf(::allowsEndpoint)
         val refreshedEndpoints = endpointsAllowedByRoutePolicy(metadata.endpoints)
         val refreshedActive = previousActive?.let { active ->

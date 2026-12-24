@@ -651,6 +651,8 @@
     <string name="mobile_file_open_other_computer">Відкривайте посилання на файли з іншого комп’ютера з початкового повідомлення.</string>
     <string name="mobile_file_open_link_failed">Це посилання не вдалося відкрити на цьому телефоні.</string>
     <string name="mobile_image_unavailable">Зображення недоступне</string>
+    <string name="mobile_needs_pairing">Потрібне під’єднання</string>
+    <string name="mobile_computer_not_verified">Не вдалося перевірити ваш комп’ютер. Під’єднайте його знову в налаштуваннях на комп’ютері.</string>
     <string name="mobile_pairing_removed_reason">Його вилучено в налаштуваннях телефона на комп’ютері, або підключення скинуто.</string>
     <string name="mobile_share_route_automatic">Автоматично</string>
     <string name="mobile_share_route_secure_https">Захищений HTTPS</string>

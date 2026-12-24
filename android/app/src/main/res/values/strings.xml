@@ -751,6 +751,8 @@
     <string name="mobile_file_open_other_computer">Open links to other computer files from the original message.</string>
     <string name="mobile_file_open_link_failed">That link couldn\'t be opened on this phone.</string>
     <string name="mobile_image_unavailable">Image unavailable</string>
+    <string name="mobile_needs_pairing">Needs pairing</string>
+    <string name="mobile_computer_not_verified">Couldn\'t verify your computer. Pair again from your computer\'s Settings.</string>
     <string name="mobile_pairing_removed_reason">It was removed from the computer\'s Phone settings, or the pairing was reset.</string>
     <string name="mobile_share_route_automatic">Automatic</string>
     <string name="mobile_share_route_secure_https">Secure HTTPS</string>

@@ -57,6 +57,17 @@ data class ConnectionRegistry(
         }
     }
 
+    /**
+     * A new pairing as it must be stored: under the id of the pairing that it replaces, with its pin settled.
+     * [announcedKey] is the transport key in the computer's pairing answer. It can refuse the pairing or show that a
+     * saved pairing belongs to another computer, but it never becomes a pin.
+     */
+    fun placing(paired: Connection, announcedKey: String?): Connection {
+        if (paired.refusesTransportKey(announcedKey)) throw ComputerNotVerifiedException()
+        val existing = matchingConnection(paired.copy(transportPublicKey = paired.transportPublicKey ?: announcedKey))
+        return paired.copy(id = existing?.id ?: paired.id).settlingTransportPin(existing)
+    }
+
     companion object {
         /** Decode untrusted persisted data while repairing duplicate/missing selection. */
         fun restoring(connections: List<Connection>, activeConnectionId: String?): ConnectionRegistry {

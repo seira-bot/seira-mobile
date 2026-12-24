@@ -9,7 +9,8 @@ public enum E2eDescriptor: Equatable, Sendable {
     case updateApp
     case malformed
 
-    private static let version = 1
+    private static let version = 1.0
+    private static let maxSafeInteger = 9_007_199_254_740_991.0
     private static let maxEncodedCharacters = 1_024
     private static let maxRelays = 4
 
@@ -17,6 +18,7 @@ public enum E2eDescriptor: Equatable, Sendable {
     public static func parse(_ encoded: String) -> E2eDescriptor {
         guard encoded.utf8.count <= maxEncodedCharacters,
               let json = PhoneSecretCrypto.canonicalBase64URL(encoded),
+              String(data: json, encoding: .utf8) != nil,
               let descriptor = try? JSONDecoder().decode(E2eDescriptor.self, from: json)
         else { return .malformed }
         return descriptor
@@ -38,9 +40,11 @@ extension E2eDescriptor: Decodable {
     /// The object of a JSON answer. A descriptor that does not read is `.malformed`, never an error, so it cannot
     /// discard the answer around it.
     public init(from decoder: Decoder) {
+        // JSON has one number type: 1.0 is the integer 1, as in the reference parser.
         guard let fields = try? decoder.container(keyedBy: Field.self),
-              let version = try? fields.decode(Int.self, forKey: .v),
-              version >= Self.version
+              let version = try? fields.decode(Double.self, forKey: .v),
+              version.rounded() == version,
+              version >= Self.version, version <= Self.maxSafeInteger
         else {
             self = .malformed
             return
@@ -77,11 +81,20 @@ extension E2eDescriptor: Decodable {
     }
 }
 
+/// The computer is not the one that the pairing or its QR names.
+public struct ComputerNotVerifiedError: LocalizedError, Equatable, Sendable {
+    public init() {}
+
+    public var errorDescription: String? {
+        String(localized: "Couldn't verify your computer. Pair again from your computer's Settings.")
+    }
+}
+
 extension Connection {
     /// Whether the computer announced another transport key than the pinned one. An answer without a readable key
     /// says nothing about the pin and leaves it as it is.
-    public func refusesTransportKey(of metadata: CompanionConnectionMetadata) -> Bool {
-        guard let pinned = transportPublicKey, let announced = metadata.transportPublicKey else { return false }
+    public func refusesTransportKey(_ announced: String?) -> Bool {
+        guard let pinned = transportPublicKey, let announced else { return false }
         return pinned != announced
     }
 
@@ -95,7 +108,7 @@ extension Connection {
     /// Close trust on first use for a new pairing: its pin is the key of its own QR, or the pin of the pairing it
     /// replaces (`saved`), or none. A pairing by code or with an older computer stays without a pin until a QR
     /// brings one.
-    public mutating func settleTransportPin(replacing saved: Connection?) {
+    mutating func settleTransportPin(replacing saved: Connection?) {
         transportPublicKey = pairedWithServer ? nil : transportPublicKey ?? saved?.transportPublicKey
         transportPinSettled = true
     }

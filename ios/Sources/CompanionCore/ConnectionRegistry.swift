@@ -41,6 +41,20 @@ public struct CompanionConnectionRegistry: Codable, Equatable, Sendable {
         }
     }
 
+    /// A new pairing as it must be stored: under the id of the pairing that it replaces, with its pin settled.
+    /// `announcedKey` is the transport key in the computer's pairing answer. It can refuse the pairing or show that
+    /// a saved pairing belongs to another computer, but it never becomes a pin.
+    public func placing(_ paired: Connection, announcedKey: String?) throws -> Connection {
+        guard !paired.refusesTransportKey(announcedKey) else { throw ComputerNotVerifiedError() }
+        var candidate = paired
+        candidate.transportPublicKey = paired.transportPublicKey ?? announcedKey
+        let existing = matchingConnection(for: candidate)
+        var stored = paired
+        if let existing { stored.id = existing.id }
+        stored.settleTransportPin(replacing: existing)
+        return stored
+    }
+
     /// Insert or refresh one computer and optionally make it the live one.
     public mutating func upsert(_ connection: Connection, makeActive: Bool = true) {
         if let index = connections.firstIndex(where: { $0.id == connection.id }) {

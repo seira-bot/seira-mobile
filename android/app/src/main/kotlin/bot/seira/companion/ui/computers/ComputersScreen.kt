@@ -85,6 +85,7 @@ internal fun ComputersScreen(
     val connection by session.connection.collectAsState()
     val connections by session.connections.collectAsState()
     val status by session.status.collectAsState()
+    val computerNotVerified by session.computerNotVerified.collectAsState()
     val state by session.state.collectAsState()
     val aiUsageHiddenFor by session.aiUsageHiddenFor.collectAsState()
     val showsAiUsage = ComputersRules.showsAiUsage(onOpenAiUsage != null, connection?.id, aiUsageHiddenFor)
@@ -174,7 +175,7 @@ internal fun ComputersScreen(
                 entries.forEach { entry ->
                     val computer = entry.connection
                     val subtitle = listOfNotNull(
-                        if (entry.current) computerStatusPhrase(status) else stringResource(R.string.computers_tap_to_switch),
+                        if (entry.current) computerStatusPhrase(status, computerNotVerified) else stringResource(R.string.computers_tap_to_switch),
                         entry.distinguishingAddress,
                     ).joinToString(" · ")
                     DesignRow(

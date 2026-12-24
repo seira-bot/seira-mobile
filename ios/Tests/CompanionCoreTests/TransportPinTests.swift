@@ -91,6 +91,8 @@ final class TransportPinTests: XCTestCase {
         let bodies = [
             #"{"v":true,"k":"\#(key)"}"#,
             #"{"v":1.5,"k":"\#(key)"}"#,
+            #"{"v":0.0,"k":"\#(key)"}"#,
+            #"{"v":1e300,"k":"\#(key)"}"#,
             #"{"v":1,"k":null}"#,
             #"{"v":1,"k":"\#(key)","h":null,"r":null}"#,
             #"{"v":1,"k":"\#(key)","routes":null}"#,
@@ -101,17 +103,36 @@ final class TransportPinTests: XCTestCase {
         }
     }
 
+    func testAWholeNumberWrittenWithAFractionIsTheSameVersion() throws {
+        func read(_ version: String) throws -> E2eDescriptor {
+            try JSONDecoder().decode(E2eDescriptor.self, from: Data(#"{"v":\#(version),"k":"\#(key)"}"#.utf8))
+        }
+        XCTAssertEqual(try read("1.0"), .valid(transportPublicKey: key))
+        XCTAssertEqual(try read("2.0"), .updateApp)
+    }
+
+    func testADescriptorThatIsNotUTF8IsMalformed() {
+        func encoded(_ byte: UInt8) -> String {
+            var json = Data(#"{"v":1,"k":"\#(key)","x":""#.utf8)
+            json.append(byte)
+            json.append(contentsOf: #""}"#.utf8)
+            return PhoneSecretCrypto.encodeBase64URL(json)
+        }
+        XCTAssertEqual(E2eDescriptor.parse(encoded(0x79)), .valid(transportPublicKey: key))
+        XCTAssertEqual(E2eDescriptor.parse(encoded(0xFF)), .malformed)
+    }
+
     func testANewPairingStoresThePinOfItsQRAndRefusesAnotherKey() throws {
-        var paired = try XCTUnwrap(try invite(e2e: descriptor(key))).connection
-        paired.settleTransportPin(replacing: nil)
+        let invited = try XCTUnwrap(try invite(e2e: descriptor(key))).connection
+        let paired = try CompanionConnectionRegistry().placing(invited, announcedKey: key)
         var saved = try restored(paired)
         XCTAssertEqual(saved.transportPublicKey, key)
 
         let other = try announcing(otherKey)
-        XCTAssertTrue(saved.refusesTransportKey(of: other))
+        XCTAssertTrue(saved.refusesTransportKey(other.transportPublicKey))
         saved.reconcile(other)
         XCTAssertEqual(saved.transportPublicKey, key)
-        XCTAssertFalse(saved.refusesTransportKey(of: try announcing(key)))
+        XCTAssertFalse(saved.refusesTransportKey(key))
     }
 
     func testAnOldPairingPinsOnceAndNeverAgain() throws {
@@ -130,7 +151,7 @@ final class TransportPinTests: XCTestCase {
 
         let before = saved
         let other = try metadata(e2e: #"{"v":1,"k":"\#(otherKey)"}"#, url: "http://10.0.0.9:8810")
-        XCTAssertTrue(saved.refusesTransportKey(of: other))
+        XCTAssertTrue(saved.refusesTransportKey(other.transportPublicKey))
         saved.reconcile(other)
         XCTAssertEqual(saved, before, "no route, name or key of the other computer is taken")
         saved.reconcile(try metadata(e2e: nil))
@@ -138,8 +159,9 @@ final class TransportPinTests: XCTestCase {
     }
 
     func testANewPairingWithoutAKeyInItsQRNeverTrustsOnFirstUse() throws {
-        var paired = try XCTUnwrap(try invite(e2e: nil)).connection
-        paired.settleTransportPin(replacing: nil)
+        let invited = try XCTUnwrap(try invite(e2e: nil)).connection
+        let paired = try CompanionConnectionRegistry().placing(invited, announcedKey: key)
+        XCTAssertNil(paired.transportPublicKey, "the key of a pairing answer is never a pin")
         var saved = try restored(paired)
         saved.reconcile(try announcing(key))
         XCTAssertNil(saved.transportPublicKey)
@@ -161,14 +183,43 @@ final class TransportPinTests: XCTestCase {
         saved.transportPublicKey = key
         let registry = CompanionConnectionRegistry(connections: [saved], activeConnectionID: saved.id)
 
-        var again = try XCTUnwrap(try invite(e2e: nil)).connection
-        XCTAssertEqual(registry.matchingConnection(for: again)?.id, saved.id)
-        again.settleTransportPin(replacing: saved)
-        XCTAssertEqual(again.transportPublicKey, key, "a pairing without a key keeps the pin")
+        let byCode = try XCTUnwrap(try invite(e2e: nil)).connection
+        XCTAssertNotEqual(byCode.id, saved.id)
+        for announced in [nil, key] {
+            let again = try registry.placing(byCode, announcedKey: announced)
+            XCTAssertEqual(again.id, saved.id)
+            XCTAssertEqual(again.transportPublicKey, key, "a pairing without a key keeps the pin")
+        }
+        let changed = try registry.placing(byCode, announcedKey: otherKey)
+        XCTAssertEqual(changed.id, byCode.id, "another key is another computer")
+        XCTAssertNil(changed.transportPublicKey, "the key of a pairing answer is never a pin")
 
         let sameKey = try XCTUnwrap(try invite(e2e: descriptor(key))).connection
-        XCTAssertEqual(registry.matchingConnection(for: sameKey)?.id, saved.id)
+        XCTAssertEqual(try registry.placing(sameKey, announcedKey: nil).id, saved.id)
         let another = try XCTUnwrap(try invite(e2e: descriptor(otherKey))).connection
-        XCTAssertNil(registry.matchingConnection(for: another), "another key is another computer")
+        let placed = try registry.placing(another, announcedKey: otherKey)
+        XCTAssertEqual(placed.id, another.id, "another key is another computer")
+        XCTAssertEqual(placed.transportPublicKey, otherKey)
+    }
+
+    func testAPairingAnswerWithAnotherKeyThanTheQRIsRefused() throws {
+        let invited = try XCTUnwrap(try invite(e2e: descriptor(key))).connection
+        XCTAssertThrowsError(try CompanionConnectionRegistry().placing(invited, announcedKey: otherKey)) { error in
+            XCTAssertEqual(error as? ComputerNotVerifiedError, ComputerNotVerifiedError())
+        }
+    }
+
+    func testThePairingAnswerCarriesTheKeyAndSurvivesADescriptorThatDoesNotRead() throws {
+        func answer(_ e2e: String) throws -> PairResponse {
+            let device = #"{"id":"d","name":"iPhone","createdAt":1,"lastSeenAt":1}"#
+            let body = #"{"token":"t","device":\#(device),"serverName":"Mac","e2e":\#(e2e)}"#
+            return try JSONDecoder().decode(PairResponse.self, from: Data(body.utf8))
+        }
+        let read = try answer(#"{"v":1,"k":"\#(key)"}"#)
+        XCTAssertEqual(read.transportPublicKey, key)
+        let again = try JSONDecoder().decode(PairResponse.self, from: JSONEncoder().encode(read))
+        XCTAssertEqual(again.transportPublicKey, key)
+        XCTAssertNil(try answer("null").transportPublicKey)
+        XCTAssertNil(try answer(#"{"v":1}"#).transportPublicKey)
     }
 }

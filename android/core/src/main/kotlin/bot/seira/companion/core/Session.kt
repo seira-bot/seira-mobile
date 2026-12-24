@@ -159,8 +159,11 @@ class Session(
             set(next) {
                 if (next is Status.Unauthorized || next is Status.Unpaired) losses.update { it + 1 }
                 flow.value = next
-                if (next is Status.Unauthorized) onRefused()
+                if (next is Status.Unauthorized) onRefused() else notVerified.value = false
             }
+
+        /** Whether access ended because the computer is not the pinned one. Cleared when access comes back. */
+        val notVerified = MutableStateFlow(false)
 
         fun asStateFlow(): StateFlow<Status> = flow.asStateFlow()
         fun lossesFlow(): StateFlow<Int> = losses.asStateFlow()
@@ -168,6 +171,9 @@ class Session(
 
     private val _status = StatusCell(Status.Unpaired, onRefused = ::dropRefusedCopies)
     val status: StateFlow<Status> = _status.asStateFlow()
+
+    /** With [Status.Unauthorized]: the computer showed another key than the pinned one. It did not remove this phone. */
+    val computerNotVerified: StateFlow<Boolean> = _status.notVerified.asStateFlow()
 
     /** Counts every time access ended. A screen watches it apart from [status], which can skip a short transition. */
     val accessGeneration: StateFlow<Int> = _status.lossesFlow()
@@ -465,7 +471,7 @@ class Session(
                 } else {
                     connection
                 }
-                val (pairedConnection, pairedToken) = try {
+                val redeemed = try {
                     redeemPairing(invited, credential, deviceName, pairRequestId)
                 } catch (error: Throwable) {
                     if (error is kotlinx.coroutines.CancellationException) throw error
@@ -479,7 +485,7 @@ class Session(
                     throw error
                 }
                 if (qr) burnQrCredential(credential)
-                commitPairingLocked(pairedConnection, pairedToken, qr)
+                commitPairingLocked(redeemed.connection, redeemed.token, qr, redeemed.announcedKey)
             } finally {
                 settlePairingAttempt()
             }
@@ -487,12 +493,20 @@ class Session(
         connect()
     }
 
-    private suspend fun commitPairingLocked(pairedConnection: Connection, pairedToken: String, qr: Boolean) {
-        var stored = pairedConnection
+    private suspend fun commitPairingLocked(
+        pairedConnection: Connection,
+        pairedToken: String,
+        qr: Boolean,
+        announcedKey: String? = null,
+    ) {
+        val stored = try {
+            registry.placing(pairedConnection, announcedKey)
+        } catch (error: ComputerNotVerifiedException) {
+            _actionError.value = error.message
+            throw error
+        }
         val winner = stored.activeEndpoint
             ?: CompanionEndpoint.direct(stored.host, stored.port, priority = 10_000)
-        registry.matchingConnection(stored)?.let { existing -> stored = stored.copy(id = existing.id) }
-        stored = stored.settlingTransportPin(registry.connection(stored.id))
         // Security invariant: a new credential can belong to another person, so no copy of the old one is left under
         // this id before the credential is stored, nor after the old runtime stopped.
         savedCopies?.remove(stored.id)
@@ -537,12 +551,14 @@ class Session(
         _pairingRequested.value = false
     }
 
+    private class RedeemedPairing(val connection: Connection, val token: String, val announcedKey: String?)
+
     private suspend fun redeemPairing(
         invited: Connection,
         credential: String,
         deviceName: String,
         requestId: String,
-    ): Pair<Connection, String> {
+    ): RedeemedPairing {
         val serverCode = PairingInvite.normalizedServerCode(credential)
         if (serverCode != null) {
             val outcome = try {
@@ -557,13 +573,14 @@ class Session(
             check(outcome.response.environment.environmentId == outcome.environment.environmentId) {
                 "The server changed while pairing. Scan a new code and try again."
             }
-            return outcome.connection.copy(
+            val server = outcome.connection.copy(
                 name = outcome.response.environment.label.ifEmpty { invited.name },
                 serverEnvironmentId = outcome.response.environment.environmentId,
                 serverScopes = outcome.response.session.scopes,
                 secretPublicKey = null,
                 companionDeviceId = null,
-            ) to outcome.response.token
+            )
+            return RedeemedPairing(server, outcome.response.token, announcedKey = null)
         }
         val outcome = pairFn(invited, credential, deviceName, requestId)
         val paired = outcome.response
@@ -576,7 +593,7 @@ class Session(
         stored = stored.applyingPairingAdvertisement(paired.hosts, paired.endpoints)
         stored = winner?.let(stored::promoting) ?: stored.promoting(stored.host)
         stored = stored.copy(companionDeviceId = paired.device.id)
-        return stored to paired.token
+        return RedeemedPairing(stored, paired.token, paired.transportPublicKey)
     }
 
     suspend fun pair(
@@ -1330,6 +1347,7 @@ class Session(
         synchronized(runtimeLock) {
             streamGeneration += 1
             _archiveAccess.value = null
+            _status.notVerified.value = true
             _status.value = Status.Unauthorized
         }
         streamJob?.cancel()
@@ -1807,7 +1825,7 @@ class Session(
                     // would reorder a walk that no longer belongs to this client.
                     if (current.id != connectionId) return@withLock
                     if (client?.connection?.baseUrl != source.connection.baseUrl) return@withLock
-                    if (current.refusesTransportKey(metadata)) {
+                    if (current.refusesTransportKey(metadata.transportPublicKey)) {
                         refuseComputerLocked()
                         return@withLock
                     }

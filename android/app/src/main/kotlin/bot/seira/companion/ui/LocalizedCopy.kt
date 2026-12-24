@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import bot.seira.companion.R
+import bot.seira.companion.core.ComputerNotVerifiedException
 
 /** Translates fixed English copy returned by UI policy helpers. */
 private val localizedCopyResources = mapOf(
@@ -503,6 +504,7 @@ private val localizedCopyResources = mapOf(
     "Thinking…" to R.string.mobile_thinking_a60d9c9c,
     "This app restarted before the pairing finished. That one-time code is never reused, because it may already have been redeemed. Start pairing again on your computer and scan the new QR code." to R.string.mobile_pairing_rescan_notice,
     "This bot's computer is only captured while it is working." to R.string.mobile_this_bot_s_computer_is_only_captured_whi_df844363,
+    ComputerNotVerifiedException.MESSAGE to R.string.mobile_computer_not_verified,
     "This computer" to R.string.mobile_this_computer_4ccce6f4,
     "This computer is connected and responding normally." to R.string.mobile_settings_troubleshooting_live,
     "This conversation will be deleted. Generated files are kept." to R.string.mobile_this_conversation_will_be_deleted__af9201c8,

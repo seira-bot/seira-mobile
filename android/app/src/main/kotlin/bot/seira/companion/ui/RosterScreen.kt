@@ -139,6 +139,7 @@ fun RosterScreen(
     val state by session.state.collectAsState()
     val connection by session.connection.collectAsState()
     val status by session.status.collectAsState()
+    val computerNotVerified by session.computerNotVerified.collectAsState()
     val computers by session.connections.collectAsState()
     // The same preference the transcript folds by, from the same store: a reader
     // who turned activity off must not still read tool names here.
@@ -735,6 +736,7 @@ fun RosterScreen(
             computers = computers,
             activeId = connection?.id,
             status = status,
+            computerNotVerified = computerNotVerified,
             onPick = { computer ->
                 showingComputers = false
                 haptics.play(TactileAction.SWITCH_COMPUTER)
@@ -1205,6 +1207,7 @@ fun StatusBanner() {
     val environment = LocalCompanion.current
     val session = environment.session
     val status by session.status.collectAsState()
+    val computerNotVerified by session.computerNotVerified.collectAsState()
     val connection by session.connection.collectAsState()
     // A saved LAN or Bonjour computer that will not connect on Android 17 may be
     // missing the local-network grant: a pairing made before the phone updated,
@@ -1227,7 +1230,9 @@ fun StatusBanner() {
         Session.Status.Connecting -> stringResource(R.string.mobile_connecting_fd3e7969) to secondaryTint
         is Session.Status.Offline -> localizedMobileCopy(current.message) to Color(BotPalette.argb("orange"))
         Session.Status.Unauthorized ->
-            stringResource(R.string.mobile_phone_unpaired_banner) to MaterialTheme.colorScheme.error
+            stringResource(
+                if (computerNotVerified) R.string.mobile_computer_not_verified else R.string.mobile_phone_unpaired_banner,
+            ) to MaterialTheme.colorScheme.error
     }
     val (text, tint) = banner ?: return
     val advice by session.routeAdvice.collectAsState()

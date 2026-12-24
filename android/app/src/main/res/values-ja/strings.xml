@@ -630,6 +630,8 @@
     <string name="mobile_file_open_other_computer">ほかのコンピューターのファイルへのリンクは、元のメッセージから開いてください。</string>
     <string name="mobile_file_open_link_failed">そのリンクはこのスマホでは開けませんでした。</string>
     <string name="mobile_image_unavailable">画像を表示できません</string>
+    <string name="mobile_needs_pairing">ペアリングが必要です</string>
+    <string name="mobile_computer_not_verified">コンピューターを確認できませんでした。コンピューターの設定からもう一度ペアリングしてください。</string>
     <string name="mobile_pairing_removed_reason">コンピューターの「スマホ」設定から削除されたか、ペアリングがリセットされました。</string>
     <string name="mobile_share_route_automatic">自動</string>
     <string name="mobile_share_route_secure_https">セキュアな HTTPS</string>

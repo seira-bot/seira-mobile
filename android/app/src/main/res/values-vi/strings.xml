@@ -630,6 +630,8 @@
     <string name="mobile_file_open_other_computer">Hãy mở liên kết tới tệp của máy tính khác từ tin nhắn gốc.</string>
     <string name="mobile_file_open_link_failed">Không thể mở liên kết đó trên điện thoại này.</string>
     <string name="mobile_image_unavailable">Không có ảnh</string>
+    <string name="mobile_needs_pairing">Cần ghép nối</string>
+    <string name="mobile_computer_not_verified">Không thể xác minh máy tính của bạn. Hãy ghép nối lại từ phần cài đặt trên máy tính.</string>
     <string name="mobile_pairing_removed_reason">Nó đã bị xóa khỏi cài đặt Điện thoại của máy tính, hoặc việc ghép nối đã được đặt lại.</string>
     <string name="mobile_share_route_automatic">Tự động</string>
     <string name="mobile_share_route_secure_https">HTTPS bảo mật</string>

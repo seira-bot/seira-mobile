@@ -888,6 +888,8 @@ data class PairResponse(
     val serverName: String,
     val hosts: List<String>? = null,
     val endpoints: List<CompanionEndpoint>? = null,
+    /** The transport key of the `e2e` descriptor, or null when the computer sent none that this app can read. */
+    val transportPublicKey: String? = null,
 )
 
 /**
@@ -926,7 +928,8 @@ object PairResponseSerializer : KSerializer<PairResponse> {
             // becoming an empty array through a nullable cast.
             else -> emptyList()
         }
-        return PairResponse(token, device, serverName, hosts, endpoints)
+        val e2e = value["e2e"]?.let(E2eDescriptor::read) as? E2eDescriptor.Valid
+        return PairResponse(token, device, serverName, hosts, endpoints, e2e?.transportPublicKey)
     }
 
     override fun serialize(encoder: Encoder, value: PairResponse) {
@@ -938,6 +941,7 @@ object PairResponseSerializer : KSerializer<PairResponse> {
             put("serverName", value.serverName)
             value.hosts?.let { put("hosts", output.json.encodeToJsonElement(it)) }
             value.endpoints?.let { put("endpoints", output.json.encodeToJsonElement(it)) }
+            value.transportPublicKey?.let { put("e2e", E2eDescriptor.write(it)) }
         })
     }
 }
@@ -997,12 +1001,7 @@ object CompanionConnectionMetadataSerializer : KSerializer<CompanionConnectionMe
             put("serverName", value.serverName)
             value.hosts?.let { put("hosts", output.json.encodeToJsonElement(it)) }
             put("endpoints", output.json.encodeToJsonElement(value.endpoints))
-            value.transportPublicKey?.let { key ->
-                put("e2e", buildJsonObject {
-                    put("v", 1)
-                    put("k", key)
-                })
-            }
+            value.transportPublicKey?.let { put("e2e", E2eDescriptor.write(it)) }
         })
     }
 }
