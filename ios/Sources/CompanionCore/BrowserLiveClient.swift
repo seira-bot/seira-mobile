@@ -186,7 +186,9 @@ public struct BrowserLiveClient: Sendable {
                     // Same finite idle limit as the main stream. Infinite
                     // timeouts overflow URLSession's deadline arithmetic.
                     request.timeoutInterval = 90
-                    let (bytes, response) = try await session.bytes(for: request)
+                    let (bytes, response) = try await session.bytes(
+                        for: request, delegate: client.mayFollowRedirects ? nil : RejectRedirects()
+                    )
                     defer { bytes.task.cancel() }
                     if let http = response as? HTTPURLResponse, http.statusCode != 200 {
                         // Read the refusal rather than discard it. Throwing a

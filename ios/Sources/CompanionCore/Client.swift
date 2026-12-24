@@ -739,6 +739,9 @@ public struct CompanionClient: Sendable {
 
     var streamingSession: URLSession { origin?.streaming ?? Self.streaming }
 
+    /// Security invariant: a redirect would leave the encrypted session and take the headers of the request with it.
+    var mayFollowRedirects: Bool { origin == nil }
+
     private func authorize(_ request: inout URLRequest) {
         if let token { request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }
         if let origin { request.setValue(origin.loopback.secret, forHTTPHeaderField: E2eOrigin.header) }
@@ -847,7 +850,7 @@ public struct CompanionClient: Sendable {
 
     func perform(_ request: URLRequest, followRedirects: Bool = true) async throws -> (Data, URLResponse) {
         do {
-            if followRedirects { return try await session.data(for: request) }
+            if followRedirects && mayFollowRedirects { return try await session.data(for: request) }
             return try await session.data(for: request, delegate: RejectRedirects())
         } catch {
             throw APIError.transport(error.localizedDescription)
@@ -2476,7 +2479,9 @@ public struct CompanionClient: Sendable {
     public func probeRoute(timeout: TimeInterval = 10, session probeSession: URLSession? = nil) async throws {
         var request = try makeRequest("GET", "/api/health")
         request.timeoutInterval = timeout
-        let (_, response) = try await (probeSession ?? session).data(for: request)
+        let (_, response) = try await (probeSession ?? session).data(
+            for: request, delegate: mayFollowRedirects ? nil : RejectRedirects()
+        )
         if let http = response as? HTTPURLResponse {
             let failure = APIError.status(code: http.statusCode, message: nil)
             if ConnectionAdvice.shouldTryAnotherRoute(after: failure) { throw failure }
@@ -2513,7 +2518,11 @@ public struct CompanionClient: Sendable {
         // first quiet gap and reconnect, forever, looking like a flaky network
         // rather than a number in the wrong place.
         streamRequest.timeoutInterval = 90
-        return eventStream(request: streamRequest, session: streamingSession ?? self.streamingSession)
+        return eventStream(
+            request: streamRequest,
+            session: streamingSession ?? self.streamingSession,
+            followRedirects: mayFollowRedirects
+        )
     }
 }
 

@@ -19,10 +19,13 @@ final class E2eLinkTests: XCTestCase {
         transport: P256.KeyAgreement.PrivateKey? = nil,
         subprotocol: String? = "seira-e2e.v1",
         message2: @escaping (Data) -> Data = { $0 },
+        status: String = "200 OK",
         body: Data = Data(#"{"ok":true}"#.utf8)
     ) async throws -> FakeComputer {
         let responder = E2eTestComputer(transport: transport ?? key, route: .direct, psks: [try pinnedPsk()])
-        let computer = try FakeComputer(responder, subprotocol: subprotocol, message2: message2, body: body)
+        let computer = try FakeComputer(
+            responder, subprotocol: subprotocol, message2: message2, status: status, body: body
+        )
         try await computer.start()
         addTeardownBlock { computer.stop() }
         return computer
@@ -183,6 +186,41 @@ final class E2eLinkTests: XCTestCase {
         }
     }
 
+    func testARedirectNeverLeavesTheSession() async throws {
+        let outside = try OutsideServer()
+        let port = try await outside.start()
+        addTeardownBlock { outside.stop() }
+        let computer = try await self.computer(status: "302 Found\r\nLocation: http://127.0.0.1:\(port)/elsewhere")
+        let link = try await open(try computer.endpoint())
+
+        let request = try link.client.makeRequest("GET", "/api/health")
+        await assertRedirectIsAnError { try await link.client.send(request) }
+        await assertRedirectIsAnError { for try await _ in try link.client.events(since: nil) {} }
+        let browser = BrowserLiveClient(client: link.client)
+        await assertRedirectIsAnError { for try await _ in browser.live(botId: "bot") {} }
+        try? await link.client.probeRoute()
+        XCTAssertEqual(computer.heads.count, 4)
+        XCTAssertEqual(outside.connections, 0)
+
+        // A session that follows redirects does reach the other server, so the zero above means something.
+        _ = try? await get(link)
+        XCTAssertGreaterThan(outside.connections, 0)
+        withExtendedLifetime(link) {}
+    }
+
+    private func assertRedirectIsAnError(
+        _ work: () async throws -> Void, file: StaticString = #filePath, line: UInt = #line
+    ) async {
+        do {
+            try await work()
+            XCTFail("the redirect was accepted", file: file, line: line)
+        } catch {
+            guard case APIError.status(code: 302, message: _) = error else {
+                return XCTFail("got \(error)", file: file, line: line)
+            }
+        }
+    }
+
     func testLargeBodiesPassTheWindowInBothDirections() async throws {
         let answer = Data((0..<5 * 1024 * 1024).map { UInt8($0 % 251) })
         let computer = try await self.computer(body: answer)
@@ -195,6 +233,40 @@ final class E2eLinkTests: XCTestCase {
         await fulfillment(of: [computer.closed], timeout: 10)
         XCTAssertEqual(computer.closeCode, 1000)
         XCTAssertGreaterThan(computer.received.count, upload.utf8.count)
+    }
+}
+
+/// Counts the connections that arrive outside the session, and closes them.
+private final class OutsideServer: @unchecked Sendable {
+    private let queue = DispatchQueue(label: "outside-server")
+    private let listener: NWListener
+    private var count = 0
+
+    init() throws {
+        let parameters = NWParameters.tcp
+        parameters.requiredLocalEndpoint = .hostPort(host: .ipv4(.loopback), port: .any)
+        listener = try NWListener(using: parameters)
+    }
+
+    var connections: Int { queue.sync { count } }
+
+    func start() async throws -> UInt16 {
+        let ready = XCTestExpectation(description: "the outside server listens")
+        listener.stateUpdateHandler = { if case .ready = $0 { ready.fulfill() } }
+        listener.newConnectionHandler = { [weak self] connection in
+            self?.count += 1
+            connection.cancel()
+        }
+        listener.start(queue: queue)
+        let result = await XCTWaiter().fulfillment(of: [ready], timeout: 10)
+        guard result == .completed, let port = listener.port else {
+            throw E2eTestFailure(message: "the outside server did not start")
+        }
+        return port.rawValue
+    }
+
+    func stop() {
+        listener.cancel()
     }
 }
 
@@ -212,6 +284,8 @@ private final class FakeComputer: @unchecked Sendable {
     private let listener: NWListener
     private let responder: E2eTestComputer
     private let message2: (Data) -> Data
+    /// The status line after the version, and any header lines below it.
+    private let status: String
     private let body: Data
     private var socket: NWConnection?
     private var session: E2eSession?
@@ -224,10 +298,12 @@ private final class FakeComputer: @unchecked Sendable {
     private var code: UInt16?
 
     init(
-        _ responder: E2eTestComputer, subprotocol: String?, message2: @escaping (Data) -> Data, body: Data
+        _ responder: E2eTestComputer, subprotocol: String?, message2: @escaping (Data) -> Data, status: String,
+        body: Data
     ) throws {
         self.responder = responder
         self.message2 = message2
+        self.status = status
         self.body = body
         let options = NWProtocolWebSocket.Options()
         // The listener copies the options, so the handler must be there before it exists.
@@ -354,7 +430,7 @@ private final class FakeComputer: @unchecked Sendable {
         guard bytes.count - end.upperBound >= Self.contentLength(head) else { return }
         requestHeads.append(head)
         requests[id] = nil
-        outgoing[id] = Data("HTTP/1.1 200 OK\r\nContent-Length: \(body.count)\r\n\r\n".utf8) + body
+        outgoing[id] = Data("HTTP/1.1 \(status)\r\nContent-Length: \(body.count)\r\n\r\n".utf8) + body
     }
 
     private static func contentLength(_ head: String) -> Int {
