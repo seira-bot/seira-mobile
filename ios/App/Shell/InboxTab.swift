@@ -4,6 +4,12 @@ import SwiftUI
 struct InboxTab: View {
     private enum Segment: Hashable { case inbox, board }
 
+    /// A finished todo that waits for the person's word, with the computer it is on.
+    private struct BoardRedo {
+        let card: BoardCard
+        let binding: AccessBinding?
+    }
+
     /// A change starts a new read of the Board.
     private struct BoardRead: Equatable {
         let binding: AccessBinding?
@@ -20,6 +26,7 @@ struct InboxTab: View {
     @AppStorage(PrefKey.activityDetail) private var activityDetail = ActivityDetail.phoneDefault.rawValue
     @State private var runs: [RoutineRun] = []
     @State private var segment = Segment.inbox
+    @State private var redo: BoardRedo?
 
     private var updates: [ChatUpdate] {
         session.state.updates(detail: ActivityDetail(rawValue: activityDetail) ?? .phoneDefault)
@@ -36,7 +43,12 @@ struct InboxTab: View {
                         .padding(.horizontal, HomeRowMetrics.side)
                 }
                 if showsBoard {
-                    InboxBoard(board: shown, retry: { Task { await session.refreshBoard() } })
+                    InboxBoard(
+                        board: shown,
+                        moves: board.moves(for: session.accessBinding()),
+                        retry: { Task { await reloadBoard() } },
+                        move: { move($0) }
+                    )
                 } else {
                     inbox
                 }
@@ -44,12 +56,44 @@ struct InboxTab: View {
             .padding(.bottom, 12)
         }
         .refreshable {
-            if showsBoard { await session.refreshBoard() } else { await reload() }
+            if showsBoard { await reloadBoard() } else { await reload() }
         }
         .task { await reload() }
         .task(id: BoardRead(binding: session.accessBinding(), status: session.status, segment: segment)) {
             guard session.status != .connecting else { return }
-            await session.refreshBoard()
+            await reloadBoard()
+        }
+        .onValueChange(of: session.accessBinding()) { _ in redo = nil }
+        .alert(
+            "Do this work again?",
+            isPresented: asksToRedo,
+            presenting: redo
+        ) { redo in
+            Button("Do it again", role: .destructive) {
+                Task { await session.moveBoardCard(redo.card, for: redo.binding) }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: { _ in
+            Text("The result is cleared, and the bot does the work again.")
+        }
+    }
+
+    private var asksToRedo: Binding<Bool> {
+        Binding(get: { redo != nil }, set: { if !$0 { redo = nil } })
+    }
+
+    private func reloadBoard() async {
+        await session.refreshBoard()
+        await session.checkBoardMoves()
+    }
+
+    /// A finished todo loses its result when it goes back to To do, so the person confirms first.
+    private func move(_ card: BoardCard) {
+        let binding = session.accessBinding()
+        if card.move == .todo {
+            redo = BoardRedo(card: card, binding: binding)
+        } else {
+            Task { await session.moveBoardCard(card, for: binding) }
         }
     }
 

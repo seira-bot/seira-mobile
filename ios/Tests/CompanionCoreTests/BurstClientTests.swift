@@ -150,7 +150,7 @@ final class BurstClientTests: XCTestCase {
         for (body, status, lacks) in answers {
             reply(body, status)
             let error = await failure { _ = try await self.client.burst("bu-1") }
-            XCTAssertEqual(error?.lacksBurstRoute, lacks, "\(status) \(body)")
+            XCTAssertEqual(error?.lacksRoute, lacks, "\(status) \(body)")
         }
     }
 }

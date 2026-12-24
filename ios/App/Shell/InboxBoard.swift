@@ -1,10 +1,12 @@
 import CompanionCore
 import SwiftUI
 
-/// The Board in the Inbox: every column with its cards, read only. Its parts are rows of the list around it.
+/// The Board in the Inbox: every column with its cards. Its parts are rows of the list around it.
 struct InboxBoard: View {
     let board: BoardState
+    let moves: BoardMoves
     let retry: () -> Void
+    let move: (BoardCard) -> Void
 
     @EnvironmentObject private var session: Session
 
@@ -64,20 +66,33 @@ struct InboxBoard: View {
 
     @ViewBuilder
     private func row(_ card: BoardCard) -> some View {
+        HStack(spacing: 0) {
+            content(card)
+            if let column = moves.target(of: card) {
+                BoardMoveMenu(card: card, column: column) { move(card) }
+                    .disabled(moves.isMoving(card))
+                    .padding(.trailing, 6)
+            }
+        }
+        .inboxPanel()
+        .padding(.horizontal, HomeRowMetrics.side)
+    }
+
+    @ViewBuilder
+    private func content(_ card: BoardCard) -> some View {
         let bot = session.state.bot(card.botId)
         let closer = card.closerName(in: session.state)
+        let failure = moves.failure(of: card)
         if let target = card.target(in: session.state) {
             Button {
                 Task { await session.openNotification(target) }
             } label: {
-                BoardCardRow(card: card, bot: bot, closer: closer, opens: true)
+                BoardCardRow(card: card, bot: bot, closer: closer, failure: failure, opens: true)
             }
             .buttonStyle(.plain)
-            .padding(.horizontal, HomeRowMetrics.side)
         } else {
-            BoardCardRow(card: card, bot: bot, closer: closer, opens: false)
+            BoardCardRow(card: card, bot: bot, closer: closer, failure: failure, opens: false)
                 .accessibilityElement(children: .combine)
-                .padding(.horizontal, HomeRowMetrics.side)
         }
     }
 
@@ -112,10 +127,43 @@ struct InboxBoard: View {
     }
 }
 
+private struct BoardMoveMenu: View {
+    let card: BoardCard
+    let column: BoardColumn
+    let move: () -> Void
+
+    var body: some View {
+        Menu {
+            Button(action: move) { Text(action) }
+        } label: {
+            Image(systemName: "ellipsis")
+                .foregroundStyle(Color.seiraInk2)
+                .frame(width: 44, height: 44)
+                .contentShape(Rectangle())
+        }
+        .accessibilityLabel(label)
+        .accessibilityIdentifier("board-move.\(card.id)")
+    }
+
+    private var action: LocalizedStringKey {
+        switch column {
+        case .working: "Start now"
+        case .todo: "Move to To do"
+        case .needsYou, .done: "Move to Done"
+        }
+    }
+
+    private var label: Text {
+        let title = card.title.isEmpty ? String(localized: "Untitled thread") : card.title
+        return Text("Move \(title)")
+    }
+}
+
 private struct BoardCardRow: View {
     let card: BoardCard
     let bot: Bot?
     let closer: String?
+    let failure: BoardMoves.Failure?
     let opens: Bool
 
     var body: some View {
@@ -137,6 +185,11 @@ private struct BoardCardRow: View {
                         .foregroundStyle(Color.seiraInk2)
                         .lineLimit(3)
                 }
+                if let failure {
+                    Text(verbatim: Self.text(failure))
+                        .font(.seira(13.5, relativeTo: .caption))
+                        .foregroundStyle(Color.seiraDangerText)
+                }
             }
             .multilineTextAlignment(.leading)
             Spacer(minLength: 0)
@@ -152,8 +205,16 @@ private struct BoardCardRow: View {
         .padding(.horizontal, 16)
         .padding(.vertical, 12)
         .frame(minHeight: 60)
-        .inboxPanel()
-        .contentShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
+        .contentShape(Rectangle())
+        .onValueChange(of: failure) { failure in
+            guard let failure else { return }
+            UIAccessibility.post(notification: .announcement, argument: Self.text(failure))
+        }
+    }
+
+    private static func text(_ failure: BoardMoves.Failure) -> String {
+        guard let reason = failure.reason else { return String(localized: "Couldn't move this card.") }
+        return String(localized: "Couldn't move this card: \(reason)")
     }
 
     @ViewBuilder private var face: some View {

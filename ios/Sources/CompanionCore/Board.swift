@@ -36,8 +36,7 @@ public struct BoardCloser: Decodable, Equatable, Sendable {
     }
 }
 
-/// One piece of work on the Board (`BoardCard` of the server's `shared/board.ts`), with the fields a read-only list
-/// shows.
+/// One piece of work on the Board (`BoardCard` of the server's `shared/board.ts`), with the fields the list uses.
 public struct BoardCard: Decodable, Equatable, Identifiable, Sendable {
     public var id: String
     public var column: BoardColumn
@@ -54,6 +53,9 @@ public struct BoardCard: Decodable, Equatable, Identifiable, Sendable {
     public var closedBy: BoardCloser?
     /// Milliseconds since 1970.
     public var updatedAt: Double
+    public var isTodo: Bool
+    /// The automation a todo belongs to.
+    public var routineId: String?
 
     public init(
         id: String,
@@ -65,7 +67,9 @@ public struct BoardCard: Decodable, Equatable, Identifiable, Sendable {
         question: String? = nil,
         error: String? = nil,
         closedBy: BoardCloser? = nil,
-        updatedAt: Double = 0
+        updatedAt: Double = 0,
+        isTodo: Bool = false,
+        routineId: String? = nil
     ) {
         self.id = id
         self.column = column
@@ -77,10 +81,12 @@ public struct BoardCard: Decodable, Equatable, Identifiable, Sendable {
         self.error = error
         self.closedBy = closedBy
         self.updatedAt = updatedAt
+        self.isTodo = isTodo
+        self.routineId = routineId
     }
 
     private enum CodingKeys: String, CodingKey {
-        case id, column, state, title, botId, threadId, question, error, closedBy, updatedAt
+        case id, column, state, title, botId, threadId, question, error, closedBy, updatedAt, kind, routineId
     }
 
     public init(from decoder: Decoder) throws {
@@ -95,6 +101,20 @@ public struct BoardCard: Decodable, Equatable, Identifiable, Sendable {
         error = try container.decodeIfPresent(String.self, forKey: .error)
         closedBy = try? container.decodeIfPresent(BoardCloser.self, forKey: .closedBy)
         updatedAt = try container.decodeIfPresent(Double.self, forKey: .updatedAt) ?? 0
+        isTodo = try container.decodeIfPresent(String.self, forKey: .kind) == "todo"
+        routineId = try container.decodeIfPresent(String.self, forKey: .routineId)
+    }
+
+    /// The one column the computer lets a person move this card to, or nil. Only a todo with a bot starts or goes
+    /// back to To do, and a todo of an automation does neither.
+    public var move: BoardColumn? {
+        if column == .needsYou { return .done }
+        guard isTodo, !botId.isEmpty, routineId == nil else { return nil }
+        switch column {
+        case .todo: return .working
+        case .done: return .todo
+        case .working, .needsYou: return nil
+        }
     }
 
     /// The bot's question or the failure's own words, only while the card asks for them.
@@ -143,6 +163,60 @@ public struct BoardView: Decodable, Equatable, Sendable {
 extension CompanionClient {
     public func board() async throws -> BoardView {
         try await send(try makeRequest("GET", "/api/board"), as: BoardView.self)
+    }
+
+    public func moveBoardCard(_ cardId: String, to column: BoardColumn) async throws {
+        let body = ["cardId": cardId, "column": column.rawValue]
+        try await send(try makeRequest("POST", "/api/board/move", body: body))
+    }
+
+    /// Sends a move without a card. A computer with the route answers 400 and changes nothing.
+    public func askBoardMoveRoute() async throws {
+        try await send(try makeRequest("POST", "/api/board/move", body: [:]))
+    }
+}
+
+/// How one move of a card ended.
+public enum BoardMoveOutcome: Equatable, Sendable {
+    case moved
+    /// The card is no longer on the Board.
+    case gone
+    /// `reason` holds the computer's own words, when it sent any.
+    case failed(reason: String?)
+
+    public init(error: Error) {
+        guard let error = error as? APIError, case let .status(code, message) = error, !error.lacksRoute else {
+            self = .failed(reason: nil)
+            return
+        }
+        let words = message?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        self = code == 404 ? .gone : .failed(reason: words.isEmpty ? nil : words)
+    }
+}
+
+/// The moves the list offers, with the cards on their way and the moves that failed.
+public struct BoardMoves: Equatable, Sendable {
+    public struct Failure: Equatable, Sendable {
+        /// Where the card was when the move failed.
+        public var column: BoardColumn
+        public var reason: String?
+    }
+
+    /// False until the computer said that a phone may move cards.
+    public fileprivate(set) var isOffered = false
+    fileprivate var moving: Set<String> = []
+    fileprivate var failures: [String: Failure] = [:]
+
+    public init() {}
+
+    public func target(of card: BoardCard) -> BoardColumn? { isOffered ? card.move : nil }
+
+    public func isMoving(_ card: BoardCard) -> Bool { moving.contains(card.id) }
+
+    /// The failed move of a card that is still where it was.
+    public func failure(of card: BoardCard) -> Failure? {
+        guard isOffered, let failure = failures[card.id], failure.column == card.column else { return nil }
+        return failure
     }
 }
 
@@ -219,16 +293,23 @@ public struct BoardState: Equatable, Sendable {
 @MainActor
 public final class BoardModel: ObservableObject {
     @Published private var held = BoardState()
+    @Published private var heldMoves = BoardMoves()
 
     private var bound: AccessBinding?
     private var started = 0
     private var applied = 0
+    private var askedForMoves = false
 
     public init() {}
 
     public func state(for binding: AccessBinding?) -> BoardState {
         guard let binding, binding == bound else { return BoardState() }
         return held
+    }
+
+    public func moves(for binding: AccessBinding?) -> BoardMoves {
+        guard let binding, binding == bound else { return BoardMoves() }
+        return heldMoves
     }
 
     public func refresh(
@@ -239,6 +320,8 @@ public final class BoardModel: ObservableObject {
         if bound != binding {
             bound = binding
             held = BoardState()
+            heldMoves = BoardMoves()
+            askedForMoves = false
         }
         guard let binding else { return }
         started += 1
@@ -252,5 +335,64 @@ public final class BoardModel: ObservableObject {
         guard !Task.isCancelled, ticket > applied, bound == binding, current() == binding else { return }
         applied = ticket
         held.take(answer)
+    }
+
+    /// Lets the next check ask again. What the computer said before stays until then.
+    public func forgetMoveCheck() {
+        askedForMoves = false
+    }
+
+    /// Asks once whether a phone may move cards, after the Board loaded. A check that got no clear answer is asked
+    /// again.
+    public func checkMoves(
+        for binding: AccessBinding?,
+        current: @MainActor () -> AccessBinding?,
+        ask: @MainActor () async throws -> Void
+    ) async {
+        guard let binding, bound == binding, held.cards != nil, !askedForMoves else { return }
+        askedForMoves = true
+        var offered: Bool?
+        do {
+            try await ask()
+        } catch let error as APIError {
+            if error.lacksRoute { offered = false }
+            if case .status(400, _) = error { offered = true }
+        } catch {}
+        guard bound == binding else { return }
+        if let offered, current() == binding {
+            heldMoves.isOffered = offered
+        } else {
+            askedForMoves = false
+        }
+    }
+
+    /// Sends the one move of a card, then reads the Board again unless the move failed.
+    public func move(
+        _ card: BoardCard,
+        for binding: AccessBinding?,
+        current: @MainActor () -> AccessBinding?,
+        send: @MainActor (String, BoardColumn) async throws -> Void,
+        reread: @MainActor () async -> Void
+    ) async {
+        guard let binding, bound == binding, current() == binding,
+              let column = heldMoves.target(of: card), !heldMoves.isMoving(card) else { return }
+        heldMoves.moving.insert(card.id)
+        heldMoves.failures[card.id] = nil
+        defer { if bound == binding { heldMoves.moving.remove(card.id) } }
+        let outcome: BoardMoveOutcome
+        do {
+            try await send(card.id, column)
+            outcome = .moved
+        } catch {
+            guard bound == binding, current() == binding else { return }
+            if (error as? APIError)?.lacksRoute == true { heldMoves.isOffered = false }
+            outcome = BoardMoveOutcome(error: error)
+        }
+        guard bound == binding, current() == binding else { return }
+        if case let .failed(reason) = outcome {
+            heldMoves.failures[card.id] = BoardMoves.Failure(column: card.column, reason: reason)
+        } else {
+            await reread()
+        }
     }
 }

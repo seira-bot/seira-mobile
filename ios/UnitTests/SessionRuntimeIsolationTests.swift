@@ -446,6 +446,15 @@ final class SessionRuntimeIsolationTests: XCTestCase {
         XCTAssertNil(run.session.actionError)
     }
 
+    func testTheMoveRouteIsNotAskedAboutBeforeTheBoardLoads() async {
+        let run = await drive(status: 500, body: oldComputerError, switching: false) { session in
+            await session.refreshBoard()
+            await session.checkBoardMoves()
+        }
+        XCTAssertEqual(GateProtocol.paths, ["/api/board"])
+        XCTAssertFalse(run.session.boardModel.moves(for: run.session.accessBinding()).isOffered)
+    }
+
     // MARK: - Burst
 
     private let noBurstRoute = #"{"error":"no route: GET /api/bursts/bu-1"}"#

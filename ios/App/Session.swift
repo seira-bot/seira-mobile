@@ -1456,8 +1456,9 @@ final class Session: ObservableObject {
                             state.resetCursor(cursor)
                         }
                         guard !Task.isCancelled else { return }
-                        // The computer may have restarted into a version with the burst route.
+                        // The computer may have restarted into a version with these routes.
                         if !resumed {
+                            boardModel.forgetMoveCheck()
                             burstRouteAskedFor = nil
                             burstRouteMissingFor = nil
                         }
@@ -2785,7 +2786,7 @@ final class Session: ObservableObject {
     private func noteBurstFailure(_ error: any Error, for binding: RuntimeBinding) {
         guard isCurrent(binding), let error = error as? APIError else { return }
         if error.isUnauthorized { status = .unauthorized }
-        if error.lacksBurstRoute { burstRouteMissingFor = binding }
+        if error.lacksRoute { burstRouteMissingFor = binding }
     }
 
     /// Stop the turn running in this conversation — a bot's thread or a room.
@@ -3806,6 +3807,24 @@ final class Session: ObservableObject {
         await boardModel.refresh(for: accessBinding(), current: { accessBinding() }) {
             try await withClient { try await $0.board() }
         }
+    }
+
+    /// Asks once per access whether a phone may move Board cards.
+    func checkBoardMoves() async {
+        await boardModel.checkMoves(for: accessBinding(), current: { accessBinding() }) {
+            try await withClient { try await $0.askBoardMoveRoute() }
+        }
+    }
+
+    /// Moves a card of the computer in `binding` and reads the Board again. The Board shows a failure in place.
+    func moveBoardCard(_ card: BoardCard, for binding: AccessBinding?) async {
+        await boardModel.move(
+            card,
+            for: binding,
+            current: { accessBinding() },
+            send: { id, column in try await withClient { try await $0.moveBoardCard(id, to: column) } },
+            reread: { await refreshBoard() }
+        )
     }
 
     // MARK: - Estates
