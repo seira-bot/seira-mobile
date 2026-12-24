@@ -148,6 +148,17 @@ final class RoomThreadsTests: XCTestCase {
         XCTAssertFalse(RoomThreads.canReplyInThread(activity))
     }
 
+    func testAWidgetMessageCanStartAThread() throws {
+        let message = try decode("""
+        {"id":"m_card","role":"bot","kind":"widget","at":1767225600000,"text":"Pick a day"}
+        """)
+        XCTAssertEqual(message.kind, .widget)
+        XCTAssertEqual(
+            RoomThreads.replyAction(for: message, hasThreads: true, hasText: true), .thread(rootId: "m_card")
+        )
+        XCTAssertEqual(previewText(of: message), "Pick a day")
+    }
+
     private func room(dm: Bool? = nil) -> Chat {
         var room = Room(
             id: "r", threadId: "rt", name: "Team", memberIds: ["b1", "b2"],
