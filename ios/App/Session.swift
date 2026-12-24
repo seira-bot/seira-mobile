@@ -3811,6 +3811,18 @@ final class Session: ObservableObject {
     // MARK: - Team files
 
     /// One folder of a Team Cloud's files, with a refusal told apart from a failed read so the page can say why.
+    func answeredAsks() async -> AnsweredAsksResult {
+        let binding = bindRuntime()
+        do {
+            let items = try await withClient { try await $0.answeredAsks() }
+            return isCurrent(binding) ? .loaded(items) : .failed
+        } catch APIError.status(let code, _) where code == 403 || code == 404 {
+            return .unavailable
+        } catch {
+            return .failed
+        }
+    }
+
     func teamFiles(path: String) async -> TeamFilesResult {
         let binding = bindRuntime()
         do {

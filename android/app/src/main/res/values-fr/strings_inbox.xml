@@ -22,4 +22,8 @@
     <string name="automations_status_failed">Échec</string>
     <string name="inbox_review_skill_in_chat">Ouvrez la conversation pour relire cette compétence.</string>
     <string name="routines_header_footer">Chaque exécution utilise le modèle, les outils, les autorisations, l’ordinateur et les applications connectées de l’agent. Les heures suivent le fuseau horaire local de l’ordinateur associé.</string>
+    <string name="inbox_decided">Décidé</string>
+    <string name="inbox_decided_allowed">Autorisé</string>
+    <string name="inbox_decided_denied">Refusé</string>
+    <string name="inbox_decided_by">par %1$s</string>
 </resources>

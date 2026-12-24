@@ -22,4 +22,8 @@
     <string name="automations_status_failed">失敗しました</string>
     <string name="inbox_review_skill_in_chat">チャットを開いてこのスキルを確認してください。</string>
     <string name="routines_header_footer">実行のたびに、エージェントの既存のモデル、ツール、権限、コンピューター、連携アプリを使います。時刻はペアリング済みコンピューターのローカルタイムゾーンに従います。</string>
+    <string name="inbox_decided">決定済み</string>
+    <string name="inbox_decided_allowed">許可済み</string>
+    <string name="inbox_decided_denied">拒否済み</string>
+    <string name="inbox_decided_by">回答者：%1$s</string>
 </resources>

@@ -1279,6 +1279,14 @@ public struct CompanionClient: Sendable {
         return DownloadedFile(data: data, filename: filename, contentType: contentType)
     }
 
+    /// What was answered in the last 30 days, newest first. A computer without the list answers 404.
+    public func answeredAsks() async throws -> [AnsweredAsk] {
+        try await send(
+            try makeRequest("GET", "/api/needs-you/answered"),
+            as: AnsweredAsksResponse.self
+        ).items
+    }
+
     /// One folder of a Team Cloud's files; "" is the top. Off a Team Cloud the server answers 404.
     public func teamFiles(path: String) async throws -> TeamFilesListing {
         try await send(

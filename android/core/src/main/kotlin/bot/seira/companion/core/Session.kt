@@ -3823,6 +3823,27 @@ class Session(
         null
     }
 
+    /** What was already answered. A failure is the screen's to ignore, with no action error. */
+    suspend fun loadAnsweredAsks(): AnsweredAsksResult {
+        val (activeClient, binding) = bound() ?: return AnsweredAsksResult.Failed
+        return try {
+            val items = activeClient.answeredAsks()
+            currentCoroutineContext().ensureActive()
+            if (binding.stillCurrent()) AnsweredAsksResult.Loaded(items) else AnsweredAsksResult.Failed
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: APIError) {
+            if (error.isUnauthorized) binding.markUnauthorized()
+            if (error is APIError.Status && (error.code == 403 || error.code == 404)) {
+                AnsweredAsksResult.Unavailable
+            } else {
+                AnsweredAsksResult.Failed
+            }
+        } catch (_: Throwable) {
+            AnsweredAsksResult.Failed
+        }
+    }
+
     /** One folder of the team's files, with the status of a refusal so the screen can say why. */
     suspend fun loadTeamFiles(path: String): TeamFilesResult {
         val (activeClient, binding) = bound() ?: return TeamFilesResult.Failed

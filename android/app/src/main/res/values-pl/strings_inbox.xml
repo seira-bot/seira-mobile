@@ -22,4 +22,8 @@
     <string name="automations_status_failed">Nie udało się</string>
     <string name="inbox_review_skill_in_chat">Otwórz czat, aby przejrzeć tę umiejętność.</string>
     <string name="routines_header_footer">Każde uruchomienie używa istniejącego modelu, narzędzi, uprawnień, komputera i połączonych aplikacji agenta. Godziny zależą od lokalnej strefy czasowej sparowanego komputera.</string>
+    <string name="inbox_decided">Rozstrzygnięte</string>
+    <string name="inbox_decided_allowed">Zezwolono</string>
+    <string name="inbox_decided_denied">Odmówiono</string>
+    <string name="inbox_decided_by">przez: %1$s</string>
 </resources>

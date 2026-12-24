@@ -11,6 +11,13 @@ struct InboxTab: View {
         let segment: Segment
     }
 
+    /// A change starts a new read of what was answered.
+    private struct DecidedRead: Equatable {
+        let binding: AccessBinding?
+        let status: Session.Status
+        let open: [String]
+    }
+
     @ObservedObject var board: BoardModel
     let open: (Chat) -> Void
     var openBriefing: () -> Void = {}
@@ -20,6 +27,9 @@ struct InboxTab: View {
     @AppStorage(PrefKey.activityDetail) private var activityDetail = ActivityDetail.phoneDefault.rawValue
     @State private var runs: [RoutineRun] = []
     @State private var segment = Segment.inbox
+    @State private var decided: [AnsweredAsk] = []
+    /// The computer `decided` was read from, so another one never shows it.
+    @State private var decidedBinding: AccessBinding?
 
     private var updates: [ChatUpdate] {
         session.state.updates(detail: ActivityDetail(rawValue: activityDetail) ?? .phoneDefault)
@@ -44,9 +54,22 @@ struct InboxTab: View {
             .padding(.bottom, 12)
         }
         .refreshable {
-            if showsBoard { await session.refreshBoard() } else { await reload() }
+            if showsBoard {
+                await session.refreshBoard()
+            } else {
+                await reload()
+                await reloadDecided()
+            }
         }
         .task { await reload() }
+        .task(id: DecidedRead(
+            binding: session.accessBinding(),
+            status: session.status,
+            open: updates.filter { $0.kind == .needsYou }.map { "\($0.id)|\($0.line)" }
+        )) {
+            guard session.status != .connecting else { return }
+            await reloadDecided()
+        }
         .task(id: BoardRead(binding: session.accessBinding(), status: session.status, segment: segment)) {
             guard session.status != .connecting else { return }
             await session.refreshBoard()
@@ -66,7 +89,70 @@ struct InboxTab: View {
         } else {
             DecisionDeck(decisions: decisions, open: open)
         }
+        if !decided.isEmpty && decidedBinding == session.accessBinding() {
+            decidedList
+        }
         news(reviews: reviews, finished: finished)
+    }
+
+    private func reloadDecided() async {
+        let binding = session.accessBinding()
+        let result = await session.answeredAsks()
+        guard !Task.isCancelled, binding == session.accessBinding() else { return }
+        switch result {
+        case .loaded(let items):
+            decided = items
+            decidedBinding = binding
+        case .unavailable: decided = []
+        case .failed: break
+        }
+    }
+
+    @ViewBuilder private var decidedList: some View {
+        Text("Decided")
+            .font(.seira(19, .semibold, relativeTo: .title3))
+            .foregroundStyle(Color.seiraInk)
+            .padding(.horizontal, HomeRowMetrics.side + 2)
+            .padding(.top, 14)
+            .accessibilityAddTraits(.isHeader)
+        ForEach(decided) { ask in
+            decidedRow(ask)
+        }
+    }
+
+    private func decidedRow(_ ask: AnsweredAsk) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(verbatim: ask.title)
+                .font(.seira(16.5, .medium, relativeTo: .body))
+                .foregroundStyle(Color.seiraInk)
+                .lineLimit(3)
+            decidedAnswer(ask)
+                .font(.seira(13.5, relativeTo: .caption))
+                .foregroundStyle(Color.seiraInk2)
+                .lineLimit(3)
+            HStack(spacing: 4) {
+                if let bot = session.state.bot(ask.botId) {
+                    Text(verbatim: bot.name)
+                }
+                if let name = ask.answeredBy?.name {
+                    Text("by \(name)")
+                }
+            }
+            .font(.seira(12.5, relativeTo: .caption))
+            .foregroundStyle(Color.seiraInk3)
+            .lineLimit(1)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, HomeRowMetrics.side + 2)
+        .padding(.vertical, 4)
+        .accessibilityElement(children: .combine)
+    }
+
+    private func decidedAnswer(_ ask: AnsweredAsk) -> Text {
+        if ask.answer == "answer" { return Text(verbatim: ask.text ?? "") }
+        let verdict = ask.answer == "allow" ? Text("Allowed") : Text("Denied")
+        guard let tool = ask.tool else { return verdict }
+        return verdict + Text(verbatim: " · \(tool)")
     }
 
     private var briefingEntry: some View {

@@ -22,4 +22,8 @@
     <string name="automations_status_failed">Не удалось</string>
     <string name="inbox_review_skill_in_chat">Откройте чат, чтобы просмотреть этот навык.</string>
     <string name="routines_header_footer">Каждый запуск использует модель, инструменты, разрешения, компьютер и подключённые приложения агента. Время соответствует часовому поясу подключённого компьютера.</string>
+    <string name="inbox_decided">Решённые</string>
+    <string name="inbox_decided_allowed">Разрешено</string>
+    <string name="inbox_decided_denied">Отклонено</string>
+    <string name="inbox_decided_by">ответ: %1$s</string>
 </resources>
