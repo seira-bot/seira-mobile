@@ -238,6 +238,7 @@ class ComposerPlusTest {
                 ChatActionId.WATCH_COMPUTER,
                 ChatActionId.SHARE_MARKDOWN,
                 ChatActionId.SHARE_JSON,
+                ChatActionId.FORMATTING,
             ).sortedBy { it.name },
             ids(Chat.BotChat(bot())).sortedBy { it.name },
         )
@@ -281,7 +282,18 @@ class ComposerPlusTest {
     fun `Advanced mode adds desktop's tools in desktop's order`() {
         val tools = advanced(Chat.BotChat(bot())).map { it.id }.filter { it in setOf(ChatActionId.GOAL, ChatActionId.TEACH, ChatActionId.APPROVAL) }
         assertEquals(listOf(ChatActionId.GOAL, ChatActionId.TEACH, ChatActionId.APPROVAL), tools)
-        assertEquals(tools, bot.seira.companion.ui.ChatSheetLayout.tools(advanced(Chat.BotChat(bot()))).map { it.id })
+        assertEquals(
+            tools + ChatActionId.FORMATTING,
+            bot.seira.companion.ui.ChatSheetLayout.tools(advanced(Chat.BotChat(bot()))).map { it.id },
+        )
+    }
+
+    @Test
+    fun `every chat gets Formatting, in both modes`() {
+        listOf(Chat.BotChat(bot()), Chat.RoomChat(room())).forEach { chat ->
+            assertEquals(1, ids(chat).count { it == ChatActionId.FORMATTING })
+            assertEquals(1, advanced(chat).count { it.id == ChatActionId.FORMATTING })
+        }
     }
 
     @Test

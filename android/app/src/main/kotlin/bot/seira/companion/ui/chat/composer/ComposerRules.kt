@@ -195,7 +195,8 @@ internal object ComposerPlus {
         learnAllowed: Boolean = false,
         goalRunning: Boolean = false,
     ): List<ChatAction> {
-        return tools(chat, advanced, learnAllowed, goalRunning) + ChatActions.sheet(
+        val formatting = ChatAction(ChatActionId.FORMATTING, "Formatting", "Show or hide the format buttons")
+        return tools(chat, advanced, learnAllowed, goalRunning) + formatting + ChatActions.sheet(
             chat = chat,
             hasPendingApproval = hasPendingApproval,
             canAddAttachment = canAddAttachment,

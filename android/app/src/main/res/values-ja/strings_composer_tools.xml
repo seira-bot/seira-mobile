@@ -7,4 +7,14 @@
     <string name="composer_tool_goal_sub">目標を達成するまでこのボットに作業を続けさせます</string>
     <string name="composer_tool_goal_room_sub">目標を達成するまでチームに作業を続けさせます</string>
     <string name="composer_tool_teach_sub">この会話から再利用できるスキルの下書きを作成</string>
+    <string name="composer_format">書式</string>
+    <string name="composer_format_show">書式ボタンを表示</string>
+    <string name="composer_format_hide">書式ボタンを非表示</string>
+    <string name="composer_format_bold">太字</string>
+    <string name="composer_format_italic">斜体</string>
+    <string name="composer_format_code">コード</string>
+    <string name="composer_format_code_block">コードブロック</string>
+    <string name="composer_format_quote">引用</string>
+    <string name="composer_format_list">リスト</string>
+    <string name="composer_format_link">リンク</string>
 </resources>

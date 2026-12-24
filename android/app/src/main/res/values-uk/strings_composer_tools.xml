@@ -7,4 +7,14 @@
     <string name="composer_tool_goal_sub">Тримати цього бота в роботі, доки ціль не буде досягнута</string>
     <string name="composer_tool_goal_room_sub">Тримати команду в роботі, доки ціль не буде досягнута</string>
     <string name="composer_tool_teach_sub">Скласти повторно використовувану навичку з цієї розмови</string>
+    <string name="composer_format">Форматування</string>
+    <string name="composer_format_show">Показати кнопки форматування</string>
+    <string name="composer_format_hide">Сховати кнопки форматування</string>
+    <string name="composer_format_bold">Жирний</string>
+    <string name="composer_format_italic">Курсив</string>
+    <string name="composer_format_code">Код</string>
+    <string name="composer_format_code_block">Блок коду</string>
+    <string name="composer_format_quote">Цитата</string>
+    <string name="composer_format_list">Список</string>
+    <string name="composer_format_link">Посилання</string>
 </resources>

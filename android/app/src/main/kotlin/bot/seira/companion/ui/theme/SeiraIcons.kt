@@ -178,6 +178,23 @@ object SeiraIcons {
         "M18 11.2a.8.8 0 1 0 0 1.6.8.8 0 1 0 0-1.6Z",
     )
 
+    val TextFormat = strokeIcon("TextFormat", "M3 18L8 6l5 12 M4.7 14h6.6", "M18 11a3 3.5 0 1 0 0 7a3 3.5 0 1 0 0-7Z M21 11v7")
+    val Bold = strokeIcon("Bold", "M7 12h7a4 4 0 0 1 0 8H7V4h6a4 4 0 0 1 0 8")
+    val Italic = strokeIcon("Italic", "M19 4h-9 M14 20H5 M15 4L9 20")
+    val Code = strokeIcon("Code", "M16 18l6-6-6-6 M8 6l-6 6 6 6")
+    val CodeBlock = strokeIcon(
+        "CodeBlock",
+        "M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z",
+        "M10 9l-3 3 3 3 M14 9l3 3-3 3",
+    )
+    val Quote = strokeIcon("Quote", "M4 5v14 M9 7h11 M9 12h11 M9 17h7")
+    val BulletList = strokeIcon("BulletList", "M9 6h11 M9 12h11 M9 18h11 M4 6v.01 M4 12v.01 M4 18v.01")
+    val Link = strokeIcon(
+        "Link",
+        "M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7L11.8 5.2",
+        "M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7",
+    )
+
     val all: List<ImageVector> by lazy {
         listOf(
             AudioLines, PenSquare, Search, Plus, X, ChevronLeft, ChevronRight, ChevronDown,
@@ -186,6 +203,7 @@ object SeiraIcons {
             Bell, Shield, Download, Laptop, BarChart, Menu, MessageCircle, Inbox, Clock, Users, Network,
             BookMarked, Calendar, Sliders, Plug, Gauge, MoreHorizontal, Warning, Globe,
             MapPin,
+            TextFormat, Bold, Italic, Code, CodeBlock, Quote, BulletList, Link,
         )
     }
 }

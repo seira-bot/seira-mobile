@@ -341,6 +341,7 @@ private fun LoadedChat(
     var showingMode by remember(threadId) { mutableStateOf(false) }
     var modeShownFor by remember(threadId) { mutableStateOf<Session.RuntimeBinding?>(null) }
     val advanced by environment.chatPreferences.advancedMode.collectAsState()
+    val formatRow by environment.chatPreferences.formatRow.collectAsState()
     var renaming by remember(threadId) { mutableStateOf<RenameDraft?>(null) }
     var contextShownFor by remember(chatId, threadId) { mutableStateOf<Session.AccessBinding?>(null) }
     val clipboard = LocalClipboard.current
@@ -959,7 +960,7 @@ private fun LoadedChat(
             ChatActionId.SHARE_JSON -> share(scope, environment, threadId, ShareFormat.JSON)
             ChatActionId.INTERRUPT -> if (bot != null) scope.launch { session.interrupt(bot) }
             // The composer tools act on the field, so the sheet below handles them.
-            ChatActionId.GOAL, ChatActionId.TEACH, ChatActionId.APPROVAL -> Unit
+            ChatActionId.GOAL, ChatActionId.TEACH, ChatActionId.APPROVAL, ChatActionId.FORMATTING -> Unit
         }
         Unit
     }
@@ -1571,6 +1572,7 @@ private fun LoadedChat(
                 onCall = { callOrOpen() },
                 reply = replyTarget,
                 onClearReply = { replyTarget = null },
+                formatOpen = formatRow,
             )
         }
 
@@ -1590,6 +1592,7 @@ private fun LoadedChat(
                 )
             },
             approvalMode = bot?.approvalModeIn(threadId),
+            formatOpen = formatRow,
             onDismiss = { showingPlus = false },
             onAction = {
                 showingPlus = false
@@ -1601,6 +1604,11 @@ private fun LoadedChat(
                         focusManager.clearFocus()
                         modeShownFor = session.runtimeBinding()
                         showingMode = modeShownFor != null
+                    }
+                    ChatActionId.FORMATTING -> {
+                        environment.chatPreferences.setFormatRow(!formatRow)
+                        // The + took the focus from the field. The buttons act on it, so it gets the focus back.
+                        if (!formatRow) ComposerFocusRequest.request()
                     }
                     else -> onAction(it)
                 }

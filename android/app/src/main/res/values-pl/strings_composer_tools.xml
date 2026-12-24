@@ -7,4 +7,14 @@
     <string name="composer_tool_goal_sub">Utrzymuj tego bota w pracy, aż cel zostanie osiągnięty</string>
     <string name="composer_tool_goal_room_sub">Utrzymuj zespół w pracy, aż cel zostanie osiągnięty</string>
     <string name="composer_tool_teach_sub">Utwórz z tej rozmowy umiejętność wielokrotnego użytku</string>
+    <string name="composer_format">Formatowanie</string>
+    <string name="composer_format_show">Pokaż przyciski formatowania</string>
+    <string name="composer_format_hide">Ukryj przyciski formatowania</string>
+    <string name="composer_format_bold">Pogrubienie</string>
+    <string name="composer_format_italic">Kursywa</string>
+    <string name="composer_format_code">Kod</string>
+    <string name="composer_format_code_block">Blok kodu</string>
+    <string name="composer_format_quote">Cytat</string>
+    <string name="composer_format_list">Lista</string>
+    <string name="composer_format_link">Link</string>
 </resources>
