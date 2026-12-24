@@ -7035,6 +7035,34 @@
         }
       }
     },
+    "Couldn't verify your computer. Pair again from your computer's Settings.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Komputermu tidak bisa diverifikasi. Pasangkan lagi dari Pengaturan di komputermu."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não foi possível verificar seu computador. Pareie de novo nos Ajustes do seu computador."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法验证你的电脑。请在电脑的「设置」中重新配对。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "無法驗證你的電腦。請在電腦的「設定」中重新配對。"
+          }
+        }
+      }
+    },
     "Needs you": {
       "localizations": {
         "id": {

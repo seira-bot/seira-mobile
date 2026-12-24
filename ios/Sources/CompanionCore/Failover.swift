@@ -498,6 +498,9 @@ extension Connection {
     /// protected replacement, the exact old route remains the first candidate
     /// instead of silently authorizing some other cleartext LAN address.
     public mutating func reconcile(_ metadata: CompanionConnectionMetadata) {
+        // Security invariant: a computer that is not the pinned one changes nothing in the pairing.
+        guard !refusesTransportKey(metadata.transportPublicKey) else { return }
+        pinTransportKeyOnFirstUse(from: metadata)
         let cleanedName = metadata.serverName.trimmingCharacters(in: .whitespacesAndNewlines)
             .filter { (!$0.isASCII && !$0.isNewline) || $0.asciiValue.map { $0 >= 32 && $0 != 127 } == true }
         if !cleanedName.isEmpty { name = String(cleanedName.prefix(80)) }

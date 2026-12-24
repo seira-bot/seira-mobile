@@ -643,6 +643,40 @@ final class SessionRuntimeIsolationTests: XCTestCase {
         XCTAssertTrue(GateProtocol.paths.isEmpty)
     }
 
+    // MARK: - refreshConnectionMetadata
+
+    private let pinnedKey = "BAGri8fcqCw4UdQa6qk3yjYW4ImqhpkAErKGAJXQSRf0WQ5TnBmlXrlXXIvctUxLvoiLkOK2mDt-MObHxaSiIq8"
+    private let otherKey = "BIPBQ12_dWnF1DZLsTZO3Vg0NGjds5-jp9h3jhjr2To7bJelczS0LM82rfXV68PmSJhz2ePosj3fL974XckCpDU"
+
+    private func endpointsReply(key: String) -> String {
+        #"{"serverName":"Other","endpoints":[{"url":"http://10.0.0.9:8810","kind":"lan","priority":0}],"e2e":{"v":1,"k":"\#(key)"}}"#
+    }
+
+    func testAComputerWithAnotherTransportKeyIsRefusedAndChangesNothing() async {
+        var pinned = air
+        pinned.transportPublicKey = pinnedKey
+        let api = client(for: pinned)
+        let session = Session()
+        session.adoptRuntimeForTesting(connection: pinned, client: api)
+        GateProtocol.configure(status: 200, body: endpointsReply(key: otherKey), holdsRequests: false)
+
+        session.refreshConnectionMetadata(using: api)
+        let deadline = Date().addingTimeInterval(10)
+        while session.status != .unauthorized, Date() < deadline {
+            try? await Task.sleep(nanoseconds: 10_000_000)
+        }
+
+        XCTAssertEqual(GateProtocol.paths, ["/api/companion/endpoints"])
+        XCTAssertEqual(session.status, .unauthorized)
+        XCTAssertTrue(session.computerNotVerified)
+        XCTAssertEqual(session.connection, pinned)
+
+        session.setStatusForTesting(.live)
+        XCTAssertFalse(session.computerNotVerified, "the reason ends when access comes back")
+        session.setStatusForTesting(.unauthorized)
+        XCTAssertFalse(session.computerNotVerified, "a removed device is not an unverified computer")
+    }
+
     // MARK: - Harness
 
     /// Pairs a new `Session` with the air computer, parks the call's request,

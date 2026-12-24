@@ -637,6 +637,8 @@
     <string name="mobile_file_open_other_computer">Abra links para arquivos de outro computador a partir da mensagem original.</string>
     <string name="mobile_file_open_link_failed">Esse link não pôde ser aberto neste celular.</string>
     <string name="mobile_image_unavailable">Imagem indisponível</string>
+    <string name="mobile_needs_pairing">Precisa parear</string>
+    <string name="mobile_computer_not_verified">Não foi possível verificar seu computador. Pareie de novo nas configurações do seu computador.</string>
     <string name="mobile_pairing_removed_reason">Ele foi removido das configurações de Celular do computador, ou o pareamento foi redefinido.</string>
     <string name="mobile_share_route_automatic">Automática</string>
     <string name="mobile_share_route_secure_https">HTTPS seguro</string>

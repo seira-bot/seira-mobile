@@ -210,6 +210,10 @@ object PhoneSecretCrypto {
 
     private fun encodeBase64Url(data: ByteArray): String = Base64.getUrlEncoder().withoutPadding().encodeToString(data)
 
+    /** The bytes of [value] when it is unpadded base64url with zero unused bits, or null. */
+    internal fun canonicalBase64Url(value: String): ByteArray? =
+        decodeBase64Url(value)?.takeIf { encodeBase64Url(it) == value }
+
     private fun decodeBase64Url(value: String): ByteArray? {
         if (value.isEmpty() || !value.all(::isBase64UrlCharacter)) return null
         return runCatching { Base64.getUrlDecoder().decode(value) }.getOrNull()

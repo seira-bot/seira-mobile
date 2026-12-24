@@ -1391,9 +1391,16 @@ public struct PairResponse: Codable, Sendable {
     /// Full HTTPS/HTTP routes from newer sidecars. Absent during a staggered
     /// rollout; `hosts` remains the compatibility path for older builds.
     public var endpoints: [CompanionEndpoint]?
+    /// The transport key of the `e2e` descriptor, or nil when the computer sent none that this app can read.
+    public var transportPublicKey: String?
 
     private enum CodingKeys: String, CodingKey {
-        case token, device, serverName, hosts, endpoints
+        case token, device, serverName, hosts, endpoints, e2e
+    }
+
+    private struct WrittenDescriptor: Encodable {
+        let v = 1
+        let k: String
     }
 
     public init(from decoder: Decoder) throws {
@@ -1411,6 +1418,9 @@ public struct PairResponse: Codable, Sendable {
         } else {
             endpoints = nil
         }
+        if case let .valid(key)? = try? container.decode(E2eDescriptor.self, forKey: .e2e) {
+            transportPublicKey = key
+        }
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -1420,6 +1430,7 @@ public struct PairResponse: Codable, Sendable {
         try container.encode(serverName, forKey: .serverName)
         try container.encodeIfPresent(hosts, forKey: .hosts)
         try container.encodeIfPresent(endpoints, forKey: .endpoints)
+        try container.encodeIfPresent(transportPublicKey.map { WrittenDescriptor(k: $0) }, forKey: .e2e)
     }
 }
 
@@ -1433,13 +1444,18 @@ public struct CompanionConnectionMetadata: Decodable, Sendable {
     public var serverName: String
     public var hosts: [String]?
     public var endpoints: [CompanionEndpoint]
+    /// The transport key of the `e2e` descriptor, or nil when the computer sent none that this app can read.
+    public var transportPublicKey: String?
 
-    private enum CodingKeys: String, CodingKey { case serverName, hosts, endpoints }
+    private enum CodingKeys: String, CodingKey { case serverName, hosts, endpoints, e2e }
 
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         serverName = try container.decode(String.self, forKey: .serverName)
         hosts = try container.decodeIfPresent([String].self, forKey: .hosts)
+        if case let .valid(key)? = try? container.decode(E2eDescriptor.self, forKey: .e2e) {
+            transportPublicKey = key
+        }
 
         // Endpoint metadata is a replacement snapshot, not an optional hint.
         // Keep a future malformed kind from discarding valid routes beside it,

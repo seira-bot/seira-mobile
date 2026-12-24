@@ -637,6 +637,8 @@
     <string name="mobile_file_open_other_computer">कंप्यूटर की दूसरी फ़ाइलों के लिंक मूल संदेश से खोलें।</string>
     <string name="mobile_file_open_link_failed">वह लिंक इस फ़ोन पर नहीं खुल सका।</string>
     <string name="mobile_image_unavailable">इमेज उपलब्ध नहीं</string>
+    <string name="mobile_needs_pairing">जोड़ना ज़रूरी है</string>
+    <string name="mobile_computer_not_verified">आपके कंप्यूटर की पुष्टि नहीं हो सकी। अपने कंप्यूटर की सेटिंग्स से फिर से जोड़ें।</string>
     <string name="mobile_pairing_removed_reason">इसे कंप्यूटर की फ़ोन सेटिंग्स से हटा दिया गया था, या जोड़ना रीसेट हो गया था।</string>
     <string name="mobile_share_route_automatic">अपने-आप</string>
     <string name="mobile_share_route_secure_https">सुरक्षित HTTPS</string>

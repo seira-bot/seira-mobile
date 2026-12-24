@@ -65,6 +65,7 @@ internal fun HomeShell(navigator: CompanionNavigator, callsEnabled: Boolean = Bu
     val haptics = rememberHaptics()
     val state by session.state.collectAsState()
     val status by session.status.collectAsState()
+    val computerNotVerified by session.computerNotVerified.collectAsState()
     val connection by session.connection.collectAsState()
     val advanced by environment.chatPreferences.advancedMode.collectAsState()
     val reduced = rememberReducedMotion()
@@ -149,7 +150,7 @@ internal fun HomeShell(navigator: CompanionNavigator, callsEnabled: Boolean = Bu
     )
     val drawerState = DrawerState(
         computerName = connection?.name,
-        connectionText = computerStatusPhrase(status),
+        connectionText = computerStatusPhrase(status, computerNotVerified),
         connected = status == Session.Status.Live,
         departments = departments,
         selectedDepartment = sectionFilter,

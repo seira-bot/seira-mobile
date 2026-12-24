@@ -44,6 +44,7 @@ import bot.seira.companion.character.SeiraCharacter
 import bot.seira.companion.core.ActivityDetail
 import bot.seira.companion.core.AppLanguages
 import bot.seira.companion.core.AiUsageRules
+import bot.seira.companion.core.ComputerNotVerifiedException
 import bot.seira.companion.core.RosterDensity
 import bot.seira.companion.core.SeiraLook
 import bot.seira.companion.core.TextScale
@@ -96,6 +97,7 @@ internal fun SettingsScreen(
     val connection by session.connection.collectAsState()
     val connections by session.connections.collectAsState()
     val status by session.status.collectAsState()
+    val computerNotVerified by session.computerNotVerified.collectAsState()
     val notifications by environment.notifications.access.collectAsState()
     val activityDetail by environment.chatPreferences.activityDetail.collectAsState()
     val themeMode by environment.chatPreferences.themeMode.collectAsState()
@@ -217,7 +219,7 @@ internal fun SettingsScreen(
                                     title = bound.name,
                                     icon = SeiraIcons.Laptop,
                                     minHeight = 64.dp,
-                                    subtitle = stringResource(R.string.settings2_computer_subtitle, computerStatusPhrase(status)),
+                                    subtitle = stringResource(R.string.settings2_computer_subtitle, computerStatusPhrase(status, computerNotVerified)),
                                     subtitleDot = if (live) colors.success else if (offline) colors.danger else null,
                                     onClick = onOpenComputers,
                                     trailing = if (onOpenComputers != null) {
@@ -229,7 +231,7 @@ internal fun SettingsScreen(
                             } else {
                                 DesignRow(
                                     title = stringResource(R.string.mobile_settings_connection_label),
-                                    subtitle = localizedConnectionStatus(status),
+                                    subtitle = localizedConnectionStatus(status, computerNotVerified),
                                     icon = SeiraIcons.Laptop,
                                     minHeight = 64.dp,
                                 )
@@ -675,18 +677,20 @@ private fun openChannelSettings(context: Context, channelId: String) {
 }
 
 @Composable
-private fun localizedConnectionStatus(status: Session.Status): String = when (status) {
+private fun localizedConnectionStatus(status: Session.Status, computerNotVerified: Boolean): String = when (status) {
     Session.Status.Live -> stringResource(R.string.mobile_settings_connected_status)
     Session.Status.Connecting -> stringResource(R.string.mobile_settings_connecting_status)
     Session.Status.Unpaired -> stringResource(R.string.mobile_settings_not_paired_status)
-    Session.Status.Unauthorized -> stringResource(R.string.mobile_settings_unpaired_on_computer_status)
+    Session.Status.Unauthorized -> stringResource(
+        if (computerNotVerified) R.string.mobile_needs_pairing else R.string.mobile_settings_unpaired_on_computer_status,
+    )
     is Session.Status.Offline -> localizedMobileCopy(status.message)
 }
 
 @Composable
-internal fun computerStatusPhrase(status: Session.Status): String = when (status) {
+internal fun computerStatusPhrase(status: Session.Status, computerNotVerified: Boolean): String = when (status) {
     is Session.Status.Offline -> stringResource(R.string.settings_state_offline)
-    else -> localizedConnectionStatus(status)
+    else -> localizedConnectionStatus(status, computerNotVerified)
 }
 
 @Composable
@@ -707,10 +711,14 @@ private fun localizedActivityCaption(detail: ActivityDetail): String = when (det
  * What the Troubleshooting section says before offering to reconnect — the port
  * of `ConnectionSecurityView.troubleshootingText` (`ios/App/SettingsView.swift:445-458`).
  */
-internal fun troubleshootingText(status: Session.Status): String = when (status) {
+internal fun troubleshootingText(status: Session.Status, computerNotVerified: Boolean = false): String = when (status) {
     Session.Status.Live -> "This computer is connected and responding normally."
     Session.Status.Connecting -> "Seira is trying the saved connection automatically."
-    Session.Status.Unauthorized -> "This phone was removed from the computer. Pair it again to reconnect."
+    Session.Status.Unauthorized -> if (computerNotVerified) {
+        ComputerNotVerifiedException.MESSAGE
+    } else {
+        "This phone was removed from the computer. Pair it again to reconnect."
+    }
     Session.Status.Unpaired -> "This phone is not paired with a computer."
     is Session.Status.Offline -> status.message
 }

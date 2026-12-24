@@ -613,7 +613,9 @@ struct PairingView: View {
                 failure = advice.message
                 failureLink = advice.tailscaleLink.map { (advice.message, $0) }
             } else if cameFromScanner {
-                failure = String(localized: "\(error.localizedDescription) Start pairing again on your computer and rescan the new QR code.")
+                failure = error is ComputerNotVerifiedError
+                    ? error.localizedDescription
+                    : String(localized: "\(error.localizedDescription) Start pairing again on your computer and rescan the new QR code.")
                 chosen = nil
                 scannedCredential = nil
                 pairRequestId = nil

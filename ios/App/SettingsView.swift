@@ -920,7 +920,9 @@ struct ConnectionSecurityView: View {
         case let .offline(reason):
             return Text(verbatim: reason)
         case .unauthorized:
-            return Text("This device was removed from the computer. Pair it again to reconnect.")
+            return session.computerNotVerified
+                ? Text("Couldn't verify your computer. Pair again from your computer's Settings.")
+                : Text("This device was removed from the computer. Pair it again to reconnect.")
         case .unpaired:
             return Text("This device is not paired with a computer.")
         }

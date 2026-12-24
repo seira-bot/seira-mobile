@@ -637,6 +637,8 @@
     <string name="mobile_file_open_other_computer">Apri i link ai file di un altro computer dal messaggio originale.</string>
     <string name="mobile_file_open_link_failed">Questo link non è stato aperto su questo telefono.</string>
     <string name="mobile_image_unavailable">Immagine non disponibile</string>
+    <string name="mobile_needs_pairing">Collegamento necessario</string>
+    <string name="mobile_computer_not_verified">Impossibile verificare il tuo computer. Collegalo di nuovo dalle impostazioni del computer.</string>
     <string name="mobile_pairing_removed_reason">È stato rimosso dalle impostazioni Telefono del computer, oppure il collegamento è stato reimpostato.</string>
     <string name="mobile_share_route_automatic">Automatico</string>
     <string name="mobile_share_route_secure_https">HTTPS sicuro</string>

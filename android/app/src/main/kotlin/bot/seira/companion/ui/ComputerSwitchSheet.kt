@@ -56,6 +56,7 @@ internal fun ComputerSwitchSheet(
     computers: List<Connection>,
     activeId: String?,
     status: Session.Status,
+    computerNotVerified: Boolean,
     onPick: (Connection) -> Unit,
     onPairAnother: () -> Unit,
     onDismiss: () -> Unit,
@@ -82,7 +83,7 @@ internal fun ComputerSwitchSheet(
             }
             items(ComputerSwitchRules.ordered(computers, activeId), key = { "computer-${it.id}" }) { computer ->
                 val active = computer.id == activeId
-                val state = if (active) computerStatusPhrase(status) else stringResource(R.string.settings_state_saved)
+                val state = if (active) computerStatusPhrase(status, computerNotVerified) else stringResource(R.string.settings_state_saved)
                 ComputerRow(
                     icon = SeiraIcons.Laptop,
                     title = computer.name,

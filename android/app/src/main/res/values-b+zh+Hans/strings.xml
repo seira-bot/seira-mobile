@@ -630,6 +630,8 @@
     <string name="mobile_file_open_other_computer">请从原始消息中打开指向其他电脑文件的链接。</string>
     <string name="mobile_file_open_link_failed">此手机无法打开该链接。</string>
     <string name="mobile_image_unavailable">图片不可用</string>
+    <string name="mobile_needs_pairing">需要配对</string>
+    <string name="mobile_computer_not_verified">无法验证你的电脑。请在电脑的“设置”中重新配对。</string>
     <string name="mobile_pairing_removed_reason">它已在电脑的“手机”设置中移除，或配对已重置。</string>
     <string name="mobile_share_route_automatic">自动</string>
     <string name="mobile_share_route_secure_https">安全 HTTPS</string>

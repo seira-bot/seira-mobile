@@ -1,6 +1,7 @@
 package bot.seira.companion.ui
 
 import bot.seira.companion.R
+import bot.seira.companion.core.ComputerNotVerifiedException
 
 import androidx.compose.ui.res.stringResource
 
@@ -96,6 +97,7 @@ fun CompanionRoot(
     val scope = rememberCoroutineScope()
 
     val status by session.status.collectAsState()
+    val computerNotVerified by session.computerNotVerified.collectAsState()
     val connection by session.connection.collectAsState()
     val connections by session.connections.collectAsState()
     val pairingRequested by session.pairingRequested.collectAsState()
@@ -314,6 +316,7 @@ fun CompanionRoot(
                         }
 
                         OnboardingRoute.REVOKED -> UnpairedScreen(
+                            computerNotVerified = computerNotVerified,
                             onPairAgain = {
                                 session.pairAgain()
                                 startPairing()
@@ -596,10 +599,20 @@ private fun ActionErrorDialog(session: Session) {
  * to say so and offer to pair again.
  */
 @Composable
-private fun UnpairedScreen(onPairAgain: () -> Unit, onChooseAnother: (() -> Unit)? = null) {
+internal fun UnpairedScreen(
+    computerNotVerified: Boolean,
+    onPairAgain: () -> Unit,
+    onChooseAnother: (() -> Unit)? = null,
+) {
     EmptyState(
-        title = stringResource(R.string.mobile_this_phone_was_unpaired_09273604),
-        description = "It was removed from the computer's Phone settings, or the pairing was reset.",
+        title = stringResource(
+            if (computerNotVerified) R.string.mobile_needs_pairing else R.string.mobile_this_phone_was_unpaired_09273604,
+        ),
+        description = if (computerNotVerified) {
+            ComputerNotVerifiedException.MESSAGE
+        } else {
+            "It was removed from the computer's Phone settings, or the pairing was reset."
+        },
         art = Art3d(R.drawable.icon3d_not_connected, "not_connected"),
     ) {
         Button(onClick = onPairAgain) { Text(stringResource(R.string.mobile_pair_again_379e2bf5)) }
