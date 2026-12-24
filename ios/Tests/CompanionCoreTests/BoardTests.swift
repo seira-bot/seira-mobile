@@ -305,7 +305,7 @@ final class BoardTests: XCTestCase {
     func testATodoOfAnAutomationOnlyMovesToDone() {
         func move(from column: BoardColumn) -> BoardColumn? {
             BoardCard(
-                id: "todo:1", column: column, state: "open", title: "Digest", botId: "bot", isTodo: true, routineId: "r1"
+                id: "todo:1", column: column, state: .open, title: "Digest", botId: "bot", isTodo: true, routineId: "r1"
             ).move
         }
         XCTAssertNil(move(from: .todo))
