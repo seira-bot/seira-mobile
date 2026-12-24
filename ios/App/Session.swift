@@ -899,6 +899,8 @@ final class Session: ObservableObject {
         announcedKey: String? = nil
     ) throws {
         let stored = try registry.placing(paired, announcedKey: announcedKey)
+        // The new credential may belong to another person: the old copy goes before it can be opened with that credential.
+        savedCopies.remove(stored.id)
         try Keychain.save(token, for: stored.id)
         let firstPairing = registry.connections.isEmpty
         var updatedRegistry = registry
@@ -920,9 +922,9 @@ final class Session: ObservableObject {
             SeiraSharedConnectionStore.saveRegistry(updatedRegistry)
         }
 
-        saveCopyNow()
+        if connection?.id != stored.id { saveCopyNow() }
         stopActiveRuntime()
-        // The new credential may belong to another person.
+        // The old runtime could still save until here.
         savedCopies.remove(stored.id)
         pairingInvite = CompanionPairingInvitePolicy.nextInvite(
             current: pairingInvite,
