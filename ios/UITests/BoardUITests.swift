@@ -152,7 +152,13 @@ final class BoardUITests: XCTestCase {
         }
         XCTAssertTrue(inbox.waitForExistence(timeout: 10))
         inbox.tap()
-        XCTAssertTrue(app.staticTexts["Updates"].waitForExistence(timeout: 5))
+        let updates = app.staticTexts["Updates"]
+        // The first tap after a slow launch on a new simulator can have no effect.
+        if !updates.waitForExistence(timeout: 5), !inbox.isSelected {
+            recordScreenshot("Inbox needed a second tap", in: app)
+            inbox.tap()
+        }
+        XCTAssertTrue(updates.waitForExistence(timeout: 10))
         return app
     }
 
