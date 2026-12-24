@@ -4,12 +4,6 @@ import SwiftUI
 struct InboxTab: View {
     private enum Segment: Hashable { case inbox, board }
 
-    /// A finished todo that waits for the person's word, with the computer it is on.
-    private struct BoardRedo {
-        let card: BoardCard
-        let binding: AccessBinding?
-    }
-
     /// A change starts a new read of the Board.
     private struct BoardRead: Equatable {
         let binding: AccessBinding?
@@ -26,6 +20,7 @@ struct InboxTab: View {
 
     @ObservedObject var board: BoardModel
     let open: (Chat) -> Void
+    let openGoal: (String) -> Void
     var openBriefing: () -> Void = {}
 
     @EnvironmentObject private var session: Session
@@ -57,7 +52,8 @@ struct InboxTab: View {
                         board: shown,
                         moves: board.moves(for: session.accessBinding()),
                         retry: { Task { await reloadBoard() } },
-                        move: { move($0) }
+                        move: { move($0) },
+                        openGoal: { openGoal($0.id) }
                     )
                 } else {
                     inbox
@@ -86,23 +82,7 @@ struct InboxTab: View {
             guard session.status != .connecting else { return }
             await reloadBoard()
         }
-        .onValueChange(of: session.accessBinding()) { _ in redo = nil }
-        .alert(
-            "Do this work again?",
-            isPresented: asksToRedo,
-            presenting: redo
-        ) { redo in
-            Button("Do it again", role: .destructive) {
-                Task { await session.moveBoardCard(redo.card, for: redo.binding) }
-            }
-            Button("Cancel", role: .cancel) {}
-        } message: { _ in
-            Text("The result is cleared, and the bot does the work again.")
-        }
-    }
-
-    private var asksToRedo: Binding<Bool> {
-        Binding(get: { redo != nil }, set: { if !$0 { redo = nil } })
+        .modifier(BoardRedoAlert(redo: $redo))
     }
 
     private func reloadBoard() async {
@@ -110,14 +90,8 @@ struct InboxTab: View {
         await session.checkBoardMoves()
     }
 
-    /// A finished todo loses its result when it goes back to To do, so the person confirms first.
     private func move(_ card: BoardCard) {
-        let binding = session.accessBinding()
-        if card.move == .todo {
-            redo = BoardRedo(card: card, binding: binding)
-        } else {
-            Task { await session.moveBoardCard(card, for: binding) }
-        }
+        redo = session.startBoardMove(card)
     }
 
     @ViewBuilder private var inbox: some View {

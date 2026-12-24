@@ -488,7 +488,10 @@ struct ChatListView: View {
         case .chats:
             rosterScroll(waiting: waiting)
         case .inbox:
-            InboxTab(board: session.boardModel, open: { show($0) }, openBriefing: { show(HomeRoute.briefing) })
+            InboxTab(
+                board: session.boardModel, open: { show($0) }, openGoal: { show(HomeRoute.boardGoal($0)) },
+                openBriefing: { show(HomeRoute.briefing) }
+            )
         case .automations:
             AutomationsTab(workflows: session.workflowsModel)
         }
@@ -516,6 +519,7 @@ struct ChatListView: View {
             }
         case let .workflow(id): WorkflowPage(workflowId: id, runtime: session.currentRuntimeBinding()).id(id)
         case let .workflowRun(id): WorkflowRunPage(runId: id, runtime: session.currentRuntimeBinding()).id(id)
+        case let .boardGoal(id): BoardGoalPage(goalId: id, board: session.boardModel).id(id)
         case .archivedBots: ArchivedBotsPage(runtime: session.currentRuntimeBinding())
         case let .botProfile(botId):
             BotProfilePage(botId: botId, onDeleted: { resetNavigation() }, onMessage: {
