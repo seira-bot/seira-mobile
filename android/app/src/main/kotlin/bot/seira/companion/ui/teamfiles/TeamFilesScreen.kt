@@ -17,7 +17,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -55,9 +57,31 @@ import kotlinx.coroutines.withContext
 @Composable
 internal fun TeamFilesScreen(onBack: () -> Unit) {
     val session = LocalCompanion.current.session
+    val connection by session.connection.collectAsState()
+    val runtime by session.runtimeEpoch.collectAsState()
+    // The folder belongs to one computer: another computer starts at its top.
+    var folderOwner by rememberSaveable { mutableStateOf<String?>(null) }
+    var folder by rememberSaveable { mutableStateOf("") }
+    val computer = connection?.id
+
+    // Listings, downloads and previews end with the runtime that served them.
+    key(runtime) {
+        ServedTeamFiles(
+            path = if (folderOwner == computer) folder else "",
+            onPath = {
+                folderOwner = computer
+                folder = it
+            },
+            onBack = onBack,
+        )
+    }
+}
+
+@Composable
+private fun ServedTeamFiles(path: String, onPath: (String) -> Unit, onBack: () -> Unit) {
+    val session = LocalCompanion.current.session
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var path by rememberSaveable { mutableStateOf("") }
     var attempt by remember { mutableStateOf(0) }
     var result by remember(path) { mutableStateOf<TeamFilesResult?>(null) }
     var opening by remember(path) { mutableStateOf<String?>(null) }
@@ -81,7 +105,7 @@ internal fun TeamFilesScreen(onBack: () -> Unit) {
     fun go(next: String) {
         previews.invalidateCurrent()
         download?.cancel()
-        path = next
+        onPath(next)
     }
 
     fun open(file: TeamFile) {
