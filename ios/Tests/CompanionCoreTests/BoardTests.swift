@@ -243,4 +243,180 @@ final class BoardTests: XCTestCase {
         let byBot = BoardCard(id: "x", column: .done, state: .closed, closedBy: BoardCloser(kind: "bot", botId: "gone"))
         XCTAssertNil(byBot.closerName(in: state))
     }
+
+    // MARK: - Moves
+
+    private func offered(_ name: String) throws -> [String: BoardColumn] {
+        let cards = try JSONDecoder().decode(BoardView.self, from: fixture(name)).cards
+        return Dictionary(uniqueKeysWithValues: cards.compactMap { card in card.move.map { (card.id, $0) } })
+    }
+
+    private func checkMoves(_ model: BoardModel) async {
+        let client = client!
+        await model.checkMoves(for: binding, current: { binding }) { try await client.askBoardMoveRoute() }
+    }
+
+    /// A model with the full Board of `board.json`, on a computer that lets a phone move cards.
+    private func movableBoard() async throws -> BoardModel {
+        let model = BoardModel()
+        try answer(200, "board")
+        await refresh(model)
+        try answer(400, "board-move-empty-body")
+        await checkMoves(model)
+        return model
+    }
+
+    /// Moves the card and returns how often the Board was read again.
+    private func move(_ id: String, in model: BoardModel) async throws -> Int {
+        let client = client!
+        let card = try XCTUnwrap(model.state(for: binding).cards?.first { $0.id == id })
+        var reads = 0
+        await model.move(
+            card, for: binding, current: { binding },
+            send: { try await client.moveBoardCard($0, to: $1) },
+            reread: { reads += 1 }
+        )
+        return reads
+    }
+
+    private func sentBody() throws -> [String: String] {
+        let request = try XCTUnwrap(BoardStub.capturedRequest)
+        XCTAssertEqual(request.httpMethod, "POST")
+        XCTAssertEqual(request.url?.path, "/api/board/move")
+        var data = request.httpBody ?? Data()
+        if let stream = request.httpBodyStream {
+            stream.open()
+            defer { stream.close() }
+            var buffer = [UInt8](repeating: 0, count: 1_024)
+            while case let count = stream.read(&buffer, maxLength: buffer.count), count > 0 {
+                data.append(contentsOf: buffer.prefix(count))
+            }
+        }
+        return try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: String])
+    }
+
+    func testEachCardOffersOnlyTheMoveTheServerAccepts() throws {
+        XCTAssertEqual(try offered("board"), [
+            "todo:td3": .working, "handoff:h4": .done, "thread:thread-t2": .done, "handoff:h7": .done, "todo:td2": .done
+        ])
+        XCTAssertEqual(try offered("board-todos"), ["todo:td3": .working, "todo:td4": .todo])
+    }
+
+    func testATodoOfAnAutomationOnlyMovesToDone() {
+        func move(from column: BoardColumn) -> BoardColumn? {
+            BoardCard(
+                id: "todo:1", column: column, state: .open, title: "Digest", botId: "bot", isTodo: true, routineId: "r1"
+            ).move
+        }
+        XCTAssertNil(move(from: .todo))
+        XCTAssertNil(move(from: .working))
+        XCTAssertNil(move(from: .done))
+        XCTAssertEqual(move(from: .needsYou), .done)
+    }
+
+    func testMovesAreOfferedOnceTheComputerKnowsTheRoute() async throws {
+        let model = BoardModel()
+        try answer(200, "board")
+        await refresh(model)
+        let card = try XCTUnwrap(model.state(for: binding).cards?.first { $0.id == "todo:td3" })
+        XCTAssertNil(model.moves(for: binding).target(of: card))
+
+        try answer(400, "board-move-empty-body")
+        await checkMoves(model)
+        XCTAssertEqual(try sentBody(), [:])
+        XCTAssertEqual(model.moves(for: binding).target(of: card), .working)
+
+        BoardStub.capturedRequest = nil
+        await checkMoves(model)
+        XCTAssertNil(BoardStub.capturedRequest, "the route is asked about once")
+    }
+
+    func testAComputerWithoutTheMoveRouteKeepsTheBoardReadable() async throws {
+        let adminOnly = Data(#"{"error":"forbidden: this session lacks the admin scope"}"#.utf8)
+        for (status, body) in [(404, try fixture("board-move-no-route")), (403, adminOnly)] {
+            let model = try await movableBoard()
+            model.forgetMoveCheck()
+            BoardStub.statusCode = status
+            BoardStub.responseBody = body
+            await checkMoves(model)
+            XCTAssertFalse(model.moves(for: binding).isOffered)
+            XCTAssertEqual(model.state(for: binding).cards?.count, 14)
+            XCTAssertNil(model.state(for: binding).problem)
+        }
+    }
+
+    func testAnUnclearAnswerIsAskedAboutAgain() async throws {
+        let model = BoardModel()
+        try answer(200, "board")
+        await refresh(model)
+        BoardStub.statusCode = 502
+        BoardStub.responseBody = Data()
+        await checkMoves(model)
+        XCTAssertFalse(model.moves(for: binding).isOffered)
+
+        try answer(400, "board-move-empty-body")
+        await checkMoves(model)
+        XCTAssertTrue(model.moves(for: binding).isOffered)
+    }
+
+    func testAMoveSendsTheCardAndReadsTheBoardAgain() async throws {
+        let model = try await movableBoard()
+        BoardStub.statusCode = 200
+        BoardStub.responseBody = Data(#"{"ok":true}"#.utf8)
+        let reads = try await move("todo:td3", in: model)
+        XCTAssertEqual(try sentBody(), ["cardId": "todo:td3", "column": "working"])
+        XCTAssertEqual(reads, 1)
+    }
+
+    func testARefusedMoveKeepsTheCardAndShowsTheReason() async throws {
+        let model = try await movableBoard()
+        try answer(409, "board-move-refused")
+        let reads = try await move("todo:td3", in: model)
+        XCTAssertEqual(reads, 0)
+        var card = try XCTUnwrap(model.state(for: binding).cards?.first { $0.id == "todo:td3" })
+        let moves = model.moves(for: binding)
+        XCTAssertEqual(moves.failure(of: card)?.reason, "only a todo in To do can start")
+        XCTAssertFalse(moves.isMoving(card))
+        card.column = .working
+        XCTAssertNil(moves.failure(of: card), "a card that moved since then shows no old failure")
+    }
+
+    func testALostConnectionShowsAFailureWithoutAReason() async throws {
+        let model = try await movableBoard()
+        BoardStub.failure = URLError(.notConnectedToInternet)
+        _ = try await move("todo:td3", in: model)
+        let card = try XCTUnwrap(model.state(for: binding).cards?.first { $0.id == "todo:td3" })
+        let failure = try XCTUnwrap(model.moves(for: binding).failure(of: card))
+        XCTAssertNil(failure.reason)
+    }
+
+    func testAMoveOfACardThatIsGoneReadsTheBoardAgain() async throws {
+        let model = try await movableBoard()
+        try answer(404, "board-move-card-gone")
+        let reads = try await move("todo:td3", in: model)
+        XCTAssertEqual(reads, 1)
+        let card = try XCTUnwrap(model.state(for: binding).cards?.first { $0.id == "todo:td3" })
+        XCTAssertNil(model.moves(for: binding).failure(of: card))
+        XCTAssertTrue(model.moves(for: binding).isOffered)
+    }
+
+    func testAMoveThatFindsNoRouteTakesTheMenusAway() async throws {
+        let model = try await movableBoard()
+        try answer(404, "board-move-no-route")
+        let reads = try await move("todo:td3", in: model)
+        XCTAssertEqual(reads, 0)
+        XCTAssertFalse(model.moves(for: binding).isOffered)
+        XCTAssertEqual(model.state(for: binding).cards?.count, 14)
+    }
+
+    func testAnotherComputerOffersNoMovesAndGetsNone() async throws {
+        let model = try await movableBoard()
+        let other = AccessBinding(runtime: RuntimeBinding(generation: 2, connectionID: "other"), access: 0)
+        XCTAssertFalse(model.moves(for: other).isOffered)
+
+        let card = try XCTUnwrap(model.state(for: binding).cards?.first { $0.id == "todo:td3" })
+        var sent = false
+        await model.move(card, for: binding, current: { other }, send: { _, _ in sent = true }, reread: {})
+        XCTAssertFalse(sent)
+    }
 }

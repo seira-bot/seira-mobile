@@ -23,6 +23,80 @@ final class BoardUITests: XCTestCase {
     }
 
     @MainActor
+    func testACardMovesThroughItsMenu() {
+        let app = launchInbox("full")
+        openBoard(app)
+        let renew = moveMenu("todo:2", in: app)
+        XCTAssertEqual(renew.label, "Move Renew the domain")
+        XCTAssertFalse(app.buttons["board-move.todo:1"].exists, "a todo without a bot has no move")
+        renew.tap()
+        XCTAssertTrue(app.buttons["Start now"].waitForExistence(timeout: 5))
+        recordScreenshot("Board move menu", in: app)
+        app.buttons["Start now"].tap()
+        XCTAssertTrue(renew.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(row("Renew the domain", showing: "Working", in: app).waitForExistence(timeout: 5))
+        recordScreenshot("Board after a move", in: app)
+
+        moveMenu("handoff:3", in: app).tap()
+        choose("Move to Done", in: app)
+        let refused = app.descendants(matching: .any).matching(
+            NSPredicate(format: "label CONTAINS %@", "Couldn't move this card: Forge is still working on it.")
+        ).firstMatch
+        XCTAssertTrue(refused.waitForExistence(timeout: 5))
+        recordScreenshot("Board move refused", in: app)
+    }
+
+    @MainActor
+    func testFinishedWorkAsksBeforeItStartsAgain() {
+        let app = launchInbox("full")
+        openBoard(app)
+        let plan = moveMenu("todo:3", in: app)
+        plan.tap()
+        choose("Move to To do", in: app)
+        let alert = app.alerts["Do this work again?"]
+        XCTAssertTrue(alert.waitForExistence(timeout: 5))
+        recordScreenshot("Board redo question", in: app)
+        alert.buttons["Cancel"].tap()
+        XCTAssertTrue(alert.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(plan.exists)
+
+        plan.tap()
+        choose("Move to To do", in: app)
+        XCTAssertTrue(alert.waitForExistence(timeout: 5))
+        alert.buttons["Do it again"].tap()
+        XCTAssertTrue(alert.waitForNonExistence(timeout: 5))
+        app.swipeDown()
+        XCTAssertTrue(row("Write the plan", showing: "Waiting for a bot", in: app).waitForExistence(timeout: 5))
+        recordScreenshot("Board after a redo", in: app)
+    }
+
+    @MainActor
+    private func row(_ title: String, showing state: String, in app: XCUIApplication) -> XCUIElement {
+        app.descendants(matching: .any).matching(
+            NSPredicate(format: "label CONTAINS %@ AND label CONTAINS %@", title, state)
+        ).firstMatch
+    }
+
+    @MainActor
+    private func choose(_ action: String, in app: XCUIApplication) {
+        let button = app.buttons[action]
+        XCTAssertTrue(button.waitForExistence(timeout: 5), action)
+        button.tap()
+    }
+
+    /// The menu of a card, scrolled clear of the tab bar.
+    @MainActor
+    private func moveMenu(_ id: String, in app: XCUIApplication) -> XCUIElement {
+        let menu = app.buttons["board-move.\(id)"]
+        let limit = app.frame.maxY - 140
+        for _ in 0..<6 where !menu.waitForExistence(timeout: 2) || menu.frame.maxY > limit {
+            app.swipeUp(velocity: .slow)
+        }
+        XCTAssertTrue(menu.exists, id)
+        return menu
+    }
+
+    @MainActor
     func testAnEmptyBoardStaysVisible() {
         let app = launchInbox("empty")
         openBoard(app)
@@ -78,7 +152,13 @@ final class BoardUITests: XCTestCase {
         }
         XCTAssertTrue(inbox.waitForExistence(timeout: 10))
         inbox.tap()
-        XCTAssertTrue(app.staticTexts["Updates"].waitForExistence(timeout: 5))
+        let updates = app.staticTexts["Updates"]
+        // The first tap after a slow launch on a new simulator can have no effect.
+        if !updates.waitForExistence(timeout: 5), !inbox.isSelected {
+            recordScreenshot("Inbox needed a second tap", in: app)
+            inbox.tap()
+        }
+        XCTAssertTrue(updates.waitForExistence(timeout: 10))
         return app
     }
 
