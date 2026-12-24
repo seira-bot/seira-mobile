@@ -48,4 +48,6 @@
     <string name="home2_try_again">もう一度試す</string>
     <string name="home2_not_now">今はしない</string>
     <string name="home2_waiting_count">%1$d 件待ち</string>
+    <string name="home2_syncing">同期中…</string>
+    <string name="home2_saved_chat_note">このスマートフォンに保存された内容です。コンピューターが応答すると入力できます。</string>
 </resources>

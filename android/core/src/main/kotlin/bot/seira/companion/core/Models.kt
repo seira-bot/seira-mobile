@@ -774,6 +774,8 @@ data class Fleet(
      * computers omit it; a missing or unreadable list reads as absent.
      */
     val sections: List<String>? = null,
+    /** The workspace and person this answer is for. Older computers omit it; an unreadable value reads as absent. */
+    val servedFor: ServedFor? = null,
 )
 
 object FleetSerializer : KSerializer<Fleet> {
@@ -805,6 +807,7 @@ object FleetSerializer : KSerializer<Fleet> {
                 }
             }.getOrNull(),
             sections = objectValue["sections"].sectionNamesOrNull(),
+            servedFor = objectValue["servedFor"].servedForOrNull(),
         )
     }
 
@@ -822,7 +825,19 @@ object FleetSerializer : KSerializer<Fleet> {
                 })
             }
             value.sections?.let { names -> put("sections", JsonArray(names.map(::JsonPrimitive))) }
+            value.servedFor?.let { put("servedFor", output.json.encodeToJsonElement(ServedFor.serializer(), it)) }
         })
+    }
+}
+
+/** Valid only with a text environment and a session that is present as text or as null, the rule the desktop uses. */
+private fun kotlinx.serialization.json.JsonElement?.servedForOrNull(): ServedFor? {
+    val value = this as? JsonObject ?: return null
+    val environment = (value["environmentId"] as? JsonPrimitive)?.takeIf { it.isString && it.content.isNotEmpty() } ?: return null
+    return when (val session = value["sessionId"]) {
+        JsonNull -> ServedFor(environment.content, null)
+        is JsonPrimitive -> if (session.isString) ServedFor(environment.content, session.content) else null
+        else -> null
     }
 }
 
@@ -873,6 +888,8 @@ data class PairResponse(
     val serverName: String,
     val hosts: List<String>? = null,
     val endpoints: List<CompanionEndpoint>? = null,
+    /** The transport key of the `e2e` descriptor, or null when the computer sent none that this app can read. */
+    val transportPublicKey: String? = null,
 )
 
 /**
@@ -911,7 +928,8 @@ object PairResponseSerializer : KSerializer<PairResponse> {
             // becoming an empty array through a nullable cast.
             else -> emptyList()
         }
-        return PairResponse(token, device, serverName, hosts, endpoints)
+        val e2e = value["e2e"]?.let(E2eDescriptor::read) as? E2eDescriptor.Valid
+        return PairResponse(token, device, serverName, hosts, endpoints, e2e?.transportPublicKey)
     }
 
     override fun serialize(encoder: Encoder, value: PairResponse) {
@@ -923,6 +941,7 @@ object PairResponseSerializer : KSerializer<PairResponse> {
             put("serverName", value.serverName)
             value.hosts?.let { put("hosts", output.json.encodeToJsonElement(it)) }
             value.endpoints?.let { put("endpoints", output.json.encodeToJsonElement(it)) }
+            value.transportPublicKey?.let { put("e2e", E2eDescriptor.write(it)) }
         })
     }
 }
@@ -933,6 +952,8 @@ data class CompanionConnectionMetadata(
     val serverName: String,
     val hosts: List<String>? = null,
     val endpoints: List<CompanionEndpoint>,
+    /** The transport key of the `e2e` descriptor, or null when the computer sent none that this app can read. */
+    val transportPublicKey: String? = null,
 )
 
 /**
@@ -969,7 +990,8 @@ object CompanionConnectionMetadataSerializer : KSerializer<CompanionConnectionMe
                 "Companion endpoint metadata must contain at least one valid route.",
             )
         }
-        return CompanionConnectionMetadata(serverName, hosts, endpoints)
+        val e2e = value["e2e"]?.let(E2eDescriptor::read) as? E2eDescriptor.Valid
+        return CompanionConnectionMetadata(serverName, hosts, endpoints, e2e?.transportPublicKey)
     }
 
     override fun serialize(encoder: Encoder, value: CompanionConnectionMetadata) {
@@ -979,6 +1001,7 @@ object CompanionConnectionMetadataSerializer : KSerializer<CompanionConnectionMe
             put("serverName", value.serverName)
             value.hosts?.let { put("hosts", output.json.encodeToJsonElement(it)) }
             put("endpoints", output.json.encodeToJsonElement(value.endpoints))
+            value.transportPublicKey?.let { put("e2e", E2eDescriptor.write(it)) }
         })
     }
 }

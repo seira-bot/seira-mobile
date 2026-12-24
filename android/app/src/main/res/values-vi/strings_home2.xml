@@ -48,4 +48,6 @@
     <string name="home2_try_again">Thử lại</string>
     <string name="home2_not_now">Để sau</string>
     <string name="home2_waiting_count">%1$d đang chờ</string>
+    <string name="home2_syncing">Đang đồng bộ…</string>
+    <string name="home2_saved_chat_note">Đã lưu trên điện thoại này. Bạn có thể viết khi máy tính phản hồi.</string>
 </resources>

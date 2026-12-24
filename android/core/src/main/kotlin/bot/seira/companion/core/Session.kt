@@ -95,6 +95,8 @@ class Session(
     private val pushStore: PushRegistrationStore = InMemoryPushRegistrationStore(),
     /** The clock and the proof of a switch the phone starts. */
     private val workspaceSwitch: WorkspaceSwitchSeams = WorkspaceSwitchSeams(),
+    /** The saved copies of this phone, or null for a session that keeps none. */
+    private val savedCopies: SavedCopyStore? = null,
 ) {
     sealed interface Status {
         data object Unpaired : Status
@@ -148,7 +150,7 @@ class Session(
     val connections: StateFlow<List<Connection>> = _connections.asStateFlow()
 
     /** A status cell that counts every time access ended: unauthorized or unpaired. */
-    private class StatusCell(initial: Status) {
+    private class StatusCell(initial: Status, private val onRefused: () -> Unit) {
         private val flow = MutableStateFlow(initial)
         private val losses = MutableStateFlow(0)
         val accessLosses: Int get() = losses.value
@@ -157,14 +159,21 @@ class Session(
             set(next) {
                 if (next is Status.Unauthorized || next is Status.Unpaired) losses.update { it + 1 }
                 flow.value = next
+                if (next is Status.Unauthorized) onRefused() else notVerified.value = false
             }
+
+        /** Whether access ended because the computer is not the pinned one. Cleared when access comes back. */
+        val notVerified = MutableStateFlow(false)
 
         fun asStateFlow(): StateFlow<Status> = flow.asStateFlow()
         fun lossesFlow(): StateFlow<Int> = losses.asStateFlow()
     }
 
-    private val _status = StatusCell(Status.Unpaired)
+    private val _status = StatusCell(Status.Unpaired, onRefused = ::dropRefusedCopies)
     val status: StateFlow<Status> = _status.asStateFlow()
+
+    /** With [Status.Unauthorized]: the computer showed another key than the pinned one. It did not remove this phone. */
+    val computerNotVerified: StateFlow<Boolean> = _status.notVerified.asStateFlow()
 
     /** Counts every time access ended. A screen watches it apart from [status], which can skip a short transition. */
     val accessGeneration: StateFlow<Int> = _status.lossesFlow()
@@ -462,7 +471,7 @@ class Session(
                 } else {
                     connection
                 }
-                val (pairedConnection, pairedToken) = try {
+                val redeemed = try {
                     redeemPairing(invited, credential, deviceName, pairRequestId)
                 } catch (error: Throwable) {
                     if (error is kotlinx.coroutines.CancellationException) throw error
@@ -476,7 +485,7 @@ class Session(
                     throw error
                 }
                 if (qr) burnQrCredential(credential)
-                commitPairingLocked(pairedConnection, pairedToken, qr)
+                commitPairingLocked(redeemed.connection, redeemed.token, qr, redeemed.announcedKey)
             } finally {
                 settlePairingAttempt()
             }
@@ -484,11 +493,23 @@ class Session(
         connect()
     }
 
-    private suspend fun commitPairingLocked(pairedConnection: Connection, pairedToken: String, qr: Boolean) {
-        var stored = pairedConnection
+    private suspend fun commitPairingLocked(
+        pairedConnection: Connection,
+        pairedToken: String,
+        qr: Boolean,
+        announcedKey: String? = null,
+    ) {
+        val stored = try {
+            registry.placing(pairedConnection, announcedKey)
+        } catch (error: ComputerNotVerifiedException) {
+            _actionError.value = error.message
+            throw error
+        }
         val winner = stored.activeEndpoint
             ?: CompanionEndpoint.direct(stored.host, stored.port, priority = 10_000)
-        registry.matchingConnection(stored)?.let { existing -> stored = stored.copy(id = existing.id) }
+        // Security invariant: a new credential can belong to another person, so no copy of the old one is left under
+        // this id before the credential is stored, nor after the old runtime stopped.
+        savedCopies?.remove(stored.id)
         val firstPairing = registry.connections.isEmpty()
         val updatedRegistry = registry.upsert(stored)
 
@@ -512,6 +533,7 @@ class Session(
         }
 
         stopActiveRuntimeLocked()
+        savedCopies?.remove(stored.id)
         registry = updatedRegistry
         _connections.value = registry.connections
         token = pairedToken
@@ -529,12 +551,14 @@ class Session(
         _pairingRequested.value = false
     }
 
+    private class RedeemedPairing(val connection: Connection, val token: String, val announcedKey: String?)
+
     private suspend fun redeemPairing(
         invited: Connection,
         credential: String,
         deviceName: String,
         requestId: String,
-    ): Pair<Connection, String> {
+    ): RedeemedPairing {
         val serverCode = PairingInvite.normalizedServerCode(credential)
         if (serverCode != null) {
             val outcome = try {
@@ -549,13 +573,14 @@ class Session(
             check(outcome.response.environment.environmentId == outcome.environment.environmentId) {
                 "The server changed while pairing. Scan a new code and try again."
             }
-            return outcome.connection.copy(
+            val server = outcome.connection.copy(
                 name = outcome.response.environment.label.ifEmpty { invited.name },
                 serverEnvironmentId = outcome.response.environment.environmentId,
                 serverScopes = outcome.response.session.scopes,
                 secretPublicKey = null,
                 companionDeviceId = null,
-            ) to outcome.response.token
+            )
+            return RedeemedPairing(server, outcome.response.token, announcedKey = null)
         }
         val outcome = pairFn(invited, credential, deviceName, requestId)
         val paired = outcome.response
@@ -568,7 +593,7 @@ class Session(
         stored = stored.applyingPairingAdvertisement(paired.hosts, paired.endpoints)
         stored = winner?.let(stored::promoting) ?: stored.promoting(stored.host)
         stored = stored.copy(companionDeviceId = paired.device.id)
-        return stored to paired.token
+        return RedeemedPairing(stored, paired.token, paired.transportPublicKey)
     }
 
     suspend fun pair(
@@ -834,6 +859,7 @@ class Session(
             token?.takeIf { _connection.value?.id == server.id } ?: storedTokenOrNull(server.id)
         }
         stopActiveRuntimeLocked()
+        if (id != null) savedCopies?.remove(id)
         if (leaving != null && leavingToken != null) revokeServerSession(leaving, leavingToken)
         if (id != null) tokenStore.remove(id)
         registry = id?.let(registry::remove) ?: ConnectionRegistry()
@@ -908,6 +934,7 @@ class Session(
                 val leaving = registry.connection(id)
                 val leavingToken = leaving?.takeIf { it.pairedWithServer }?.let { storedTokenOrNull(it.id) }
                 if (wasActive) stopActiveRuntimeLocked()
+                savedCopies?.remove(id)
                 forgetPreparedCredentials { it.connectionId == id }
                 if (leaving != null && leavingToken != null) revokeServerSession(leaving, leavingToken)
                 tokenStore.remove(id)
@@ -1161,6 +1188,7 @@ class Session(
         val restoredRegistry = connectionStore.loadRegistry()
         registry = restoredRegistry.registry.normalized()
         _connections.value = registry.connections
+        savedCopies?.retain(registry.connections.mapTo(mutableSetOf()) { it.id })
         if (restoredRegistry.migratedLegacyConnection) {
             // The old record is still intact until a v1 write succeeds. A
             // read-only/transiently failing store must not turn an otherwise
@@ -1205,6 +1233,7 @@ class Session(
                     return
                 }
                 TokenStore.ReadResult.Missing -> {
+                    savedCopies?.remove(saved.id)
                     registry = registry.remove(saved.id)
                     _connections.value = registry.connections
                     connectionStore.saveRegistry(registry)
@@ -1217,7 +1246,7 @@ class Session(
         }
     }
 
-    private fun configureActiveConnectionLocked(saved: Connection, storedToken: String) {
+    private suspend fun configureActiveConnectionLocked(saved: Connection, storedToken: String) {
         token = storedToken
         // The record stays paired even when the client cannot be built from it, so the
         // connection moves first and the old client goes with the old runtime.
@@ -1236,16 +1265,93 @@ class Session(
         val first = rotation.currentEndpoint?.let(saved::dialing) ?: saved
         val configuredClient = clientFactory(first, storedToken)
         synchronized(runtimeLock) { client = configuredClient }
-        _restoreState.value = RestoreState.Ready
         _status.value = Status.Connecting
+        // Before the pairing reads as ready, so the first screen already has the saved list.
+        showSavedCopyLocked()
+        _restoreState.value = RestoreState.Ready
+    }
+
+    /** Shows the last saved copy of the active pairing until the computer answers. */
+    private suspend fun showSavedCopyLocked() {
+        val store = savedCopies ?: return
+        val epoch = _runtimeEpoch.value
+        val connection = _connection.value ?: return
+        val copy = store.load(connection) ?: return
+        synchronized(runtimeLock) {
+            if (_connection.value?.id != connection.id || _runtimeEpoch.value != epoch || !hasAccessLocked()) return
+            _state.update {
+                if (it.answered) it else it.copy(savedCopy = copy, openThreadId = it.openThreadId ?: copy.chat?.threadId)
+            }
+        }
+    }
+
+    /** The computer refused this phone, which is how an unpairing on the computer reaches it: its copies go. */
+    private fun dropRefusedCopies() {
+        val store = savedCopies ?: return
+        val id = synchronized(runtimeLock) {
+            _state.update { it.copy(savedCopy = null) }
+            _connection.value?.id
+        } ?: return
+        scope.launch { store.remove(id) }
+    }
+
+    /** What the phone shows now, ready to be written, with the epoch the write must still find. */
+    class PreparedCopy internal constructor(val copy: SavedCopy, internal val epoch: Int, val missingThreadId: String?) {
+        /** The same save with [chat], the last known text of a chat whose page is not loaded. */
+        fun withChat(chat: SavedChat) = PreparedCopy(copy.copy(chat = chat), epoch, missingThreadId)
+    }
+
+    /**
+     * Null while there is nothing that may be saved: no answer yet, no access, or a computer that does not say whose
+     * answer it gave. The state, the pairing and the epoch are read in one step, so a pairing that goes later takes
+     * this copy with it.
+     */
+    fun prepareSavedCopy(now: Long = System.currentTimeMillis()): PreparedCopy? {
+        val store = savedCopies ?: return null
+        val (connection, current, epoch) = synchronized(runtimeLock) {
+            val active = _connection.value ?: return null
+            if (client == null || !hasAccessLocked()) return null
+            Triple(active, _state.value, store.epoch(active.id))
+        }
+        if (!current.answered) return null
+        val owner = current.servedFor?.let { SavedCopyOwner.of(connection, it) } ?: return null
+        return PreparedCopy(
+            copy = SavedCopy.of(current, owner, now),
+            epoch = epoch,
+            missingThreadId = current.openThreadId?.takeIf {
+                !current.hasLoadedPage(it) && (current.botForThread(it) != null || current.roomOwningTask(it) != null)
+            },
+        )
+    }
+
+    /** True when the copy is on disk. A copy whose pairing went since [prepareSavedCopy] saves nothing. */
+    suspend fun writeSavedCopy(prepared: PreparedCopy): Boolean =
+        savedCopies?.save(prepared.copy, prepared.epoch) == true
+
+    /** The person opened the chat on [threadId]: the next saved copy holds this one. */
+    fun noteOpenChat(threadId: String) {
+        _state.update { if (it.openThreadId == threadId) it else it.copy(openThreadId = threadId) }
     }
 
     /** Update only the active record; never overwrite the other saved computers. */
     private suspend fun persistActiveConnectionLocked(updated: Connection) {
-        registry = registry.upsert(updated, makeActive = false)
+        val stored = updated.keepingTransportPin(registry.connection(updated.id))
+        registry = registry.upsert(stored, makeActive = false)
         _connections.value = registry.connections
-        _connection.value = updated
+        _connection.value = stored
         connectionStore.saveRegistry(registry)
+    }
+
+    /** The computer announced another transport key than the pinned one: the session ends and does not retry. */
+    private fun refuseComputerLocked() {
+        synchronized(runtimeLock) {
+            streamGeneration += 1
+            _archiveAccess.value = null
+            _status.notVerified.value = true
+            _status.value = Status.Unauthorized
+        }
+        streamJob?.cancel()
+        streamJob = null
     }
 
     /**
@@ -1313,7 +1419,8 @@ class Session(
             return list
         }
 
-        override suspend fun workspaceChanged(pairingId: String) = reloadAfterWorkspaceChange(pairingId)
+        override suspend fun workspaceChanged(pairingId: String, environmentId: String?) =
+            reloadAfterWorkspaceChange(pairingId, environmentId)
     }
 
     private class StalePairing : Exception("The computer changed while the list was read.")
@@ -1322,7 +1429,7 @@ class Session(
      * The computer now serves another workspace. Forget the bots, threads, unread count and prepared sends of the old
      * one, read the new one from the start, and tell the screens through [workspaceEpoch].
      */
-    suspend fun reloadAfterWorkspaceChange(pairingId: String) {
+    suspend fun reloadAfterWorkspaceChange(pairingId: String, environmentId: String? = null) {
         gate.withLock {
             // Only the pairing that saw the change may reload: a stale picker never resets another computer.
             if (client == null || _connection.value?.id != pairingId) return@withLock
@@ -1342,6 +1449,13 @@ class Session(
             streamGeneration += 1
             val generation = streamGeneration
             _status.value = Status.Connecting
+            savedCopies?.let {
+                // Security invariant: from here on a copy of the old workspace does not open for this pairing.
+                it.showWorkspace(pairingId, environmentId)
+                showSavedCopyLocked()
+                // The app left the screen while the disk was read: the next connect starts the stream.
+                if (streamGeneration != generation) return@withLock
+            }
             streamJob = launchStream(generation)
         }
     }
@@ -1424,7 +1538,7 @@ class Session(
                         if (hello != null) {
                             receivedHello = true
                             if (!hello.resumed) {
-                                hydrate(generation)
+                                if (!hydrate(generation)) return@collect
                                 _state.update { it.resetCursor(hello.cursor) }
                             }
                             currentCoroutineContext().ensureActive()
@@ -1525,10 +1639,17 @@ class Session(
         }
     }
 
-    private suspend fun hydrate(generation: Int) {
-        val activeClient = client ?: return
+    /** False when the stream of [generation] ended while the list was read: the answer is not for what shows now. */
+    private suspend fun hydrate(generation: Int): Boolean {
+        val activeClient = client ?: return false
         val fleet = hydrateFn(activeClient, 50)
-        _state.update { it.hydrate(fleet) }
+        val servedConnection = synchronized(runtimeLock) {
+            if (generation != streamGeneration) return false
+            _state.update { it.hydrate(fleet) }
+            _connection.value?.id
+        }
+        // A computer that does not say whose answer it gave gets no copy, and keeps none from before.
+        if (fleet.servedFor == null && servedConnection != null) savedCopies?.remove(servedConnection)
         notificationSink.setBadge(_state.value.unreadCount)
         // Deliberately off hydrate's critical path: this only words the
         // composer, and the cursor commit — and with it the whole stream —
@@ -1569,6 +1690,7 @@ class Session(
                 if (streamGeneration == generation) _state.update { it.applyLiveCallLookup(call, readAt) }
             }
         }
+        return true
     }
 
     /**
@@ -1703,6 +1825,10 @@ class Session(
                     // would reorder a walk that no longer belongs to this client.
                     if (current.id != connectionId) return@withLock
                     if (client?.connection?.baseUrl != source.connection.baseUrl) return@withLock
+                    if (current.refusesTransportKey(metadata.transportPublicKey)) {
+                        refuseComputerLocked()
+                        return@withLock
+                    }
                     val updated = current.reconciling(metadata)
                     persistActiveConnectionLocked(updated)
                     rotation = CandidateRotation(liveRoutes(updated, workingEndpoint))

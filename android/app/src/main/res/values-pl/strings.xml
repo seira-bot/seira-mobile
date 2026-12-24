@@ -651,6 +651,8 @@
     <string name="mobile_file_open_other_computer">Otwieraj linki do plików na innym komputerze z oryginalnej wiadomości.</string>
     <string name="mobile_file_open_link_failed">Ten link nie mógł zostać otwarty na tym telefonie.</string>
     <string name="mobile_image_unavailable">Obraz niedostępny</string>
+    <string name="mobile_needs_pairing">Wymaga sparowania</string>
+    <string name="mobile_computer_not_verified">Nie udało się zweryfikować komputera. Sparuj ponownie w ustawieniach komputera.</string>
     <string name="mobile_pairing_removed_reason">Został usunięty w ustawieniach Telefon na komputerze albo parowanie zostało zresetowane.</string>
     <string name="mobile_share_route_automatic">Automatycznie</string>
     <string name="mobile_share_route_secure_https">Bezpieczne HTTPS</string>

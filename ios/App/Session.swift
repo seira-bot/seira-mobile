@@ -72,8 +72,11 @@ final class Session: ObservableObject {
         didSet {
             if status == .unauthorized || status == .unpaired { accessLosses += 1 }
             if status == .unauthorized, let id = connection?.id { dropSavedCopy(of: id) }
+            if status != .unauthorized, computerNotVerified { computerNotVerified = false }
         }
     }
+    /// With `.unauthorized`: the computer showed another key than the pinned one. It did not remove this device.
+    @Published private(set) var computerNotVerified = false
     /// Counts every time access ended: unauthorized or unpaired. The runtime generation does not move for it.
     private(set) var accessLosses = 0
     /// Transient, user-facing failures from an action they just took.
@@ -844,10 +847,7 @@ final class Session: ObservableObject {
         if stored.endpoints?.isEmpty != false {
             stored.hosts = Array(stored.orderedHosts.prefix(8))
         }
-        if let existing = registry.matchingConnection(for: stored) {
-            stored.id = existing.id
-        }
-        try commitPairing(stored, token: paired.token, winner: winner)
+        try commitPairing(stored, token: paired.token, winner: winner, announcedKey: paired.transportPublicKey)
     }
 
     private func commitServerPairing(
@@ -863,9 +863,6 @@ final class Session: ObservableObject {
         stored.serverEnvironmentId = paired.environment.environmentId
         stored.serverScopes = paired.session.scopes
         stored.companionDeviceId = nil
-        if let existing = registry.matchingConnection(for: stored) {
-            stored.id = existing.id
-        }
         try commitPairing(stored, token: paired.token, winner: winner)
     }
 
@@ -895,7 +892,13 @@ final class Session: ObservableObject {
     /// deliberately apart, so the thing that gets backed up is never the
     /// credential. Shared by companion and server pairing; `winner` is the
     /// route that answered, which a server pairing (one route) has no use for.
-    private func commitPairing(_ stored: Connection, token: String, winner: CompanionEndpoint? = nil) throws {
+    private func commitPairing(
+        _ paired: Connection,
+        token: String,
+        winner: CompanionEndpoint? = nil,
+        announcedKey: String? = nil
+    ) throws {
+        let stored = try registry.placing(paired, announcedKey: announcedKey)
         try Keychain.save(token, for: stored.id)
         let firstPairing = registry.connections.isEmpty
         var updatedRegistry = registry
@@ -1575,6 +1578,7 @@ final class Session: ObservableObject {
                 // failure, so another allowed route gets a turn.
                 if !receivedHello { throw StreamClosedBeforeHello() }
                 streamResume.ended(framesAfterHello: framesAfterHello)
+                if status == .unauthorized { return }
                 // the stream ended without an error — the harness went away
                 log.notice("stream ended without an error")
                 status = .offline("Lost the connection.")
@@ -1833,7 +1837,7 @@ final class Session: ObservableObject {
     /// replacement snapshot, but failure is deliberately non-fatal: older
     /// sidecars return 404 and a transient refresh error must not tear down a
     /// perfectly healthy event stream.
-    private func refreshConnectionMetadata(using sourceClient: CompanionClient) {
+    func refreshConnectionMetadata(using sourceClient: CompanionClient) {
         guard let connectionID = connection?.id else { return }
         let workingEndpoint = rotation.currentEndpoint ?? sourceClient.connection.activeEndpoint
         endpointRefreshTask?.cancel()
@@ -1847,6 +1851,10 @@ final class Session: ObservableObject {
                       var updated = self.connection
                 else { return }
 
+                if updated.refusesTransportKey(metadata.transportPublicKey) {
+                    self.refuseComputer()
+                    return
+                }
                 updated.reconcile(metadata)
                 self.persistActiveConnection(updated)
 
@@ -1865,6 +1873,17 @@ final class Session: ObservableObject {
                 log.debug("endpoint refresh unavailable: \(error.localizedDescription, privacy: .public)")
             }
         }
+    }
+
+    /// The computer announced another transport key than the pinned one: the session ends and does not retry.
+    private func refuseComputer() {
+        log.error("the computer's transport key is not the pinned one")
+        archiveAccess = nil
+        streamGeneration += 1
+        streamTask?.cancel()
+        streamTask = nil
+        computerNotVerified = true
+        status = .unauthorized
     }
 
     /// Replace the stored address by hand, keeping the pairing and its token.

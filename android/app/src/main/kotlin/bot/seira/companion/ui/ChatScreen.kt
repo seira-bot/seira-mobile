@@ -752,6 +752,7 @@ private fun LoadedChat(
     LaunchedEffect(showingSchedule) { if (showingSchedule) dictation.stop() }
 
     val connection by session.connection.collectAsState()
+    LaunchedEffect(threadId, connection?.id) { session.noteOpenChat(threadId) }
     LaunchedEffect(chatId, threadId, connection?.id) {
         environment.chatPreferences.rememberThread(chat, connection?.id)
     }

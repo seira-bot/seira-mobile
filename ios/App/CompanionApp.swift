@@ -174,6 +174,7 @@ struct RootView: View {
                     }
             case .revoked:
                 UnpairedView(
+                    computerNotVerified: session.computerNotVerified,
                     onPairAgain: {
                         session.pairAgain()
                         startPairing()
@@ -345,6 +346,7 @@ struct RootView: View {
 /// phone on the computer — which is exactly what that button is for, so the
 /// honest thing is to say so and offer to pair again.
 struct UnpairedView: View {
+    let computerNotVerified: Bool
     let onPairAgain: () -> Void
     let onChooseAnother: (() -> Void)?
     @EnvironmentObject private var liveCall: LiveCallController
@@ -353,8 +355,10 @@ struct UnpairedView: View {
         NavigationStack {
             SeiraEmptyState(
                 icon: "Icons3D/not-connected",
-                title: "This device was unpaired",
-                message: "The connection was removed on your computer. Pair again to keep using your chats here."
+                title: computerNotVerified ? "Needs pairing" : "This device was unpaired",
+                message: computerNotVerified
+                    ? "Couldn't verify your computer. Pair again from your computer's Settings."
+                    : "The connection was removed on your computer. Pair again to keep using your chats here."
             ) {
                 // A Live call the refusal hung up says why here: this screen
                 // replaces the chat whose bar would have said it.

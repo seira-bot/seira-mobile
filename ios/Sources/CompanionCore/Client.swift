@@ -56,6 +56,12 @@ public struct Connection: Codable, Hashable, Identifiable, Sendable {
     /// (`client`) without asking. Absent on server connections saved by
     /// builds that did not record them, which the app treated as chat-only.
     public var serverScopes: [String]?
+    /// The pin: the computer's transport key `T.pub` of the encrypted connection, canonical base64url of the
+    /// uncompressed P-256 point. It comes from the pairing QR, or once from the computer for a pairing older than
+    /// `transportPinSettled`. No route or relay is trusted because of it.
+    public var transportPublicKey: String?
+    /// True for each pairing made since the QR can carry the key. Nil permits trust on first use, once.
+    public var transportPinSettled: Bool?
 
     public init(
         id: String = UUID().uuidString,
@@ -296,6 +302,10 @@ public struct PairingInvite: Equatable, Sendable {
         if let secretKey = values["secretKey"] {
             guard let normalized = PhoneSecretCrypto.normalizedPublicKey(secretKey) else { return nil }
             connection.secretPublicKey = normalized
+        }
+        if let encoded = values["e2e"] {
+            guard case let .valid(key) = E2eDescriptor.parse(encoded) else { return nil }
+            connection.transportPublicKey = key
         }
         connection.establishRoutePolicyFromInvite(everyLocalRoute: true)
         return PairingInvite(connection: connection, credential: credential)

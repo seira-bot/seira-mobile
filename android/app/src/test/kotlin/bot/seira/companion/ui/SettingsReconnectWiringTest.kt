@@ -97,6 +97,10 @@ class SettingsReconnectWiringTest {
             troubleshootingText(Session.Status.Unauthorized),
         )
         assertEquals(
+            "Couldn't verify your computer. Pair again from your computer's Settings.",
+            troubleshootingText(Session.Status.Unauthorized, computerNotVerified = true),
+        )
+        assertEquals(
             "This phone is not paired with a computer.",
             troubleshootingText(Session.Status.Unpaired),
         )

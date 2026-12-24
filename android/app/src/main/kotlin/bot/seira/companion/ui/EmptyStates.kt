@@ -24,9 +24,12 @@ import bot.seira.companion.ui.theme.InkPillButton
 /** What the home list says when it has no chat to list. */
 internal enum class RosterEmpty { CHATS, NOT_CONNECTED, OFFLINE }
 
-/** A lost route to the computer is the phone's fault only when the phone has no internet. */
-internal fun rosterEmpty(status: Session.Status, phoneOnline: Boolean): RosterEmpty = when {
-    status !is Session.Status.Offline -> RosterEmpty.CHATS
+/**
+ * A lost route to the computer is the phone's fault only when the phone has no internet. Null until the computer has
+ * [answered]: a list that did not load yet is not an empty one.
+ */
+internal fun rosterEmpty(status: Session.Status, phoneOnline: Boolean, answered: Boolean): RosterEmpty? = when {
+    status !is Session.Status.Offline -> if (answered) RosterEmpty.CHATS else null
     phoneOnline -> RosterEmpty.NOT_CONNECTED
     else -> RosterEmpty.OFFLINE
 }

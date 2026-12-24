@@ -1073,7 +1073,13 @@ struct StatusBanner: View {
             case let .offline(reason):
                 banner(Text(verbatim: reason), systemImage: "wifi.slash", tint: .seiraWarningText)
             case .unauthorized:
-                banner(Text("This device was unpaired on the computer."), systemImage: "lock.slash", tint: .seiraDangerText)
+                banner(
+                    session.computerNotVerified
+                        ? Text("Couldn't verify your computer. Pair again from your computer's Settings.")
+                        : Text("This device was unpaired on the computer."),
+                    systemImage: "lock.slash",
+                    tint: .seiraDangerText
+                )
             }
         }
         .seiraAnimation(SeiraMotion.base, value: session.status)

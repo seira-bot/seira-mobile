@@ -85,6 +85,7 @@ internal fun AssistPanel(
     val state by controller.state.collectAsState()
     val fleet by session.state.collectAsState()
     val status by session.status.collectAsState()
+    val computerNotVerified by session.computerNotVerified.collectAsState()
     val inCall = calls.collectAsState().value.holdsMedia
     val connection by session.connection.collectAsState()
     val epoch by session.runtimeEpoch.collectAsState()
@@ -144,7 +145,7 @@ internal fun AssistPanel(
                         overflow = TextOverflow.Ellipsis,
                     )
                     if (status !is Session.Status.Live) {
-                        Text(computerStatusPhrase(status), style = SeiraType.caption, color = colors.ink3, modifier = Modifier.testTag("assist-status"))
+                        Text(computerStatusPhrase(status, computerNotVerified), style = SeiraType.caption, color = colors.ink3, modifier = Modifier.testTag("assist-status"))
                     }
                 }
                 ControlCircleButton(

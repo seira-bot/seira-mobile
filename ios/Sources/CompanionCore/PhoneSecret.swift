@@ -184,14 +184,20 @@ public enum PhoneSecretCrypto {
         }
     }
 
-    private static func encodeBase64URL(_ data: Data) -> String {
+    static func encodeBase64URL(_ data: Data) -> String {
         data.base64EncodedString()
             .replacingOccurrences(of: "+", with: "-")
             .replacingOccurrences(of: "/", with: "_")
             .replacingOccurrences(of: "=", with: "")
     }
 
-    private static func decodeBase64URL(_ value: String) -> Data? {
+    /// The bytes of `value` when it is unpadded base64url with zero unused bits, or nil.
+    static func canonicalBase64URL(_ value: String) -> Data? {
+        guard let data = decodeBase64URL(value), encodeBase64URL(data) == value else { return nil }
+        return data
+    }
+
+    static func decodeBase64URL(_ value: String) -> Data? {
         guard !value.isEmpty,
               value.utf8.allSatisfy({ byte in
                   (48...57).contains(byte) || (65...90).contains(byte) ||

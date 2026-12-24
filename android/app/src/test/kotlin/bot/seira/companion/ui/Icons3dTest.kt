@@ -15,6 +15,7 @@ import bot.seira.companion.core.Connection
 import bot.seira.companion.core.Fleet
 import bot.seira.companion.core.Profile
 import bot.seira.companion.ui.theme.ThemeMode
+import bot.seira.companion.waitFor
 import java.io.File
 import kotlin.test.assertTrue
 import org.junit.Rule
@@ -131,12 +132,13 @@ class Icons3dTest {
 
     @Test
     fun updatesSheetShowsTheAllDoneIcon() {
-        val scene = WiringScene()
+        val scene = answeredEmptyScene()
         compose.setContent {
             CompositionLocalProvider(LocalCompanion provides scene.environment) {
                 CompanionTheme(darkTheme = false) { UpdatesSheet(onOpen = {}, onDismiss = {}) }
             }
         }
+        compose.waitFor { scene.session.state.value.answered }
         compose.assertTags("all_done")
     }
 
