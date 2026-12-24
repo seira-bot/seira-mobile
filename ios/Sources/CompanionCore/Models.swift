@@ -327,6 +327,8 @@ public struct Message: Codable, Hashable, Identifiable, Sendable {
         /// A page a bot showed. `app` carries the row; the HTML is fetched
         /// separately, so the message is never large.
         case app
+        /// A card a bot showed. `text` carries its words.
+        case widget
         /// A website sign-in a bot asks for. `signIn` carries the card.
         case signin
         /// One task split into parts that run at once. `burst` carries the card.

@@ -6,7 +6,7 @@ import Foundation
 /// `RoomThreadPanel.tsx`.
 public enum RoomThreads {
     /// The kinds the computer accepts as a thread's first message.
-    static let rootKinds: Set<Message.Kind> = [.text, .app]
+    static let rootKinds: Set<Message.Kind> = [.text, .app, .widget]
 
     /// The one way to answer a message from its menu.
     public enum ReplyAction: Equatable, Sendable {
