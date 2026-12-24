@@ -927,7 +927,7 @@ final class DecodingTests: XCTestCase {
         var kinds: [String] = []
         for streamFrame in frames {
             switch streamFrame.frame {
-            case let .hello(cursor, resumed, _):
+            case let .hello(cursor, resumed, _, _):
                 kinds.append("hello")
                 XCTAssertTrue(cursor.contains(":"))
                 XCTAssertFalse(resumed, "a cold connection has nothing to resume")

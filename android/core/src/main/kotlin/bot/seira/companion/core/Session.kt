@@ -237,6 +237,12 @@ class Session(
     private val _archiveAccess = MutableStateFlow<AccessBinding?>(null)
     val archiveAccess: StateFlow<AccessBinding?> = _archiveAccess.asStateFlow()
 
+    private val _duplicateAccess = MutableStateFlow<AccessBinding?>(null)
+    val duplicateAccess: StateFlow<AccessBinding?> = _duplicateAccess.asStateFlow()
+
+    /** The retry key of each copy not yet answered with a bot, by computer and source bot. */
+    private val duplicateKeys = mutableMapOf<Pair<String?, String>, String>()
+
     private val _board = MutableStateFlow(BoardState())
 
     /** The Board of the active computer. A change of runtime starts it over. */
@@ -317,6 +323,7 @@ class Session(
     /** Moves the epoch on. Call only inside [runtimeLock], together with the change that retires the runtime. */
     private fun retireRuntimeLocked() {
         _archiveAccess.value = null
+        _duplicateAccess.value = null
         _board.value = BoardState()
         boardMovesAskedFor = null
         _boardMovesOffered.value = false
@@ -1347,6 +1354,7 @@ class Session(
         synchronized(runtimeLock) {
             streamGeneration += 1
             _archiveAccess.value = null
+            _duplicateAccess.value = null
             _status.notVerified.value = true
             _status.value = Status.Unauthorized
         }
@@ -1484,6 +1492,7 @@ class Session(
         synchronized(runtimeLock) {
             streamGeneration += 1
             _archiveAccess.value = null
+            _duplicateAccess.value = null
             if (_status.value is Status.Live) {
                 _status.value = Status.Offline("Lost the connection.")
             }
@@ -1502,6 +1511,7 @@ class Session(
             val activeClient = synchronized(runtimeLock) {
                 if (generation != streamGeneration) return
                 _archiveAccess.value = null
+                _duplicateAccess.value = null
                 client ?: return
             }
             _status.value = Status.Connecting
@@ -1558,6 +1568,8 @@ class Session(
                                 } else {
                                     null
                                 }
+                                // The computer sends the flag only to a phone that may duplicate.
+                                _duplicateAccess.value = if (hello.botDuplicate && activeClient === client) accessBinding() else null
                             }
                             recoveryJob?.cancel()
                             recoveryJob = streamScope.launch {
@@ -1626,7 +1638,10 @@ class Session(
                 _status.value = Status.Offline(_routeAdvice.value?.text ?: message)
             } finally {
                 synchronized(runtimeLock) {
-                    if (generation == streamGeneration) _archiveAccess.value = null
+                    if (generation == streamGeneration) {
+                        _archiveAccess.value = null
+                        _duplicateAccess.value = null
+                    }
                 }
                 turnRecovery.compareAndSet(recovery, null)
                 recoveryJob?.cancel()
@@ -2546,6 +2561,35 @@ class Session(
             } else {
                 ArchiveResult.FAILED
             }
+        }
+    }
+
+    sealed interface DuplicateResult {
+        data class Made(val bot: Bot) : DuplicateResult
+        /** The computer said no, in its own words. */
+        data class Refused(val message: String) : DuplicateResult
+        data object Failed : DuplicateResult
+    }
+
+    suspend fun duplicateBot(botId: String): DuplicateResult {
+        val expected = _duplicateAccess.value ?: return DuplicateResult.Failed
+        val slot: Pair<String?, String>
+        val retryKey: String
+        val activeClient = synchronized(runtimeLock) {
+            if (_status.value != Status.Live || !isServing(expected)) return DuplicateResult.Failed
+            slot = _connection.value?.id to botId
+            retryKey = duplicateKeys.getOrPut(slot) { java.util.UUID.randomUUID().toString() }
+            clientFor(expected) ?: return DuplicateResult.Failed
+        }
+        return try {
+            val copy = activeClient.duplicateBot(botId, retryKey)
+            currentCoroutineContext().ensureActive()
+            synchronized(runtimeLock) { duplicateKeys.remove(slot) }
+            if (expected.runtime.commit { it.apply(Frame.Bot(copy)) }) DuplicateResult.Made(copy) else DuplicateResult.Failed
+        } catch (error: Throwable) {
+            if (error is CancellationException) throw error
+            val refusal = (error as? APIError.Status)?.serverMessage
+            if (refusal != null && isServing(expected)) DuplicateResult.Refused(refusal) else DuplicateResult.Failed
         }
     }
 
