@@ -1,0 +1,37 @@
+{
+  "workflow": {
+    "id": "fixture-workflow",
+    "name": "Findings",
+    "steps": [
+      {
+        "id": "collect",
+        "position": {
+          "x": 0,
+          "y": 0
+        },
+        "kind": "bot",
+        "botId": "fixture-bot-scout",
+        "instruction": "Collect the findings."
+      },
+      {
+        "id": "write",
+        "position": {
+          "x": 280,
+          "y": 0
+        },
+        "kind": "bot",
+        "botId": "fixture-bot-writer",
+        "instruction": "Write them up."
+      }
+    ],
+    "connections": [
+      {
+        "id": "collect-write",
+        "from": "collect",
+        "to": "write"
+      }
+    ],
+    "createdAt": 1700000000000,
+    "updatedAt": 1700000000000
+  }
+}

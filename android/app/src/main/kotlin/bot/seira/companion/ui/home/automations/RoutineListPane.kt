@@ -76,6 +76,8 @@ import bot.seira.companion.ui.theme.Seira
 import bot.seira.companion.ui.theme.SeiraMotion
 import bot.seira.companion.ui.theme.rememberReducedMotion
 import bot.seira.companion.ui.theme.seiraTween
+import bot.seira.companion.ui.workflows.workflowGroup
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 
 /** The List page of Automations: routines with a switch, then the run receipts. */
@@ -85,12 +87,14 @@ internal fun RoutineListPane(
     onOpenChat: (Chat) -> Unit,
     onEdit: (Routine) -> Unit,
     onWhatShouldHappen: () -> Unit,
+    onOpenWorkflow: (String) -> Unit,
     reloadSignal: Int,
     modifier: Modifier = Modifier,
 ) {
     val colors = Seira.colors
     val session = LocalCompanion.current.session
     val state by session.state.collectAsState()
+    val workflows by session.workflows.collectAsState()
     val scope = rememberCoroutineScope()
 
     var routines by remember { mutableStateOf<List<Routine>>(emptyList()) }
@@ -101,7 +105,8 @@ internal fun RoutineListPane(
     var deleting by remember { mutableStateOf<Routine?>(null) }
     val pending = remember { mutableStateMapOf<String, Boolean>() }
 
-    suspend fun reload() {
+    suspend fun reload() = coroutineScope {
+        launch { session.loadWorkflows() }
         val loaded = session.loadRoutines()
         routines = RoutineRules.sorted(loaded.routines)
         runs = loaded.runs
@@ -195,6 +200,13 @@ internal fun RoutineListPane(
             if (routines.isNotEmpty()) {
                 item(key = "list-end") { HorizontalDivider(color = colors.hairline) }
             }
+
+            workflowGroup(
+                state = workflows,
+                routines = routines,
+                onOpen = onOpenWorkflow,
+                onRetry = { scope.launch { session.loadWorkflows() } },
+            )
 
             item(key = "receipts-header") {
                 Text(

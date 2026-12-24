@@ -27,6 +27,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import bot.seira.companion.R
 import bot.seira.companion.ui.CompanionNavigator
+import bot.seira.companion.ui.Destination
 import bot.seira.companion.ui.RoutineCalendarScreen
 import bot.seira.companion.ui.RoutineEditorSheet
 import bot.seira.companion.ui.RoutineEditorTarget
@@ -98,6 +99,7 @@ internal fun AutomationsTab(navigator: CompanionNavigator) {
                 onOpenChat = navigator::open,
                 onEdit = { editor = RoutineEditorTarget.edit(it) },
                 onWhatShouldHappen = { asking = true },
+                onOpenWorkflow = { navigator.push(Destination.Workflow(it)) },
                 reloadSignal = reloadSignal,
                 modifier = Modifier.weight(1f),
             )

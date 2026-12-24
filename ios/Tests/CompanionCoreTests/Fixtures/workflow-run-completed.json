@@ -1,0 +1,86 @@
+{
+  "run": {
+    "runId": "fixture-run-again",
+    "workflowId": "fixture-workflow",
+    "routineId": "fixture-routine",
+    "workflowName": "Findings",
+    "status": "completed",
+    "graph": {
+      "steps": [
+        {
+          "id": "collect",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "kind": "bot",
+          "botId": "fixture-bot-scout",
+          "instruction": "Collect the findings."
+        },
+        {
+          "id": "write",
+          "position": {
+            "x": 280,
+            "y": 0
+          },
+          "kind": "bot",
+          "botId": "fixture-bot-writer",
+          "instruction": "Write them up."
+        }
+      ],
+      "connections": [
+        {
+          "id": "collect-write",
+          "from": "collect",
+          "to": "write"
+        }
+      ]
+    },
+    "botIds": [
+      "fixture-bot-scout",
+      "fixture-bot-writer"
+    ],
+    "startStepId": "write",
+    "fromRunId": "fixture-run-failed",
+    "start": {
+      "kind": "manual",
+      "id": "fixture-routine"
+    },
+    "input": {
+      "fromStepId": "collect",
+      "output": "Three findings: the export is slow, one link is broken, and the title has a typo.",
+      "threadId": "fixture-thread-failed-scout"
+    },
+    "threads": {
+      "fixture-bot-scout": "fixture-thread-again-scout",
+      "fixture-bot-writer": "fixture-thread-again-writer"
+    },
+    "createdAt": 1700000007000,
+    "updatedAt": 1700000010000,
+    "currentStepId": "write",
+    "stepRuns": [
+      {
+        "stepId": "collect",
+        "status": "done",
+        "botId": "fixture-bot-scout",
+        "threadId": "fixture-thread-failed-scout",
+        "attempts": 1,
+        "startedAt": 1700000002000,
+        "output": "Three findings: the export is slow, one link is broken, and the title has a typo.",
+        "finishedAt": 1700000003000,
+        "carried": true
+      },
+      {
+        "stepId": "write",
+        "status": "done",
+        "fromStepId": "collect",
+        "botId": "fixture-bot-writer",
+        "threadId": "fixture-thread-again-writer",
+        "attempts": 1,
+        "startedAt": 1700000008000,
+        "output": "The write-up is ready.",
+        "finishedAt": 1700000009000
+      }
+    ]
+  }
+}

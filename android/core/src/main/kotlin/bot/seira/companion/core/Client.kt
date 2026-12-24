@@ -754,6 +754,23 @@ class CompanionClient internal constructor(
     /** An older computer ignores `goals` and sends every hand-off as a card of its own. */
     suspend fun board(): BoardView = send(makeRequest("GET", "/api/board", listOf("goals" to "1")))
 
+    suspend fun workflows(): List<Workflow> = send<WorkflowsView>(makeRequest("GET", "/api/workflows")).workflows
+
+    suspend fun workflow(id: String): Workflow =
+        send<WorkflowResponse>(makeRequest("GET", "/api/workflows/${segment(id)}")).workflow
+
+    /** The newest runs first, without their graphs. */
+    suspend fun workflowRuns(id: String): List<WorkflowRun> =
+        send<WorkflowRunsResponse>(makeRequest("GET", "/api/workflows/${segment(id)}/runs")).runs
+
+    suspend fun workflowRun(runId: String): WorkflowRun =
+        send<WorkflowRunResponse>(makeRequest("GET", "/api/workflow-runs/${segment(runId)}")).run
+
+    /** Starts a new run at a step that failed. The answer is the run of the routine that holds the workflow. */
+    suspend fun runWorkflowStepAgain(runId: String, stepId: String): RoutineRun = send<RoutineRunResponse>(
+        makeRequest("POST", "/api/workflow-runs/${segment(runId)}/steps/${segment(stepId)}/run-again"),
+    ).run
+
     suspend fun moveBoardCard(cardId: String, to: BoardColumn) {
         val body = buildJsonObject {
             put("cardId", cardId)

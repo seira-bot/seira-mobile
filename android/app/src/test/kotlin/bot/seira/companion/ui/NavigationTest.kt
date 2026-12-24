@@ -360,6 +360,8 @@ class NavigationTest {
             Destination.Briefing,
             Destination.Templates,
             Destination.BotProfile("bot:with:colons", "activity"),
+            Destination.Workflow("w:1"),
+            Destination.WorkflowRun("r:1"),
         )
         assertEquals(stack, CompanionNavigator.decode(CompanionNavigator.encode(stack)))
     }

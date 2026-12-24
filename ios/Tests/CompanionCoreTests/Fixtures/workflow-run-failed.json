@@ -1,0 +1,80 @@
+{
+  "run": {
+    "runId": "fixture-run-failed",
+    "workflowId": "fixture-workflow",
+    "routineId": "fixture-routine",
+    "workflowName": "Findings",
+    "status": "failed",
+    "graph": {
+      "steps": [
+        {
+          "id": "collect",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "kind": "bot",
+          "botId": "fixture-bot-scout",
+          "instruction": "Collect the findings."
+        },
+        {
+          "id": "write",
+          "position": {
+            "x": 280,
+            "y": 0
+          },
+          "kind": "bot",
+          "botId": "fixture-bot-writer",
+          "instruction": "Write them up."
+        }
+      ],
+      "connections": [
+        {
+          "id": "collect-write",
+          "from": "collect",
+          "to": "write"
+        }
+      ]
+    },
+    "start": {
+      "kind": "manual",
+      "id": "fixture-routine"
+    },
+    "botIds": [
+      "fixture-bot-scout",
+      "fixture-bot-writer"
+    ],
+    "startStepId": "collect",
+    "threads": {
+      "fixture-bot-scout": "fixture-thread-failed-scout",
+      "fixture-bot-writer": "fixture-thread-failed-writer"
+    },
+    "createdAt": 1700000001000,
+    "updatedAt": 1700000005000,
+    "currentStepId": "write",
+    "stepRuns": [
+      {
+        "stepId": "collect",
+        "status": "done",
+        "botId": "fixture-bot-scout",
+        "threadId": "fixture-thread-failed-scout",
+        "attempts": 1,
+        "startedAt": 1700000002000,
+        "output": "Three findings: the export is slow, one link is broken, and the title has a typo.",
+        "finishedAt": 1700000003000
+      },
+      {
+        "stepId": "write",
+        "status": "failed",
+        "fromStepId": "collect",
+        "botId": "fixture-bot-writer",
+        "threadId": "fixture-thread-failed-writer",
+        "attempts": 1,
+        "startedAt": 1700000004000,
+        "error": "Error: The document service did not answer.",
+        "errorCode": "turn_failed",
+        "finishedAt": 1700000005000
+      }
+    ]
+  }
+}
