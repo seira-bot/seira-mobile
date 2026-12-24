@@ -78,6 +78,14 @@ data class CompanionState(
      * ([applyLiveCallLookup]).
      */
     val liveCallRevision: Long = 0,
+    /** False until the computer answered with its first full list. An empty list before that says nothing. */
+    val answered: Boolean = false,
+    /** Whose answer [bots] and [rooms] are. Null when the computer does not say. */
+    val servedFor: ServedFor? = null,
+    /** The chat the person opened last, on this run or, until they open one, on the run before. */
+    val openThreadId: String? = null,
+    /** Shown read-only until the computer answers. Security invariant: no row or message of it ever joins [bots], [rooms] or [messages]. */
+    val savedCopy: SavedCopy? = null,
 ) {
     /** Threads holding at least one queued send. The row label, the Updates
      * pill, and the closed-thread fold all read this, never task activity. */
@@ -294,6 +302,9 @@ data class CompanionState(
             messages = hydratedMessages,
             hasMore = hydratedHasMore,
             activeLeafIds = fleet.bots.associate { it.threadId to it.activeLeafId },
+            answered = true,
+            servedFor = fleet.servedFor,
+            savedCopy = null,
         )
             .let { state -> state.copy(progress = state.progress.filterKeys(state::threadIsBusy)) }
             .let { state -> fleet.botQueuedMessages?.let { state.replaceBotQueues(it) } ?: state }

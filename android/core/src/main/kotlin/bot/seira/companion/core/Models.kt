@@ -774,6 +774,8 @@ data class Fleet(
      * computers omit it; a missing or unreadable list reads as absent.
      */
     val sections: List<String>? = null,
+    /** The workspace and person this answer is for. Older computers omit it; an unreadable value reads as absent. */
+    val servedFor: ServedFor? = null,
 )
 
 object FleetSerializer : KSerializer<Fleet> {
@@ -805,6 +807,7 @@ object FleetSerializer : KSerializer<Fleet> {
                 }
             }.getOrNull(),
             sections = objectValue["sections"].sectionNamesOrNull(),
+            servedFor = objectValue["servedFor"].servedForOrNull(),
         )
     }
 
@@ -822,7 +825,19 @@ object FleetSerializer : KSerializer<Fleet> {
                 })
             }
             value.sections?.let { names -> put("sections", JsonArray(names.map(::JsonPrimitive))) }
+            value.servedFor?.let { put("servedFor", output.json.encodeToJsonElement(ServedFor.serializer(), it)) }
         })
+    }
+}
+
+/** Valid only with a text environment and a session that is present as text or as null, the rule the desktop uses. */
+private fun kotlinx.serialization.json.JsonElement?.servedForOrNull(): ServedFor? {
+    val value = this as? JsonObject ?: return null
+    val environment = (value["environmentId"] as? JsonPrimitive)?.takeIf { it.isString && it.content.isNotEmpty() } ?: return null
+    return when (val session = value["sessionId"]) {
+        JsonNull -> ServedFor(environment.content, null)
+        is JsonPrimitive -> if (session.isString) ServedFor(environment.content, session.content) else null
+        else -> null
     }
 }
 

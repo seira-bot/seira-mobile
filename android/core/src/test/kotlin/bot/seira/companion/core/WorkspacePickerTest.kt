@@ -24,7 +24,7 @@ class WorkspacePickerTest {
             return list
         }
 
-        override suspend fun workspaceChanged(pairingId: String) {
+        override suspend fun workspaceChanged(pairingId: String, environmentId: String?) {
             changes += pairingId
         }
     }

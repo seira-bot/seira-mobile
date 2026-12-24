@@ -48,4 +48,6 @@
     <string name="home2_try_again">다시 시도</string>
     <string name="home2_not_now">나중에</string>
     <string name="home2_waiting_count">%1$d개 대기 중</string>
+    <string name="home2_syncing">동기화 중…</string>
+    <string name="home2_saved_chat_note">이 휴대폰에 저장된 내용입니다. 컴퓨터가 응답하면 입력할 수 있습니다.</string>
 </resources>

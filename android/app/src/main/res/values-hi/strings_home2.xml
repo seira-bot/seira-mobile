@@ -48,4 +48,6 @@
     <string name="home2_try_again">फिर कोशिश करें</string>
     <string name="home2_not_now">अभी नहीं</string>
     <string name="home2_waiting_count">%1$d इंतज़ार में</string>
+    <string name="home2_syncing">सिंक हो रहा है…</string>
+    <string name="home2_saved_chat_note">इस फ़ोन पर सहेजा गया। आपका कंप्यूटर जवाब देने पर आप लिख सकते हैं।</string>
 </resources>

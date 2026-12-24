@@ -232,7 +232,7 @@ internal fun InboxTab(navigator: CompanionNavigator) {
                 }
             }
 
-            if (decisions.isEmpty()) {
+            if (decisions.isEmpty() && state.answered) {
                 item(key = "empty") { InboxEmpty() }
             }
 

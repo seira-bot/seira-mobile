@@ -48,4 +48,6 @@
     <string name="home2_try_again">Erneut versuchen</string>
     <string name="home2_not_now">Nicht jetzt</string>
     <string name="home2_waiting_count">%1$d warten</string>
+    <string name="home2_syncing">Wird synchronisiert …</string>
+    <string name="home2_saved_chat_note">Auf diesem Telefon gespeichert. Du kannst schreiben, sobald dein Computer antwortet.</string>
 </resources>

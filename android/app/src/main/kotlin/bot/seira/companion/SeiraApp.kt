@@ -23,6 +23,8 @@ import bot.seira.companion.glance.GlanceMascot
 import bot.seira.companion.briefing.BriefingObserver
 import bot.seira.companion.briefing.MorningAlarms
 import bot.seira.companion.core.PresenceReporter
+import bot.seira.companion.core.SavedCopyKeeper
+import bot.seira.companion.core.SavedCopyStore
 import bot.seira.companion.routine.RoutineAlarms
 import bot.seira.companion.routine.RoutineCountdownObserver
 import bot.seira.companion.glance.GlanceNotifier
@@ -151,7 +153,10 @@ class SeiraApp : Application() {
             deviceNameProvider = ::deviceName,
             notificationSink = notifications,
             pushStore = PrefsPushRegistrationStore(this),
+            savedCopies = SavedCopyStore(java.io.File(noBackupFilesDir, "saved-chats"), Dispatchers.IO),
         )
+        val savedCopyKeeper = SavedCopyKeeper(session)
+        appScope.launch(Dispatchers.Default) { savedCopyKeeper.run() }
         avatars = AvatarImageStore(fetch = session::avatarData)
         shortcuts = BotShortcuts(this)
         notifications.bind(session, avatars, shortcuts, appScope)
@@ -213,8 +218,9 @@ class SeiraApp : Application() {
                         appScope.launch { briefing.refresh() }
                         presence.foreground(appScope)
                     }
-                    androidx.lifecycle.Lifecycle.Event.ON_STOP -> if (live) {
-                        presence.background(appScope)
+                    androidx.lifecycle.Lifecycle.Event.ON_STOP -> {
+                        appScope.launch(Dispatchers.Default) { savedCopyKeeper.saveNow() }
+                        if (live) presence.background(appScope)
                     }
                     else -> Unit
                 }

@@ -682,14 +682,16 @@ fun RosterScreen(
                         item(key = "empty-state") {
                             val emptyModifier = Modifier.fillParentMaxHeight(0.7f)
                             if (query.isEmpty()) {
-                                RosterEmptyState(
-                                    empty = rosterEmpty(status, phoneOnline),
-                                    refreshing = refreshing,
-                                    onNewChat = { showingNewChat = true },
-                                    onPairComputer = { session.beginPairing() },
-                                    onRefresh = refresh,
-                                    modifier = emptyModifier,
-                                )
+                                rosterEmpty(status, phoneOnline, state.answered)?.let { empty ->
+                                    RosterEmptyState(
+                                        empty = empty,
+                                        refreshing = refreshing,
+                                        onNewChat = { showingNewChat = true },
+                                        onPairComputer = { session.beginPairing() },
+                                        onRefresh = refresh,
+                                        modifier = emptyModifier,
+                                    )
+                                }
                             } else {
                                 EmptyState(
                                     title = stringResource(R.string.mobile_roster_nothing_matches),
