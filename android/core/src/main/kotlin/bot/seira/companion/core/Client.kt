@@ -252,12 +252,17 @@ internal class ScopedIpv6Dns(
     }
 }
 
-class CompanionClient(
+class CompanionClient internal constructor(
     val connection: Connection,
     private val token: String?,
-    baseClient: OkHttpClient = OkHttpClient(),
+    baseClient: OkHttpClient,
+    /** Replaces the address of [connection], for requests that travel inside an end-to-end encrypted session. */
+    private val origin: ConnectionEndpoint?,
 ) {
-    private val endpoint = connection.httpEndpoint(baseClient.dns)
+    constructor(connection: Connection, token: String?, baseClient: OkHttpClient = OkHttpClient()) :
+        this(connection, token, baseClient, origin = null)
+
+    private val endpoint = origin ?: connection.httpEndpoint(baseClient.dns)
 
     private val actionClient = baseClient.newBuilder()
         .followRedirects(baseClient.followRedirects && !connection.pairedWithServer)
@@ -365,7 +370,7 @@ class CompanionClient(
     /** Read identity without sending the saved bearer to a potentially replaced server. */
     suspend fun environment(): ServerEnvironment {
         connection.requireServerTransport()
-        val publicClient = CompanionClient(connection, null, actionClient)
+        val publicClient = CompanionClient(connection, null, actionClient, origin)
         val noRedirects = publicClient.actionClient.newBuilder()
             .followRedirects(false)
             .followSslRedirects(false)

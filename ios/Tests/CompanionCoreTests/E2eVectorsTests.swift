@@ -4,7 +4,8 @@ import XCTest
 @testable import CompanionCore
 
 /// Every case of the shared vectors that belongs to the handshake, the records and the derived keys.
-/// `testEveryGroupIsKnown` names the groups of the later parts, and fails when a group appears that no part owns.
+/// `E2eYamuxTests` has the multiplexing. `testEveryGroupIsKnown` names the groups of the relay part, and fails when a
+/// group appears that no part owns.
 final class E2eVectorsTests: XCTestCase {
     /// `companion/src/e2e/vectors/v1.sha256` in seira-bot/seira.
     private let publishedHash = "cb8e4458de4f19b5666f871cc7f880e870830f6f249dc55891b8b4b2790c75b1"
@@ -16,16 +17,14 @@ final class E2eVectorsTests: XCTestCase {
 
     func testEveryGroupIsKnown() throws {
         let root = try XCTUnwrap(try JSONSerialization.jsonObject(with: E2eVectors.file()) as? [String: Any])
-        let tested: Set<String> = ["V1", "V2", "V3", "V4", "V6", "V7"]
-        let multiplexing: Set<String> = ["V5"]
+        let tested: Set<String> = ["V1", "V2", "V3", "V4", "V5", "V6", "V7"]
         let relay: Set<String> = ["V8", "V9"]
-        let groups = tested.union(multiplexing).union(relay)
+        let groups = tested.union(relay)
         XCTAssertEqual(Set(root.keys), groups.union(["about", "version", "inputs"]))
         XCTAssertEqual(try E2eVectors.load().version, 1)
 
         let failures = try XCTUnwrap(root["V6"] as? [String: Any])
-        let multiplexingFailures: Set<String> = ["frames", "sessions"]
-        XCTAssertEqual(Set(failures.keys), multiplexingFailures.union(["handshake", "records"]))
+        XCTAssertEqual(Set(failures.keys), ["handshake", "records", "frames", "sessions"])
         let keys = try XCTUnwrap(root["V1"] as? [String: Any])
         XCTAssertEqual(Set(keys.keys), [
             "transportPublic", "transportPublicB64u", "keyId", "hostIdB64u", "phoneEphemeralPublic",
