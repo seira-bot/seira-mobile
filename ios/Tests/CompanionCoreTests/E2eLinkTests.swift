@@ -141,7 +141,8 @@ final class E2eLinkTests: XCTestCase {
     func testAServerWithoutTheSubprotocolIsRefused() async throws {
         let computer = try await self.computer(subprotocol: "chat")
         let error = await openError(connection([try computer.endpoint()]))
-        XCTAssertNotNil(error)
+        XCTAssertEqual(error as? E2eLinkError, .notSupported)
+        XCTAssertEqual(computer.offered, [["seira-e2e.v1"]])
         XCTAssertTrue(computer.received.isEmpty)
         XCTAssertEqual(computer.streams, 0)
     }
@@ -191,7 +192,13 @@ final class E2eLinkTests: XCTestCase {
 private final class FakeComputer: @unchecked Sendable {
     let closed = XCTestExpectation(description: "the phone closed the session")
 
+    private final class Upgrades: @unchecked Sendable {
+        var offers: [[String]] = []
+        var headerLines: [String] = []
+    }
+
     private let queue = DispatchQueue(label: "fake-computer")
+    private let upgrades = Upgrades()
     private let listener: NWListener
     private let responder: E2eTestComputer
     private let message2: (Data) -> Data
@@ -201,8 +208,6 @@ private final class FakeComputer: @unchecked Sendable {
     private var mux = YamuxMux(role: .computer)
     private var requests: [UInt32: Data] = [:]
     private var outgoing: [UInt32: Data] = [:]
-    private var offers: [[String]] = []
-    private var headerLines: [String] = []
     private var requestHeads: [String] = []
     private var streamBytes = Data()
     private var openedStreams = 0
@@ -215,19 +220,20 @@ private final class FakeComputer: @unchecked Sendable {
         self.message2 = message2
         self.body = body
         let options = NWProtocolWebSocket.Options()
+        // The listener copies the options, so the handler must be there before it exists.
+        options.setClientRequestHandler(queue) { [upgrades] subprotocols, headers in
+            upgrades.offers.append(subprotocols)
+            upgrades.headerLines += headers.map { "\($0.name): \($0.value)" }
+            return NWProtocolWebSocket.Response(status: .accept, subprotocol: subprotocol, additionalHeaders: nil)
+        }
         let parameters = NWParameters.tcp
         parameters.defaultProtocolStack.applicationProtocols.insert(options, at: 0)
         parameters.requiredLocalEndpoint = .hostPort(host: .ipv4(.loopback), port: .any)
         listener = try NWListener(using: parameters)
-        options.setClientRequestHandler(queue) { [weak self] subprotocols, headers in
-            self?.offers.append(subprotocols)
-            self?.headerLines += headers.map { "\($0.name): \($0.value)" }
-            return NWProtocolWebSocket.Response(status: .accept, subprotocol: subprotocol, additionalHeaders: nil)
-        }
     }
 
-    var offered: [[String]] { queue.sync { offers } }
-    var outerHeaders: [String] { queue.sync { headerLines } }
+    var offered: [[String]] { queue.sync { upgrades.offers } }
+    var outerHeaders: [String] { queue.sync { upgrades.headerLines } }
     var heads: [String] { queue.sync { requestHeads } }
     var received: Data { queue.sync { streamBytes } }
     var streams: Int { queue.sync { openedStreams } }
