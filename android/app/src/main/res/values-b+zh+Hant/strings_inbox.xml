@@ -22,4 +22,8 @@
     <string name="automations_status_failed">失敗</string>
     <string name="inbox_review_skill_in_chat">開啟聊天以檢查這個技能。</string>
     <string name="routines_header_footer">每次執行都使用機器人現有的模型、工具、權限、電腦和已連線的應用程式。時間以已配對電腦的本機時區為準。</string>
+    <string name="inbox_decided">已決定</string>
+    <string name="inbox_decided_allowed">已允許</string>
+    <string name="inbox_decided_denied">已拒絕</string>
+    <string name="inbox_decided_by">由 %1$s 回答</string>
 </resources>

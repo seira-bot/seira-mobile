@@ -587,6 +587,10 @@ class CompanionClient(
         )
     }
 
+    /** What was answered in the last 30 days, newest first. A computer without the list answers 404. */
+    suspend fun answeredAsks(): List<AnsweredAsk> =
+        send<AnsweredAsksResponse>(makeRequest("GET", "/api/needs-you/answered")).items
+
     /** One folder of a Team Cloud's files; "" is the top. Off a Team Cloud the server answers 404. */
     suspend fun teamFiles(path: String): TeamFilesListing =
         send(makeRequest("GET", "/api/team-files", query = listOf("path" to path)))

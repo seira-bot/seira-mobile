@@ -43,6 +43,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import bot.seira.companion.R
+import bot.seira.companion.core.AnsweredAsk
+import bot.seira.companion.core.AnsweredAsksResult
 import bot.seira.companion.core.BriefingRules
 import bot.seira.companion.core.BoardCard
 import bot.seira.companion.core.BoardColumn
@@ -147,6 +149,17 @@ internal fun InboxTab(navigator: CompanionNavigator) {
 
     val updates = remember(state, activityDetail) { state.updates(activityDetail) }
     val decisions = remember(updates) { InboxDecisions.decisions(updates) }
+    var decided by remember(runtime) { mutableStateOf<List<AnsweredAsk>>(emptyList()) }
+
+    suspend fun reloadDecided() {
+        when (val result = session.loadAnsweredAsks()) {
+            is AnsweredAsksResult.Loaded -> decided = result.items
+            AnsweredAsksResult.Unavailable -> decided = emptyList()
+            AnsweredAsksResult.Failed -> Unit
+        }
+    }
+    // An ask that leaves the deck was answered, so the list is read again.
+    LaunchedEffect(status == Session.Status.Live, runtime, decisions.map { it.chat to it.line }) { reloadDecided() }
     val news = remember(updates, routines, runs) {
         InboxNews.build(updates, routines, runs, System.currentTimeMillis())
     }
@@ -167,7 +180,12 @@ internal fun InboxTab(navigator: CompanionNavigator) {
         onRefresh = {
             scope.launch {
                 refreshing = true
-                if (onBoard) reloadBoard() else reload()
+                if (onBoard) {
+                    reloadBoard()
+                } else {
+                    reload()
+                    reloadDecided()
+                }
                 refreshing = false
             }
         },
@@ -245,6 +263,15 @@ internal fun InboxTab(navigator: CompanionNavigator) {
                         },
                         onOpenChat = { navigator.open(it.chat) },
                     )
+                }
+            }
+
+            if (decided.isNotEmpty()) {
+                item(key = "decided-header") {
+                    SectionLabel(stringResource(R.string.inbox_decided), modifier = Modifier.padding(top = 6.dp))
+                }
+                items(decided, key = { "decided-${it.id}" }) { ask ->
+                    DecidedRow(ask, botName = state.bot(ask.botId)?.name)
                 }
             }
 
@@ -355,6 +382,41 @@ private fun InboxEmpty() {
             color = colors.ink2,
             textAlign = TextAlign.Center,
         )
+    }
+}
+
+@Composable
+private fun DecidedRow(ask: AnsweredAsk, botName: String?) {
+    val colors = Seira.colors
+    val answer = if (ask.answer == "answer") {
+        ask.text.orEmpty()
+    } else {
+        val verdict = stringResource(
+            if (ask.answer == "allow") R.string.inbox_decided_allowed else R.string.inbox_decided_denied,
+        )
+        listOfNotNull(verdict, ask.tool).joinToString(" · ")
+    }
+    val by = ask.answeredBy?.name?.let { stringResource(R.string.inbox_decided_by, it) }
+    val who = listOfNotNull(botName, by).joinToString(" · ")
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .semantics(mergeDescendants = true) {}
+            .testTag("decided-row"),
+        verticalArrangement = Arrangement.spacedBy(3.dp),
+    ) {
+        Text(
+            text = ask.title,
+            fontSize = 14.5.sp,
+            fontWeight = FontWeight.Medium,
+            color = colors.ink,
+            maxLines = 3,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Text(text = answer, fontSize = 13.sp, color = colors.ink2, maxLines = 3, overflow = TextOverflow.Ellipsis)
+        if (who.isNotEmpty()) {
+            Text(text = who, fontSize = 12.sp, color = colors.ink3, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
     }
 }
 

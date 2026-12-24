@@ -1,0 +1,36 @@
+{
+  "items": [
+    {
+      "id": "m_3",
+      "at": 1766570000000,
+      "botId": "bot_atlas",
+      "threadId": "th_atlas",
+      "kind": "approval",
+      "title": "Run a command?",
+      "tool": "Bash",
+      "answer": "deny",
+      "answeredBy": { "kind": "loopback" }
+    },
+    {
+      "id": "m_2",
+      "at": 1766560000000,
+      "botId": "bot_pepper",
+      "threadId": "th_pepper",
+      "kind": "question",
+      "title": "CSV or Excel?",
+      "answer": "answer",
+      "text": "CSV",
+      "answeredBy": { "kind": "bot", "name": "Atlas" }
+    },
+    {
+      "id": "m_1",
+      "at": 1766550000000,
+      "botId": "bot_atlas",
+      "threadId": "th_atlas",
+      "kind": "approval",
+      "title": "Send this message?",
+      "answer": "allow",
+      "answeredBy": { "kind": "session", "name": "Ada" }
+    }
+  ]
+}
