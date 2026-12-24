@@ -75,6 +75,7 @@ internal class DrawerActions(
     val onSettings: () -> Unit,
     val onNew: () -> Unit,
     val onPublishedApps: () -> Unit = {},
+    val onTeamFiles: () -> Unit = {},
 )
 
 /** What the drawer shows. */
@@ -95,6 +96,8 @@ internal data class DrawerState(
     val showPublishedApps: Boolean = false,
     /** Archived bots, counted only when the drawer offers them: Advanced mode, admin pairing. */
     val archivedBots: Int = 0,
+    /** Only a Team Cloud has team files. */
+    val showTeamFiles: Boolean = false,
 )
 
 /** The left drawer: computer, search, departments and the workspace pages. */
@@ -172,6 +175,15 @@ internal fun HomeDrawer(state: DrawerState, actions: DrawerActions, modifier: Mo
                 selected = false,
                 onClick = actions.onTeamMap,
             )
+            if (state.showTeamFiles) {
+                DrawerRow(
+                    icon = SeiraIcons.Folder,
+                    label = stringResource(R.string.team_files_title),
+                    selected = false,
+                    onClick = actions.onTeamFiles,
+                    modifier = Modifier.testTag("drawer-team-files"),
+                )
+            }
             if (state.showPublishedApps) {
                 DrawerRow(
                     icon = SeiraIcons.Globe,

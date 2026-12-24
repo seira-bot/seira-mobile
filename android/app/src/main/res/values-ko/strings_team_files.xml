@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="team_files_title">파일</string>
+    <string name="team_files_folder">폴더</string>
+    <string name="team_files_empty">이 폴더는 비어 있습니다.</string>
+    <string name="team_files_load_failed">팀 파일을 불러오지 못했습니다.</string>
+    <string name="team_files_forbidden">이 계정으로는 팀 파일을 볼 수 없습니다.</string>
+    <string name="team_files_too_large">25MB보다 큽니다. 컴퓨터에서 여세요.</string>
+    <string name="team_files_opening">%1$s 여는 중…</string>
+    <string name="team_files_open_failed">파일을 열지 못했습니다. 다시 시도하세요.</string>
+</resources>

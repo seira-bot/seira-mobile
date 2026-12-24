@@ -1745,6 +1745,8 @@ public struct ConfigStatus: Codable, Sendable {
     public var features: ConfigFeatures?
     /// The workspace's prompt-cache setting. Raw, so an unknown shape cannot fail the config; read it through `BotModelSettings`.
     public var cacheKeepWarm: JSONValue?
+    /// Present only on a Team Cloud.
+    public var team: ConfigTeam?
 
     /// Whether synthesis is available on the paired computer. Deliberately
     /// provider-neutral: under ElevenLabs this is a key on file, while under

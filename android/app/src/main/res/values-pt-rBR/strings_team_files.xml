@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="team_files_title">Arquivos</string>
+    <string name="team_files_folder">Pasta</string>
+    <string name="team_files_empty">Esta pasta está vazia.</string>
+    <string name="team_files_load_failed">Não foi possível carregar os arquivos da equipe.</string>
+    <string name="team_files_forbidden">Sua conta não pode ver os arquivos da equipe.</string>
+    <string name="team_files_too_large">Maior que 25 MB. Abra em um computador.</string>
+    <string name="team_files_opening">Abrindo %1$s…</string>
+    <string name="team_files_open_failed">Não foi possível abrir o arquivo. Tente de novo.</string>
+</resources>

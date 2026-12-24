@@ -587,6 +587,28 @@ class CompanionClient(
         )
     }
 
+    /** One folder of a Team Cloud's files; "" is the top. Off a Team Cloud the server answers 404. */
+    suspend fun teamFiles(path: String): TeamFilesListing =
+        send(makeRequest("GET", "/api/team-files", query = listOf("path" to path)))
+
+    suspend fun teamFile(path: String): DownloadedFile {
+        val raw = perform(makeRequest("GET", "/api/team-files/file", query = listOf("path" to path)))
+        check(raw)
+        if (raw.data.size > MAXIMUM_FILE_DOWNLOAD_BYTES) {
+            throw APIError.Transport("That file is larger than 25 MB.")
+        }
+        val rawContentType = raw.headers["Content-Type"].orEmpty()
+        return DownloadedFile(
+            data = raw.data,
+            filename = downloadFilename(raw.headers["Content-Disposition"], path),
+            contentType = if (AttachmentPolicy.validMime(rawContentType)) {
+                AttachmentPolicy.normalizedMime(rawContentType)
+            } else {
+                "application/octet-stream"
+            },
+        )
+    }
+
     suspend fun avatar(path: String): ByteArray {
         if (!validAvatarPath(path)) throw APIError.BadUrl
         val raw = perform(makeRequest("GET", path))

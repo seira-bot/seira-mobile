@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="team_files_title">Dateien</string>
+    <string name="team_files_folder">Ordner</string>
+    <string name="team_files_empty">Dieser Ordner ist leer.</string>
+    <string name="team_files_load_failed">Die Dateien des Teams konnten nicht geladen werden.</string>
+    <string name="team_files_forbidden">Dein Konto kann die Dateien des Teams nicht sehen.</string>
+    <string name="team_files_too_large">Größer als 25 MB. Öffne sie auf einem Computer.</string>
+    <string name="team_files_opening">%1$s wird geöffnet…</string>
+    <string name="team_files_open_failed">Die Datei konnte nicht geöffnet werden. Versuche es erneut.</string>
+</resources>

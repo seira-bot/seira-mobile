@@ -80,6 +80,7 @@ object SeiraIcons {
         "M21 15l-5-5L5 21",
     )
     val File = strokeIcon("File", "M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z", "M14 3v5h5")
+    val Folder = strokeIcon("Folder", "M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z")
     val CalendarClock = strokeIcon(
         "CalendarClock",
         "M8 3v3 M16 3v3 M4 9h16 M20 11V7a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h5",

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="team_files_title">Archivos</string>
+    <string name="team_files_folder">Carpeta</string>
+    <string name="team_files_empty">Esta carpeta está vacía.</string>
+    <string name="team_files_load_failed">No se pudieron cargar los archivos del equipo.</string>
+    <string name="team_files_forbidden">Tu cuenta no puede ver los archivos del equipo.</string>
+    <string name="team_files_too_large">Pesa más de 25 MB. Ábrelo en un ordenador.</string>
+    <string name="team_files_opening">Abriendo %1$s…</string>
+    <string name="team_files_open_failed">No se pudo abrir ese archivo. Inténtalo de nuevo.</string>
+</resources>
