@@ -1391,7 +1391,11 @@ final class Session: ObservableObject {
         }
         // back before the grace period ran out: keep the stream, drop the task
         endLinger()
-        guard client != nil, streamTask == nil else { return }
+        guard client != nil else { return }
+        guard streamTask == nil else {
+            readBoardSoon()
+            return
+        }
         reconnectDelay = 0
         streamGeneration += 1
         let generation = streamGeneration
@@ -1570,6 +1574,7 @@ final class Session: ObservableObject {
                         reportGeneration &+= 1
                         status = .live
                         archiveAccess = botArchiveRestore ? accessBinding() : nil
+                        readBoardSoon()
                         // Remember what actually carried the stream for
                         // display and legacy ordering. Typed routes retain
                         // their explicit security priority next launch.
@@ -1668,7 +1673,7 @@ final class Session: ObservableObject {
     }
 
     private func isHiddenDelta(_ frame: StreamFrame) -> Bool {
-        guard case let .runtime(event) = frame.frame, event.type == "content.delta" else { return false }
+        guard frame.isTextDelta, case let .runtime(event) = frame.frame else { return false }
         return openThreads[event.threadId] == nil
     }
 
@@ -1700,7 +1705,7 @@ final class Session: ObservableObject {
                 NotificationCoordinator.shared.deliver(notification, sequence: frame.seq)
             }
         }
-        NotificationCoordinator.shared.setBadge(state.unreadCount)
+        followNeedsYou(after: batch)
     }
 
     private func hydrate(using client: CompanionClient) async throws {
@@ -1721,7 +1726,7 @@ final class Session: ObservableObject {
             guard state.hydrate(snapshot.fleet, waitingThreads: snapshot.waitingThreads,
                                 ifCursorMatches: expectedCursor) else { continue }
             log.info("hydrated \(snapshot.fleet.bots.count, privacy: .public) bots, \(snapshot.fleet.groups.count, privacy: .public) rooms")
-            NotificationCoordinator.shared.setBadge(state.unreadCount)
+            updateBadge()
             if state.servedFor != nil {
                 checkSavedCopy()
                 scheduleCopySave()
@@ -3919,9 +3924,52 @@ final class Session: ObservableObject {
 
     /// Reads the Board of the computer the app serves. The Board shows a failure in place, never as an alert.
     func refreshBoard() async {
-        await boardModel.refresh(for: accessBinding(), current: { accessBinding() }) {
+        let asked = Set(state.asking().map(\.chat.threadId))
+        await boardModel.refresh(for: accessBinding(), asked: asked, current: { accessBinding() }) {
             try await withClient { try await $0.board() }
         }
+        updateBadge()
+    }
+
+    private var boardReadWanted = false
+    private var boardReadTask: Task<Void, Never>?
+    private var askingThreads: Set<String> = []
+
+    /// Reads the Board again shortly, once for everything that changed together and at most every five seconds. The
+    /// first Board of a computer is asked for again until it is settled.
+    private func readBoardSoon() {
+        boardReadWanted = true
+        guard boardReadTask == nil else { return }
+        boardReadTask = Task { [weak self] in
+            while let self, self.boardReadWanted {
+                try? await Task.sleep(nanoseconds: 1_000_000_000)
+                self.boardReadWanted = false
+                await self.refreshBoard()
+                try? await Task.sleep(nanoseconds: 4_000_000_000)
+                if self.status == .live, !self.boardModel.state(for: self.accessBinding()).isSettled {
+                    self.boardReadWanted = true
+                }
+            }
+            self?.boardReadTask = nil
+        }
+    }
+
+    private func followNeedsYou(after batch: [StreamFrame]) {
+        guard !batch.allSatisfy({ $0.isTextDelta }) else { return }
+        let asking = state.asking()
+        let threads = Set(asking.map(\.chat.threadId))
+        if threads != askingThreads || batch.contains(where: { $0.frame.changesNeedsYou }) { readBoardSoon() }
+        askingThreads = threads
+        updateBadge(asking: asking)
+    }
+
+    /// Puts the number of things that need the person on the app icon. The icon keeps its number until the Board of
+    /// this computer is settled.
+    private func updateBadge(asking: [ChatUpdate]? = nil) {
+        guard let binding = accessBinding() else { return }
+        let board = boardModel.state(for: binding)
+        guard board.isSettled else { return }
+        NotificationCoordinator.shared.setBadge(NeedsYou(updates: asking ?? state.asking(), board: board).count)
     }
 
     /// Asks once per access whether a phone may move Board cards.
@@ -4362,7 +4410,7 @@ final class Session: ObservableObject {
         }
         _ = await NotificationCoordinator.shared.requestAuthorization()
         await refreshNotificationAuthorization()
-        NotificationCoordinator.shared.setBadge(state.unreadCount)
+        updateBadge()
     }
 
     var notificationStatusText: String {

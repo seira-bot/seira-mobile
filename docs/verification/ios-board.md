@@ -7,7 +7,8 @@ The Inbox tab shows the Board next to the updates. It comes from `GET /api/board
 
 `BoardTests` in `ios/Tests/CompanionCoreTests` reads the server fixtures `board*.json`: a full Board, an empty Board, a
 computer without the route, no permission, and the answers to a move. `board-goals.json` holds the hand-offs of three
-goals. `SessionRuntimeIsolationTests` checks that a
+goals. `NeedsYouTests` checks the one number of the Inbox tab, the Board and the app icon with `board-needs-you.json`
+and `board-needs-you-answered.json`. `SessionRuntimeIsolationTests` checks that a
 Board belongs to one computer. `BoardUITests` drives the Inbox tab against bundled data and records screenshots. It
 runs only by hand:
 
@@ -34,3 +35,24 @@ other kinds are `goals`, `empty`, `missing`, `refused` and `offline`.
    opens, and Back goes over the thread list of the bot to the goal, then to the Board. Needs you counts each question of a goal.
 7. Computer with an older Seira: each hand-off shows as its own card.
 8. With VoiceOver, the menu reads **Move** and the title of the card. A move that fails is read aloud.
+
+## Needs you
+
+The Inbox lists the chats that wait for an answer, then the failed runs, failed hand-offs and stuck work of the Board's
+Needs you column. The Inbox tab, Needs you on the Board and the app icon show the number of these items. Turn on
+notifications for Seira first. The icon changes only while the app is connected.
+
+1. On the computer, make one question of a bot, one failed hand-off, one failed run of an automation and one todo with
+   no bot. The Inbox tab and Needs you on the Board show 3. Go to the home screen: the icon shows 3. The todo is in
+   To do.
+2. The question shows once in the Inbox, as a card to answer. The failed run is in Needs you and not in **Updates**.
+3. Tap the failed hand-off in the Inbox: its chat opens. A row without a chat on this phone does nothing.
+4. Answer the question: all three numbers are 2. Then use **Move to Done** in the menu of the other two: all three are 0,
+   the Inbox says **All caught up**, and the icon has no number.
+5. Let a bot send a reply and do not open it: the three numbers do not change.
+6. Ask for an approval in a group chat: it shows in the Inbox and in Needs you on the Board, and counts once.
+7. With 3 on the icon, close the app, block `/api/board` for a short time and open the app: the icon keeps 3. After three
+   failed reads it shows the number of chats that wait.
+8. Change to another computer, then unpair the phone: the number of the old computer goes away both times.
+9. Computer without the Board: the Inbox has only the chats that wait for an answer, and the tab and the icon show their
+   number.

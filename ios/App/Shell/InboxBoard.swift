@@ -4,10 +4,12 @@ import SwiftUI
 /// The Board in the Inbox: every column with its cards. Its parts are rows of the list around it.
 struct InboxBoard: View {
     let board: BoardState
+    let needs: NeedsYou
     let moves: BoardMoves
     let retry: () -> Void
     let move: (BoardCard) -> Void
     let openGoal: (BoardCard) -> Void
+    let open: (Chat) -> Void
 
     @EnvironmentObject private var session: Session
 
@@ -15,7 +17,7 @@ struct InboxBoard: View {
         if let problem = board.problem {
             BoardProblemCard(problem: problem, retry: retry)
         }
-        if board.isEmpty {
+        if board.isEmpty, needs.chatsOffBoard.isEmpty {
             Text("Work you hand to bots shows up here.")
                 .font(.seira(15, relativeTo: .body))
                 .foregroundStyle(Color.seiraInk2)
@@ -27,9 +29,11 @@ struct InboxBoard: View {
                 .padding(.horizontal, HomeRowMetrics.side)
         } else if board.cards != nil {
             ForEach(BoardColumn.allCases, id: \.self) { column in
-                let cards = board.cards(in: column)
-                header(column, count: board.count(in: column))
-                if cards.isEmpty {
+                let cards = board.cards(in: column).filter { !needs.isAnswered($0) }
+                let chats = column == .needsYou ? needs.chatsOffBoard : []
+                header(column, count: column == .needsYou ? needs.count : board.count(in: column))
+                ForEach(chats) { chatRow($0) }
+                if cards.isEmpty, chats.isEmpty {
                     Text("Nothing here")
                         .font(.seira(14, relativeTo: .subheadline))
                         .foregroundStyle(Color.seiraInk3)
@@ -71,6 +75,22 @@ struct InboxBoard: View {
         case .needsYou: "Needs you"
         case .done: "Done"
         }
+    }
+
+    private func chatRow(_ update: ChatUpdate) -> some View {
+        Button { open(update.chat) } label: {
+            InboxRow(title: update.chat.name, line: update.line) {
+                ChatAvatarView(
+                    chat: update.chat, size: 40,
+                    state: CharacterMood.forChat(update.chat, in: session.state),
+                    members: session.state.members(of: update.chat)
+                )
+            }
+        }
+        .buttonStyle(.plain)
+        .inboxPanel()
+        .padding(.horizontal, HomeRowMetrics.side)
+        .accessibilityIdentifier("board-chat.\(update.chat.id)")
     }
 
     private func goalRow(_ goal: BoardCard) -> some View {

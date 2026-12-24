@@ -58,27 +58,15 @@ extension CompanionState {
         detail: ActivityDetail,
         pendingApprovals: [(threadId: String, message: Message)]
     ) -> [ChatUpdate] {
-        var out: [ChatUpdate] = []
-        var seen = Set<String>()
-
-        // Newest approval first, one per chat: the pill headlines the most
-        // recent thing that stopped, and the sheet lists the rest.
-        for pending in pendingApprovals {
-            guard let chat = chat(forThread: pending.threadId), seen.insert(chat.conversationID).inserted else { continue }
-            let card = pending.message.card
-            // The short form: a held send reads "Linear · Create linear
-            // comment ×2", never its raw arguments.
-            out.append(ChatUpdate(chat: chat, kind: .needsYou, line: card?.previewLine ?? "", card: card))
-        }
+        var out = asking(pendingApprovals: pendingApprovals)
+        var seen = Set(out.map(\.id))
 
         for bot in bots where bot.hidden != true {
             for task in bot.attentionOrderedTasks(queuedThreadIds: queuedThreadIds) {
                 guard let projected = bot.projected(forThread: task.threadId) else { continue }
                 let chat = Chat.bot(projected)
                 guard seen.insert(chat.conversationID).inserted else { continue }
-                if task.activity == "waiting-on-you" {
-                    out.append(ChatUpdate(chat: chat, kind: .needsYou, line: "Waiting on you", card: nil))
-                } else if let held = pendingQueued[task.threadId], !held.isEmpty {
+                if let held = pendingQueued[task.threadId], !held.isEmpty {
                     out.append(ChatUpdate(chat: chat, kind: .working, line: queuedLine(for: held), card: nil))
                 } else if projected.busy == true {
                     out.append(ChatUpdate(chat: chat, kind: .working, line: workingLine(threadId: task.threadId, detail: detail), card: nil))
@@ -102,6 +90,36 @@ extension CompanionState {
             }
         }
         return out.sorted { $0.kind < $1.kind }
+    }
+
+    /// The chats that wait for the person: the needs-you part of `updates`, without the lines of the other chats.
+    public func asking() -> [ChatUpdate] {
+        asking(pendingApprovals: pendingApprovals)
+    }
+
+    private func asking(pendingApprovals: [(threadId: String, message: Message)]) -> [ChatUpdate] {
+        var out: [ChatUpdate] = []
+        var seen = Set<String>()
+
+        // Newest approval first, one per chat: the pill headlines the most
+        // recent thing that stopped, and the sheet lists the rest.
+        for pending in pendingApprovals {
+            guard let chat = chat(forThread: pending.threadId), seen.insert(chat.conversationID).inserted else { continue }
+            let card = pending.message.card
+            // The short form: a held send reads "Linear · Create linear
+            // comment ×2", never its raw arguments.
+            out.append(ChatUpdate(chat: chat, kind: .needsYou, line: card?.previewLine ?? "", card: card))
+        }
+
+        for bot in bots where bot.hidden != true && bot.tasks?.contains(where: { $0.activity == "waiting-on-you" }) == true {
+            for task in bot.attentionOrderedTasks(queuedThreadIds: queuedThreadIds) where task.activity == "waiting-on-you" {
+                guard let projected = bot.projected(forThread: task.threadId) else { continue }
+                let chat = Chat.bot(projected)
+                guard seen.insert(chat.conversationID).inserted else { continue }
+                out.append(ChatUpdate(chat: chat, kind: .needsYou, line: "Waiting on you", card: nil))
+            }
+        }
+        return out
     }
 
     public func chat(forThread threadId: String) -> Chat? {

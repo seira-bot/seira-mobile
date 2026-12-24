@@ -39,6 +39,8 @@ struct InboxTab: View {
 
     var body: some View {
         let shown = board.state(for: session.accessBinding())
+        let all = updates
+        let needs = NeedsYou(updates: all, board: shown)
         let showsBoard = shown.isOffered && segment == .board
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 12) {
@@ -50,13 +52,15 @@ struct InboxTab: View {
                 if showsBoard {
                     InboxBoard(
                         board: shown,
+                        needs: needs,
                         moves: board.moves(for: session.accessBinding()),
                         retry: { Task { await reloadBoard() } },
                         move: { move($0) },
-                        openGoal: { openGoal($0.id) }
+                        openGoal: { openGoal($0.id) },
+                        open: open
                     )
                 } else {
-                    inbox
+                    inbox(needs, updates: all)
                 }
             }
             .padding(.bottom, 12)
@@ -67,13 +71,14 @@ struct InboxTab: View {
             } else {
                 await reload()
                 await reloadDecided()
+                await reloadBoard()
             }
         }
         .task { await reload() }
         .task(id: DecidedRead(
             binding: session.accessBinding(),
             status: session.status,
-            open: updates.filter { $0.kind == .needsYou }.map { "\($0.id)|\($0.line)" }
+            open: needs.chats.map { "\($0.id)|\($0.line)" }
         )) {
             guard session.status != .connecting else { return }
             await reloadDecided()
@@ -94,23 +99,32 @@ struct InboxTab: View {
         redo = session.startBoardMove(card)
     }
 
-    @ViewBuilder private var inbox: some View {
-        let all = updates
-        let decisions = all.filter { $0.kind == .needsYou }
-        let reviews = all.filter { $0.kind == .toReview }
-        let finished = InboxLogic.finishedRuns(runs)
+    @ViewBuilder
+    private func inbox(_ needs: NeedsYou, updates: [ChatUpdate]) -> some View {
+        let reviews = updates.filter { $0.kind == .toReview }
+        let finished = InboxLogic.finishedRuns(runs.filter { !needs.lists($0) })
         if BriefingRules.showsEntry(briefing.view) {
             briefingEntry
         }
-        if decisions.isEmpty {
-            if session.state.answered { quietCard }
-        } else {
-            DecisionDeck(decisions: decisions, open: open)
+        if needs.count == 0, session.state.answered { quietCard }
+        if !needs.chats.isEmpty {
+            DecisionDeck(decisions: needs.chats, open: open)
         }
+        work(needs.cards)
         if !decided.isEmpty && decidedBinding == session.accessBinding() {
             decidedList
         }
         news(reviews: reviews, finished: finished)
+    }
+
+    /// The work of the Board that needs the person, as rows of the list around it.
+    private func work(_ cards: [BoardCard]) -> some View {
+        let moves = board.moves(for: session.accessBinding())
+        return ForEach(cards, id: \.place) { card in
+            BoardCardPanel(card: card, detail: card.detail, moves: moves, move: { move($0) }) { target in
+                Task { await session.openNotification(target) }
+            }
+        }
     }
 
     private func reloadDecided() async {
@@ -236,7 +250,7 @@ struct InboxTab: View {
                 ForEach(Array(reviews.enumerated()), id: \.element.id) { index, update in
                     if index > 0 { rowDivider }
                     Button { open(update.chat) } label: {
-                        newsRow(title: update.chat.name, line: update.line) {
+                        InboxRow(title: update.chat.name, line: update.line) {
                             ChatAvatarView(
                                 chat: update.chat, size: 40,
                                 state: CharacterMood.forChat(update.chat, in: session.state),
@@ -249,7 +263,7 @@ struct InboxTab: View {
                 ForEach(Array(finished.enumerated()), id: \.element.id) { index, run in
                     if index > 0 || !reviews.isEmpty { rowDivider }
                     Button { openRun(run) } label: {
-                        newsRow(title: run.routineName, line: run.error ?? run.output ?? "") {
+                        InboxRow(title: run.routineName, line: run.error ?? run.output ?? "") {
                             Image(systemName: run.status.routineStatusSymbol)
                                 .font(.system(size: 18, weight: .medium))
                                 .foregroundStyle(run.status.routineStatusTint)
@@ -272,7 +286,24 @@ struct InboxTab: View {
             .padding(.leading, 69)
     }
 
-    private func newsRow<Leading: View>(title: String, line: String, @ViewBuilder leading: () -> Leading) -> some View {
+    private func openRun(_ run: RoutineRun) {
+        guard let threadId = run.threadId,
+              let target = NotificationTarget(botId: run.botId, threadId: threadId) else { return }
+        Task { await session.openNotification(target) }
+    }
+
+    private func reload() async {
+        runs = await session.loadRoutines().runs
+    }
+}
+
+/// A title and a line with a picture before them. A tap on it opens something.
+struct InboxRow<Leading: View>: View {
+    let title: String
+    let line: String
+    @ViewBuilder let leading: () -> Leading
+
+    var body: some View {
         HStack(spacing: 13) {
             leading()
                 .accessibilityHidden(true)
@@ -297,15 +328,18 @@ struct InboxTab: View {
         .frame(minHeight: 60)
         .contentShape(Rectangle())
     }
+}
 
-    private func openRun(_ run: RoutineRun) {
-        guard let threadId = run.threadId,
-              let target = NotificationTarget(botId: run.botId, threadId: threadId) else { return }
-        Task { await session.openNotification(target) }
-    }
+/// Gives the number of things that need the person to its content, and follows the reads of the Board.
+struct NeedsYouCount<Content: View>: View {
+    @ObservedObject var board: BoardModel
+    let updates: [ChatUpdate]
+    @ViewBuilder let content: (Int) -> Content
 
-    private func reload() async {
-        runs = await session.loadRoutines().runs
+    @EnvironmentObject private var session: Session
+
+    var body: some View {
+        content(NeedsYou(updates: updates, board: board.state(for: session.accessBinding())).count)
     }
 }
 

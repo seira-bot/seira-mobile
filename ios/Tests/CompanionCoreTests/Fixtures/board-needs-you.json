@@ -1,0 +1,73 @@
+{
+  "cards": [
+    {
+      "id": "todo:t1",
+      "kind": "todo",
+      "todoId": "t1",
+      "title": "Plan the offsite",
+      "botId": "",
+      "createdAt": 1767223800000,
+      "updatedAt": 1767223800000,
+      "column": "todo",
+      "state": "unassigned",
+      "group": "open"
+    },
+    {
+      "id": "thread:thread-other",
+      "kind": "thread",
+      "title": "Pick a mailing list",
+      "botId": "bot-atlas",
+      "threadId": "thread-other",
+      "createdAt": 1767222000000,
+      "column": "needs-you",
+      "state": "waiting-on-you",
+      "untracked": true,
+      "updatedAt": 1767225300000
+    },
+    {
+      "id": "routine:r1",
+      "kind": "routine",
+      "title": "Weekly report",
+      "botId": "bot-atlas",
+      "routineId": "weekly",
+      "threadId": "thread-run",
+      "createdAt": 1767222600000,
+      "updatedAt": 1767222900000,
+      "column": "needs-you",
+      "state": "failed",
+      "error": "The sheet was not found."
+    },
+    {
+      "id": "goal:h0",
+      "kind": "goal",
+      "column": "needs-you",
+      "state": "failed",
+      "title": "Draft the post",
+      "botId": "bot-atlas",
+      "threadId": "thread-atlas",
+      "statusLine": "The page did not load.",
+      "children": {
+        "done": 0,
+        "total": 1
+      },
+      "createdAt": 1767220800000,
+      "updatedAt": 1767221400000
+    },
+    {
+      "id": "handoff:h1",
+      "kind": "handoff",
+      "title": "Draft the post",
+      "botId": "bot-scout",
+      "threadId": "thread-post",
+      "fromBotId": "bot-atlas",
+      "brief": "Draft the post",
+      "createdAt": 1767220800000,
+      "updatedAt": 1767221400000,
+      "column": "needs-you",
+      "state": "failed",
+      "error": "The page did not load.",
+      "parentCardId": "goal:h0"
+    }
+  ],
+  "runsNow": []
+}
