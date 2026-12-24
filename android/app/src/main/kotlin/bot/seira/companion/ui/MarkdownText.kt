@@ -79,7 +79,7 @@ import bot.seira.companion.core.MarkdownBlock
  *
  * `Markdown.blocks` (`:core`) does the splitting; this draws each block and hands
  * the inline run to [InlineMarkdown], which knows emphasis, code spans,
- * strikethrough and links. Links are tappable, which is most of why this is worth
+ * spoilers and links. Links are tappable, which is most of why this is worth
  * doing at all — a reply full of sources was otherwise a wall of bracketed URLs.
  *
  * Only bot messages get this. The desktop makes the same split: what you typed is
@@ -270,43 +270,93 @@ private fun MarkerRow(symbol: String, indent: Int, text: String, tail: Boolean, 
     }
 }
 
+/**
+ * One block's inline run. A hidden spoiler's words are left out of the string, so
+ * they are neither drawn nor read aloud until it is revealed. [unstyled] is for
+ * table cells, which draw no emphasis and no links.
+ */
 @Composable
-private fun inline(text: String, tail: Boolean, muted: Color): AnnotatedString {
+internal fun inline(text: String, tail: Boolean, muted: Color, unstyled: Boolean = false): AnnotatedString {
     val linkColor = MaterialTheme.colorScheme.primary
     val opener = LocalLinkOpener.current
-    return buildAnnotatedString {
-        for (span in InlineMarkdown.parse(text)) {
-            val style = SpanStyle(
-                fontWeight = if (InlineStyle.BOLD in span.styles) FontWeight.Bold else null,
-                fontStyle = if (InlineStyle.ITALIC in span.styles) FontStyle.Italic else null,
-                fontFamily = if (InlineStyle.CODE in span.styles) FontFamily.Monospace else null,
-                textDecoration = if (InlineStyle.STRIKE in span.styles) TextDecoration.LineThrough else null,
-            )
-            // An empty destination is a legal link (`[x]()`), but there is
-            // nothing to open — render the label and leave it inert rather than
-            // handing the UriHandler a blank URI.
-            val url = span.link?.takeIf { it.isNotBlank() && (opener != null || handedToSystemSafely(it)) }
-            if (url == null) {
-                withStyle(style) { append(span.text) }
-            } else {
-                withLink(
-                    LinkAnnotation.Url(
-                        url,
-                        TextLinkStyles(
-                            style = style.copy(
-                                color = linkColor,
-                                textDecoration = TextDecoration.Underline,
-                            ),
+    val revealLabel = stringResource(R.string.mobile_reveal_spoiler_68fe8467)
+    val hideLabel = stringResource(R.string.mobile_hide_34d8b60f)
+    var revealed by remember { mutableStateOf(emptySet<String>()) }
+    val spoilerStyle = TextLinkStyles(style = SpanStyle(color = linkColor, background = muted.copy(alpha = 0.14f)))
+
+    fun AnnotatedString.Builder.appendSpan(span: InlineSpan) {
+        if (unstyled) {
+            append(span.text)
+            return
+        }
+        val style = SpanStyle(
+            fontWeight = if (InlineStyle.BOLD in span.styles) FontWeight.Bold else null,
+            fontStyle = if (InlineStyle.ITALIC in span.styles) FontStyle.Italic else null,
+            fontFamily = if (InlineStyle.CODE in span.styles) FontFamily.Monospace else null,
+        )
+        // An empty destination is a legal link (`[x]()`), but there is
+        // nothing to open — render the label and leave it inert rather than
+        // handing the UriHandler a blank URI.
+        val url = span.link?.takeIf { it.isNotBlank() && (opener != null || handedToSystemSafely(it)) }
+        if (url == null) {
+            withStyle(style) { append(span.text) }
+        } else {
+            withLink(
+                LinkAnnotation.Url(
+                    url,
+                    TextLinkStyles(
+                        style = style.copy(
+                            color = linkColor,
+                            textDecoration = TextDecoration.Underline,
                         ),
-                        // With an opener the UriHandler is never consulted.
-                        linkInteractionListener = opener?.let { open -> LinkInteractionListener { open(url) } },
                     ),
-                ) { append(span.text) }
+                    // With an opener the UriHandler is never consulted.
+                    linkInteractionListener = opener?.let { open -> LinkInteractionListener { open(url) } },
+                ),
+            ) { append(span.text) }
+        }
+    }
+
+    fun AnnotatedString.Builder.appendToggle(label: String, key: String) {
+        withLink(
+            LinkAnnotation.Clickable(
+                tag = SPOILER_TAG,
+                styles = spoilerStyle,
+                linkInteractionListener = LinkInteractionListener {
+                    revealed = if (key in revealed) revealed - key else revealed + key
+                },
+            ),
+        ) { append(label) }
+    }
+
+    return buildAnnotatedString {
+        val spans = InlineMarkdown.parse(text)
+        var index = 0
+        while (index < spans.size) {
+            val spoiler = spans[index].spoiler
+            if (spoiler == null) {
+                appendSpan(spans[index])
+                index += 1
+                continue
             }
+            var end = index
+            while (end < spans.size && spans[end].spoiler == spoiler) end += 1
+            val covered = spans.subList(index, end)
+            val key = "$spoiler:${InlineMarkdown.plain(covered)}"
+            if (key in revealed) {
+                covered.forEach { appendSpan(it) }
+                append(" ")
+                appendToggle(hideLabel, key)
+            } else {
+                appendToggle(revealLabel, key)
+            }
+            index = end
         }
         appendCaret(tail)
     }
 }
+
+private const val SPOILER_TAG = "spoiler"
 
 /**
  * Without an opener every link goes to the system. A desktop path or a `file:`
