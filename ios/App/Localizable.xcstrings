@@ -10094,6 +10094,34 @@
         }
       }
     },
+    "Saved on this phone. You can write when your computer answers.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tersimpan di ponsel ini. Kamu bisa menulis saat komputermu menjawab."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Salvo neste telefone. Você poderá escrever quando seu computador responder."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保存在此手机上。电脑响应后即可输入。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "儲存在此手機上。電腦回應後即可輸入。"
+          }
+        }
+      }
+    },
     "Saved securely on your computer.": {
       "localizations": {
         "id": {
@@ -11294,6 +11322,34 @@
           "stringUnit": {
             "state": "translated",
             "value": "切換、重新命名或移除其中一部"
+          }
+        }
+      }
+    },
+    "Syncing…": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Menyinkronkan…"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sincronizando…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在同步…"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在同步…"
           }
         }
       }

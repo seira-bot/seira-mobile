@@ -75,9 +75,9 @@ public protocol WorkspaceSource: AnyObject {
     /// nothing, and throws, when `pairingID` is not the active pairing.
     func workspaces(pairingID: String) async throws -> [PhoneWorkspace]?
 
-    /// The computer now serves another workspace: drop what the old one showed and read the new one. A stale pairing
-    /// does nothing.
-    func workspaceChanged(pairingID: String) async
+    /// The computer now serves another workspace: drop what the old one showed and read the new one. `environmentID`
+    /// is nil when the list does not name the environment of the new one. A stale pairing does nothing.
+    func workspaceChanged(pairingID: String, environmentID: String?) async
 }
 
 public struct WorkspacePickerState: Equatable, Sendable {
@@ -136,7 +136,8 @@ public final class WorkspacePickerModel: ObservableObject {
         state.workspaces = normalized
         if let before, let after, before != after,
            boundPairingID == pairingID, source.activePairingID == pairingID {
-            await source.workspaceChanged(pairingID: pairingID)
+            let environmentID = normalized.first { $0.id == after }?.environmentId
+            await source.workspaceChanged(pairingID: pairingID, environmentID: environmentID)
         }
     }
 }

@@ -11,6 +11,7 @@ final class WorkspacePickerTests: XCTestCase {
         var listFails = false
         var reads: [String] = []
         var changes: [String] = []
+        var changedEnvironments: [String?] = []
         /// Runs inside a read, before it answers: a place to change the active pairing mid-read.
         var duringRead: () -> Void = {}
 
@@ -25,8 +26,9 @@ final class WorkspacePickerTests: XCTestCase {
             return list
         }
 
-        func workspaceChanged(pairingID: String) async {
+        func workspaceChanged(pairingID: String, environmentID: String?) async {
             changes.append(pairingID)
+            changedEnvironments.append(environmentID)
         }
     }
 
@@ -73,11 +75,13 @@ final class WorkspacePickerTests: XCTestCase {
         next.current = true
         next.state = "ready"
         next.waitingFor = nil
+        next.environmentId = "env-pentest"
         source.list = [home.asReady(), next]
         await m.refresh(pairingID: "p1")
 
         XCTAssertEqual(m.state.current?.id, "pentest")
         XCTAssertEqual(source.changes, ["p1"])
+        XCTAssertEqual(source.changedEnvironments, ["env-pentest"])
         XCTAssertFalse(m.state.polling)
     }
 
