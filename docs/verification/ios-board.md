@@ -31,6 +31,6 @@ other kinds are `goals`, `empty`, `missing`, `refused` and `offline`.
 5. Computer with the Board but without the move route: no card has a menu.
 6. Ask a bot for work that it splits between other bots: the Board shows one card with the goal and, for example,
    **2 of 3 done · 1 needs you**. Tap it: its parts show as rows, the ones that need you first. Tap a part: its chat
-   opens, and Back returns to the goal, then to the Board. Needs you counts each question of a goal.
+   opens, and Back goes over the thread list of the bot to the goal, then to the Board. Needs you counts each question of a goal.
 7. Computer with an older Seira: each hand-off shows as its own card.
 8. With VoiceOver, the menu reads **Move** and the title of the card. A move that fails is read aloud.

@@ -4152,7 +4152,7 @@ final class Session: ObservableObject {
 
     // MARK: - Notification navigation
 
-    /// `onTop` keeps the page under the chat, so Back returns to it.
+    /// `onTop` keeps the pages under the chat, except beside the list on iPhone Duo, where a chat replaces them.
     func openNotification(_ target: NotificationTarget, onTop: Bool = false) async {
         guard let client else {
             // Do not carry a stale destination into a future, unrelated
