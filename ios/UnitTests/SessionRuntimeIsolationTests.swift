@@ -391,6 +391,12 @@ final class SessionRuntimeIsolationTests: XCTestCase {
         XCTAssertEqual(opened.threadId, "other")
         XCTAssertEqual(ThreadListDestination.opening(opened), [.list(opened), .chat(opened)])
         XCTAssertEqual(session.state.bot(bot.id)?.threadId, "thread-1")
+        XCTAssertNil(session.pendingChat)
+
+        session.consumeNotificationChat()
+        await session.openNotification(target, onTop: true)
+        XCTAssertEqual(session.pendingChat?.threadId, "other")
+        XCTAssertNil(session.notificationChat, "the page under the chat stays")
         XCTAssertTrue(GateProtocol.paths.isEmpty)
     }
 

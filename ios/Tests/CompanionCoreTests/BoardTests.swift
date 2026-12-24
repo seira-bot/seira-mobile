@@ -85,6 +85,7 @@ final class BoardTests: XCTestCase {
         let request = try XCTUnwrap(BoardStub.capturedRequest)
         XCTAssertEqual(request.httpMethod, "GET")
         XCTAssertEqual(request.url?.path, "/api/board")
+        XCTAssertEqual(request.url?.query, "goals=1")
         XCTAssertEqual(request.value(forHTTPHeaderField: "Authorization"), "Bearer paired-token")
         XCTAssertEqual(view.cards.count, 14)
         XCTAssertTrue(view.cards.allSatisfy { $0.state != nil }, "every state of the contract is known")
@@ -135,6 +136,105 @@ final class BoardTests: XCTestCase {
         await refresh(model)
         XCTAssertEqual(model.state(for: binding).problem, .failed)
         XCTAssertFalse(model.state(for: binding).isEmpty)
+    }
+
+    // MARK: - Goals
+
+    private func goals(without id: String? = nil) throws -> BoardState {
+        let view = try JSONDecoder().decode(BoardView.self, from: try fixture("board-goals"))
+        return board(view.cards.filter { $0.id != id })
+    }
+
+    private func board(_ cards: [BoardCard]) -> BoardState {
+        var state = BoardState()
+        state.take(.view(BoardView(cards: cards)))
+        return state
+    }
+
+    func testAGoalIsOneCardAndItsPartsAreNot() throws {
+        let state = try goals()
+        XCTAssertEqual(state.cards(in: .todo), [])
+        XCTAssertEqual(state.cards(in: .needsYou).map(\.id), ["goal:t1", "goal:t2"])
+        XCTAssertEqual(state.cards(in: .done).map(\.id), ["goal:t3"])
+        XCTAssertEqual(state.count(in: .todo), 0)
+        XCTAssertEqual(state.count(in: .done), 1)
+
+        let trip = try XCTUnwrap(state.goal("goal:t1"))
+        XCTAssertEqual(trip.title, "Plan the summer trip")
+        XCTAssertEqual(state.progress(of: trip), BoardProgress(done: 1, total: 4))
+        XCTAssertNil(state.goal("handoff:h1"))
+    }
+
+    func testEveryQuestionOfAGoalCountsInNeedsYou() throws {
+        let state = try goals()
+        XCTAssertEqual(state.needsYou(in: "goal:t1"), 2)
+        XCTAssertEqual(state.needsYou(in: "goal:t2"), 1)
+        XCTAssertEqual(state.needsYou(in: "goal:t3"), 0)
+        XCTAssertEqual(state.count(in: .needsYou), 3)
+
+        let alone = board([BoardCard(id: "g", column: .needsYou, isGoal: true)])
+        XCTAssertEqual(alone.count(in: .needsYou), 1, "a goal that is shown counts, also without its parts")
+    }
+
+    func testThePartsThatNeedThePersonComeFirst() throws {
+        XCTAssertEqual(try goals().parts(of: "goal:t1").map(\.id), ["handoff:h4", "handoff:h2", "handoff:h3", "handoff:h1"])
+
+        func part(_ id: String, _ column: BoardColumn, at: Double, idle: Bool = false) -> BoardCard {
+            BoardCard(id: id, column: column, updatedAt: at, parentCardId: "g", isIdle: idle)
+        }
+        let mixed = board([
+            part("idle", .working, at: 9, idle: true), part("done", .done, at: 8),
+            part("old", .working, at: 1), part("new", .working, at: 2),
+            BoardCard(id: "g", column: .working, isGoal: true, parentCardId: "g")
+        ])
+        XCTAssertEqual(mixed.parts(of: "g").map(\.id), ["new", "old", "done", "idle"])
+        XCTAssertEqual(mixed.cards(in: .working).map(\.id), ["g"], "a goal is never hidden as a part")
+        XCTAssertEqual(mixed.progress(of: try XCTUnwrap(mixed.goal("g"))), BoardProgress(done: 1, total: 4))
+    }
+
+    func testAPartSaysItsQuestionElseTheNewestWords() throws {
+        let state = try goals()
+        let parts = state.parts(of: "goal:t1") + state.parts(of: "goal:t2")
+        XCTAssertEqual(parts.map(\.words), [
+            "Which week?", "Sea view or garden view?", nil, nil, "I will look at the albums next.", nil
+        ])
+    }
+
+    func testOnlyAConversationWithoutProgressIsStuck() throws {
+        XCTAssertEqual(try goals().cards?.filter(\.isStuck).map(\.id), ["thread:thread-t2"])
+    }
+
+    func testOnlyThePartsOfAGoalOfferAMove() throws {
+        XCTAssertEqual(try offered("board-goals"), [
+            "handoff:h4": .done, "handoff:h2": .done, "thread:thread-t2": .done
+        ])
+    }
+
+    func testAComputerWithoutGoalsShowsEveryHandOff() throws {
+        let cards = try JSONDecoder().decode(BoardView.self, from: try fixture("board")).cards
+        let state = board(cards)
+        for column in BoardColumn.allCases {
+            let expected = cards.filter { $0.column == column }
+            XCTAssertEqual(state.cards(in: column), expected)
+            XCTAssertEqual(state.count(in: column), expected.count)
+        }
+    }
+
+    func testAPartWhoseGoalIsMissingShowsAsItsOwnCard() throws {
+        let state = try goals(without: "goal:t1")
+        XCTAssertEqual(state.cards(in: .todo).map(\.id), ["handoff:h3"])
+        XCTAssertEqual(state.cards(in: .needsYou).map(\.id), ["handoff:h4", "handoff:h2", "goal:t2"])
+        XCTAssertEqual(state.count(in: .needsYou), 3)
+        XCTAssertEqual(state.cards(in: .done).map(\.id), ["goal:t3", "handoff:h1"])
+    }
+
+    func testOddGoalFieldsDoNotDropTheCard() throws {
+        let json = """
+        {"cards":[{"id":"g","kind":"goal","column":"working","children":"many","stuck":"yes","idle":[],
+          "statusLine":{},"parentCardId":7}]}
+        """
+        let cards = try JSONDecoder().decode(BoardView.self, from: Data(json.utf8)).cards
+        XCTAssertEqual(cards, [BoardCard(id: "g", column: .working, isGoal: true)])
     }
 
     // MARK: - What the Inbox shows

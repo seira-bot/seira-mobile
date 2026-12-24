@@ -4152,7 +4152,8 @@ final class Session: ObservableObject {
 
     // MARK: - Notification navigation
 
-    func openNotification(_ target: NotificationTarget) async {
+    /// `onTop` keeps the pages under the chat, except beside the list on iPhone Duo, where a chat replaces them.
+    func openNotification(_ target: NotificationTarget, onTop: Bool = false) async {
         guard let client else {
             // Do not carry a stale destination into a future, unrelated
             // pairing. Only a saved connection waiting for Keychain access is
@@ -4179,7 +4180,8 @@ final class Session: ObservableObject {
                       commit(.room(updated), for: binding) else { return }
             }
             guard isCurrent(binding) else { return }
-            notificationChat = owner.selectingThread(target.threadId, in: state)
+            let chat = owner.selectingThread(target.threadId, in: state)
+            if onTop { pendingChat = chat } else { notificationChat = chat }
         } catch is CancellationError {
             // A refresh from the previous computer must not alert on the
             // newly selected connection after its generation guard rejects it.

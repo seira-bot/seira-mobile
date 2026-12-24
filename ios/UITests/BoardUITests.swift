@@ -71,6 +71,36 @@ final class BoardUITests: XCTestCase {
     }
 
     @MainActor
+    func testAGoalIsOneCardThatOpensItsParts() {
+        let app = launchInbox("goals")
+        openBoard(app)
+        let goal = app.buttons["board-goal.goal:1"]
+        XCTAssertTrue(goal.waitForExistence(timeout: 5))
+        XCTAssertTrue(goal.label.contains("1 of 3 done · 1 needs you"), goal.label)
+        XCTAssertFalse(row("Draw the header", showing: "Asked you something", in: app).exists)
+        XCTAssertTrue(row("Compare hotel prices", showing: "Finished", in: app).exists)
+        recordScreenshot("Board with a goal", in: app)
+
+        goal.tap()
+        let asking = row("Draw the header", showing: "Light or dark background?", in: app)
+        XCTAssertTrue(asking.waitForExistence(timeout: 5))
+        let working = row("Build the order form", showing: "Working", in: app)
+        let finished = row("Write the menu text", showing: "Finished", in: app)
+        XCTAssertLessThan(asking.frame.minY, working.frame.minY)
+        XCTAssertLessThan(working.frame.minY, finished.frame.minY)
+        XCTAssertTrue(app.buttons["board-move.handoff:13"].waitForExistence(timeout: 5))
+        recordScreenshot("Goal page", in: app)
+
+        app.buttons["Back"].firstMatch.tap()
+        XCTAssertTrue(goal.waitForExistence(timeout: 5), "Back returns to the Board")
+        goal.tap()
+        XCTAssertTrue(working.waitForExistence(timeout: 5))
+        working.tap()
+        XCTAssertTrue(working.waitForNonExistence(timeout: 5))
+        recordScreenshot("Chat from a goal", in: app)
+    }
+
+    @MainActor
     private func row(_ title: String, showing state: String, in app: XCUIApplication) -> XCUIElement {
         app.descendants(matching: .any).matching(
             NSPredicate(format: "label CONTAINS %@ AND label CONTAINS %@", title, state)
