@@ -189,10 +189,9 @@ class InboxBoardTest {
 
     @Test
     fun aGoalThatLeftTheBoardSaysSo() {
-        showMovable("board-goals")
-        waitForTag("board-card-goal:t3")
         board = fixture("board-empty")
-        compose.onNodeWithTag("board-card-goal:t3").performClick()
+        start(CompanionNavigator(listOf(Destination.Roster, Destination.BoardGoal("goal:t3")), homeTab = HomeTab.Inbox, boardOpen = true))
+        compose.setContent { CompanionTheme(mode = ThemeMode.LIGHT, darkTheme = false) { Home() } }
         waitForTag("board-goal-gone")
     }
 

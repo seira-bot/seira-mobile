@@ -22,8 +22,8 @@
     <string name="board_state_stuck">Bir süredir ilerleme yok</string>
     <string name="board_goal_done">%1$d/%2$d tamamlandı</string>
     <plurals name="board_goal_needs_you">
-        <item quantity="one">%1$d seni bekliyor</item>
-        <item quantity="other">%1$d seni bekliyor</item>
+        <item quantity="one">%1$d sizi bekliyor</item>
+        <item quantity="other">%1$d sizi bekliyor</item>
     </plurals>
     <string name="board_goal_gone">Bu hedef artık panoda değil.</string>
     <string name="board_untitled">Başlıksız konu</string>
