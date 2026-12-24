@@ -34,7 +34,7 @@ struct InboxBoard: View {
                         .foregroundStyle(Color.seiraInk3)
                         .padding(.horizontal, HomeRowMetrics.side + 2)
                 } else {
-                    ForEach(cards) { row($0) }
+                    ForEach(cards, id: \.place) { row($0) }
                 }
             }
         }
@@ -125,6 +125,17 @@ struct InboxBoard: View {
         case .failed: "Couldn't load the Board."
         }
     }
+}
+
+private extension BoardCard {
+    struct Place: Hashable {
+        let id: String
+        let column: BoardColumn
+    }
+
+    /// The identity of a row. With the card id alone, the lazy stack keeps showing the old row after a card changes
+    /// its column.
+    var place: Place { Place(id: id, column: column) }
 }
 
 private struct BoardMoveMenu: View {

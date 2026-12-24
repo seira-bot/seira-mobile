@@ -34,6 +34,8 @@ final class BoardUITests: XCTestCase {
         recordScreenshot("Board move menu", in: app)
         app.buttons["Start now"].tap()
         XCTAssertTrue(renew.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(row("Renew the domain", showing: "Working", in: app).waitForExistence(timeout: 5))
+        recordScreenshot("Board after a move", in: app)
 
         moveMenu("handoff:3", in: app).tap()
         choose("Move to Done", in: app)
@@ -64,7 +66,15 @@ final class BoardUITests: XCTestCase {
         alert.buttons["Do it again"].tap()
         XCTAssertTrue(alert.waitForNonExistence(timeout: 5))
         app.swipeDown()
+        XCTAssertTrue(row("Write the plan", showing: "Waiting for a bot", in: app).waitForExistence(timeout: 5))
         recordScreenshot("Board after a redo", in: app)
+    }
+
+    @MainActor
+    private func row(_ title: String, showing state: String, in app: XCUIApplication) -> XCUIElement {
+        app.descendants(matching: .any).matching(
+            NSPredicate(format: "label CONTAINS %@ AND label CONTAINS %@", title, state)
+        ).firstMatch
     }
 
     @MainActor
