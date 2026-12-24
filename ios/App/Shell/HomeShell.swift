@@ -46,6 +46,8 @@ enum HomeRoute: Hashable {
     case botProfile(String)
     /// A folder of a Team Cloud's files; "" is the top.
     case teamFiles(path: String)
+    case workflow(String)
+    case workflowRun(String)
 }
 
 /// What the + in the home bar can make.
