@@ -14,6 +14,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.graphicsLayer
 import bot.seira.companion.ui.computers.ComputersScreen
 import bot.seira.companion.ui.home.HomeShell
+import bot.seira.companion.ui.home.inbox.BoardGoalScreen
 import bot.seira.companion.ui.profile.BotProfileScreen
 import bot.seira.companion.ui.profile.ProfileTab
 import bot.seira.companion.ui.search.SearchScreen
@@ -552,6 +553,11 @@ internal fun PairedScreen(
                     onOpenBrowser = { navigator.push(Destination.Browser(it)) },
                     onOpenAiUsage = { navigator.push(Destination.AiUsage) },
                     onOpenPlace = navigator::push,
+                )
+                is Destination.BoardGoal -> BoardGoalScreen(
+                    cardId = destination.cardId,
+                    onBack = navigator::pop,
+                    onOpenChat = navigator::open,
                 )
                 is Destination.Threads -> ThreadListScreen(
                     destination = destination,

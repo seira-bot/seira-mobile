@@ -19,6 +19,15 @@
     <string name="board_state_open">Czeka na bota</string>
     <string name="board_state_scheduled">Zaplanowane</string>
     <string name="board_state_unassigned">Potrzebuje bota</string>
+    <string name="board_state_stuck">Od jakiegoś czasu brak postępów</string>
+    <string name="board_goal_done">Gotowe: %1$d z %2$d</string>
+    <plurals name="board_goal_needs_you">
+        <item quantity="one">%1$d potrzebuje Ciebie</item>
+        <item quantity="few">%1$d potrzebują Ciebie</item>
+        <item quantity="many">%1$d potrzebuje Ciebie</item>
+        <item quantity="other">%1$d potrzebuje Ciebie</item>
+    </plurals>
+    <string name="board_goal_gone">Tego celu nie ma już na tablicy.</string>
     <string name="board_untitled">Wątek bez tytułu</string>
     <string name="board_load_failed">Nie udało się wczytać tablicy.</string>
     <string name="board_not_allowed">Ten telefon nie ma uprawnień do wyświetlania tablicy.</string>

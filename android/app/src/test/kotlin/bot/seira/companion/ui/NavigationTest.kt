@@ -271,6 +271,15 @@ class NavigationTest {
     }
 
     @Test
+    fun `a goal of the Board round-trips through encode and decode`() {
+        val destination = Destination.BoardGoal("goal:run-1")
+        assertEquals(
+            listOf(destination),
+            CompanionNavigator.decode(CompanionNavigator.encode(listOf(destination))),
+        )
+    }
+
+    @Test
     fun `a computer sits above the chat it was opened from`() {
         val navigator = CompanionNavigator()
         navigator.push(botChat)

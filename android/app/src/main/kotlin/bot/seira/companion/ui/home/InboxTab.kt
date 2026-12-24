@@ -25,7 +25,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
-import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -46,9 +45,6 @@ import bot.seira.companion.R
 import bot.seira.companion.core.AnsweredAsk
 import bot.seira.companion.core.AnsweredAsksResult
 import bot.seira.companion.core.BriefingRules
-import bot.seira.companion.core.BoardCard
-import bot.seira.companion.core.BoardColumn
-import bot.seira.companion.core.BoardMoveOutcome
 import bot.seira.companion.core.BriefingView
 import bot.seira.companion.core.Routine
 import bot.seira.companion.core.RoutineRun
@@ -61,24 +57,16 @@ import bot.seira.companion.ui.RelativeStamp
 import bot.seira.companion.ui.home.inbox.DecisionDeck
 import bot.seira.companion.ui.home.inbox.InboxDecisions
 import bot.seira.companion.ui.home.inbox.InboxNews
+import bot.seira.companion.ui.home.inbox.KeepBoardCurrent
 import bot.seira.companion.ui.home.inbox.NewsItem
 import bot.seira.companion.ui.home.inbox.TitleSegment
-import bot.seira.companion.ui.home.inbox.BoardMoveFailure
-import bot.seira.companion.ui.home.inbox.BoardMoves
-import bot.seira.companion.ui.home.inbox.BoardRedoDialog
 import bot.seira.companion.ui.home.inbox.boardItems
+import bot.seira.companion.ui.home.inbox.rememberBoardActions
 import bot.seira.companion.ui.localizedMobileCopy
 import bot.seira.companion.ui.localizedUpdateLine
 import bot.seira.companion.ui.theme.Seira
 import bot.seira.companion.ui.updates
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.conflate
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
-
-/** The shortest time between two reads of an open Board. */
-private const val BOARD_REREAD_MS = 2_000L
 
 /** The Inbox tab: what waits for your answer, then the news. Next to it, the Board, when the computer has one. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -110,42 +98,8 @@ internal fun InboxTab(navigator: CompanionNavigator) {
     val status by session.status.collectAsState()
     val runtime by session.runtimeEpoch.collectAsState()
     val onBoard = navigator.boardOpen && board.isOffered
-    val moving = remember(runtime) { mutableStateListOf<String>() }
-    val moveFailures = remember(runtime) { mutableStateMapOf<String, BoardMoveFailure>() }
-    var redoing by remember(runtime) { mutableStateOf<BoardCard?>(null) }
-
-    suspend fun reloadBoard() {
-        session.loadBoard()
-        session.checkBoardMoves()
-    }
-
-    fun move(card: BoardCard, to: BoardColumn) {
-        if (card.id in moving) return
-        moving += card.id
-        moveFailures -= card.id
-        scope.launch {
-            try {
-                val outcome = session.moveBoardCard(card.id, to)
-                if (outcome is BoardMoveOutcome.Failed) moveFailures[card.id] = BoardMoveFailure(card.column, outcome)
-            } finally {
-                moving -= card.id
-            }
-        }
-    }
-    LaunchedEffect(status == Session.Status.Live, runtime) { reloadBoard() }
-    LaunchedEffect(onBoard, runtime) {
-        if (!onBoard) return@LaunchedEffect
-        // The stream carries no Board frame. Work that starts, stops or asks replaces these lists.
-        // The first value reads the Board on opening it, and a change during a read starts one more.
-        session.state
-            .map { it.bots to it.rooms }
-            .distinctUntilChanged { old, new -> old.first === new.first && old.second === new.second }
-            .conflate()
-            .collect {
-                reloadBoard()
-                delay(BOARD_REREAD_MS)
-            }
-    }
+    val boardActions = rememberBoardActions(session)
+    KeepBoardCurrent(session, boardActions, open = onBoard)
 
     val updates = remember(state, activityDetail) { state.updates(activityDetail) }
     val decisions = remember(updates) { InboxDecisions.decisions(updates) }
@@ -165,15 +119,7 @@ internal fun InboxTab(navigator: CompanionNavigator) {
     }
     val now = remember(news, board) { System.currentTimeMillis() }
 
-    redoing?.let { card ->
-        BoardRedoDialog(
-            onConfirm = {
-                redoing = null
-                move(card, BoardColumn.TODO)
-            },
-            onDismiss = { redoing = null },
-        )
-    }
+    boardActions.RedoDialog()
 
     PullToRefreshBox(
         isRefreshing = refreshing,
@@ -181,7 +127,7 @@ internal fun InboxTab(navigator: CompanionNavigator) {
             scope.launch {
                 refreshing = true
                 if (onBoard) {
-                    reloadBoard()
+                    boardActions.reload()
                 } else {
                     reload()
                     reloadDecided()
@@ -222,15 +168,10 @@ internal fun InboxTab(navigator: CompanionNavigator) {
                     board = board,
                     state = state,
                     now = now,
-                    onRetry = { scope.launch { reloadBoard() } },
+                    onRetry = boardActions::retry,
                     onOpen = navigator::open,
-                    moves = if (movesOffered) {
-                        BoardMoves(moving, moveFailures) { card, to ->
-                            if (to == BoardColumn.TODO) redoing = card else move(card, to)
-                        }
-                    } else {
-                        null
-                    },
+                    onOpenGoal = { navigator.push(Destination.BoardGoal(it.id)) },
+                    moves = boardActions.moves.takeIf { movesOffered },
                 )
                 return@LazyColumn
             }
