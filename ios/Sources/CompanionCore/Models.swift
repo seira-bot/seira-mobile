@@ -1942,6 +1942,8 @@ public struct Routine: Codable, Hashable, Identifiable, Sendable {
     public var nextRunAt: Double?
     public var createdAt: Double
     public var updatedAt: Double
+    /// The workflow the routine runs, when it runs one.
+    public var workflowId: String?
 }
 
 public struct RoutineRun: Codable, Hashable, Identifiable, Sendable {
