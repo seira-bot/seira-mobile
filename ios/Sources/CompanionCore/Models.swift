@@ -1433,13 +1433,18 @@ public struct CompanionConnectionMetadata: Decodable, Sendable {
     public var serverName: String
     public var hosts: [String]?
     public var endpoints: [CompanionEndpoint]
+    /// The transport key of the `e2e` descriptor, or nil when the computer sent none that this app can read.
+    public var transportPublicKey: String?
 
-    private enum CodingKeys: String, CodingKey { case serverName, hosts, endpoints }
+    private enum CodingKeys: String, CodingKey { case serverName, hosts, endpoints, e2e }
 
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         serverName = try container.decode(String.self, forKey: .serverName)
         hosts = try container.decodeIfPresent([String].self, forKey: .hosts)
+        if case let .valid(key)? = try? container.decode(E2eDescriptor.self, forKey: .e2e) {
+            transportPublicKey = key
+        }
 
         // Endpoint metadata is a replacement snapshot, not an optional hint.
         // Keep a future malformed kind from discarding valid routes beside it,

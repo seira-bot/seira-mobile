@@ -948,6 +948,8 @@ data class CompanionConnectionMetadata(
     val serverName: String,
     val hosts: List<String>? = null,
     val endpoints: List<CompanionEndpoint>,
+    /** The transport key of the `e2e` descriptor, or null when the computer sent none that this app can read. */
+    val transportPublicKey: String? = null,
 )
 
 /**
@@ -984,7 +986,8 @@ object CompanionConnectionMetadataSerializer : KSerializer<CompanionConnectionMe
                 "Companion endpoint metadata must contain at least one valid route.",
             )
         }
-        return CompanionConnectionMetadata(serverName, hosts, endpoints)
+        val e2e = value["e2e"]?.let(E2eDescriptor::read) as? E2eDescriptor.Valid
+        return CompanionConnectionMetadata(serverName, hosts, endpoints, e2e?.transportPublicKey)
     }
 
     override fun serialize(encoder: Encoder, value: CompanionConnectionMetadata) {
@@ -994,6 +997,12 @@ object CompanionConnectionMetadataSerializer : KSerializer<CompanionConnectionMe
             put("serverName", value.serverName)
             value.hosts?.let { put("hosts", output.json.encodeToJsonElement(it)) }
             put("endpoints", output.json.encodeToJsonElement(value.endpoints))
+            value.transportPublicKey?.let { key ->
+                put("e2e", buildJsonObject {
+                    put("v", 1)
+                    put("k", key)
+                })
+            }
         })
     }
 }

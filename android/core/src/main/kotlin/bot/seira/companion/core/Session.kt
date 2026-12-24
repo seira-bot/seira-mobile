@@ -492,6 +492,7 @@ class Session(
         val winner = stored.activeEndpoint
             ?: CompanionEndpoint.direct(stored.host, stored.port, priority = 10_000)
         registry.matchingConnection(stored)?.let { existing -> stored = stored.copy(id = existing.id) }
+        stored = stored.settlingTransportPin(registry.connection(stored.id))
         // Security invariant: a new credential can belong to another person, so no copy of the old one is left under
         // this id before the credential is stored, nor after the old runtime stopped.
         savedCopies?.remove(stored.id)
@@ -1317,10 +1318,22 @@ class Session(
 
     /** Update only the active record; never overwrite the other saved computers. */
     private suspend fun persistActiveConnectionLocked(updated: Connection) {
-        registry = registry.upsert(updated, makeActive = false)
+        val stored = updated.keepingTransportPin(registry.connection(updated.id))
+        registry = registry.upsert(stored, makeActive = false)
         _connections.value = registry.connections
-        _connection.value = updated
+        _connection.value = stored
         connectionStore.saveRegistry(registry)
+    }
+
+    /** The computer announced another transport key than the pinned one: the session ends and does not retry. */
+    private fun refuseComputerLocked() {
+        synchronized(runtimeLock) {
+            streamGeneration += 1
+            _archiveAccess.value = null
+            _status.value = Status.Unauthorized
+        }
+        streamJob?.cancel()
+        streamJob = null
     }
 
     /**
@@ -1794,6 +1807,10 @@ class Session(
                     // would reorder a walk that no longer belongs to this client.
                     if (current.id != connectionId) return@withLock
                     if (client?.connection?.baseUrl != source.connection.baseUrl) return@withLock
+                    if (current.refusesTransportKey(metadata)) {
+                        refuseComputerLocked()
+                        return@withLock
+                    }
                     val updated = current.reconciling(metadata)
                     persistActiveConnectionLocked(updated)
                     rotation = CandidateRotation(liveRoutes(updated, workingEndpoint))

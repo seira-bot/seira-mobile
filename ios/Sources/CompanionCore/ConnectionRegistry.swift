@@ -137,6 +137,7 @@ private extension Connection {
     func identityDiffers(from other: Connection) -> Bool {
         Self.differs(serverEnvironmentId, other.serverEnvironmentId)
             || Self.differs(secretPublicKey, other.secretPublicKey)
+            || Self.differs(transportPublicKey, other.transportPublicKey)
     }
 
     static func differs(_ left: String?, _ right: String?) -> Bool {

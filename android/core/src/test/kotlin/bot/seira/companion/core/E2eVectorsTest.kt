@@ -163,11 +163,11 @@ class E2eVectorsTest {
 
     @Test
     fun everyGroupIsKnown() {
-        val tested = setOf("V1", "V2", "V3", "V4", "V6")
+        val tested = setOf("V1", "V2", "V3", "V4", "V6", "V7")
         val multiplexing = setOf("V5")
-        val pairingAndRelay = setOf("V7", "V8", "V9")
+        val relay = setOf("V8", "V9")
         assertEquals(
-            setOf("about", "version", "inputs") + tested + multiplexing + pairingAndRelay,
+            setOf("about", "version", "inputs") + tested + multiplexing + relay,
             E2eVectors.root.keys,
         )
         assertEquals(1, E2eVectors.root.child("version").jsonPrimitive.int)

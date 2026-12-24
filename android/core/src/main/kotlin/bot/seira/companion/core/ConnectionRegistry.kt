@@ -79,7 +79,8 @@ private fun Connection.matchableRoutes(): Set<String> =
     orderedEndpoints.filterNot { it.host.endsWith(".invalid", ignoreCase = true) }.map { it.url }.toSet()
 
 private fun Connection.identityDiffersFrom(other: Connection): Boolean =
-    differs(serverEnvironmentId, other.serverEnvironmentId) || differs(secretPublicKey, other.secretPublicKey)
+    differs(serverEnvironmentId, other.serverEnvironmentId) || differs(secretPublicKey, other.secretPublicKey) ||
+        differs(transportPublicKey, other.transportPublicKey)
 
 private fun differs(left: String?, right: String?): Boolean = left != null && right != null && left != right
 

@@ -16,10 +16,10 @@ final class E2eVectorsTests: XCTestCase {
 
     func testEveryGroupIsKnown() throws {
         let root = try XCTUnwrap(try JSONSerialization.jsonObject(with: E2eVectors.file()) as? [String: Any])
-        let tested: Set<String> = ["V1", "V2", "V3", "V4", "V6"]
+        let tested: Set<String> = ["V1", "V2", "V3", "V4", "V6", "V7"]
         let multiplexing: Set<String> = ["V5"]
-        let pairingAndRelay: Set<String> = ["V7", "V8", "V9"]
-        let groups = tested.union(multiplexing).union(pairingAndRelay)
+        let relay: Set<String> = ["V8", "V9"]
+        let groups = tested.union(multiplexing).union(relay)
         XCTAssertEqual(Set(root.keys), groups.union(["about", "version", "inputs"]))
         XCTAssertEqual(try E2eVectors.load().version, 1)
 

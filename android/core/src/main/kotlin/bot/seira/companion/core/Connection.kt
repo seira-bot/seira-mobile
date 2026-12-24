@@ -35,6 +35,14 @@ data class Connection(
     val secretPublicKey: String? = null,
     /** This phone's device id in the companion pairing; null for a server pairing. */
     val companionDeviceId: String? = null,
+    /**
+     * The pin: the computer's transport key `T.pub` of the encrypted connection, canonical base64url of the
+     * uncompressed P-256 point. It comes from the pairing QR, or once from the computer for a pairing older than
+     * [transportPinSettled]. No route or relay is trusted because of it.
+     */
+    val transportPublicKey: String? = null,
+    /** True for each pairing made since the QR can carry the key. Null permits trust on first use, once. */
+    val transportPinSettled: Boolean? = null,
 ) {
     val pairedWithServer: Boolean get() = serverEnvironmentId != null
 
@@ -260,6 +268,8 @@ data class Connection(
      * other cleartext address that happens to be advertised now.
      */
     fun reconciling(metadata: CompanionConnectionMetadata): Connection {
+        // Security invariant: a computer that is not the pinned one changes nothing in the pairing.
+        if (refusesTransportKey(metadata)) return this
         val previousActive = activeEndpoint?.takeIf(::allowsEndpoint)
         val refreshedEndpoints = endpointsAllowedByRoutePolicy(metadata.endpoints)
         val refreshedActive = previousActive?.let { active ->
@@ -280,6 +290,7 @@ data class Connection(
             hosts = metadata.hosts?.let(::advertisedHostsAllowedByRoutePolicy) ?: hosts,
             activeEndpoint = active,
             endpoints = routes,
+            transportPublicKey = transportKeyAfterFirstUse(metadata),
         )
     }
 
@@ -512,6 +523,11 @@ data class PairingInvite(val connection: Connection, val credential: String) {
             values["secretKey"]?.let { encoded ->
                 val key = PhoneSecretCrypto.normalizedPublicKey(encoded) ?: return null
                 connection = connection.copy(secretPublicKey = key)
+            }
+
+            values["e2e"]?.let { encoded ->
+                val descriptor = E2eDescriptor.parse(encoded) as? E2eDescriptor.Valid ?: return null
+                connection = connection.copy(transportPublicKey = descriptor.transportPublicKey)
             }
 
             return PairingInvite(connection.establishingRoutePolicyFromInvite(everyLocalRoute = true), credential)

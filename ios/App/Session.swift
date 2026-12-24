@@ -885,7 +885,9 @@ final class Session: ObservableObject {
     /// deliberately apart, so the thing that gets backed up is never the
     /// credential. Shared by companion and server pairing; `winner` is the
     /// route that answered, which a server pairing (one route) has no use for.
-    private func commitPairing(_ stored: Connection, token: String, winner: CompanionEndpoint? = nil) throws {
+    private func commitPairing(_ paired: Connection, token: String, winner: CompanionEndpoint? = nil) throws {
+        var stored = paired
+        stored.settleTransportPin(replacing: registry.connection(id: paired.id))
         try Keychain.save(token, for: stored.id)
         let firstPairing = registry.connections.isEmpty
         var updatedRegistry = registry
@@ -1479,6 +1481,7 @@ final class Session: ObservableObject {
                 // failure, so another allowed route gets a turn.
                 if !receivedHello { throw StreamClosedBeforeHello() }
                 streamResume.ended(framesAfterHello: framesAfterHello)
+                if status == .unauthorized { return }
                 // the stream ended without an error — the harness went away
                 log.notice("stream ended without an error")
                 status = .offline("Lost the connection.")
@@ -1742,6 +1745,10 @@ final class Session: ObservableObject {
                       var updated = self.connection
                 else { return }
 
+                if updated.refusesTransportKey(of: metadata) {
+                    self.refuseComputer()
+                    return
+                }
                 updated.reconcile(metadata)
                 self.persistActiveConnection(updated)
 
@@ -1760,6 +1767,16 @@ final class Session: ObservableObject {
                 log.debug("endpoint refresh unavailable: \(error.localizedDescription, privacy: .public)")
             }
         }
+    }
+
+    /// The computer announced another transport key than the pinned one: the session ends and does not retry.
+    private func refuseComputer() {
+        log.error("the computer's transport key is not the pinned one")
+        archiveAccess = nil
+        streamGeneration += 1
+        streamTask?.cancel()
+        streamTask = nil
+        status = .unauthorized
     }
 
     /// Replace the stored address by hand, keeping the pairing and its token.
