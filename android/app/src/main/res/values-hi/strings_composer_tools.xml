@@ -7,4 +7,14 @@
     <string name="composer_tool_goal_sub">लक्ष्य पूरा होने तक इस बॉट को काम पर रखें</string>
     <string name="composer_tool_goal_room_sub">लक्ष्य पूरा होने तक टीम को काम पर रखें</string>
     <string name="composer_tool_teach_sub">इस बातचीत से दोबारा इस्तेमाल होने वाला स्किल बनाएँ</string>
+    <string name="composer_format">फ़ॉर्मैटिंग</string>
+    <string name="composer_format_show">फ़ॉर्मैट बटन दिखाएँ</string>
+    <string name="composer_format_hide">फ़ॉर्मैट बटन छिपाएँ</string>
+    <string name="composer_format_bold">बोल्ड</string>
+    <string name="composer_format_italic">इटैलिक</string>
+    <string name="composer_format_code">कोड</string>
+    <string name="composer_format_code_block">कोड ब्लॉक</string>
+    <string name="composer_format_quote">उद्धरण</string>
+    <string name="composer_format_list">सूची</string>
+    <string name="composer_format_link">लिंक</string>
 </resources>

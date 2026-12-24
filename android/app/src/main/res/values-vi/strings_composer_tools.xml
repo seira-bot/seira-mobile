@@ -7,4 +7,14 @@
     <string name="composer_tool_goal_sub">Duy trì bot này làm việc cho đến khi hoàn thành mục tiêu</string>
     <string name="composer_tool_goal_room_sub">Duy trì team làm việc cho đến khi hoàn thành mục tiêu</string>
     <string name="composer_tool_teach_sub">Soạn thảo một kỹ năng có thể tái sử dụng từ cuộc trò chuyện này</string>
+    <string name="composer_format">Định dạng</string>
+    <string name="composer_format_show">Hiện các nút định dạng</string>
+    <string name="composer_format_hide">Ẩn các nút định dạng</string>
+    <string name="composer_format_bold">In đậm</string>
+    <string name="composer_format_italic">In nghiêng</string>
+    <string name="composer_format_code">Mã</string>
+    <string name="composer_format_code_block">Khối mã</string>
+    <string name="composer_format_quote">Trích dẫn</string>
+    <string name="composer_format_list">Danh sách</string>
+    <string name="composer_format_link">Liên kết</string>
 </resources>

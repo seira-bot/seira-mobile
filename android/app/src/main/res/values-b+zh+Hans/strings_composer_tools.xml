@@ -7,4 +7,14 @@
     <string name="composer_tool_goal_sub">让这个机器人一直工作到目标完成</string>
     <string name="composer_tool_goal_room_sub">让团队一直工作到目标完成</string>
     <string name="composer_tool_teach_sub">从这段对话草拟一份可重复使用的技能</string>
+    <string name="composer_format">格式</string>
+    <string name="composer_format_show">显示格式按钮</string>
+    <string name="composer_format_hide">隐藏格式按钮</string>
+    <string name="composer_format_bold">粗体</string>
+    <string name="composer_format_italic">斜体</string>
+    <string name="composer_format_code">代码</string>
+    <string name="composer_format_code_block">代码块</string>
+    <string name="composer_format_quote">引用</string>
+    <string name="composer_format_list">列表</string>
+    <string name="composer_format_link">链接</string>
 </resources>
