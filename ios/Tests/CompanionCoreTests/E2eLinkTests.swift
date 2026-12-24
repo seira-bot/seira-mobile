@@ -17,7 +17,7 @@ final class E2eLinkTests: XCTestCase {
 
     private func computer(
         transport: P256.KeyAgreement.PrivateKey? = nil,
-        subprotocol: String = "seira-e2e.v1",
+        subprotocol: String? = "seira-e2e.v1",
         message2: @escaping (Data) -> Data = { $0 },
         body: Data = Data(#"{"ok":true}"#.utf8)
     ) async throws -> FakeComputer {
@@ -139,9 +139,19 @@ final class E2eLinkTests: XCTestCase {
     }
 
     func testAServerWithoutTheSubprotocolIsRefused() async throws {
-        let computer = try await self.computer(subprotocol: "chat")
+        let computer = try await self.computer(subprotocol: nil)
         let error = await openError(connection([try computer.endpoint()]))
         XCTAssertEqual(error as? E2eLinkError, .notSupported)
+        XCTAssertEqual(computer.offered, [["seira-e2e.v1"]])
+        XCTAssertTrue(computer.received.isEmpty)
+        XCTAssertEqual(computer.streams, 0)
+    }
+
+    func testAServerWithAnotherSubprotocolIsRefused() async throws {
+        let computer = try await self.computer(subprotocol: "chat")
+        let error = await openError(connection([try computer.endpoint()]))
+        // URLSession may refuse this answer before the channel sees it, so the exact case is not fixed.
+        XCTAssertTrue(error is E2eLinkError)
         XCTAssertEqual(computer.offered, [["seira-e2e.v1"]])
         XCTAssertTrue(computer.received.isEmpty)
         XCTAssertEqual(computer.streams, 0)
@@ -214,7 +224,7 @@ private final class FakeComputer: @unchecked Sendable {
     private var code: UInt16?
 
     init(
-        _ responder: E2eTestComputer, subprotocol: String, message2: @escaping (Data) -> Data, body: Data
+        _ responder: E2eTestComputer, subprotocol: String?, message2: @escaping (Data) -> Data, body: Data
     ) throws {
         self.responder = responder
         self.message2 = message2
