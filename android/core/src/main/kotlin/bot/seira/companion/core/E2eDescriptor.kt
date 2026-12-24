@@ -11,11 +11,12 @@ import kotlinx.serialization.json.put
 
 /**
  * The `e2e` pairing descriptor, version 1, from the pairing QR or from the computer's endpoint list. The whole
- * descriptor is checked, but only the transport key is read: a descriptor grants no trust to the relays that it names.
+ * descriptor is checked. Only the transport key can become a pin: a descriptor grants no trust to the relays that it
+ * names.
  */
 sealed interface E2eDescriptor {
     /** [transportPublicKey] is the canonical base64url of the uncompressed P-256 point. */
-    data class Valid(val transportPublicKey: String) : E2eDescriptor
+    data class Valid(val transportPublicKey: String, val relayRoute: E2eRelayRoute? = null) : E2eDescriptor
 
     /** A newer version of the protocol. It never means plain pairing. */
     data object UpdateApp : E2eDescriptor
@@ -26,8 +27,6 @@ sealed interface E2eDescriptor {
         private const val VERSION = 1.0
         private const val MAX_SAFE_INTEGER = 9_007_199_254_740_991.0
         private const val MAX_ENCODED_CHARACTERS = 1_024
-        private const val MAX_RELAYS = 4
-        private val RELAY_HOST = Regex("relay[1-9][0-9]?\\.seira\\.bot")
 
         /** The base64url text of the QR parameter. */
         fun parse(encoded: String): E2eDescriptor {
@@ -48,22 +47,25 @@ sealed interface E2eDescriptor {
             if (version > VERSION) return UpdateApp
             val key = fields["k"].text() ?: return Malformed
             if (PhoneSecretCrypto.canonicalBase64Url(key)?.let(E2eKeys::isPublicKey) != true) return Malformed
-            if (!relaysAreValid(fields)) return Malformed
             if ("routes" in fields && fields["routes"].text() !in setOf("any", "local")) return Malformed
-            return Valid(key)
+            if ("h" !in fields && "r" !in fields) return Valid(key)
+            val route = relayRoute(fields)?.takeIf { it.isValid } ?: return Malformed
+            return Valid(key, route)
         }
 
-        internal fun write(transportPublicKey: String): JsonObject = buildJsonObject {
+        internal fun write(transportPublicKey: String, relayRoute: E2eRelayRoute?): JsonObject = buildJsonObject {
             put("v", 1)
             put("k", transportPublicKey)
+            if (relayRoute == null) return@buildJsonObject
+            put("h", relayRoute.hostId)
+            put("r", JsonArray(relayRoute.relays.map { JsonPrimitive(it) }))
+            if (relayRoute.localOnly) put("routes", "local")
         }
 
-        private fun relaysAreValid(fields: JsonObject): Boolean {
-            if ("h" !in fields && "r" !in fields) return true
-            val host = fields["h"].text()?.let(PhoneSecretCrypto::canonicalBase64Url)
-            val relays = fields["r"] as? JsonArray
-            return host?.size == E2eKeys.HOST_ID_BYTES && relays != null && relays.size in 1..MAX_RELAYS &&
-                relays.all { relay -> relay.text()?.let(RELAY_HOST::matches) == true }
+        private fun relayRoute(fields: JsonObject): E2eRelayRoute? {
+            val hostId = fields["h"].text() ?: return null
+            val relays = (fields["r"] as? JsonArray)?.map { it.text() ?: return null } ?: return null
+            return E2eRelayRoute(hostId, relays, localOnly = fields["routes"].text() == "local")
         }
 
         private fun JsonElement?.text(): String? = (this as? JsonPrimitive)?.takeIf { it.isString }?.content

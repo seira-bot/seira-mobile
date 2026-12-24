@@ -1,10 +1,10 @@
 import Foundation
 
-/// The `e2e` pairing descriptor, version 1, from the pairing QR or from the computer's endpoint list. The whole
-/// descriptor is checked, but only the transport key is read: a descriptor grants no trust to the relays that it names.
+/// The `e2e` pairing descriptor, version 1, from the pairing QR or from the computer's endpoint list. A descriptor
+/// grants no trust to the relays that it names.
 public enum E2eDescriptor: Equatable, Sendable {
-    /// The canonical base64url of the uncompressed P-256 point.
-    case valid(transportPublicKey: String)
+    /// The canonical base64url of the uncompressed P-256 point, and the relays when the descriptor names any.
+    case valid(transportPublicKey: String, relayRoute: E2eRelayRoute? = nil)
     /// A newer version of the protocol. It never means plain pairing.
     case updateApp
     case malformed
@@ -12,7 +12,6 @@ public enum E2eDescriptor: Equatable, Sendable {
     private static let version = 1.0
     private static let maxSafeInteger = 9_007_199_254_740_991.0
     private static let maxEncodedCharacters = 1_024
-    private static let maxRelays = 4
 
     /// The base64url text of the QR parameter.
     public static func parse(_ encoded: String) -> E2eDescriptor {
@@ -27,10 +26,6 @@ public enum E2eDescriptor: Equatable, Sendable {
     private static func isTransportKey(_ encoded: String) -> Bool {
         guard let raw = PhoneSecretCrypto.canonicalBase64URL(encoded) else { return false }
         return E2eKeys.isPublicKey(raw)
-    }
-
-    private static func isRelayHost(_ host: String) -> Bool {
-        host.range(of: #"^relay[1-9][0-9]?\.seira\.bot\z"#, options: .regularExpression) != nil
     }
 }
 
@@ -55,29 +50,33 @@ extension E2eDescriptor: Decodable {
         }
         guard let key = try? fields.decode(String.self, forKey: .k),
               Self.isTransportKey(key),
-              Self.relaysAreValid(fields),
-              Self.routesAreValid(fields)
+              let localOnly = Self.localOnly(fields)
         else {
             self = .malformed
             return
         }
-        self = .valid(transportPublicKey: key)
-    }
-
-    private static func relaysAreValid(_ fields: KeyedDecodingContainer<Field>) -> Bool {
-        if !fields.contains(.h), !fields.contains(.r) { return true }
-        guard let encodedHost = try? fields.decode(String.self, forKey: .h),
-              let host = PhoneSecretCrypto.canonicalBase64URL(encodedHost),
-              host.count == E2eKeys.hostIdBytes,
+        guard fields.contains(.h) || fields.contains(.r) else {
+            self = .valid(transportPublicKey: key)
+            return
+        }
+        guard let hostId = try? fields.decode(String.self, forKey: .h),
               let relays = try? fields.decode([String].self, forKey: .r)
-        else { return false }
-        return (1...maxRelays).contains(relays.count) && relays.allSatisfy(isRelayHost)
+        else {
+            self = .malformed
+            return
+        }
+        let route = E2eRelayRoute(hostId: hostId, relays: relays, localOnly: localOnly)
+        self = route.isValid ? .valid(transportPublicKey: key, relayRoute: route) : .malformed
     }
 
-    private static func routesAreValid(_ fields: KeyedDecodingContainer<Field>) -> Bool {
-        guard fields.contains(.routes) else { return true }
-        guard let routes = try? fields.decode(String.self, forKey: .routes) else { return false }
-        return routes == "any" || routes == "local"
+    /// Nil means that the field does not read.
+    private static func localOnly(_ fields: KeyedDecodingContainer<Field>) -> Bool? {
+        guard fields.contains(.routes) else { return false }
+        switch try? fields.decode(String.self, forKey: .routes) {
+        case "any"?: return false
+        case "local"?: return true
+        default: return nil
+        }
     }
 }
 
@@ -103,6 +102,13 @@ extension Connection {
     mutating func pinTransportKeyOnFirstUse(from metadata: CompanionConnectionMetadata) {
         guard transportPublicKey == nil, transportPinSettled != true, !pairedWithServer else { return }
         transportPublicKey = metadata.transportPublicKey
+    }
+
+    /// Takes the relays from a descriptor of the pinned computer. A descriptor that is missing or unreadable says
+    /// nothing about them.
+    mutating func takeRelayRoute(from metadata: CompanionConnectionMetadata) {
+        guard let pin = transportPublicKey, pin == metadata.transportPublicKey else { return }
+        relayRoute = metadata.relayRoute
     }
 
     /// Close trust on first use for a new pairing: its pin is the key of its own QR, or the pin of the pairing it

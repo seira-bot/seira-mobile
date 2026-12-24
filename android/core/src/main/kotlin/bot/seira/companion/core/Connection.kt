@@ -43,6 +43,8 @@ data class Connection(
     val transportPublicKey: String? = null,
     /** True for each pairing made since the QR can carry the key. Null permits trust on first use, once. */
     val transportPinSettled: Boolean? = null,
+    /** How to find this computer through a relay, from its QR or its endpoint list. Null means direct routes only. */
+    val relayRoute: E2eRelayRoute? = null,
 ) {
     val pairedWithServer: Boolean get() = serverEnvironmentId != null
 
@@ -283,6 +285,9 @@ data class Connection(
         } else {
             refreshedEndpoints
         }
+        val pin = transportKeyAfterFirstUse(metadata)
+        // A descriptor that is missing or unreadable says nothing about the relays.
+        val describesPinnedComputer = pin != null && pin == metadata.transportPublicKey
         return copy(
             name = displayName(metadata.serverName) ?: name,
             host = active?.host ?: host,
@@ -290,7 +295,8 @@ data class Connection(
             hosts = metadata.hosts?.let(::advertisedHostsAllowedByRoutePolicy) ?: hosts,
             activeEndpoint = active,
             endpoints = routes,
-            transportPublicKey = transportKeyAfterFirstUse(metadata),
+            transportPublicKey = pin,
+            relayRoute = if (describesPinnedComputer) metadata.relayRoute else relayRoute,
         )
     }
 
@@ -527,7 +533,10 @@ data class PairingInvite(val connection: Connection, val credential: String) {
 
             values["e2e"]?.let { encoded ->
                 val descriptor = E2eDescriptor.parse(encoded) as? E2eDescriptor.Valid ?: return null
-                connection = connection.copy(transportPublicKey = descriptor.transportPublicKey)
+                connection = connection.copy(
+                    transportPublicKey = descriptor.transportPublicKey,
+                    relayRoute = descriptor.relayRoute,
+                )
             }
 
             return PairingInvite(connection.establishingRoutePolicyFromInvite(everyLocalRoute = true), credential)

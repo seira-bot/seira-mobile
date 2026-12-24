@@ -4,7 +4,18 @@ import XCTest
 
 private struct DescriptorVectors: Decodable {
     struct Valid: Decodable {
-        struct Parsed: Decodable { let k: String }
+        struct Parsed: Decodable {
+            let k: String
+            let h: String?
+            let r: [String]?
+            let routes: String?
+
+            var relayRoute: E2eRelayRoute? {
+                guard let h, let r else { return nil }
+                return E2eRelayRoute(hostId: h, relays: r, localOnly: routes == "local")
+            }
+        }
+
         let name: String
         let value: String
         let parsed: Parsed
@@ -70,9 +81,12 @@ final class TransportPinTests: XCTestCase {
         XCTAssertFalse(vectors.valid.isEmpty)
         XCTAssertFalse(vectors.invalid.isEmpty)
         for vector in vectors.valid {
-            let expected = E2eDescriptor.valid(transportPublicKey: vector.parsed.k)
+            let route = vector.parsed.relayRoute
+            let expected = E2eDescriptor.valid(transportPublicKey: vector.parsed.k, relayRoute: route)
             XCTAssertEqual(E2eDescriptor.parse(vector.value), expected, vector.name)
-            XCTAssertEqual(try invite(e2e: vector.value)?.connection.transportPublicKey, key, vector.name)
+            let connection = try XCTUnwrap(try invite(e2e: vector.value)).connection
+            XCTAssertEqual(connection.transportPublicKey, key, vector.name)
+            XCTAssertEqual(connection.relayRoute, route, vector.name)
         }
         for vector in vectors.invalid {
             let expected: E2eDescriptor = vector.outcome == "update" ? .updateApp : .malformed
@@ -155,6 +169,31 @@ final class TransportPinTests: XCTestCase {
         saved.reconcile(other)
         XCTAssertEqual(saved, before, "no route, name or key of the other computer is taken")
         saved.reconcile(try metadata(e2e: nil))
+        XCTAssertEqual(saved.transportPublicKey, key)
+    }
+
+    func testOnlyThePinnedComputerChangesItsRelays() throws {
+        let hostId = "nTiyIIOLgw_EhVI7ABlfQQ"
+        func naming(_ relay: String, key: String, routes: String = "any") throws -> CompanionConnectionMetadata {
+            try metadata(e2e: #"{"v":1,"k":"\#(key)","h":"\#(hostId)","r":["\#(relay)"],"routes":"\#(routes)"}"#)
+        }
+        var saved = old
+        saved.reconcile(try naming("relay1.seira.bot", key: key))
+        let route = E2eRelayRoute(hostId: hostId, relays: ["relay1.seira.bot"])
+        XCTAssertEqual(saved.relayRoute, route)
+        saved = try restored(saved)
+        XCTAssertEqual(saved.relayRoute, route)
+
+        saved.reconcile(try naming("relay2.seira.bot", key: otherKey))
+        saved.reconcile(try metadata(e2e: nil))
+        saved.reconcile(try metadata(e2e: #"{"v":1,"k":"\#(key)","r":[]}"#))
+        XCTAssertEqual(saved.relayRoute, route, "another key or a descriptor that does not read changes nothing")
+
+        saved.reconcile(try naming("relay2.seira.bot", key: key, routes: "local"))
+        let local = E2eRelayRoute(hostId: hostId, relays: ["relay2.seira.bot"], localOnly: true)
+        XCTAssertEqual(saved.relayRoute, local)
+        saved.reconcile(try announcing(key))
+        XCTAssertNil(saved.relayRoute)
         XCTAssertEqual(saved.transportPublicKey, key)
     }
 

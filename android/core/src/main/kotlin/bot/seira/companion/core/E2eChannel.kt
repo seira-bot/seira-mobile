@@ -26,16 +26,22 @@ class PhoneRemovedException : IOException(MESSAGE) {
 
 /**
  * One encrypted session over one WebSocket: the handshake, then one yamux frame in each binary message.
+ * With [relayHello] the WebSocket goes to a relay, which must first connect the computer.
  *
  * Every field below [lock] is guarded by it. Sealing and sending are one step under the lock, because the computer
  * opens records in the order of their nonces. No callback of the WebSocket waits for a stream's reader or writer.
  */
-internal class E2eChannel(private val handshake: E2ePhoneHandshake) : WebSocketListener(), YamuxMux.Events {
-    private enum class State { CONNECTING, HANDSHAKE, OPEN, CLOSED }
+internal class E2eChannel(
+    private val handshake: E2ePhoneHandshake,
+    private val relayHello: String? = null,
+) : WebSocketListener(), YamuxMux.Events {
+    private enum class State { CONNECTING, RELAY, HANDSHAKE, OPEN, CLOSED }
 
     private class Ending(val code: Int, val cause: IOException)
 
-    /** Completes when the WebSocket is open and message 1 is sent. */
+    val subprotocol: String = if (relayHello == null) SUBPROTOCOL else E2eRelay.SUBPROTOCOL
+
+    /** Completes when the WebSocket reaches the computer and message 1 is sent. */
     val connected = CompletableDeferred<Unit>()
 
     /** Completes when message 2 proved that the computer holds the pinned key. */
@@ -60,6 +66,9 @@ internal class E2eChannel(private val handshake: E2ePhoneHandshake) : WebSocketL
 
     /** False as soon as no new stream can open. */
     val isOpen: Boolean get() = lock.withLock { state == State.OPEN && !peerIsLeaving }
+
+    /** True once the WebSocket opened, so that [abort] can close it with a code. */
+    val hasSocket: Boolean get() = lock.withLock { socket != null }
 
     /** Why the session ended, or null while it lasts. */
     val failure: IOException? get() = lock.withLock { endCause }
@@ -115,32 +124,48 @@ internal class E2eChannel(private val handshake: E2ePhoneHandshake) : WebSocketL
         socket = webSocket
         if (state != State.CONNECTING) {
             webSocket.cancel()
-        } else if (response.header("Sec-WebSocket-Protocol") != SUBPROTOCOL) {
-            endAfterwards(CLOSE_PROTOCOL, IOException("The computer does not support encrypted sessions"))
+        } else if (response.header("Sec-WebSocket-Protocol") != subprotocol) {
+            endAfterwards(CLOSE_PROTOCOL, IOException("The other side does not support encrypted sessions"))
+        } else if (relayHello != null) {
+            state = State.RELAY
+            webSocket.send(relayHello)
         } else {
-            state = State.HANDSHAKE
-            webSocket.send(handshake.message1.toByteString())
-            connected.complete(Unit)
+            startHandshake(webSocket)
         }
+    }
+
+    private fun startHandshake(webSocket: WebSocket) {
+        state = State.HANDSHAKE
+        webSocket.send(handshake.message1.toByteString())
+        connected.complete(Unit)
     }
 
     override fun onMessage(webSocket: WebSocket, bytes: ByteString): Unit = exchange {
         when (state) {
             State.HANDSHAKE -> verify(bytes.toByteArray())
             State.OPEN -> receive(bytes)
+            State.RELAY -> endAfterwards(CLOSE_PROTOCOL, IOException("The relay sent data too early"))
             State.CONNECTING, State.CLOSED -> Unit
         }
     }
 
     override fun onMessage(webSocket: WebSocket, text: String): Unit = exchange {
-        endAfterwards(CLOSE_PROTOCOL, IOException("The computer sent an unencrypted message"))
+        if (state == State.RELAY && E2eRelay.isReady(text)) {
+            startHandshake(webSocket)
+        } else {
+            endAfterwards(CLOSE_PROTOCOL, IOException("An unencrypted message arrived"))
+        }
     }
 
     override fun onClosing(webSocket: WebSocket, code: Int, reason: String): Unit = exchange {
-        val removed = code == CLOSE_REJECTED
         endAfterwards(
             CLOSE_NORMAL,
-            if (removed) PhoneRemovedException() else IOException("The computer closed the session ($code)"),
+            when {
+                // Security invariant: a relay can write any close code, so none of them means "removed".
+                relayHello != null -> E2eRelay.closed(code, reason)
+                code == CLOSE_REJECTED -> PhoneRemovedException()
+                else -> IOException("The computer closed the session ($code)")
+            },
         )
     }
 

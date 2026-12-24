@@ -19,6 +19,8 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import okhttp3.Dispatcher
 import okhttp3.MediaType.Companion.toMediaType
@@ -57,10 +59,17 @@ class TransportPinTest {
         val v7 = E2eVectors.root.child("V7")
         v7.cases("valid").forEach { case ->
             val name = case.text("name")
-            val expected = E2eDescriptor.Valid(case.child("parsed").text("k"))
+            val parsed = case.child("parsed").jsonObject
+            val route = parsed["h"]?.jsonPrimitive?.content?.let { hostId ->
+                val relays = parsed.getValue("r").jsonArray.map { it.jsonPrimitive.content }
+                E2eRelayRoute(hostId, relays, localOnly = parsed["routes"]?.jsonPrimitive?.content == "local")
+            }
+            val expected = E2eDescriptor.Valid(parsed.text("k"), route)
             assertEquals(expected, E2eDescriptor.parse(case.text("value")), name)
             assertEquals(expected, E2eDescriptor.read(case.child("parsed")), name)
-            assertEquals(KEY, PairingInvite.parse(link(case.text("value")))?.connection?.transportPublicKey, name)
+            val connection = PairingInvite.parse(link(case.text("value")))?.connection
+            assertEquals(KEY, connection?.transportPublicKey, name)
+            assertEquals(route, connection?.relayRoute, name)
         }
         v7.cases("invalid").forEach { case ->
             val name = case.text("name")
@@ -128,6 +137,31 @@ class TransportPinTest {
         assertTrue(restored.refusesTransportKey(other.transportPublicKey))
         assertEquals(restored, restored.reconciling(other), "no route, name or key of the other computer is taken")
         assertEquals(KEY, restored.reconciling(metadata(null)).transportPublicKey)
+    }
+
+    @Test
+    fun onlyThePinnedComputerChangesItsRelays() {
+        val hostId = "nTiyIIOLgw_EhVI7ABlfQQ"
+        fun naming(relay: String, key: String, routes: String = "any") =
+            metadata("""{"v":1,"k":"$key","h":"$hostId","r":["$relay"],"routes":"$routes"}""")
+
+        val first = naming("relay1.seira.bot", KEY)
+        assertEquals(first, CompanionJson.decodeFromString(CompanionJson.encodeToString(first)))
+        val route = E2eRelayRoute(hostId, listOf("relay1.seira.bot"))
+        val saved = CompanionJson.decodeFromString<Connection>(CompanionJson.encodeToString(old.reconciling(first)))
+        assertEquals(route, saved.relayRoute)
+
+        for (other in listOf(
+            naming("relay2.seira.bot", OTHER_KEY), metadata(null), metadata("""{"v":1,"k":"$KEY","r":[]}"""),
+        )) {
+            assertEquals(route, saved.reconciling(other).relayRoute)
+        }
+
+        val local = saved.reconciling(naming("relay2.seira.bot", KEY, routes = "local"))
+        assertEquals(E2eRelayRoute(hostId, listOf("relay2.seira.bot"), localOnly = true), local.relayRoute)
+        val cleared = local.reconciling(announcing(KEY))
+        assertNull(cleared.relayRoute)
+        assertEquals(KEY, cleared.transportPublicKey)
     }
 
     @Test
