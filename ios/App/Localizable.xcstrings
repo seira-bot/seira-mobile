@@ -7035,6 +7035,34 @@
         }
       }
     },
+    "This phone was removed from your computer. Pair again.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ponsel ini telah dihapus dari komputermu. Pasangkan lagi."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este celular foi removido do seu computador. Pareie de novo."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此手机已从你的电脑中移除。请重新配对。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "這支手機已從你的電腦中移除。請重新配對。"
+          }
+        }
+      }
+    },
     "Couldn't verify your computer. Pair again from your computer's Settings.": {
       "localizations": {
         "id": {

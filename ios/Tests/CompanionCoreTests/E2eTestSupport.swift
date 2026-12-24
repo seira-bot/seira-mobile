@@ -31,7 +31,7 @@ extension SymmetricKey {
     var e2eBytes: Data { withUnsafeBytes { Data($0) } }
 }
 
-/// The parts of the shared vectors that belong to the handshake, the records and the derived keys.
+/// The parts of the shared vectors that belong to the direct route.
 struct E2eVectors: Decodable {
     struct Inputs: Decodable {
         let transportPrivate: E2eHex
@@ -127,9 +127,56 @@ struct E2eVectors: Decodable {
         let failsAt: Int
     }
 
+    struct MuxFrame: Decodable {
+        let name: String
+        let type: UInt8
+        let flags: UInt16
+        let streamId: UInt32
+        let length: UInt32
+        let hex: E2eHex
+    }
+
+    struct BadFrame: Decodable {
+        let name: String
+        let hex: E2eHex
+        let reason: String
+    }
+
+    struct MuxSession: Decodable {
+        struct Input: Decodable {
+            let header: E2eHex
+            let payload: E2eHex?
+            let fill: UInt8?
+        }
+
+        struct Consume: Decodable {
+            let stream: UInt32
+            let bytes: Int
+        }
+
+        struct Step: Decodable {
+            let open: Bool?
+            let `in`: Input?
+            let consume: Consume?
+        }
+
+        struct Expect: Decodable {
+            let errorAt: Int?
+            let sent: [E2eHex]?
+        }
+
+        let name: String
+        let role: String
+        let accept: String?
+        let steps: [Step]
+        let expect: Expect
+    }
+
     struct Failures: Decodable {
         let handshake: [BadHandshake]
         let records: [BadRecords]
+        let frames: [BadFrame]
+        let sessions: [MuxSession]
     }
 
     let version: Int
@@ -138,6 +185,7 @@ struct E2eVectors: Decodable {
     let V2: Handshake
     let V3: Handshake
     let V4: Records
+    let V5: [MuxFrame]
     let V6: Failures
 
     static func file() throws -> Data {

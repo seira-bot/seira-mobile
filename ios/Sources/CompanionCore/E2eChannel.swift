@@ -1,0 +1,411 @@
+import Foundation
+
+/// The computer no longer knows this phone. Only a new pairing helps.
+public struct PhoneRemovedError: LocalizedError, Equatable, Sendable {
+    public init() {}
+
+    public var errorDescription: String? {
+        String(localized: "This phone was removed from your computer. Pair again.")
+    }
+}
+
+/// Why an encrypted session did not start or did not last. Another attempt can work.
+public enum E2eLinkError: Error, Equatable, Sendable {
+    case noDirectRoute
+    /// The other side is not a computer that supports encrypted sessions.
+    case notSupported
+    case timedOut
+    /// The connection ended, with the WebSocket close code when there was one.
+    case disconnected(code: Int)
+    /// The computer sent something that the protocol does not allow.
+    case protocolViolation
+    /// The session used all its records.
+    case usedUp
+    /// This phone closed the session.
+    case closed
+}
+
+/// What one stream reports. Every call comes on the queue of the channel.
+protocol E2eStreamHandler: AnyObject {
+    func streamReceived(_ data: Data)
+    func streamEnded()
+    func streamLost()
+    func streamWritable()
+}
+
+/// One encrypted session over one WebSocket: the handshake, then one yamux frame in each binary message.
+///
+/// Everything below `queue` is confined to that serial queue, and so is every method that does not say otherwise.
+/// Sealing and sending are one step on it, because the computer opens records in the order of their nonces.
+final class E2eChannel: NSObject, URLSessionWebSocketDelegate, @unchecked Sendable {
+    static let subprotocol = "seira-e2e.v1"
+    static let closeNormal = 1000
+    static let closeGoingAway = 1001
+    static let closeProtocol = 4000
+    static let closeRejected = 4001
+    static let closeDeadline = 4002
+
+    private static let connectSeconds = 5.0
+    private static let handshakeSeconds = 10.0
+    private static let pingSeconds = 20.0
+    private static let pongSeconds = 10.0
+    private static let lastSendSeconds = 2.0
+    private static let closeCodeSeconds = 0.5
+    private static let maximumUnsentBytes = 1024 * 1024
+    private static let recordLimit = NoiseCipherState.nonceLimit - 1024
+
+    private enum State {
+        case idle, connecting, handshake, open, closed
+    }
+
+    let queue = DispatchQueue(label: "bot.seira.companion.e2e")
+
+    private let handshake: E2ePhoneHandshake
+    private var state = State.idle
+    private var ready: CheckedContinuation<Void, Error>?
+    private var urlSession: URLSession?
+    private var task: URLSessionWebSocketTask?
+    private var session: E2eSession?
+    private var mux = YamuxMux(role: .phone)
+    private var handlers: [UInt32: E2eStreamHandler] = [:]
+    private var endCause: Error?
+    private var closeCode: Int?
+    private var peerIsLeaving = false
+    private var unsentBytes = 0
+    private var records: UInt64 = 0
+    private var pingValue: UInt32 = 0
+    private var awaitedPong: UInt32?
+    private var endWatchers: [() -> Void] = []
+
+    init(handshake: E2ePhoneHandshake) {
+        self.handshake = handshake
+    }
+
+    // MARK: - From any thread
+
+    /// Returns when message 2 proved that the computer holds the pinned key.
+    func connect(to url: URL) async throws {
+        try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { continuation in
+                queue.async { self.start(url, continuation) }
+            }
+        } onCancel: {
+            queue.async { self.end(code: Self.closeDeadline, cause: CancellationError()) }
+        }
+    }
+
+    /// False as soon as no new stream can open.
+    var isOpen: Bool { queue.sync { state == .open && !peerIsLeaving } }
+
+    /// Why the session ended, or nil while it lasts.
+    var failure: Error? { queue.sync { endCause } }
+
+    /// Ends the session in order.
+    func shutdown() {
+        queue.async {
+            if self.state == .open {
+                self.mux.goAway(Yamux.GoAway.normal)
+                self.drain()
+            }
+            self.end(code: Self.closeNormal, cause: E2eLinkError.closed)
+        }
+    }
+
+    // MARK: - Streams
+
+    func openStream(_ handler: E2eStreamHandler) throws -> UInt32 {
+        guard state == .open else { throw endCause ?? E2eLinkError.closed }
+        let id = try mux.open()
+        handlers[id] = handler
+        drain()
+        return id
+    }
+
+    /// Returns how many bytes it took. 0 means: wait for `streamWritable`.
+    func write(_ id: UInt32, _ data: Data) -> Int {
+        guard state == .open, unsentBytes <= Self.maximumUnsentBytes else { return 0 }
+        let taken = mux.write(id, data)
+        drain()
+        return taken
+    }
+
+    func finish(_ id: UInt32) {
+        mux.finish(id)
+        drain()
+    }
+
+    /// The handler hears nothing more.
+    func reset(_ id: UInt32) {
+        handlers[id] = nil
+        mux.reset(id)
+        drain()
+    }
+
+    func consumed(_ id: UInt32, _ bytes: Int) {
+        mux.consumed(id, bytes)
+        drain()
+    }
+
+    /// Runs `watcher` once when the session ends, or now if it has ended.
+    func whenEnded(_ watcher: @escaping () -> Void) {
+        if state == .closed {
+            watcher()
+        } else {
+            endWatchers.append(watcher)
+        }
+    }
+
+    func end(code: Int, cause: Error) {
+        guard state != .closed else { return }
+        state = .closed
+        endCause = cause
+        session?.close()
+        let lost = handlers.values
+        handlers = [:]
+        lost.forEach { $0.streamLost() }
+        let watchers = endWatchers
+        endWatchers = []
+        watchers.forEach { $0() }
+        ready?.resume(throwing: cause)
+        ready = nil
+        closeCode = code
+        // A close frame can overtake messages that still wait, and the last GoAway is one of them.
+        if unsentBytes == 0 {
+            closeSocket()
+        } else {
+            after(Self.lastSendSeconds) { $0.closeSocket() }
+        }
+    }
+
+    private func closeSocket() {
+        guard let code = closeCode else { return }
+        closeCode = nil
+        if let reason = URLSessionWebSocketTask.CloseCode(rawValue: code) {
+            task?.cancel(with: reason, reason: nil)
+        } else {
+            task?.cancel()
+        }
+        // The session keeps its delegate alive until it is invalidated.
+        urlSession?.finishTasksAndInvalidate()
+        urlSession = nil
+    }
+
+    // MARK: - The handshake
+
+    private func start(_ url: URL, _ continuation: CheckedContinuation<Void, Error>) {
+        guard state == .idle else {
+            continuation.resume(throwing: endCause ?? E2eLinkError.closed)
+            return
+        }
+        ready = continuation
+        state = .connecting
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.connectionProxyDictionary = [:]
+        configuration.httpCookieStorage = nil
+        configuration.urlCredentialStorage = nil
+        configuration.urlCache = nil
+        configuration.waitsForConnectivity = false
+        let urlSession = URLSession(configuration: configuration, delegate: self, delegateQueue: nil)
+        let task = urlSession.webSocketTask(with: url, protocols: [Self.subprotocol])
+        // One more byte than a record may have, so that a longer one reaches the check that refuses it.
+        task.maximumMessageSize = E2eSession.maximumRecordBytes + 1
+        self.urlSession = urlSession
+        self.task = task
+        task.resume()
+        after(Self.connectSeconds) { channel in
+            if channel.state == .connecting { channel.end(code: Self.closeDeadline, cause: E2eLinkError.timedOut) }
+        }
+    }
+
+    private func opened(_ accepted: String?) {
+        guard state == .connecting else { return }
+        guard accepted == Self.subprotocol else {
+            end(code: Self.closeProtocol, cause: E2eLinkError.notSupported)
+            return
+        }
+        state = .handshake
+        sendMessage(handshake.message1)
+        receiveNext()
+        after(Self.handshakeSeconds) { channel in
+            if channel.state == .handshake { channel.end(code: Self.closeDeadline, cause: E2eLinkError.timedOut) }
+        }
+    }
+
+    private func verify(_ message2: Data) {
+        do {
+            session = try handshake.finish(message2)
+        } catch {
+            end(code: Self.closeProtocol, cause: ComputerNotVerifiedError())
+            return
+        }
+        state = .open
+        after(Self.pingSeconds) { $0.ping() }
+        ready?.resume()
+        ready = nil
+    }
+
+    // MARK: - Messages
+
+    private func receiveNext() {
+        task?.receive { [weak self] result in
+            guard let self else { return }
+            self.queue.async { self.received(result) }
+        }
+    }
+
+    private func received(_ result: Result<URLSessionWebSocketTask.Message, Error>) {
+        guard state == .handshake || state == .open else { return }
+        switch result {
+        case .success(.data(let bytes)):
+            if state == .handshake {
+                verify(bytes)
+            } else {
+                receive(bytes)
+            }
+        case .success:
+            end(code: Self.closeProtocol, cause: E2eLinkError.protocolViolation)
+        case .failure:
+            // The close code can arrive a moment after the read fails.
+            after(Self.closeCodeSeconds) { $0.disconnected(code: nil) }
+            return
+        }
+        if state != .closed { receiveNext() }
+    }
+
+    private func receive(_ record: Data) {
+        guard let frame = try? session?.open(record) else {
+            end(code: Self.closeProtocol, cause: E2eLinkError.protocolViolation)
+            return
+        }
+        countRecord()
+        do {
+            try mux.receive(frame)
+            drain()
+        } catch {
+            mux.goAway(Yamux.GoAway.protocolError)
+            drain()
+            end(code: Self.closeProtocol, cause: E2eLinkError.protocolViolation)
+        }
+    }
+
+    private func disconnected(code: Int?) {
+        let known = code ?? task?.closeCode.rawValue ?? 0
+        let cause: Error = known == Self.closeRejected ? PhoneRemovedError() : E2eLinkError.disconnected(code: known)
+        end(code: Self.closeNormal, cause: cause)
+    }
+
+    /// Does what the mux asked for, in its order. Handlers can call back into the channel, which drains again.
+    private func drain() {
+        for event in mux.takeEvents() {
+            switch event {
+            case .send(let frame): send(frame)
+            case .data(let id, let data): handlers[id]?.streamReceived(data)
+            case .ended(let id): handlers[id]?.streamEnded()
+            case .reset(let id): handlers.removeValue(forKey: id)?.streamLost()
+            case .writable(let id): handlers[id]?.streamWritable()
+            case .goAway(let code): goneAway(code)
+            case .pong(let value): if awaitedPong == value { awaitedPong = nil }
+            case .opened: break
+            }
+        }
+    }
+
+    private func send(_ frame: Data) {
+        guard state == .open, let session else { return }
+        guard let record = try? session.seal(frame) else {
+            end(code: Self.closeNormal, cause: E2eLinkError.usedUp)
+            return
+        }
+        sendMessage(record)
+        countRecord()
+    }
+
+    private func sendMessage(_ bytes: Data) {
+        unsentBytes += bytes.count
+        task?.send(.data(bytes)) { [weak self] error in
+            guard let self else { return }
+            self.queue.async { self.sent(bytes.count, error) }
+        }
+    }
+
+    private func sent(_ count: Int, _ error: Error?) {
+        let wasFull = unsentBytes > Self.maximumUnsentBytes
+        unsentBytes -= count
+        if state == .closed {
+            if unsentBytes == 0 { closeSocket() }
+        } else if error != nil {
+            after(Self.closeCodeSeconds) { $0.disconnected(code: nil) }
+        } else if wasFull, unsentBytes <= Self.maximumUnsentBytes {
+            Array(handlers.values).forEach { $0.streamWritable() }
+        }
+    }
+
+    /// Security invariant: a session ends well before a nonce could repeat.
+    private func countRecord() {
+        records += 1
+        if records >= Self.recordLimit { end(code: Self.closeNormal, cause: E2eLinkError.usedUp) }
+    }
+
+    private func goneAway(_ code: UInt32) {
+        peerIsLeaving = true
+        switch code {
+        case Yamux.GoAway.normal: break
+        case Yamux.GoAway.removed: end(code: Self.closeNormal, cause: PhoneRemovedError())
+        default: end(code: Self.closeProtocol, cause: E2eLinkError.disconnected(code: 0))
+        }
+    }
+
+    private func ping() {
+        guard state == .open else { return }
+        pingValue &+= 1
+        let value = pingValue
+        awaitedPong = value
+        mux.ping(value)
+        drain()
+        after(Self.pongSeconds) { channel in
+            if channel.awaitedPong == value {
+                channel.end(code: Self.closeGoingAway, cause: E2eLinkError.timedOut)
+            }
+        }
+        after(Self.pingSeconds) { $0.ping() }
+    }
+
+    private func after(_ seconds: Double, _ action: @escaping (E2eChannel) -> Void) {
+        queue.asyncAfter(deadline: .now() + seconds) { [weak self] in
+            guard let self else { return }
+            action(self)
+        }
+    }
+
+    // MARK: - URLSession, on its own queue
+
+    func urlSession(
+        _ session: URLSession, webSocketTask: URLSessionWebSocketTask, didOpenWithProtocol accepted: String?
+    ) {
+        queue.async { self.opened(accepted) }
+    }
+
+    func urlSession(
+        _ session: URLSession,
+        webSocketTask: URLSessionWebSocketTask,
+        didCloseWith closeCode: URLSessionWebSocketTask.CloseCode,
+        reason: Data?
+    ) {
+        let code = closeCode.rawValue
+        queue.async { self.disconnected(code: code) }
+    }
+
+    func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
+        queue.async { self.disconnected(code: nil) }
+    }
+
+    func urlSession(
+        _ session: URLSession,
+        task: URLSessionTask,
+        willPerformHTTPRedirection response: HTTPURLResponse,
+        newRequest request: URLRequest,
+        completionHandler: @escaping (URLRequest?) -> Void
+    ) {
+        completionHandler(nil)
+    }
+}

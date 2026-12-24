@@ -153,7 +153,8 @@ internal class E2eTestComputer(
 
 /**
  * Every case of the shared vectors that belongs to the handshake, the records and the derived keys.
- * [everyGroupIsKnown] names the groups of the later parts, and fails when a group appears that no part owns.
+ * [E2eYamuxTest] has the multiplexing cases. [everyGroupIsKnown] names the groups of the later parts, and fails when
+ * a group appears that no part owns.
  */
 class E2eVectorsTest {
     @Test
@@ -163,16 +164,14 @@ class E2eVectorsTest {
 
     @Test
     fun everyGroupIsKnown() {
-        val tested = setOf("V1", "V2", "V3", "V4", "V6", "V7")
-        val multiplexing = setOf("V5")
+        val tested = setOf("V1", "V2", "V3", "V4", "V5", "V6", "V7")
         val relay = setOf("V8", "V9")
         assertEquals(
-            setOf("about", "version", "inputs") + tested + multiplexing + relay,
+            setOf("about", "version", "inputs") + tested + relay,
             E2eVectors.root.keys,
         )
         assertEquals(1, E2eVectors.root.child("version").jsonPrimitive.int)
-        val multiplexingFailures = setOf("frames", "sessions")
-        assertEquals(setOf("handshake", "records") + multiplexingFailures, E2eVectors.v6.jsonObject.keys)
+        assertEquals(setOf("handshake", "records", "frames", "sessions"), E2eVectors.v6.jsonObject.keys)
         assertEquals(
             setOf(
                 "transportPublic", "transportPublicB64u", "keyId", "hostIdB64u", "phoneEphemeralPublic",

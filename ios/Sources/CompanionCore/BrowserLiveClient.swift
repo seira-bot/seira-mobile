@@ -168,6 +168,12 @@ public struct BrowserLiveClient: Sendable {
         self.session = session ?? CompanionClient.streaming
     }
 
+    /// Uses the same route as `client`, also when that is an encrypted session.
+    public init(client: CompanionClient) {
+        self.client = client
+        session = client.streamingSession
+    }
+
     /// The frame stream. Runs until the server ends it or the consuming task
     /// is cancelled; reconnection belongs to whatever knows if the view is
     /// still on screen, exactly as it does for the main event stream.
