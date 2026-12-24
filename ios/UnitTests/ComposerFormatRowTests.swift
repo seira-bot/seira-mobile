@@ -53,8 +53,11 @@ final class ComposerFormatRowTests: XCTestCase {
     }
 
     func testAnEmptyBoxTakesEveryFormat() throws {
-        for format in ComposerFormat.allCases {
-            try withField("") { draft, selection, field in
+        try withField("") { draft, selection, field in
+            for format in ComposerFormat.allCases {
+                draft.text = ""
+                settle()
+                XCTAssertEqual(field.text, "", format.rawValue)
                 let expected = ComposerFormats.apply("", start: 0, end: 0, format: format)
                 press(format, draft, selection)
                 XCTAssertEqual(draft.text, expected.text, format.rawValue)
@@ -92,6 +95,8 @@ final class ComposerFormatRowTests: XCTestCase {
         let deadline = Date().addingTimeInterval(5)
         while selection.field == nil, Date() < deadline { settle() }
         let field = try XCTUnwrap(selection.field, "found no text view behind the SwiftUI field")
+        // The software keyboard takes many seconds to load on a slow simulator, and no test here needs it.
+        field.inputView = UIView()
         XCTAssertTrue(field.becomeFirstResponder())
         settle()
         try body(draft, selection, field)
