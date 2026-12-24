@@ -23,21 +23,25 @@ struct UpdatesSheet: View {
                     Text("Updates")
                         .font(.system(size: 22, weight: .bold))
                     Spacer()
-                    Text(updates.isEmpty ? "All quiet" : "\(updates.count) active")
-                        .font(.system(size: 13))
-                        .foregroundStyle(Color.secondary)
+                    if session.state.answered || !updates.isEmpty {
+                        Text(updates.isEmpty ? "All quiet" : "\(updates.count) active")
+                            .font(.system(size: 13))
+                            .foregroundStyle(Color.secondary)
+                    }
                 }
                 .padding(.horizontal, 20)
                 .padding(.top, 22)
                 .padding(.bottom, 6)
 
                 if updates.isEmpty {
-                    SeiraEmptyState(
-                        icon: "Icons3D/all-done",
-                        title: "Nothing needs you",
-                        message: "When a bot stops for an answer, is mid-task, or finishes something, it shows up here."
-                    )
-                    .padding(.top, 24)
+                    if session.state.answered {
+                        SeiraEmptyState(
+                            icon: "Icons3D/all-done",
+                            title: "Nothing needs you",
+                            message: "When a bot stops for an answer, is mid-task, or finishes something, it shows up here."
+                        )
+                        .padding(.top, 24)
+                    }
                 } else {
                     section("Needs you", tint: nil, kind: .needsYou)
                     section("Working", tint: nil, kind: .working)

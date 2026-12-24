@@ -43,6 +43,14 @@ public struct PendingEdit: Equatable, Sendable {
 public struct CompanionState: Sendable {
     public var bots: [Bot] = []
     public var rooms: [Room] = []
+    /// True once the computer gave a fleet. Before that an empty roster means "not known yet".
+    public private(set) var answered = false
+    /// Whose answer the live roster is.
+    public private(set) var servedFor: ServedFor?
+    /// The thread the reader opened last on this computer.
+    public var openThreadId: String?
+    /// The last chats from disk, until the computer answers. Read-only, and never mixed into `bots` or `messages`.
+    public var savedCopy: SavedCopy?
     /// Transcripts by thread, which is the key both bots and rooms share.
     ///
     /// The fold never writes through this: it changes `transcripts` in
@@ -398,6 +406,9 @@ public struct CompanionState: Sendable {
 
     /// Replace everything from a `GET /api/bots` response.
     public mutating func hydrate(_ fleet: Fleet, waitingThreads: [String: ThreadPage] = [:]) {
+        answered = true
+        servedFor = fleet.servedFor
+        savedCopy = nil
         bots = fleet.bots
         rooms = fleet.groups
         transcripts.removeAll()

@@ -62,7 +62,7 @@ struct InboxTab: View {
             briefingEntry
         }
         if decisions.isEmpty {
-            quietCard
+            if session.state.answered { quietCard }
         } else {
             DecisionDeck(decisions: decisions, open: open)
         }

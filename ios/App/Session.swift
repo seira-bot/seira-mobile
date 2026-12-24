@@ -71,6 +71,7 @@ final class Session: ObservableObject {
     @Published private(set) var status: Status = .unpaired {
         didSet {
             if status == .unauthorized || status == .unpaired { accessLosses += 1 }
+            if status == .unauthorized, let id = connection?.id { dropSavedCopy(of: id) }
             if status != .unauthorized, computerNotVerified { computerNotVerified = false }
         }
     }
@@ -280,7 +281,14 @@ final class Session: ObservableObject {
     var hasStreamTaskForTesting: Bool { streamTask != nil }
 #endif
 
-    init(arguments: [String] = ProcessInfo.processInfo.arguments) {
+    private let savedCopies: SavedCopyStore
+    private let savedCopyKeeper: SavedCopyKeeper
+    private var savedCopyOrder = 0
+    private var savedCopyTask: Task<Void, Never>?
+
+    init(arguments: [String] = ProcessInfo.processInfo.arguments, savedCopies: SavedCopyStore = SavedCopyStore()) {
+        self.savedCopies = savedCopies
+        savedCopyKeeper = SavedCopyKeeper(store: savedCopies)
 #if DEBUG
         offlineAttachmentPreview = arguments.contains("-images-preview") || arguments.contains("-text-preview")
         boardPreview = arguments.contains("-board-preview")
@@ -742,6 +750,7 @@ final class Session: ObservableObject {
         for saved in registry.connections where saved.id != registry.activeConnectionID {
             _ = try? Keychain.token(for: saved.id)
         }
+        savedCopies.retain(Set(registry.connections.map(\.id)))
         restoreSelectedConnection()
     }
 
@@ -772,6 +781,7 @@ final class Session: ObservableObject {
             return
         }
         guard let stored else {
+            dropSavedCopy(of: saved.id)
             registry.remove(id: saved.id)
             persistRegistry()
             connections = registry.connections
@@ -889,6 +899,8 @@ final class Session: ObservableObject {
         announcedKey: String? = nil
     ) throws {
         let stored = try registry.placing(paired, announcedKey: announcedKey)
+        // The new credential may belong to another person: the old copy goes before it can be opened with that credential.
+        savedCopies.remove(stored.id)
         try Keychain.save(token, for: stored.id)
         let firstPairing = registry.connections.isEmpty
         var updatedRegistry = registry
@@ -910,7 +922,10 @@ final class Session: ObservableObject {
             SeiraSharedConnectionStore.saveRegistry(updatedRegistry)
         }
 
+        if connection?.id != stored.id { saveCopyNow() }
         stopActiveRuntime()
+        // The old runtime could still save until here.
+        savedCopies.remove(stored.id)
         pairingInvite = CompanionPairingInvitePolicy.nextInvite(
             current: pairingInvite,
             after: .pairingSucceeded
@@ -1040,6 +1055,7 @@ final class Session: ObservableObject {
             return
         }
 
+        saveCopyNow()
         stopActiveRuntime()
         registry.select(id: id)
         persistRegistry()
@@ -1077,16 +1093,16 @@ final class Session: ObservableObject {
             return list
         }
 
-        func workspaceChanged(pairingID: String) async {
+        func workspaceChanged(pairingID: String, environmentID: String?) async {
             guard session.connection?.id == pairingID else { return }
-            session.reloadAfterWorkspaceChange()
+            session.reloadAfterWorkspaceChange(environmentID: environmentID)
         }
     }
 
     /// The computer now serves another workspace. Forget the bots, threads, unread count and prepared
     /// sends of the old one, read the new one from the start, and tell the screens through
-    /// `workspaceEpoch`.
-    func reloadAfterWorkspaceChange() {
+    /// `workspaceEpoch`. `environmentID` is nil when the new workspace is not known by name yet.
+    func reloadAfterWorkspaceChange(environmentID: String?) {
         guard client != nil else { return }
         leavingComputer.send()
         resetCredentialEntry()
@@ -1096,6 +1112,8 @@ final class Session: ObservableObject {
         agentInstanceIds = []
         streamResume = StreamResume()
         state = CompanionState()
+        if let id = connection?.id { savedCopies.showWorkspace(environmentID, for: id) }
+        showSavedCopy()
         resetAvatarCache()
         resetAttachmentCache()
         attachmentSendIDs.removeAll()
@@ -1108,6 +1126,7 @@ final class Session: ObservableObject {
     }
 
     func forgetConnection(id: String) {
+        dropSavedCopy(of: id)
         guard let forgotten = registry.connection(id: id) else { return }
         let wasActive = registry.activeConnectionID == id
         // A server session is ended on the server too, best effort: the
@@ -1202,6 +1221,74 @@ final class Session: ObservableObject {
         let first = rotation.currentEndpoint.map(saved.dialing) ?? saved
         client = CompanionClient(connection: first, token: stored)
         status = .connecting
+        showSavedCopy()
+    }
+
+    // MARK: - Saved copy
+
+    /// Shows the last chats of the active pairing until its computer answers.
+    private func showSavedCopy() {
+        guard !state.answered, state.savedCopy == nil, client != nil, let connection,
+              let copy = savedCopies.load(for: connection) else { return }
+        state.savedCopy = copy
+        if state.openThreadId == nil { state.openThreadId = copy.chat?.threadId }
+        savedCopyOrder += 1
+        let order = savedCopyOrder
+        let epoch = savedCopies.epoch(of: connection.id)
+        Task { [savedCopyKeeper] in await savedCopyKeeper.opened(copy, epoch: epoch, order: order) }
+    }
+
+    private func dropSavedCopy(of id: String) {
+        savedCopies.remove(id)
+        if connection?.id == id, state.savedCopy != nil { state.savedCopy = nil }
+    }
+
+    /// What the phone shows now, ready to save. Nil while the pairing has no access or no live answer.
+    func savedCopyMoment() -> SavedCopyMoment? {
+        guard status != .unauthorized, status != .unpaired, client != nil, let connection else { return nil }
+        savedCopyOrder += 1
+        return SavedCopyMoment(
+            state: state,
+            connection: connection,
+            epoch: savedCopies.epoch(of: connection.id),
+            order: savedCopyOrder
+        )
+    }
+
+    private func saveCopyNow() {
+        savedCopyTask?.cancel()
+        savedCopyTask = nil
+        guard let moment = savedCopyMoment() else { return }
+        Task { [savedCopyKeeper] in await savedCopyKeeper.save(moment) }
+    }
+
+    private func checkSavedCopy() {
+        guard let moment = savedCopyMoment() else { return }
+        Task { [savedCopyKeeper] in await savedCopyKeeper.check(moment) }
+    }
+
+    /// One save at the end of the interval, however many changes arrive in it.
+    private func scheduleCopySave() {
+        guard savedCopyTask == nil else { return }
+        savedCopyTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(SavedCopyKeeper.saveInterval))
+            guard !Task.isCancelled else { return }
+            self?.saveCopyNow()
+        }
+    }
+
+    private func updateSavedCopy(after batch: [StreamFrame]) {
+        var changed = false
+        var mayHaveLost = false
+        for frame in batch {
+            switch frame.frame {
+            case .message: changed = true
+            case .messagePatch, .thread, .bot, .botDeleted, .room, .roomDeleted: mayHaveLost = true
+            default: break
+            }
+        }
+        if mayHaveLost { checkSavedCopy() }
+        if changed || mayHaveLost { scheduleCopySave() }
     }
 
 #if DEBUG
@@ -1220,6 +1307,13 @@ final class Session: ObservableObject {
         state = initialState
         status = .live
         archiveAccess = botArchiveRestore ? accessBinding() : nil
+        showSavedCopy()
+    }
+
+    /// Test seam. Read the fleet as the stream does after a hello it could not resume.
+    func hydrateForTesting() async throws {
+        guard let client else { return }
+        try await hydrate(using: client)
     }
 
     /// Test seam. Set the status as the stream does. Access that ends and comes back on the same
@@ -1282,6 +1376,8 @@ final class Session: ObservableObject {
         // purpose. Coming to the front is the moment worth retrying on: the
         // app is on screen, so the phone is in someone's hand and unlocked.
         if client == nil, restorePending { restore() }
+        // The files cannot be read while the phone is locked, so a launch in the background found none.
+        showSavedCopy()
         if client != nil, let pendingNotification {
             self.pendingNotification = nil
             Task { [weak self] in await self?.openNotification(pendingNotification) }
@@ -1351,6 +1447,7 @@ final class Session: ObservableObject {
     /// anyway; dropping it deliberately means the cursor is written down at
     /// a known point instead of wherever the socket happened to die.
     func disconnect() {
+        saveCopyNow()
         archiveAccess = nil
         resetCredentialEntry()
         streamTask?.cancel()
@@ -1374,6 +1471,7 @@ final class Session: ObservableObject {
     /// the cursor is written down at a known point.
     func linger() {
         guard streamTask != nil, lingerTask == .invalid else { disconnect(); return }
+        saveCopyNow()
         // A previous request can leave a sleeper behind when iOS refuses the
         // background assertion. Never let it outlive the assertion it belongs
         // to or disconnect a later linger window.
@@ -1519,6 +1617,8 @@ final class Session: ObservableObject {
     /// stops counting.
     func keepOpen(_ threadId: String) async {
         openThreads[threadId, default: 0] += 1
+        if state.openThreadId != threadId { state.openThreadId = threadId }
+        scheduleCopySave()
         flushHeldFrames()
         defer {
             let count = (openThreads[threadId] ?? 1) - 1
@@ -1582,6 +1682,7 @@ final class Session: ObservableObject {
         var updated = state
         updated.applyBatch(batch)
         state = updated
+        updateSavedCopy(after: batch)
         for frame in batch {
             if case let .runtime(event) = frame.frame,
                ["turn.completed", "runtime.error", "request.opened", "request.resolved", "item.completed"].contains(event.type) {
@@ -1613,6 +1714,12 @@ final class Session: ObservableObject {
                                 ifCursorMatches: expectedCursor) else { continue }
             log.info("hydrated \(snapshot.fleet.bots.count, privacy: .public) bots, \(snapshot.fleet.groups.count, privacy: .public) rooms")
             NotificationCoordinator.shared.setBadge(state.unreadCount)
+            if state.servedFor != nil {
+                checkSavedCopy()
+                scheduleCopySave()
+            } else {
+                savedCopies.remove(client.connection.id)
+            }
             // Wording must not delay hydration or the stream's cursor commit.
             let runtime = runtimeGeneration
             Task { [weak self] in
@@ -1839,6 +1946,7 @@ final class Session: ObservableObject {
         guard var updated = connection, updated.id == pairingId else { return .rejected(.pairingChanged) }
         updated.serverEnvironmentId = environmentId
         persistActiveConnection(updated)
+        savedCopies.showWorkspace(environmentId, for: pairingId)
         if let token, let active = client {
             // The new client keeps the route the old one dialed; only the pin differs.
             var dialed = active.connection

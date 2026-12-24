@@ -1308,19 +1308,23 @@ public struct Fleet: Decodable, Sendable {
     /// included. Older computers omit it, and a list that is not names reads
     /// as absent, so a known list is never replaced by a guess.
     public var sections: [String]?
+    /// Nil when the computer omits it or names no workspace. The phone then keeps no saved copy.
+    public var servedFor: ServedFor?
 
-    private enum CodingKeys: String, CodingKey { case bots, groups, botQueuedMessages, sections }
+    private enum CodingKeys: String, CodingKey { case bots, groups, botQueuedMessages, sections, servedFor }
 
     public init(
         bots: [Bot],
         groups: [Room],
         botQueuedMessages: [String: [QueuedSend]]? = nil,
-        sections: [String]? = nil
+        sections: [String]? = nil,
+        servedFor: ServedFor? = nil
     ) {
         self.bots = bots
         self.groups = groups
         self.botQueuedMessages = botQueuedMessages
         self.sections = sections
+        self.servedFor = servedFor
     }
 
     public init(from decoder: Decoder) throws {
@@ -1334,6 +1338,7 @@ public struct Fleet: Decodable, Sendable {
             forKey: .botQueuedMessages
         ))??.mapValues { list in list.compactMap(\.value) }
         sections = (try? container.decodeIfPresent([String].self, forKey: .sections)) ?? nil
+        servedFor = try? container.decode(ServedFor.self, forKey: .servedFor)
     }
 }
 
