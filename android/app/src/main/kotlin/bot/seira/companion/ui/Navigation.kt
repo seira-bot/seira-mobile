@@ -66,6 +66,9 @@ sealed interface Destination {
     /** Hold-to-talk with the bots. */
     data object Walkie : Destination
 
+    /** One goal of the Board with its parts, addressed by the id of its card. */
+    data class BoardGoal(val cardId: String) : Destination
+
     /** The community templates, for adding a whole team. */
     data object Templates : Destination
 
@@ -313,6 +316,7 @@ class CompanionNavigator(
         private const val TAB = "tab:"
         private const val SECTION = "section:"
         private const val BOARD_OPEN = "board-open"
+        private const val BOARD_GOAL = "boardgoal:"
         private const val THREAD = "thread:"
         private const val COMPUTER = "computer:"
         private const val BROWSER = "browser:"
@@ -340,6 +344,7 @@ class CompanionNavigator(
                 Destination.PublishedApps -> PUBLISHED_APPS
                 Destination.TeamFiles -> TEAM_FILES
                 is Destination.BotProfile -> BOT_PROFILE + join(it.botId, it.tab)
+                is Destination.BoardGoal -> BOARD_GOAL + it.cardId
                 is Destination.Thread -> THREAD + it.threadId
                 is Destination.Computer -> COMPUTER + it.botId
                 is Destination.Browser -> BROWSER + it.botId
@@ -373,6 +378,7 @@ class CompanionNavigator(
                 it == TEAM_FILES -> Destination.TeamFiles
                 it.startsWith(BOT_PROFILE) -> split(it.removePrefix(BOT_PROFILE))
                     ?.let { (owner, tab) -> Destination.BotProfile(owner, tab) }
+                it.startsWith(BOARD_GOAL) -> Destination.BoardGoal(it.removePrefix(BOARD_GOAL))
                 it.startsWith(THREAD) -> Destination.Thread(it.removePrefix(THREAD))
                 it.startsWith(COMPUTER) -> Destination.Computer(it.removePrefix(COMPUTER))
                 it.startsWith(BROWSER) -> Destination.Browser(it.removePrefix(BROWSER))

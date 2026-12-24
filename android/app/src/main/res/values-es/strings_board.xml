@@ -19,6 +19,13 @@
     <string name="board_state_open">Esperando a un bot</string>
     <string name="board_state_scheduled">Programado</string>
     <string name="board_state_unassigned">Necesita un bot</string>
+    <string name="board_state_stuck">Sin avances desde hace un rato</string>
+    <string name="board_goal_done">%1$d de %2$d completadas</string>
+    <plurals name="board_goal_needs_you">
+        <item quantity="one">%1$d te necesita</item>
+        <item quantity="other">%1$d te necesitan</item>
+    </plurals>
+    <string name="board_goal_gone">Este objetivo ya no está en el tablero.</string>
     <string name="board_untitled">Hilo sin título</string>
     <string name="board_load_failed">No se pudo cargar el tablero.</string>
     <string name="board_not_allowed">Este teléfono no tiene permiso para ver el tablero.</string>

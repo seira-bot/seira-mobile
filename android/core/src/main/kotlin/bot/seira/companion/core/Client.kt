@@ -738,7 +738,8 @@ class CompanionClient internal constructor(
         )
     }
 
-    suspend fun board(): BoardView = send(makeRequest("GET", "/api/board"))
+    /** An older computer ignores `goals` and sends every hand-off as a card of its own. */
+    suspend fun board(): BoardView = send(makeRequest("GET", "/api/board", listOf("goals" to "1")))
 
     suspend fun moveBoardCard(cardId: String, to: BoardColumn) {
         val body = buildJsonObject {

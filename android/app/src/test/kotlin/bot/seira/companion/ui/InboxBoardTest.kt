@@ -28,6 +28,7 @@ import bot.seira.companion.core.Session
 import bot.seira.companion.core.StreamFrame
 import bot.seira.companion.storage.ChatPreferences
 import bot.seira.companion.ui.home.HomeShell
+import bot.seira.companion.ui.home.inbox.BoardGoalScreen
 import bot.seira.companion.ui.theme.ThemeMode
 import bot.seira.companion.waitFor
 import java.io.File
@@ -78,7 +79,7 @@ class InboxBoardTest {
         server = MockWebServer()
         server.dispatcher = object : Dispatcher() {
             override fun dispatch(request: RecordedRequest): MockResponse =
-                if (request.path == "/api/board") {
+                if (request.path == "/api/board?goals=1") {
                     boardReads.incrementAndGet()
                     board
                 } else if (request.path == "/api/board/move") {
@@ -132,6 +133,67 @@ class InboxBoardTest {
         compose.waitForIdle()
         assertEquals<Destination>(Destination.Chat(ChatTarget.Bot("bot-scout", "thread-h1")), navigator.current)
         assertTrue(navigator.boardOpen)
+    }
+
+    @Test
+    fun aGoalIsOneCardThatOpensItsParts() {
+        showMovable("board-goals")
+        waitForTag("board-card-goal:t1")
+        compose.onNodeWithText("1 of 4 done · 2 need you").assertIsDisplayed()
+        compose.onNodeWithText("1 of 1 done · 1 needs you").assertIsDisplayed()
+        compose.onNodeWithTag("board-card-handoff:h2").assertDoesNotExist()
+        compose.onNodeWithTag("board-move-goal:t1").assertDoesNotExist()
+
+        compose.onNodeWithTag("board-card-goal:t1").performClick()
+        waitForTag("board-goal-screen")
+        assertEquals<Destination>(Destination.BoardGoal("goal:t1"), navigator.current)
+        waitForTag("board-card-handoff:h4")
+        compose.onNodeWithText("Plan the summer trip").assertIsDisplayed()
+        compose.onNodeWithText("Which week?").assertIsDisplayed()
+        waitForTag("board-move-handoff:h2")
+        val rows = listOf("h4", "h2", "h3", "h1").map {
+            compose.onNodeWithTag("board-card-handoff:$it").fetchSemanticsNode().positionInRoot.y
+        }
+        assertEquals(rows.sorted(), rows)
+
+        compose.onNodeWithTag("board-card-handoff:h2").performClick()
+        compose.waitForIdle()
+        assertEquals<Destination>(Destination.Chat(ChatTarget.Bot("bot-scout", "thread-h2")), navigator.current)
+        compose.runOnIdle { navigator.pop() }
+        waitForTag("board-goal-screen")
+        compose.onNodeWithTag("page-back").performClick()
+        waitForTag("board-card-goal:t1")
+        assertTrue(navigator.boardOpen)
+    }
+
+    @Test
+    fun aPartMovesFromTheScreenOfItsGoal() {
+        showMovable("board-goals")
+        waitForTag("board-card-goal:t1")
+        compose.onNodeWithTag("board-card-goal:t1").performClick()
+        move = ok()
+        choose("handoff:h2", "Move to Done")
+        compose.waitFor { moved.isNotEmpty() }
+        assertEquals(listOf("""{"cardId":"handoff:h2","column":"done"}"""), moved.toList())
+    }
+
+    @Test
+    fun aStuckConversationSaysSo() {
+        showMovable("board-goals")
+        waitForTag("board-card-goal:t2")
+        compose.onNodeWithTag("board-card-goal:t2").performClick()
+        waitForTag("board-card-thread:thread-t2")
+        compose.onNodeWithText("No progress for a while").assertIsDisplayed()
+        compose.onNodeWithText("I will look at the albums next.").assertIsDisplayed()
+    }
+
+    @Test
+    fun aGoalThatLeftTheBoardSaysSo() {
+        showMovable("board-goals")
+        waitForTag("board-card-goal:t3")
+        board = fixture("board-empty")
+        compose.onNodeWithTag("board-card-goal:t3").performClick()
+        waitForTag("board-goal-gone")
     }
 
     @Test
@@ -271,6 +333,19 @@ class InboxBoardTest {
     fun darkFullBoardIsWritten() = capture("board", ThemeMode.DARK, "board-card-handoff:h1")
 
     @Test
+    @Config(sdk = [34], qualifiers = "w390dp-h1400dp-xxhdpi")
+    fun lightGoalIsWritten() = captureGoal(ThemeMode.LIGHT)
+
+    @Test
+    @Config(sdk = [34], qualifiers = "w390dp-h1400dp-xxhdpi")
+    fun darkGoalIsWritten() = captureGoal(ThemeMode.DARK)
+
+    private fun captureGoal(mode: ThemeMode) {
+        moveRoute = fixture("board-move-empty-body", code = 400)
+        capture("board-goals", mode, "board-move-handoff:h4", file = "board-goal", above = listOf(Destination.BoardGoal("goal:t1")))
+    }
+
+    @Test
     @Config(sdk = [34], qualifiers = "w390dp-h844dp-xxhdpi")
     fun lightEmptyBoardIsWritten() = capture("board-empty", ThemeMode.LIGHT, "board-empty")
 
@@ -294,9 +369,15 @@ class InboxBoardTest {
 
     private fun ok(): MockResponse = MockResponse().setHeader("Content-Type", "application/json").setBody("""{"ok":true}""")
 
-    private fun capture(name: String, mode: ThemeMode, ready: String, file: String = name) {
+    private fun capture(
+        name: String,
+        mode: ThemeMode,
+        ready: String,
+        file: String = name,
+        above: List<Destination> = emptyList(),
+    ) {
         board = fixture(name)
-        start(CompanionNavigator(homeTab = HomeTab.Inbox, boardOpen = true))
+        start(CompanionNavigator(listOf(Destination.Roster) + above, homeTab = HomeTab.Inbox, boardOpen = true))
         val written = compose.captureDesign(file, mode, beforeCapture = { waitForTag(ready) }) { Home() }
         assertTrue(written.length() > 0)
     }
@@ -340,7 +421,12 @@ class InboxBoardTest {
             LocalCompanion provides scene.environment,
             LocalHomeHour provides { 9 },
         ) {
-            if (state.bots.isNotEmpty()) HomeShell(navigator)
+            if (state.bots.isNotEmpty()) {
+                when (val destination = navigator.current) {
+                    is Destination.BoardGoal -> BoardGoalScreen(destination.cardId, navigator::pop, navigator::open)
+                    else -> HomeShell(navigator)
+                }
+            }
         }
     }
 

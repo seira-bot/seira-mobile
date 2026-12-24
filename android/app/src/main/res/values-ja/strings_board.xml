@@ -19,6 +19,12 @@
     <string name="board_state_open">ボットの割り当て待ち</string>
     <string name="board_state_scheduled">予定済み</string>
     <string name="board_state_unassigned">ボットが必要です</string>
+    <string name="board_state_stuck">しばらく進んでいません</string>
+    <string name="board_goal_done">%2$d 件中 %1$d 件完了</string>
+    <plurals name="board_goal_needs_you">
+        <item quantity="other">%1$d 件があなたを待っています</item>
+    </plurals>
+    <string name="board_goal_gone">この目標はもうボードにありません。</string>
     <string name="board_untitled">無題のスレッド</string>
     <string name="board_load_failed">ボードを読み込めませんでした。</string>
     <string name="board_not_allowed">このスマートフォンにはボードを見る権限がありません。</string>

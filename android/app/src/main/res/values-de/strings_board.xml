@@ -19,6 +19,13 @@
     <string name="board_state_open">Wartet auf einen Bot</string>
     <string name="board_state_scheduled">Geplant</string>
     <string name="board_state_unassigned">Braucht einen Bot</string>
+    <string name="board_state_stuck">Seit einer Weile kein Fortschritt</string>
+    <string name="board_goal_done">%1$d von %2$d erledigt</string>
+    <plurals name="board_goal_needs_you">
+        <item quantity="one">%1$d braucht dich</item>
+        <item quantity="other">%1$d brauchen dich</item>
+    </plurals>
+    <string name="board_goal_gone">Dieses Ziel ist nicht mehr auf dem Board.</string>
     <string name="board_untitled">Thread ohne Titel</string>
     <string name="board_load_failed">Das Board konnte nicht geladen werden.</string>
     <string name="board_not_allowed">Dieses Telefon darf das Board nicht sehen.</string>

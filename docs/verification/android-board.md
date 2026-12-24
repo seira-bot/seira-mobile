@@ -1,7 +1,7 @@
 # Android Board
 
 The Inbox tab shows the Board next to the list of what needs you. It comes from
-`GET /api/board`. A menu on a card moves it with `POST /api/board/move`. The tests use made-up data and a loopback server.
+`GET /api/board?goals=1`. A menu on a card moves it with `POST /api/board/move`. The tests use made-up data and a loopback server.
 Do not pair a verification build with a live desktop.
 
 ## Tests
@@ -16,8 +16,9 @@ From `android/`:
 `BoardTest` reads the server fixtures `board*.json`: a full Board, an empty
 Board, a computer without the route (404, or 403 that asks a client for the
 admin scope), and no permission. It also reads the answers to a move: refused, a
-card that is gone, and a computer without the route. `InboxBoardTest` drives the real Inbox tab. It
-also writes a full Board, an empty one and one with menus, light and dark, to
+card that is gone, and a computer without the route. `board-goals.json` holds the
+hand-offs of three goals. `InboxBoardTest` drives the real Inbox tab. It
+also writes a full Board, an empty one, one with menus and one goal, light and dark, to
 `app/build/design-screens/`.
 
 ## By hand
@@ -39,3 +40,9 @@ also writes a full Board, an empty one and one with menus, light and dark, to
 8. Finish a todo on the computer while its menu is open on the phone, then tap
    the action: the card stays and shows why it did not move.
 9. Computer with the Board but without the move route: no card has a menu.
+10. Give a bot a goal that it splits between teammates: one card shows how many
+    parts are done and how many need you. Its parts do not show as cards. Tap it:
+    the parts show as rows, those that need you first. Tap a row: its thread
+    opens. Back returns to the goal, and Back again to the Board.
+11. Two parts of one goal ask you something: **Needs you** counts two.
+12. Older computer that has no goals: every hand-off shows as its own card.

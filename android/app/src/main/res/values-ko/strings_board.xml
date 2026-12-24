@@ -19,6 +19,12 @@
     <string name="board_state_open">봇을 기다리는 중</string>
     <string name="board_state_scheduled">예약됨</string>
     <string name="board_state_unassigned">봇이 필요해요</string>
+    <string name="board_state_stuck">한동안 진행이 없습니다</string>
+    <string name="board_goal_done">%2$d개 중 %1$d개 완료</string>
+    <plurals name="board_goal_needs_you">
+        <item quantity="other">%1$d개가 기다리고 있습니다</item>
+    </plurals>
+    <string name="board_goal_gone">이 목표는 더 이상 보드에 없습니다.</string>
     <string name="board_untitled">제목 없는 스레드</string>
     <string name="board_load_failed">보드를 불러오지 못했습니다.</string>
     <string name="board_not_allowed">이 휴대폰은 보드를 볼 권한이 없습니다.</string>
