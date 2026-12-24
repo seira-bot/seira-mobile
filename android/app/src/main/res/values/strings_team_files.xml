@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="team_files_title">Files</string>
+    <string name="team_files_folder">Folder</string>
+    <string name="team_files_empty">This folder is empty.</string>
+    <string name="team_files_load_failed">The team\'s files couldn\'t be loaded.</string>
+    <string name="team_files_forbidden">Your account can\'t see the team\'s files.</string>
+    <string name="team_files_too_large">Larger than 25 MB. Open it on a computer.</string>
+    <string name="team_files_opening">Opening %1$s…</string>
+    <string name="team_files_open_failed">Couldn\'t open that file. Try again.</string>
+</resources>

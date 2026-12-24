@@ -47,6 +47,7 @@ struct ChatListView: View {
     @State private var creatingThreads = Set<String>()
     @State private var managingThreads: Chat?
     @State private var disclosingLiveCall: Bot?
+    @State private var openedSavedChat: OpenedSavedChat?
     @State private var unplacedBot: UnplacedBot?
     @State private var changingLook: Bot?
     /// The preview lines comfortable rows and search show, folded again only
@@ -500,6 +501,7 @@ struct ChatListView: View {
         case .settings: SettingsView()
         case .teamMap: TeamMapPage()
         case .estates: EstatesPage()
+        case let .teamFiles(path): TeamFilesPage(path: path).id(path)
         case .departmentMemory: DepartmentMemoryPage()
         case .computers: ComputersPage()
         case .botProfiles: BotProfilesPage()
@@ -567,8 +569,15 @@ struct ChatListView: View {
                 }
                 .frame(height: 0)
                 HomeTitle(text: "Chats")
-                ForEach(home.items) { item in
-                    itemView(item, home: home)
+                if let copy = session.state.savedCopy {
+                    SavedChats(copy: copy, syncing: !isOffline) { chat in
+                        Haptics.selection()
+                        openedSavedChat = OpenedSavedChat(owner: copy.owner, chat: chat)
+                    }
+                } else {
+                    ForEach(home.items) { item in
+                        itemView(item, home: home)
+                    }
                 }
             }
             .padding(.top, Self.listTopInset)
@@ -579,18 +588,24 @@ struct ChatListView: View {
         .refreshable { await session.refresh() }
         .accessibilityIdentifier("roster-list")
         .overlay { emptyState() }
+        .modifier(SavedChatPresenter(opened: $openedSavedChat) { show($0) })
+    }
+
+    private var isOffline: Bool {
+        if case .offline = session.status { return true }
+        return false
     }
 
     @ViewBuilder
     private func emptyState() -> some View {
-        if rosterIsEmpty() {
-            if case .offline = session.status {
+        if session.state.savedCopy == nil, rosterIsEmpty() {
+            if isOffline {
                 SeiraEmptyState(
                     icon: "Icons3D/offline",
                     title: "You are offline",
                     message: "Check your internet connection. Seira picks up where you left off."
                 )
-            } else {
+            } else if session.state.answered {
                 SeiraEmptyState(
                     icon: "Icons3D/empty-chats",
                     title: "No bots",

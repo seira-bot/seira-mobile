@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="team_files_title">फ़ाइलें</string>
+    <string name="team_files_folder">फ़ोल्डर</string>
+    <string name="team_files_empty">यह फ़ोल्डर खाली है।</string>
+    <string name="team_files_load_failed">टीम की फ़ाइलें लोड नहीं हो सकीं।</string>
+    <string name="team_files_forbidden">आपका खाता टीम की फ़ाइलें नहीं देख सकता।</string>
+    <string name="team_files_too_large">25 MB से बड़ी है। इसे कंप्यूटर पर खोलें।</string>
+    <string name="team_files_opening">%1$s खुल रही है…</string>
+    <string name="team_files_open_failed">वह फ़ाइल नहीं खुल सकी। फिर कोशिश करें।</string>
+</resources>

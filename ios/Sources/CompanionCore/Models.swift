@@ -327,6 +327,8 @@ public struct Message: Codable, Hashable, Identifiable, Sendable {
         /// A page a bot showed. `app` carries the row; the HTML is fetched
         /// separately, so the message is never large.
         case app
+        /// A card a bot showed. `text` carries its words.
+        case widget
         /// A website sign-in a bot asks for. `signIn` carries the card.
         case signin
         /// One task split into parts that run at once. `burst` carries the card.
@@ -1306,19 +1308,23 @@ public struct Fleet: Decodable, Sendable {
     /// included. Older computers omit it, and a list that is not names reads
     /// as absent, so a known list is never replaced by a guess.
     public var sections: [String]?
+    /// Nil when the computer omits it or names no workspace. The phone then keeps no saved copy.
+    public var servedFor: ServedFor?
 
-    private enum CodingKeys: String, CodingKey { case bots, groups, botQueuedMessages, sections }
+    private enum CodingKeys: String, CodingKey { case bots, groups, botQueuedMessages, sections, servedFor }
 
     public init(
         bots: [Bot],
         groups: [Room],
         botQueuedMessages: [String: [QueuedSend]]? = nil,
-        sections: [String]? = nil
+        sections: [String]? = nil,
+        servedFor: ServedFor? = nil
     ) {
         self.bots = bots
         self.groups = groups
         self.botQueuedMessages = botQueuedMessages
         self.sections = sections
+        self.servedFor = servedFor
     }
 
     public init(from decoder: Decoder) throws {
@@ -1332,6 +1338,7 @@ public struct Fleet: Decodable, Sendable {
             forKey: .botQueuedMessages
         ))??.mapValues { list in list.compactMap(\.value) }
         sections = (try? container.decodeIfPresent([String].self, forKey: .sections)) ?? nil
+        servedFor = try? container.decode(ServedFor.self, forKey: .servedFor)
     }
 }
 
@@ -1745,6 +1752,8 @@ public struct ConfigStatus: Codable, Sendable {
     public var features: ConfigFeatures?
     /// The workspace's prompt-cache setting. Raw, so an unknown shape cannot fail the config; read it through `BotModelSettings`.
     public var cacheKeepWarm: JSONValue?
+    /// Present only on a Team Cloud.
+    public var team: ConfigTeam?
 
     /// Whether synthesis is available on the paired computer. Deliberately
     /// provider-neutral: under ElevenLabs this is a key on file, while under

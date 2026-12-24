@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="team_files_title">Pliki</string>
+    <string name="team_files_folder">Folder</string>
+    <string name="team_files_empty">Ten folder jest pusty.</string>
+    <string name="team_files_load_failed">Nie udało się wczytać plików zespołu.</string>
+    <string name="team_files_forbidden">Twoje konto nie ma dostępu do plików zespołu.</string>
+    <string name="team_files_too_large">Większy niż 25 MB. Otwórz go na komputerze.</string>
+    <string name="team_files_opening">Otwieranie %1$s…</string>
+    <string name="team_files_open_failed">Nie udało się otworzyć pliku. Spróbuj ponownie.</string>
+</resources>

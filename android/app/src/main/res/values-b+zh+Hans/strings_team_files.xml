@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="team_files_title">文件</string>
+    <string name="team_files_folder">文件夹</string>
+    <string name="team_files_empty">此文件夹为空。</string>
+    <string name="team_files_load_failed">无法加载团队文件。</string>
+    <string name="team_files_forbidden">你的账号无法查看团队文件。</string>
+    <string name="team_files_too_large">超过 25 MB。请在电脑上打开。</string>
+    <string name="team_files_opening">正在打开 %1$s…</string>
+    <string name="team_files_open_failed">无法打开该文件。请重试。</string>
+</resources>

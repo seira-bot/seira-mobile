@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="team_files_title">Tệp</string>
+    <string name="team_files_folder">Thư mục</string>
+    <string name="team_files_empty">Thư mục này trống.</string>
+    <string name="team_files_load_failed">Không tải được tệp của nhóm.</string>
+    <string name="team_files_forbidden">Tài khoản của bạn không xem được tệp của nhóm.</string>
+    <string name="team_files_too_large">Lớn hơn 25 MB. Hãy mở trên máy tính.</string>
+    <string name="team_files_opening">Đang mở %1$s…</string>
+    <string name="team_files_open_failed">Không mở được tệp. Hãy thử lại.</string>
+</resources>

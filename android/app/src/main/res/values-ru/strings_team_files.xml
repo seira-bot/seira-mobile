@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="team_files_title">Файлы</string>
+    <string name="team_files_folder">Папка</string>
+    <string name="team_files_empty">Эта папка пуста.</string>
+    <string name="team_files_load_failed">Не удалось загрузить файлы команды.</string>
+    <string name="team_files_forbidden">Вашей учётной записи недоступны файлы команды.</string>
+    <string name="team_files_too_large">Больше 25 МБ. Откройте на компьютере.</string>
+    <string name="team_files_opening">Открывается %1$s…</string>
+    <string name="team_files_open_failed">Не удалось открыть файл. Повторите попытку.</string>
+</resources>
