@@ -164,6 +164,8 @@ struct ChatView: View {
     @State private var shareFile: ShareFile?
     @State private var lastExportFolder: URL?
     @AppStorage(PrefKey.advancedMode) private var advancedMode = false
+    @AppStorage(PrefKey.formatRow) private var formatRow = false
+    @State private var composerSelection = ComposerSelection()
     @State private var renamingThread = false
     @State private var renameText = ""
     @State private var contextSelection: ContextSelection?
@@ -1557,12 +1559,22 @@ struct ChatView: View {
 
     private static let sheetLeadingIds: Set<String> = ["photos", "files", "computer"]
 
-    /// Advanced mode's Tools card, right under the attachments as on desktop.
+    /// Advanced mode's Tools card, right under the attachments as on desktop, then Formatting in every mode.
     private var toolActions: [AddToChatAction] {
         ChatAdvanced.plusTools(
             current, advanced: advancedMode, learnAllowed: learnAllowed,
             goalRunning: GoalChip.text(messages) != nil
-        ).map { toolAction($0) }
+        ).map { toolAction($0) } + [formattingAction]
+    }
+
+    private var formattingAction: AddToChatAction {
+        AddToChatAction(
+            id: "tool-formatting", systemImage: "textformat", title: "Formatting",
+            subtitle: formatRow ? "Hide the format buttons" : "Show the format buttons"
+        ) {
+            formatRow.toggle()
+            if formatRow { composerFocused = true }
+        }
     }
 
     private func toolAction(_ row: PlusToolRow) -> AddToChatAction {
@@ -2420,6 +2432,12 @@ struct ChatView: View {
                             composerFocused = true
                         }
                     }
+                    if formatRow {
+                        ComposerFormatRow(enabled: composerTakesEdits) { format in
+                            text.wrappedValue = composerSelection.apply(format, draft: text.wrappedValue)
+                            composerFocused = true
+                        }
+                    }
                     HStack(alignment: .bottom, spacing: 2) {
                         commandButton
                         composerField(text)
@@ -2496,6 +2514,11 @@ struct ChatView: View {
         .accessibilityLabel("Slash commands")
     }
 
+    /// Partial transcripts rebuild from a frozen base; prevent competing edits without dimming the text.
+    private var composerTakesEdits: Bool {
+        !dictation.isListening && !dictation.isStarting && !preparingAttachments && !sendingMessage
+    }
+
     private func composerField(_ text: Binding<String>) -> some View {
         TextField(
             composerPrompt,
@@ -2507,13 +2530,9 @@ struct ChatView: View {
             .foregroundStyle(Color.seiraInk)
             .padding(.vertical, 10)
             .focused($composerFocused)
+            .background(ComposerSelectionProbe(selection: composerSelection))
             .accessibilityIdentifier("message-input")
-            // Partial transcripts rebuild from a frozen base;
-            // prevent competing edits without dimming the text.
-            .allowsHitTesting(
-                !dictation.isListening && !dictation.isStarting
-                    && !preparingAttachments && !sendingMessage
-            )
+            .allowsHitTesting(composerTakesEdits)
             .onValueChange(of: text.wrappedValue) { value in
                 // Space in the empty field takes the suggested next message; the person still presses Send.
                 if let suggestion = NextMessage.spaceFills(previous: "", next: value, choices: nextMessages) {
