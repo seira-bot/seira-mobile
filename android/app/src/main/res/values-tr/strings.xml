@@ -759,6 +759,10 @@
     <string name="mobile_density_compact_caption">Bot başına tek satır. Birden fazla etkin konusu olan botlar sayıyı gösterir; listelemek için sayıya dokunun.</string>
     <string name="mobile_mention_someone">Birinden bahset</string>
     <string name="mobile_mention_everyone">Bu odadaki herkes</string>
+    <plurals name="mobile_mention_bot_count">
+        <item quantity="one">%1$d bot</item>
+        <item quantity="other">%1$d bot</item>
+    </plurals>
     <string name="mobile_live_call_bcf57db6">Canlı arama</string>
     <string name="mobile_live_call_settings_7815e15d">Canlı arama ayarları</string>
     <string name="mobile_unmute_7044c310">Sesi aç</string>

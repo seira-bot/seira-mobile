@@ -745,6 +745,9 @@
     <string name="mobile_density_compact_caption">봇마다 한 줄로 표시해요. 활성 스레드가 둘 이상인 봇은 개수를 보여 주며, 숫자를 탭하면 목록이 열려요.</string>
     <string name="mobile_mention_someone">멘션하기</string>
     <string name="mobile_mention_everyone">이 방의 모든 사람</string>
+    <plurals name="mobile_mention_bot_count">
+        <item quantity="other">봇 %1$d개</item>
+    </plurals>
     <string name="mobile_live_call_bcf57db6">실시간 통화</string>
     <string name="mobile_live_call_settings_7815e15d">실시간 통화 설정</string>
     <string name="mobile_unmute_7044c310">음소거 해제</string>

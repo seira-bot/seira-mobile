@@ -2,6 +2,7 @@ package bot.seira.companion.ui
 
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import android.view.KeyCharacterMap
 import androidx.compose.material.icons.filled.Warning
@@ -130,8 +131,13 @@ private fun MentionPicker(choices: List<MentionChoice>, bots: List<Bot>, onPick:
                     )
                 }
                 Text(text = "@" + choice.name, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1)
-                if (choice.isEveryone) {
-                    Text(text = stringResource(R.string.mobile_mention_everyone), fontSize = 13.sp, color = secondaryTint, maxLines = 1)
+                choice.reach?.let { reach ->
+                    val description = if (choice.isEveryone) {
+                        pluralStringResource(R.plurals.mobile_a11y_room_header, reach, stringResource(R.string.mobile_mention_everyone), reach)
+                    } else {
+                        pluralStringResource(R.plurals.mobile_mention_bot_count, reach, reach)
+                    }
+                    Text(text = description, fontSize = 13.sp, color = secondaryTint, maxLines = 1)
                 }
             }
         }

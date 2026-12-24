@@ -759,6 +759,10 @@
     <string name="mobile_density_compact_caption">हर बॉट के लिए एक लाइन। एक से ज़्यादा सक्रिय थ्रेड वाले बॉट उनकी संख्या दिखाते हैं; सूची देखने के लिए संख्या पर टैप करें।</string>
     <string name="mobile_mention_someone">किसी का ज़िक्र करें</string>
     <string name="mobile_mention_everyone">इस रूम में सब</string>
+    <plurals name="mobile_mention_bot_count">
+        <item quantity="one">%1$d बॉट</item>
+        <item quantity="other">%1$d बॉट</item>
+    </plurals>
     <string name="mobile_live_call_bcf57db6">लाइव कॉल</string>
     <string name="mobile_live_call_settings_7815e15d">लाइव कॉल की सेटिंग्स</string>
     <string name="mobile_unmute_7044c310">अनम्यूट करें</string>

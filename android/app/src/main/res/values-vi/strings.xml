@@ -745,6 +745,9 @@
     <string name="mobile_density_compact_caption">Mỗi bot một dòng. Bot có nhiều hơn một luồng đang hoạt động sẽ hiện số lượng; chạm vào số để xem danh sách.</string>
     <string name="mobile_mention_someone">Nhắc đến ai đó</string>
     <string name="mobile_mention_everyone">Mọi người trong phòng này</string>
+    <plurals name="mobile_mention_bot_count">
+        <item quantity="other">%1$d bot</item>
+    </plurals>
     <string name="mobile_live_call_bcf57db6">Cuộc gọi trực tiếp</string>
     <string name="mobile_live_call_settings_7815e15d">Cài đặt cuộc gọi trực tiếp</string>
     <string name="mobile_unmute_7044c310">Bật tiếng</string>

@@ -759,6 +759,10 @@
     <string name="mobile_density_compact_caption">Eine Zeile pro Bot. Bots mit mehr als einem aktiven Thread zeigen die Anzahl; tippe auf die Zahl, um sie aufzulisten.</string>
     <string name="mobile_mention_someone">Jemanden erwähnen</string>
     <string name="mobile_mention_everyone">Alle in diesem Raum</string>
+    <plurals name="mobile_mention_bot_count">
+        <item quantity="one">%1$d Bot</item>
+        <item quantity="other">%1$d Bots</item>
+    </plurals>
     <string name="mobile_live_call_bcf57db6">Live-Anruf</string>
     <string name="mobile_live_call_settings_7815e15d">Einstellungen für Live-Anrufe</string>
     <string name="mobile_unmute_7044c310">Stummschaltung aufheben</string>
