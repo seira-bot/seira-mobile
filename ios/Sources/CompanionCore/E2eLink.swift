@@ -13,19 +13,25 @@ public final class E2eLink: Sendable {
     /// The route that carries the session.
     public let endpoint: CompanionEndpoint
     public let client: CompanionClient
+    private let withoutBearer: CompanionClient
     private let channel: E2eChannel
+    private let transportPublicKey: Data
 
     private init(
-        channel: E2eChannel, origin: E2eOrigin, connection: Connection, token: String, endpoint: CompanionEndpoint
+        channel: E2eChannel,
+        origin: E2eOrigin,
+        connection: Connection,
+        token: String,
+        endpoint: CompanionEndpoint,
+        transportPublicKey: Data
     ) {
         self.channel = channel
         self.endpoint = endpoint
-        client = CompanionClient(
-            connection: connection.dialing(endpoint),
-            token: token,
-            session: URLSession(configuration: Self.withoutProxy(.ephemeral)),
-            origin: origin
-        )
+        self.transportPublicKey = transportPublicKey
+        let dialed = connection.dialing(endpoint)
+        let session = URLSession(configuration: Self.withoutProxy(.ephemeral))
+        client = CompanionClient(connection: dialed, token: token, session: session, origin: origin)
+        withoutBearer = CompanionClient(connection: dialed, token: nil, session: session, origin: origin)
     }
 
     deinit {
@@ -39,6 +45,29 @@ public final class E2eLink: Sendable {
 
     public func close() {
         channel.shutdown()
+    }
+
+    /// Asks the computer to prove that it finished `finished`, and returns what it signed for
+    /// `WorkspaceSwitchGuard.complete`. Nil means no valid proof. The computer answers once for each switch, so ask
+    /// only when the switch is done.
+    ///
+    /// Security invariant: this moves no pin and allows no switch. A server that is not the paired computer cannot make
+    /// the proof, whatever environment id it shows. The computer can sign another switch than `finished`, so only the
+    /// guard says whether the completion fits. No bearer leaves the phone, because the address can already show
+    /// another workspace.
+    public func proveWorkspaceSwitch(
+        _ finished: PhoneWorkspaceSwitch,
+        now: @escaping @Sendable () -> Int64 = { Int64(Date().timeIntervalSince1970 * 1000) }
+    ) async -> WorkspaceSwitchCompletion? {
+        guard let deviceId = client.connection.companionDeviceId, !deviceId.isEmpty,
+              let handshakeHash = channel.handshakeHash
+        else { return nil }
+        let challenge = E2eSwitchChallenge(
+            transportPublicKey: transportPublicKey, handshakeHash: handshakeHash, deviceId: deviceId, now: now
+        )
+        guard let proof = try? await withoutBearer.workspaceSwitchProof(finished.id, nonce: challenge.nonce)
+        else { return nil }
+        return challenge.verify(proof)
     }
 
     /// Tries the direct routes of `connection` in their order. A hosted route is never one of them.
@@ -68,7 +97,7 @@ public final class E2eLink: Sendable {
                 if !(failure is PhoneRemovedError) { failure = error }
                 continue
             }
-            return try await link(channel, connection: connection, token: token, endpoint: endpoint)
+            return try await link(channel, connection: connection, token: token, endpoint: endpoint, pin: pin)
         }
         throw failure ?? E2eLinkError.noDirectRoute
     }
@@ -81,7 +110,7 @@ public final class E2eLink: Sendable {
     }
 
     private static func link(
-        _ channel: E2eChannel, connection: Connection, token: String, endpoint: CompanionEndpoint
+        _ channel: E2eChannel, connection: Connection, token: String, endpoint: CompanionEndpoint, pin: Data
     ) async throws -> E2eLink {
         do {
             let loopback = try E2eLoopback(channel: channel)
@@ -90,7 +119,12 @@ public final class E2eLink: Sendable {
             let streaming = URLSession(configuration: withoutProxy(CompanionClient.streaming.configuration))
             let origin = E2eOrigin(loopback: loopback, port: port, streaming: streaming)
             return E2eLink(
-                channel: channel, origin: origin, connection: connection, token: token, endpoint: endpoint
+                channel: channel,
+                origin: origin,
+                connection: connection,
+                token: token,
+                endpoint: endpoint,
+                transportPublicKey: pin
             )
         } catch {
             channel.shutdown()

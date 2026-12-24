@@ -30,11 +30,37 @@ class E2eLink private constructor(
     /** The route that carries the session. */
     val endpoint: CompanionEndpoint,
     val client: CompanionClient,
+    private val withoutBearer: CompanionClient,
+    private val transportPublicKey: ByteArray,
 ) : Closeable {
     val isOpen: Boolean get() = channel.isOpen
 
     /** Why the session ended, or null while it lasts. [PhoneRemovedException] asks for a new pairing. */
     val failure: IOException? get() = channel.failure
+
+    /**
+     * Asks the computer to prove that it finished [switch], and returns what it signed for [WorkspaceSwitchGuard.complete].
+     * Null means no valid proof. The computer answers once for each switch, so ask only when the switch is done.
+     *
+     * Security invariant: this moves no pin and allows no switch. A server that is not the paired computer cannot make
+     * the proof, whatever environment id it shows. The computer can sign another switch than [switch], so only the guard
+     * says whether the completion fits. No bearer leaves the phone, because the address can already show
+     * another workspace.
+     */
+    suspend fun proveWorkspaceSwitch(
+        switch: PhoneWorkspaceSwitch,
+        now: () -> Long = System::currentTimeMillis,
+    ): WorkspaceSwitchCompletion? {
+        val deviceId = client.connection.companionDeviceId?.takeIf { it.isNotEmpty() } ?: return null
+        val handshakeHash = channel.handshakeHash ?: return null
+        val challenge = E2eSwitchChallenge(transportPublicKey, handshakeHash, deviceId, now)
+        val proof = try {
+            withoutBearer.workspaceSwitchProof(switch.id, challenge.nonce)
+        } catch (_: APIError) {
+            return null
+        }
+        return challenge.verify(proof)
+    }
 
     override fun close() {
         channel.shutdown()
@@ -96,7 +122,7 @@ class E2eLink private constructor(
                     if (failure !is PhoneRemovedException) failure = error
                     continue
                 }
-                return link(channel, connection, token, endpoint, keyId)
+                return link(channel, connection, token, endpoint, pin)
             }
             throw failure ?: IOException("This pairing has no direct route to your computer")
         }
@@ -142,9 +168,9 @@ class E2eLink private constructor(
             connection: Connection,
             token: String,
             endpoint: CompanionEndpoint,
-            keyId: ByteArray,
+            pin: ByteArray,
         ): E2eLink {
-            val host = "h-" + keyId.joinToString("") { "%02x".format(it) } + ".e2e.invalid"
+            val host = "h-" + E2eKeys.keyId(pin).joinToString("") { "%02x".format(it) } + ".e2e.invalid"
             val dns = E2eDns(host)
             val carrier = OkHttpClient.Builder()
                 .socketFactory(E2eSocketFactory(channel))
@@ -153,8 +179,17 @@ class E2eLink private constructor(
                 .connectionPool(ConnectionPool())
                 .build()
             val origin = ConnectionEndpoint(HttpUrl.Builder().scheme("http").host(host).build(), dns)
-            val client = CompanionClient(connection.dialing(endpoint), token, carrier, origin)
-            return E2eLink(channel, carrier, endpoint, client)
+            val dialed = connection.dialing(endpoint)
+            // The computer answers a proof request once, so a request that is sent again loses its answer.
+            val once = carrier.newBuilder().retryOnConnectionFailure(false).build()
+            return E2eLink(
+                channel,
+                carrier,
+                endpoint,
+                client = CompanionClient(dialed, token, carrier, origin),
+                withoutBearer = CompanionClient(dialed, token = null, once, origin),
+                transportPublicKey = pin,
+            )
         }
     }
 }

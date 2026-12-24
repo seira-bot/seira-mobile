@@ -100,6 +100,9 @@ final class E2eChannel: NSObject, URLSessionWebSocketDelegate, @unchecked Sendab
     /// Why the session ended, or nil while it lasts.
     var failure: Error? { queue.sync { endCause } }
 
+    /// What binds a proof to this session, or nil before the computer is verified.
+    var handshakeHash: Data? { queue.sync { session?.handshakeHash } }
+
     /// Ends the session in order.
     func shutdown() {
         queue.async {

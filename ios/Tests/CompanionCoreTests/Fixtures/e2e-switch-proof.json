@@ -1,0 +1,40 @@
+{
+  "about": "Answers of the companion of seira-bot/seira to a switch proof request. The transport key and the handshake hash are V1 and V2 of e2e-vectors-v1.json. message is the hex of the signed bytes.",
+  "deviceId": "d0c5a1e2-6b7f-4c38-9a14-2f8e5b60c971",
+  "nonce": "AwoRGB8mLTQ7QklQV15lbHN6gYiPlp2kq7K5wMfO1dw",
+  "cases": [
+    {
+      "name": "both environments known",
+      "message": "73656972612d7377697463682d70726f6f6620763100ef3b3307d3171d01fc7fb8090c7afa6e818d69c741ba18246e01f2edd3e33feeec0a7a465ac5b556c7e0c9db3e31cb8b002464306335613165322d366237662d346333382d396131342d3266386535623630633937310020306562386166373137356439363936303166303436656562656434666131366200056c6f63616c002430623165366135322d346637632d346130652d396438632d3361356632623763396531310004776f726b002437643366396331342d386132622d346335652d623664372d316539613066336335623238030a11181f262d343b424950575e656c737a81888f969da4abb2b9c0c7ced5dc0000019b4da7cddc0000019b4da9a29c",
+      "answer": {
+        "proof": {
+          "v": 1,
+          "operationId": "0eb8af7175d969601f046eebed4fa16b",
+          "fromWorkspaceId": "local",
+          "fromEnvironmentId": "0b1e6a52-4f7c-4a0e-9d8c-3a5f2b7c9e11",
+          "workspaceId": "work",
+          "environmentId": "7d3f9c14-8a2b-4c5e-b6d7-1e9a0f3c5b28",
+          "issuedAt": 1766534401500,
+          "expiresAt": 1766534521500,
+          "signature": "tjE_4eY8gxcjPDecnpmaB_cYLnH97JUnWfdtKVXeMQfEO-jULSHp4eCZ2XKMUKeKe8dkJ1ux6-nrwZ_DRkEVcg"
+        }
+      }
+    },
+    {
+      "name": "old environment not known",
+      "message": "73656972612d7377697463682d70726f6f6620763100ef3b3307d3171d01fc7fb8090c7afa6e818d69c741ba18246e01f2edd3e33feeec0a7a465ac5b556c7e0c9db3e31cb8b002464306335613165322d366237662d346333382d396131342d3266386535623630633937310020646434356335383736643431383863643135623863326333393830353532303600056c6f63616c00000004776f726b002437643366396331342d386132622d346335652d623664372d316539613066336335623238030a11181f262d343b424950575e656c737a81888f969da4abb2b9c0c7ced5dc0000019b4da7cddc0000019b4da9a29c",
+      "answer": {
+        "proof": {
+          "v": 1,
+          "operationId": "dd45c5876d4188cd15b8c2c398055206",
+          "fromWorkspaceId": "local",
+          "workspaceId": "work",
+          "environmentId": "7d3f9c14-8a2b-4c5e-b6d7-1e9a0f3c5b28",
+          "issuedAt": 1766534401500,
+          "expiresAt": 1766534521500,
+          "signature": "OI_TmobQZyn6matjhDeAgAx19AToL5L-gEKn2jRC2ERUHqw16IhTKY4zD99BfNCZiqQ22NMtsX6QURoaXAPc5g"
+        }
+      }
+    }
+  ]
+}

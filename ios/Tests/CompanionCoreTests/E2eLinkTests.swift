@@ -5,6 +5,10 @@ import XCTest
 @testable import CompanionCore
 
 private let token = "synthetic-device-token"
+private let device = "device-1"
+private let operation = "0123456789abcdef0123456789abcdef"
+private let oldEnvironment = "env-old"
+private let newEnvironment = "env-new"
 
 /// The phone's direct route against a computer that is written from the wire spec.
 final class E2eLinkTests: XCTestCase {
@@ -20,11 +24,12 @@ final class E2eLinkTests: XCTestCase {
         subprotocol: String? = "seira-e2e.v1",
         message2: @escaping (Data) -> Data = { $0 },
         status: String = "200 OK",
-        body: Data = Data(#"{"ok":true}"#.utf8)
+        body: Data = Data(#"{"ok":true}"#.utf8),
+        reply: ((Data, Data) -> Data)? = nil
     ) async throws -> FakeComputer {
         let responder = E2eTestComputer(transport: transport ?? key, route: .direct, psks: [try pinnedPsk()])
         let computer = try FakeComputer(
-            responder, subprotocol: subprotocol, message2: message2, status: status, body: body
+            responder, subprotocol: subprotocol, message2: message2, status: status, body: body, reply: reply
         )
         try await computer.start()
         addTeardownBlock { computer.stop() }
@@ -34,6 +39,7 @@ final class E2eLinkTests: XCTestCase {
     private func connection(_ endpoints: [CompanionEndpoint], pinned: Bool = true) -> Connection {
         var connection = Connection(name: "Computer", host: "127.0.0.1", port: 8810, endpoints: endpoints)
         connection.transportPinSettled = true
+        connection.companionDeviceId = device
         if pinned {
             connection.transportPublicKey = PhoneSecretCrypto.encodeBase64URL(key.publicKey.x963Representation)
         }
@@ -234,6 +240,192 @@ final class E2eLinkTests: XCTestCase {
         XCTAssertEqual(computer.closeCode, 1000)
         XCTAssertGreaterThan(computer.received.count, upload.utf8.count)
     }
+
+    // MARK: - The proof of a workspace switch
+
+    private let finished = PhoneWorkspaceSwitch(
+        id: operation, workspaceId: "work", environmentId: newEnvironment, state: "done"
+    )
+
+    /// What the computer signs for the switch it finished, with the fields that `change` makes of it.
+    private func proof(
+        signer: P256.KeyAgreement.PrivateKey? = nil,
+        change: @escaping (inout PhoneWorkspaceSwitchProof) -> Void = { _ in }
+    ) -> (Data, Data) -> Data {
+        let pin = key.publicKey.x963Representation
+        let signingKey = signer ?? key
+        return { body, handshakeHash in
+            guard let request = try? JSONDecoder().decode([String: String].self, from: body),
+                  let nonce = request["nonce"].flatMap(PhoneSecretCrypto.canonicalBase64URL)
+            else { return Data() }
+            let challenge = E2eSwitchChallenge(
+                transportPublicKey: pin, handshakeHash: handshakeHash, deviceId: device, now: { 0 }, nonce: nonce
+            )
+            var fields = PhoneWorkspaceSwitchProof(
+                v: 1,
+                operationId: operation,
+                fromWorkspaceId: "local",
+                fromEnvironmentId: oldEnvironment,
+                workspaceId: "work",
+                environmentId: newEnvironment,
+                issuedAt: 1_000,
+                expiresAt: 121_000,
+                signature: ""
+            )
+            change(&fields)
+            guard let signed = try? challenge.signed(fields, by: signingKey),
+                  let answer = try? JSONEncoder().encode(PhoneWorkspaceSwitchProofAnswer(proof: signed))
+            else { return Data() }
+            return answer
+        }
+    }
+
+    /// The guard of a switch that this phone started and the computer accepted.
+    private func startedGuard() -> WorkspaceSwitchGuard {
+        let pinGuard = WorkspaceSwitchGuard(initialPin: oldEnvironment, now: { 0 })
+        _ = pinGuard.begin(pairingId: "pairing", workspaceId: "work", targetEnvironmentId: newEnvironment)
+        XCTAssertTrue(pinGuard.bind(
+            pairingId: "pairing", operationId: operation, workspaceId: "work", environmentId: newEnvironment
+        ))
+        return pinGuard
+    }
+
+    func testAProofOfThePairedComputerMovesThePinOnceAndCarriesNoBearer() async throws {
+        let computer = try await self.computer(reply: proof())
+        let link = try await open(try computer.endpoint())
+        let pinGuard = startedGuard()
+        let completion = await link.proveWorkspaceSwitch(finished)
+        XCTAssertEqual(pinGuard.pin, oldEnvironment)
+        XCTAssertEqual(
+            pinGuard.complete(pairingId: "pairing", completion: completion), .repinned(environmentId: newEnvironment)
+        )
+        XCTAssertEqual(pinGuard.pin, newEnvironment)
+        XCTAssertEqual(pinGuard.complete(pairingId: "pairing", completion: completion), .rejected(.noPendingSwitch))
+
+        XCTAssertEqual(computer.heads.count, 1)
+        let head = try XCTUnwrap(computer.heads.first)
+        XCTAssertTrue(head.hasPrefix("POST /api/phones/self/workspaces/switch/\(operation)/proof HTTP/1.1"))
+        XCTAssertFalse(head.lowercased().contains("authorization"))
+        XCTAssertNil(computer.received.range(of: Data(token.utf8)))
+        withExtendedLifetime(link) {}
+    }
+
+    func testAServerThatOnlyCopiesTheEnvironmentGetsNoPinChange() async throws {
+        let computer = try await self.computer(reply: proof(signer: P256.KeyAgreement.PrivateKey()))
+        let link = try await open(try computer.endpoint())
+        let completion = await link.proveWorkspaceSwitch(finished)
+        XCTAssertNil(completion)
+        XCTAssertEqual(computer.heads.count, 1)
+        let pinGuard = startedGuard()
+        XCTAssertEqual(
+            pinGuard.complete(pairingId: "pairing", completion: completion), .rejected(.verificationFailed)
+        )
+        XCTAssertEqual(pinGuard.pin, oldEnvironment)
+        withExtendedLifetime(link) {}
+    }
+
+    func testARepeatedProofIsRefusedInTheSameSessionAndInAnother() async throws {
+        let answer = proof()
+        let kept = Kept<Data?>(nil)
+        let replay: (Data, Data) -> Data = { body, handshakeHash in
+            let first = kept.value ?? answer(body, handshakeHash)
+            kept.value = first
+            return first
+        }
+        let computer = try await self.computer(reply: replay)
+        let link = try await open(try computer.endpoint())
+        let first = await link.proveWorkspaceSwitch(finished)
+        XCTAssertNotNil(first)
+        let again = await link.proveWorkspaceSwitch(finished)
+        XCTAssertNil(again)
+
+        let other = try await self.computer(reply: replay)
+        let otherLink = try await open(try other.endpoint())
+        let elsewhere = await otherLink.proveWorkspaceSwitch(finished)
+        XCTAssertNil(elsewhere)
+        XCTAssertEqual(other.heads.count, 1)
+        withExtendedLifetime((link, otherLink)) {}
+    }
+
+    func testAProofThatComesAfterItExpiredIsRefused() async throws {
+        let answer = proof()
+        let clock = Kept<Int64>(0)
+        let computer = try await self.computer(reply: { body, handshakeHash in
+            clock.value = 120_000
+            return answer(body, handshakeHash)
+        })
+        let link = try await open(try computer.endpoint())
+        let completion = await link.proveWorkspaceSwitch(finished, now: { clock.value })
+        XCTAssertNil(completion)
+        XCTAssertEqual(computer.heads.count, 1)
+        withExtendedLifetime(link) {}
+    }
+
+    func testASignedProofOfAnotherSwitchKeepsThePin() async throws {
+        let others: [(WorkspaceSwitchRejection, (inout PhoneWorkspaceSwitchProof) -> Void)] = [
+            (.wrongOperation, { $0.operationId = String(repeating: "f", count: 32) }),
+            (.wrongWorkspace, { $0.workspaceId = "other" }),
+            (.wrongEnvironment, { $0.environmentId = "env-other" }),
+        ]
+        for (reason, change) in others {
+            let computer = try await self.computer(reply: proof(change: change))
+            let link = try await open(try computer.endpoint())
+            let pinGuard = startedGuard()
+            let completion = await link.proveWorkspaceSwitch(finished)
+            XCTAssertEqual(pinGuard.complete(pairingId: "pairing", completion: completion), .rejected(reason))
+            XCTAssertEqual(pinGuard.pin, oldEnvironment)
+            withExtendedLifetime(link) {}
+        }
+    }
+
+    func testAnAnswerWithoutAProofIsNoProof() async throws {
+        let answers = [
+            ("409 Conflict", #"{"error":"proof_used"}"#),
+            ("200 OK", "{}"),
+            ("200 OK", #"{"proof":{"v":1,"environmentId":"env-new"}}"#),
+        ]
+        for (status, body) in answers {
+            let computer = try await self.computer(status: status, body: Data(body.utf8))
+            let link = try await open(try computer.endpoint())
+            let completion = await link.proveWorkspaceSwitch(finished)
+            XCTAssertNil(completion, body)
+            XCTAssertEqual(computer.heads.count, 1, body)
+            withExtendedLifetime(link) {}
+        }
+        let computer = try await self.computer(reply: proof())
+        let link = try await open(try computer.endpoint())
+        link.close()
+        let completion = await link.proveWorkspaceSwitch(finished)
+        XCTAssertNil(completion)
+    }
+
+    func testAPairingWithoutADeviceIdAsksNothing() async throws {
+        for id in [nil, ""] {
+            let computer = try await self.computer(reply: proof())
+            var unnamed = connection([try computer.endpoint()])
+            unnamed.companionDeviceId = id
+            let link = try await E2eLink.open(connection: unnamed, token: token, app: "test 1.0")
+            let completion = await link.proveWorkspaceSwitch(finished)
+            XCTAssertNil(completion)
+            XCTAssertEqual(computer.streams, 0)
+            withExtendedLifetime(link) {}
+        }
+    }
+}
+
+/// A value that the queue of a fake computer and a test share.
+private final class Kept<Value>: @unchecked Sendable {
+    private let lock = NSLock()
+    private var current: Value
+
+    init(_ value: Value) {
+        current = value
+    }
+
+    var value: Value {
+        get { lock.withLock { current } }
+        set { lock.withLock { current = newValue } }
+    }
 }
 
 /// Counts the connections that arrive outside the session, and closes them.
@@ -270,7 +462,7 @@ private final class OutsideServer: @unchecked Sendable {
     }
 }
 
-/// One computer that answers each request with `body`. Everything is confined to `queue`.
+/// One computer that answers each request with `body`, or with what `reply` makes of it. Everything is confined to `queue`.
 private final class FakeComputer: @unchecked Sendable {
     let closed = XCTestExpectation(description: "the phone closed the session")
 
@@ -287,6 +479,8 @@ private final class FakeComputer: @unchecked Sendable {
     /// The status line after the version, and any header lines below it.
     private let status: String
     private let body: Data
+    /// Makes the answer of the request body and the handshake hash, in place of `body`.
+    private let reply: ((Data, Data) -> Data)?
     private var socket: NWConnection?
     private var session: E2eSession?
     private var mux = YamuxMux(role: .computer)
@@ -299,12 +493,13 @@ private final class FakeComputer: @unchecked Sendable {
 
     init(
         _ responder: E2eTestComputer, subprotocol: String?, message2: @escaping (Data) -> Data, status: String,
-        body: Data
+        body: Data, reply: ((Data, Data) -> Data)?
     ) throws {
         self.responder = responder
         self.message2 = message2
         self.status = status
         self.body = body
+        self.reply = reply
         let options = NWProtocolWebSocket.Options()
         // The listener copies the options, so the handler must be there before it exists.
         options.setClientRequestHandler(queue) { [upgrades] subprotocols, headers in
@@ -430,7 +625,9 @@ private final class FakeComputer: @unchecked Sendable {
         guard bytes.count - end.upperBound >= Self.contentLength(head) else { return }
         requestHeads.append(head)
         requests[id] = nil
-        outgoing[id] = Data("HTTP/1.1 \(status)\r\nContent-Length: \(body.count)\r\n\r\n".utf8) + body
+        var answer = body
+        if let reply, let session { answer = reply(Data(bytes[end.upperBound...]), session.handshakeHash) }
+        outgoing[id] = Data("HTTP/1.1 \(status)\r\nContent-Length: \(answer.count)\r\n\r\n".utf8) + answer
     }
 
     private static func contentLength(_ head: String) -> Int {
