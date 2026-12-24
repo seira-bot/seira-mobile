@@ -11,6 +11,7 @@ struct AutomationsTab: View {
     }
 
     @EnvironmentObject private var session: Session
+    @ObservedObject var workflows: WorkflowsModel
     @State private var mode: Mode
     @State private var routines: [Routine] = []
     @State private var loading = true
@@ -22,7 +23,8 @@ struct AutomationsTab: View {
     @State private var draft: RoutineDraft?
     @State private var acting: Routine?
 
-    init(showsCalendar: Bool = false) {
+    init(workflows: WorkflowsModel, showsCalendar: Bool = false) {
+        self.workflows = workflows
         _mode = State(initialValue: showsCalendar ? .calendar : .list)
     }
 
@@ -116,15 +118,21 @@ struct AutomationsTab: View {
         .accessibilityIdentifier("automations-what-should-happen")
     }
 
+    private var workflowsState: WorkflowsState { workflows.state(for: session.accessBinding()) }
+
+    private var noRoutines: some View {
+        EmptyStateView(
+            "No routines",
+            systemImage: "calendar.badge.plus",
+            description: Text("Schedule recurring or one-time agent work.")
+        )
+    }
+
     @ViewBuilder private var list: some View {
-        if routines.isEmpty && !loading {
+        if routines.isEmpty && !loading && !workflowsState.isOffered {
             VStack(spacing: 0) {
                 whatShouldHappenEntry
-                EmptyStateView(
-                    "No routines",
-                    systemImage: "calendar.badge.plus",
-                    description: Text("Schedule recurring or one-time agent work.")
-                )
+                noRoutines
             }
         } else {
             VStack(spacing: 0) {
@@ -136,31 +144,15 @@ struct AutomationsTab: View {
 
     private var routineList: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 8) {
-                Text("Routines")
-                    .font(.seira(15, .semibold, relativeTo: .subheadline))
-                    .foregroundStyle(Color.seiraInk2)
-                    .padding(.horizontal, 6)
-                    .accessibilityAddTraits(.isHeader)
-                VStack(spacing: 0) {
-                    ForEach(Array(routines.enumerated()), id: \.element.id) { index, routine in
-                        if index > 0 {
-                            Rectangle().fill(Color.seiraLine).frame(height: 0.5).padding(.leading, 71)
-                        }
-                        AutomationRow(
-                            routine: routine,
-                            bot: session.state.bot(routine.botId),
-                            line: routineLine(routine),
-                            toggle: { enabled in Task { await toggle(routine, enabled: enabled) } },
-                            open: { Haptics.selection(); acting = routine },
-                            edit: { editing = routine },
-                            runNow: { Task { await runNow(routine) } },
-                            delete: { deleting = routine }
-                        )
-                    }
+            VStack(alignment: .leading, spacing: 24) {
+                if routines.isEmpty && !loading {
+                    noRoutines
+                } else {
+                    routinePanel
                 }
-                .background(Color.seiraPanel, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 28, style: .continuous).strokeBorder(Color.seiraLine, lineWidth: 0.5))
+                if workflowsState.isOffered {
+                    WorkflowsGroup(state: workflowsState, routines: routines) { Task { await session.refreshWorkflows() } }
+                }
             }
             .padding(.horizontal, HomeRowMetrics.side)
             .padding(.bottom, 24)
@@ -168,13 +160,45 @@ struct AutomationsTab: View {
         .refreshable { await reload() }
     }
 
+    private var routinePanel: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Routines")
+                .font(.seira(15, .semibold, relativeTo: .subheadline))
+                .foregroundStyle(Color.seiraInk2)
+                .padding(.horizontal, 6)
+                .accessibilityAddTraits(.isHeader)
+            VStack(spacing: 0) {
+                ForEach(Array(routines.enumerated()), id: \.element.id) { index, routine in
+                    if index > 0 {
+                        Rectangle().fill(Color.seiraLine).frame(height: 0.5).padding(.leading, 71)
+                    }
+                    AutomationRow(
+                        routine: routine,
+                        bot: session.state.bot(routine.botId),
+                        line: routineLine(routine),
+                        toggle: { enabled in Task { await toggle(routine, enabled: enabled) } },
+                        open: { Haptics.selection(); acting = routine },
+                        edit: { editing = routine },
+                        runNow: { Task { await runNow(routine) } },
+                        delete: { deleting = routine }
+                    )
+                }
+            }
+            .background(Color.seiraPanel, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 28, style: .continuous).strokeBorder(Color.seiraLine, lineWidth: 0.5))
+        }
+    }
+
     private func reload() async {
         loading = true
+        let session = session
+        async let refreshed: Void = session.refreshWorkflows()
         let loaded = await session.loadRoutines()
         routines = loaded.routines.sorted {
             ($0.nextRunAt ?? .greatestFiniteMagnitude) < ($1.nextRunAt ?? .greatestFiniteMagnitude)
         }
         loading = false
+        await refreshed
     }
 
     private func toggle(_ routine: Routine, enabled: Bool) async {

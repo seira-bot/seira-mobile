@@ -490,7 +490,7 @@ struct ChatListView: View {
         case .inbox:
             InboxTab(board: session.boardModel, open: { show($0) }, openBriefing: { show(HomeRoute.briefing) })
         case .automations:
-            AutomationsTab()
+            AutomationsTab(workflows: session.workflowsModel)
         }
     }
 
@@ -508,12 +508,14 @@ struct ChatListView: View {
         case .briefing: BriefingPage()
         case .connectedApps: ConnectedAppsView()
         case .usage: UsageView()
-        case let .automations(calendar): AutomationsTab(showsCalendar: calendar).seiraPageChrome()
+        case let .automations(calendar): AutomationsTab(workflows: session.workflowsModel, showsCalendar: calendar).seiraPageChrome()
         case .templates:
             TemplatesPage { bot in
                 resetNavigation()
                 show(Chat.bot(session.state.bot(bot.id) ?? bot))
             }
+        case let .workflow(id): WorkflowPage(workflowId: id, runtime: session.currentRuntimeBinding()).id(id)
+        case let .workflowRun(id): WorkflowRunPage(runId: id, runtime: session.currentRuntimeBinding()).id(id)
         case .archivedBots: ArchivedBotsPage(runtime: session.currentRuntimeBinding())
         case let .botProfile(botId):
             BotProfilePage(botId: botId, onDeleted: { resetNavigation() }, onMessage: {

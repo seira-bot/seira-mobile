@@ -277,6 +277,7 @@ final class Session: ObservableObject {
 #if DEBUG
     private let offlineAttachmentPreview: Bool
     private let boardPreview: Bool
+    private let workflowPreview: Bool
     private let approvalSwipePreview: Bool
     var hasStreamTaskForTesting: Bool { streamTask != nil }
 #endif
@@ -292,6 +293,7 @@ final class Session: ObservableObject {
 #if DEBUG
         offlineAttachmentPreview = arguments.contains("-images-preview") || arguments.contains("-text-preview")
         boardPreview = arguments.contains("-board-preview")
+        workflowPreview = arguments.contains("-workflow-preview")
         approvalSwipePreview = arguments.contains("-approval-swipe-preview")
 #endif
         Self.removeStaleFilePreviews()
@@ -364,6 +366,11 @@ final class Session: ObservableObject {
                 let config = URLSessionConfiguration.ephemeral
                 config.protocolClasses = [BoardPreviewProtocol.self]
                 client = CompanionClient(connection: preview, token: "board-fixture-token", session: URLSession(configuration: config))
+            }
+            if workflowPreview {
+                let config = URLSessionConfiguration.ephemeral
+                config.protocolClasses = [WorkflowPreviewProtocol.self]
+                client = CompanionClient(connection: preview, token: "workflow-fixture-token", session: URLSession(configuration: config))
             }
             if arguments.contains("-memory-preview") {
                 let config = URLSessionConfiguration.ephemeral
@@ -1370,7 +1377,7 @@ final class Session: ObservableObject {
 #if DEBUG
         // These fixtures have no live event stream. The request session's
         // URL protocol does not cover the separate stream session.
-        if offlineAttachmentPreview || boardPreview || approvalSwipePreview { return }
+        if offlineAttachmentPreview || boardPreview || workflowPreview || approvalSwipePreview { return }
 #endif
         // A restore that found the keychain locked left `client` nil on
         // purpose. Coming to the front is the moment worth retrying on: the
@@ -4083,6 +4090,64 @@ final class Session: ObservableObject {
 
     func deleteRoutine(_ routine: Routine) async -> Bool {
         await call({ try await $0.deleteRoutine(id: routine.id) }) != nil
+    }
+
+    // MARK: - Workflows
+
+    let workflowsModel = WorkflowsModel()
+
+    /// Reads the workflows of the computer the app serves. Automations shows a failure in place, never as an alert.
+    func refreshWorkflows() async {
+        await workflowsModel.refresh(for: accessBinding(), current: { accessBinding() }) {
+            try await withClient { try await $0.workflows() }
+        }
+    }
+
+    func workflow(_ id: String, on binding: RuntimeBinding) async -> WorkflowRead<Workflow> {
+        await readWorkflow(on: binding) { try await $0.workflow(id: id) }
+    }
+
+    func workflowRuns(_ id: String, on binding: RuntimeBinding) async -> WorkflowRead<[WorkflowRun]> {
+        await readWorkflow(on: binding) { try await $0.workflowRuns(id: id) }
+    }
+
+    func workflowRun(_ id: String, on binding: RuntimeBinding) async -> WorkflowRead<WorkflowRun> {
+        await readWorkflow(on: binding) { try await $0.workflowRun(id: id) }
+    }
+
+    /// The computer's routines for a workflow page, or nil when they could not be read.
+    func workflowRoutines(on binding: RuntimeBinding) async -> [Routine]? {
+        guard isCurrent(binding) else { return nil }
+        let routines = await widgetRoutines()
+        return isCurrent(binding) ? routines : nil
+    }
+
+    /// Starts a routine from a workflow page, which shows a failure itself.
+    func startWorkflow(_ routine: Routine, on binding: RuntimeBinding) async -> Bool {
+        guard isCurrent(binding) else { return false }
+        return (try? await withClient { try await $0.runRoutine(id: routine.id) }) != nil
+    }
+
+    func runWorkflowStepAgain(runId: String, stepId: String, on binding: RuntimeBinding) async -> WorkflowAgainOutcome {
+        guard isCurrent(binding) else { return .failed }
+        do {
+            return .started(try await withClient { try await $0.runWorkflowStepAgain(runId: runId, stepId: stepId) })
+        } catch {
+            return WorkflowAgainOutcome(error: error)
+        }
+    }
+
+    private func readWorkflow<Value: Equatable & Sendable>(
+        on binding: RuntimeBinding,
+        _ read: (CompanionClient) async throws -> Value
+    ) async -> WorkflowRead<Value> {
+        guard isCurrent(binding) else { return .failed }
+        do {
+            let value = try await withClient(read)
+            return isCurrent(binding) ? .found(value) : .failed
+        } catch {
+            return isCurrent(binding) ? WorkflowRead(error: error) : .failed
+        }
     }
 
     // MARK: - Notification navigation
