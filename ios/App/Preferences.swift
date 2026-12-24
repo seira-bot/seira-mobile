@@ -35,6 +35,8 @@ enum PrefKey {
     /// Your own bubbles take the colour of the bot in a one-to-one chat.
     /// Per phone, off by default; Advanced mode shows the switch.
     static let botColorBubbles = "companion.prefs.botColorBubbles"
+    /// The format buttons in the message box. Per phone, off by default.
+    static let formatRow = "companion.prefs.formatRow"
 }
 
 extension ActivityDetail {
