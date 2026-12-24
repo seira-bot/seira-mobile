@@ -7,4 +7,14 @@
     <string name="composer_tool_goal_sub">Diesen Bot arbeiten lassen, bis das Ziel erreicht ist</string>
     <string name="composer_tool_goal_room_sub">Ein Team arbeiten lassen, bis das Ziel erreicht ist</string>
     <string name="composer_tool_teach_sub">Aus diesem Gespräch einen wiederverwendbaren Skill entwerfen</string>
+    <string name="composer_format">Formatierung</string>
+    <string name="composer_format_show">Formatierungstasten anzeigen</string>
+    <string name="composer_format_hide">Formatierungstasten ausblenden</string>
+    <string name="composer_format_bold">Fett</string>
+    <string name="composer_format_italic">Kursiv</string>
+    <string name="composer_format_code">Code</string>
+    <string name="composer_format_code_block">Codeblock</string>
+    <string name="composer_format_quote">Zitat</string>
+    <string name="composer_format_list">Liste</string>
+    <string name="composer_format_link">Link</string>
 </resources>

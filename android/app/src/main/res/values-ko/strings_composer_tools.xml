@@ -7,4 +7,14 @@
     <string name="composer_tool_goal_sub">목표를 달성할 때까지 이 봇이 계속 일하게 하기</string>
     <string name="composer_tool_goal_room_sub">목표를 달성할 때까지 팀이 계속 일하게 하기</string>
     <string name="composer_tool_teach_sub">이 대화로 재사용할 수 있는 스킬 초안 만들기</string>
+    <string name="composer_format">서식</string>
+    <string name="composer_format_show">서식 버튼 표시</string>
+    <string name="composer_format_hide">서식 버튼 숨기기</string>
+    <string name="composer_format_bold">굵게</string>
+    <string name="composer_format_italic">기울임꼴</string>
+    <string name="composer_format_code">코드</string>
+    <string name="composer_format_code_block">코드 블록</string>
+    <string name="composer_format_quote">인용</string>
+    <string name="composer_format_list">목록</string>
+    <string name="composer_format_link">링크</string>
 </resources>

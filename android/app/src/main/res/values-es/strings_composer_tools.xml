@@ -7,4 +7,14 @@
     <string name="composer_tool_goal_sub">Mantener a este bot trabajando hasta completar el objetivo</string>
     <string name="composer_tool_goal_room_sub">Mantener al equipo trabajando hasta completar el objetivo</string>
     <string name="composer_tool_teach_sub">Redactar una habilidad reutilizable a partir de esta conversación</string>
+    <string name="composer_format">Formato</string>
+    <string name="composer_format_show">Mostrar los botones de formato</string>
+    <string name="composer_format_hide">Ocultar los botones de formato</string>
+    <string name="composer_format_bold">Negrita</string>
+    <string name="composer_format_italic">Cursiva</string>
+    <string name="composer_format_code">Código</string>
+    <string name="composer_format_code_block">Bloque de código</string>
+    <string name="composer_format_quote">Cita</string>
+    <string name="composer_format_list">Lista</string>
+    <string name="composer_format_link">Enlace</string>
 </resources>

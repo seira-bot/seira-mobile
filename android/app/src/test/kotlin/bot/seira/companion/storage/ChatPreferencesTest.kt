@@ -51,6 +51,20 @@ class ChatPreferencesTest {
     }
 
     @Test
+    fun `the format row is closed until the person opens it and the choice survives a restart`() {
+        val name = "chat-format-row"
+        assertEquals(false, store(name).formatRow.value)
+
+        val first = store(name)
+        first.setFormatRow(true)
+        assertEquals(true, first.formatRow.value)
+        assertEquals(true, store(name).formatRow.value)
+
+        store(name).setFormatRow(false)
+        assertEquals(false, store(name).formatRow.value)
+    }
+
+    @Test
     fun `text size starts at 100 percent and a chosen step survives a restart`() {
         val name = "chat-text-scale"
         assertEquals(100, store(name).textScalePercent.value)

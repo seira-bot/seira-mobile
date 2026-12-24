@@ -204,6 +204,9 @@ enum class ChatActionId {
 
     /** Advanced mode only, as in desktop's composer +: Work until done, Teach a task, Before <bot> acts. */
     GOAL, TEACH, APPROVAL,
+
+    /** Opens or closes the format row in the message box. */
+    FORMATTING,
 }
 
 data class ChatAction(

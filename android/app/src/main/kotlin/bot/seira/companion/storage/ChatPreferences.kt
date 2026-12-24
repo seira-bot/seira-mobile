@@ -106,6 +106,16 @@ class ChatPreferences(
         _botColorBubbles.value = on
     }
 
+    /** The row of format buttons in the message box. Closed until the person opens it from the + sheet. */
+    private val _formatRow = MutableStateFlow(prefs.getBoolean(FORMAT_ROW, false))
+    val formatRow: StateFlow<Boolean> = _formatRow.asStateFlow()
+
+    fun setFormatRow(open: Boolean) {
+        if (_formatRow.value == open && prefs.contains(FORMAT_ROW)) return
+        prefs.edit().putBoolean(FORMAT_ROW, open).commit()
+        _formatRow.value = open
+    }
+
     /** The in-app text size step in percent; a value that is not a [TextScale] step reads as 100. */
     private val _textScalePercent = MutableStateFlow(
         TextScale.fromStored(if (prefs.contains(TEXT_SCALE_PERCENT)) prefs.getInt(TEXT_SCALE_PERCENT, TextScale.DEFAULT) else null),
@@ -214,6 +224,7 @@ class ChatPreferences(
         private const val ADVANCED_MODE = "companion.prefs.advancedMode"
         private const val FOLDED_GROUPS = "companion.prefs.foldedGroups"
         private const val BOT_COLOR_BUBBLES = "companion.prefs.botColorBubbles"
+        private const val FORMAT_ROW = "companion.prefs.formatRow"
         private const val TEXT_SCALE_PERCENT = "companion.prefs.textScalePercent"
 
         private fun threadKey(connectionId: String, botId: String): String =

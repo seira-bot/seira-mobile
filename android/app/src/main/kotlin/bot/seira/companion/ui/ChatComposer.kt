@@ -60,6 +60,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.SolidColor
@@ -83,6 +84,8 @@ import androidx.compose.ui.unit.sp
 import bot.seira.companion.R
 import bot.seira.companion.core.NextMessage
 import bot.seira.companion.core.Bot
+import bot.seira.companion.core.ComposerFormat
+import bot.seira.companion.core.ComposerFormats
 import bot.seira.companion.core.MentionChoice
 import bot.seira.companion.core.PendingMessageAttachment
 import bot.seira.companion.core.QueuedSend
@@ -258,6 +261,8 @@ internal fun ChatComposer(
     limitWarning: PlanLimitWarning? = null,
     onLimitWarning: () -> Unit = {},
     onTool: (ComposerTool) -> Unit = {},
+    /** The row of format buttons shows over the field. */
+    formatOpen: Boolean = false,
 ) {
     val colors = Seira.colors
     val canSend = AttachmentImportRules.canSend(draft, attachments.size, preparing, sending)
@@ -420,6 +425,14 @@ internal fun ChatComposer(
         ) {
         if (suggestion != null && suggestions.size > 1) {
             NextMessageOthers(suggestions.drop(1).take(NextMessage.OTHERS_MAX), onPick = useSuggestion)
+        }
+        if (formatOpen) {
+            FormatRow(enabled = !dictationLocked) { format ->
+                val edit = ComposerFormats.apply(draft, fieldValue.selection.start, fieldValue.selection.end, format)
+                field = TextFieldValue(edit.text, TextRange(edit.start, edit.end))
+                if (edit.text != draft) onDraftChange(edit.text)
+                runCatching { fieldFocus.requestFocus() }
+            }
         }
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -599,6 +612,50 @@ internal fun ChatComposer(
         }
         }
     }
+}
+
+/** The format buttons over the field. They scroll sideways on a phone too narrow for all seven. */
+@Composable
+private fun FormatRow(enabled: Boolean, onFormat: (ComposerFormat) -> Unit) {
+    val colors = Seira.colors
+    Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).testTag("composer-format-row")) {
+        ComposerFormat.entries.forEach { format ->
+            TouchTarget(
+                onClick = { onFormat(format) },
+                enabled = enabled,
+                contentDescription = stringResource(formatLabel(format)),
+                // A button that took the focus would close the keyboard and drop the selection it acts on.
+                modifier = Modifier.focusProperties { canFocus = false },
+            ) {
+                Icon(
+                    imageVector = formatIcon(format),
+                    contentDescription = null,
+                    tint = colors.ink2.copy(alpha = if (enabled) 1f else 0.45f),
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+        }
+    }
+}
+
+private fun formatLabel(format: ComposerFormat): Int = when (format) {
+    ComposerFormat.BOLD -> R.string.composer_format_bold
+    ComposerFormat.ITALIC -> R.string.composer_format_italic
+    ComposerFormat.CODE -> R.string.composer_format_code
+    ComposerFormat.CODE_BLOCK -> R.string.composer_format_code_block
+    ComposerFormat.QUOTE -> R.string.composer_format_quote
+    ComposerFormat.LIST -> R.string.composer_format_list
+    ComposerFormat.LINK -> R.string.composer_format_link
+}
+
+private fun formatIcon(format: ComposerFormat) = when (format) {
+    ComposerFormat.BOLD -> SeiraIcons.Bold
+    ComposerFormat.ITALIC -> SeiraIcons.Italic
+    ComposerFormat.CODE -> SeiraIcons.Code
+    ComposerFormat.CODE_BLOCK -> SeiraIcons.CodeBlock
+    ComposerFormat.QUOTE -> SeiraIcons.Quote
+    ComposerFormat.LIST -> SeiraIcons.BulletList
+    ComposerFormat.LINK -> SeiraIcons.Link
 }
 
 /** The first suggestion in grey where the empty field's hint stands, with the key that takes it. Screen readers can take it with a tap. */
