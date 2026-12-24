@@ -1221,6 +1221,18 @@ public struct CompanionClient: Sendable {
         }
     }
 
+    /// The computer answers this once for each switch, and only inside an end-to-end encrypted session. The session
+    /// proves who asks: call it on a client without a token.
+    func workspaceSwitchProof(_ operationId: String, nonce: String) async throws -> PhoneWorkspaceSwitchProof {
+        guard Self.validRouteID(operationId) else { throw APIError.badURL }
+        return try await send(
+            try makeRequest(
+                "POST", "/api/phones/self/workspaces/switch/\(operationId)/proof", body: ["nonce": nonce]
+            ),
+            as: PhoneWorkspaceSwitchProofAnswer.self
+        ).proof
+    }
+
     /// The image capability is intentionally queried independently from the
     /// general Instance model: older servers omit it, which must mean false
     /// for a share that would otherwise send an unreadable image prompt.

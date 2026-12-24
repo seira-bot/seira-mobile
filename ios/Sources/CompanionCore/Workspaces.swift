@@ -162,10 +162,9 @@ public protocol WorkspaceSwitchTransport: Sendable {
 ///
 /// `proof` is the capability that turns the switch path on. It reads how the computer proves, after the switch,
 /// that it is the one the phone paired with, and it returns a completion whose `authenticatedByPairing` is true
-/// only for an answer that a server at the same address cannot forge (a proof from the paired computer's key).
-/// The contract of seira#525 has no such proof, and the transport has no authenticated peer yet (seira#540,
-/// seira#546). So the default is nil: the path is inert, and `WorkspaceSwitchFlow` sends no request of the
-/// switch. An address, a redirect or an identity probe is not a proof.
+/// only for an answer that a server at the same address cannot forge: `E2eLink.proveWorkspaceSwitch`. The default
+/// is nil: the path is inert, and `WorkspaceSwitchFlow` sends no request of the switch. An address, a redirect or
+/// an identity probe is not a proof.
 public struct WorkspaceSwitchSeams: Sendable {
     public var now: @Sendable () -> Int64
     public var proof: (@Sendable (any WorkspaceSwitchTransport, PhoneWorkspaceSwitch) async -> WorkspaceSwitchCompletion?)?

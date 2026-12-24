@@ -685,6 +685,19 @@ class CompanionClient internal constructor(
         if (error.code == 404) null else throw error
     }
 
+    /**
+     * The computer answers this once for each switch, and only inside an end-to-end encrypted session. The session
+     * proves who asks: call it on a client without a token.
+     */
+    internal suspend fun workspaceSwitchProof(operationId: String, nonce: String): PhoneWorkspaceSwitchProof =
+        send<PhoneWorkspaceSwitchProofAnswer>(
+            makeRequest(
+                "POST",
+                "/api/phones/self/workspaces/switch/${segment(operationId)}/proof",
+                body = buildJsonObject { put("nonce", nonce) },
+            ),
+        ).proof
+
     /** Offers the phone's own apps to the bots of the computer. The computer answers 403 or 404 when it does not take them. */
     suspend fun registerPhone(registration: PhoneRegistration) = sendUnit(
         makeRequest(

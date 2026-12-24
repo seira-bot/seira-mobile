@@ -64,6 +64,9 @@ internal class E2eChannel(private val handshake: E2ePhoneHandshake) : WebSocketL
     /** Why the session ended, or null while it lasts. */
     val failure: IOException? get() = lock.withLock { endCause }
 
+    /** What binds a proof to this session, or null before the computer is verified. */
+    val handshakeHash: ByteArray? get() = lock.withLock { session?.handshakeHash }
+
     fun openStream(): E2eStream = exchange {
         endCause?.let { cause -> throw SocketException(cause.message).apply { initCause(cause) } }
         if (state != State.OPEN) throw SocketException("The encrypted session is not open")
