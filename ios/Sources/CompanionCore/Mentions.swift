@@ -16,16 +16,24 @@ public struct MentionChoice: Hashable, Identifiable, Sendable {
 
     public let id: String
     public let name: String
-    /// The bot's palette name; nil for @everyone.
+    /// The bot's palette name; nil for a group.
     public let color: String?
+    /// How many bots a group tag reaches; nil for one bot.
+    public let reach: Int?
+    /// Other tags with the same meaning, matched like the name.
+    public let aliases: [String]
 
-    public init(id: String, name: String, color: String?) {
+    public init(id: String, name: String, color: String?, reach: Int? = nil, aliases: [String] = []) {
         self.id = id
         self.name = name
         self.color = color
+        self.reach = reach
+        self.aliases = aliases
     }
 
     public var isEveryone: Bool { id == Self.everyoneID }
+
+    var tags: [String] { ([name] + aliases).map { $0.lowercased() } }
 }
 
 public enum ComposerMention {
@@ -45,8 +53,8 @@ public enum ComposerMention {
     /// is not a new search, so it closes the picker.
     public static func choices(from pool: [MentionChoice], query: String) -> [MentionChoice] {
         let normalized = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        if query.hasSuffix(" "), pool.contains(where: { $0.name.lowercased() == normalized }) { return [] }
-        return pool.filter { normalized.isEmpty || $0.name.lowercased().contains(normalized) }
+        if query.hasSuffix(" "), pool.contains(where: { $0.tags.contains(normalized) }) { return [] }
+        return pool.filter { choice in normalized.isEmpty || choice.tags.contains { $0.contains(normalized) } }
     }
 
     public static func choices(for draft: String, pool: [MentionChoice]) -> [MentionChoice] {
@@ -61,18 +69,52 @@ public enum ComposerMention {
         return String(draft[..<at]) + "@" + choice.name + " "
     }
 
-    /// Who can be tagged here. A room offers @everyone (not in a DM) and its
-    /// members; a bot's chat offers every other bot, which it reaches through
+    /// Who can be tagged here. A room offers @everyone, its departments (neither
+    /// in a DM) and its members; a bot's chat offers every other bot, which it reaches through
     /// ask_bot. Hidden bots are skipped, as the harness skips them.
     public static func pool(for chat: Chat, bots: [Bot]) -> [MentionChoice] {
         switch chat {
         case let .room(room):
-            let everyone = room.dm == true ? [] : [MentionChoice(id: MentionChoice.everyoneID, name: "everyone", color: nil)]
             let members = room.memberIds.compactMap { id in bots.first { $0.id == id && $0.hidden != true } }
-            return everyone + members.map(choice)
+            return (room.dm == true ? [] : groupChoices(of: members)) + members.map(choice)
         case let .bot(current):
             return bots.filter { $0.id != current.id && $0.hidden != true }.map(choice)
         }
+    }
+
+    private static let roomTags = ["everyone", "room", "all"]
+    private static let reservedTags = roomTags + ["you", "devs"]
+
+    /// The desktop's `roomDepartments`: a department named like a reserved tag
+    /// or a member is no tag, because that name already has a meaning.
+    private static func groupChoices(of members: [Bot]) -> [MentionChoice] {
+        let names = Set(members.map { trimmed($0.name).lowercased() })
+        let whole = roomTags.filter { !names.contains($0) }
+        var groups: [MentionChoice] = []
+        if let tag = whole.first {
+            groups.append(MentionChoice(
+                id: MentionChoice.everyoneID, name: tag, color: nil,
+                reach: members.count, aliases: Array(whole.dropFirst())
+            ))
+        }
+        var order: [String] = []
+        var departments: [String: (name: String, count: Int)] = [:]
+        for member in members {
+            let name = trimmed(member.section ?? "")
+            let key = name.lowercased()
+            guard !key.isEmpty, !reservedTags.contains(key), !names.contains(key) else { continue }
+            if departments[key] == nil { order.append(key) }
+            departments[key, default: (name: name, count: 0)].count += 1
+        }
+        for key in order {
+            guard let department = departments[key] else { continue }
+            groups.append(MentionChoice(id: "team:\(key)", name: department.name, color: nil, reach: department.count))
+        }
+        return groups
+    }
+
+    private static func trimmed(_ text: String) -> String {
+        text.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
     private static func choice(_ bot: Bot) -> MentionChoice {

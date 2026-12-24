@@ -759,6 +759,10 @@
     <string name="mobile_density_compact_caption">Uma linha por bot. Bots com mais de uma conversa ativa mostram quantas; toque no número para listá-las.</string>
     <string name="mobile_mention_someone">Mencionar alguém</string>
     <string name="mobile_mention_everyone">Todos nesta sala</string>
+    <plurals name="mobile_mention_bot_count">
+        <item quantity="one">%1$d bot</item>
+        <item quantity="other">%1$d bots</item>
+    </plurals>
     <string name="mobile_live_call_bcf57db6">Chamada ao vivo</string>
     <string name="mobile_live_call_settings_7815e15d">Configurações da chamada ao vivo</string>
     <string name="mobile_unmute_7044c310">Ativar som</string>

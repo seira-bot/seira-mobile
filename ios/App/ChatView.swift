@@ -4591,8 +4591,10 @@ private struct MentionPicker: View {
                                 .font(.system(size: 15, weight: .medium))
                                 .foregroundStyle(Color.primary)
                                 .lineLimit(1)
-                            if choice.isEveryone {
-                                Text("Everyone in this room")
+                            if let reach = choice.reach {
+                                (choice.isEveryone
+                                    ? Text("\(Text("Everyone in this room")), \(reach) bots")
+                                    : Text("\(reach) bots"))
                                     .font(.system(size: 13))
                                     .foregroundStyle(Color.secondary)
                                     .lineLimit(1)

@@ -745,6 +745,9 @@
     <string name="mobile_density_compact_caption">ボットごとに1行。アクティブなスレッドが複数あるボットには件数が表示されます。数字をタップすると一覧を表示します。</string>
     <string name="mobile_mention_someone">メンションする</string>
     <string name="mobile_mention_everyone">このルームの全員</string>
+    <plurals name="mobile_mention_bot_count">
+        <item quantity="other">ボット %1$d 体</item>
+    </plurals>
     <string name="mobile_live_call_bcf57db6">ライブ通話</string>
     <string name="mobile_live_call_settings_7815e15d">ライブ通話の設定</string>
     <string name="mobile_unmute_7044c310">ミュート解除</string>

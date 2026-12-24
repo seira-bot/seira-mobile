@@ -15,10 +15,16 @@ package bot.seira.companion.core
 data class MentionChoice(
     val id: String,
     val name: String,
-    /** The bot's palette name; null for @everyone. */
+    /** The bot's palette name; null for a group. */
     val color: String?,
+    /** How many bots a group tag reaches; null for one bot. */
+    val reach: Int? = null,
+    /** Other tags with the same meaning, matched like the name. */
+    val aliases: List<String> = emptyList(),
 ) {
     val isEveryone: Boolean get() = id == EVERYONE_ID
+
+    internal val tags: List<String> get() = (listOf(name) + aliases).map { it.lowercase() }
 
     companion object {
         const val EVERYONE_ID = "__everyone__"
@@ -43,8 +49,8 @@ object ComposerMention {
     /** The pool, filtered by what has been typed. A completed tag ("@Six ") is not a new search, so it closes the picker. */
     fun choices(pool: List<MentionChoice>, query: String): List<MentionChoice> {
         val normalized = query.trim().lowercase()
-        if (query.endsWith(" ") && pool.any { it.name.lowercase() == normalized }) return emptyList()
-        return pool.filter { normalized.isEmpty() || it.name.lowercase().contains(normalized) }
+        if (query.endsWith(" ") && pool.any { normalized in it.tags }) return emptyList()
+        return pool.filter { choice -> normalized.isEmpty() || choice.tags.any { it.contains(normalized) } }
     }
 
     fun choicesFor(draft: String, pool: List<MentionChoice>): List<MentionChoice> {
@@ -59,17 +65,32 @@ object ComposerMention {
     }
 
     /**
-     * Who can be tagged here. A room offers @everyone (not in a DM) and its
-     * members; a bot's chat offers every other bot, which it reaches through
+     * Who can be tagged here. A room offers @everyone, its departments (neither
+     * in a DM) and its members; a bot's chat offers every other bot, which it reaches through
      * ask_bot. Hidden bots are skipped, as the harness skips them.
      */
     fun pool(chat: Chat, bots: List<Bot>): List<MentionChoice> = when (chat) {
         is Chat.RoomChat -> {
-            val everyone = if (chat.room.dm == true) emptyList() else listOf(MentionChoice(MentionChoice.EVERYONE_ID, "everyone", null))
             val members = chat.room.memberIds.mapNotNull { id -> bots.firstOrNull { it.id == id && it.hidden != true } }
-            everyone + members.map(::choice)
+            val groups = if (chat.room.dm == true) emptyList() else groupChoices(members)
+            groups + members.map(::choice)
         }
         is Chat.BotChat -> bots.filter { it.id != chat.bot.id && it.hidden != true }.map(::choice)
+    }
+
+    private val ROOM_TAGS = listOf("everyone", "room", "all")
+    private val RESERVED_TAGS = ROOM_TAGS + listOf("you", "devs")
+
+    /** The desktop's `roomDepartments`: a department named like a reserved tag or a member is no tag, because that name already has a meaning. */
+    private fun groupChoices(members: List<Bot>): List<MentionChoice> {
+        val names = members.map { it.name.trim().lowercase() }.toSet()
+        val whole = ROOM_TAGS.filter { it !in names }
+        val everyone = whole.firstOrNull()?.let { MentionChoice(MentionChoice.EVERYONE_ID, it, null, members.size, whole.drop(1)) }
+        val departments = members
+            .groupBy { it.section.orEmpty().trim().lowercase() }
+            .filterKeys { it.isNotEmpty() && it !in RESERVED_TAGS && it !in names }
+            .map { (key, bots) -> MentionChoice("team:$key", bots.first().section.orEmpty().trim(), null, bots.size) }
+        return listOfNotNull(everyone) + departments
     }
 
     private fun choice(bot: Bot) = MentionChoice(bot.id, bot.name, bot.color)
