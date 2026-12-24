@@ -143,7 +143,8 @@ class AutomationsWorkflowsTest {
         waitForTag("workflow-again-write")
         compose.onNodeWithTag("workflow-again-collect").assertDoesNotExist()
         compose.onNodeWithText("Three findings", substring = true).assertIsDisplayed()
-        compose.onNodeWithText("The document service did not answer.", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("Quill couldn't finish this step. Open the chat to see why.").assertIsDisplayed()
+        compose.onNodeWithText("The document service did not answer.", substring = true).assertDoesNotExist()
 
         compose.onNodeWithTag("workflow-again-write").performClick()
         waitForTag("workflow-again-result")
