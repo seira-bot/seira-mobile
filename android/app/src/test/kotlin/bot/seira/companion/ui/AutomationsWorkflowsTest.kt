@@ -1,0 +1,289 @@
+package bot.seira.companion.ui
+
+import android.content.Context
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.MotionDurationScale
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import bot.seira.companion.core.CompanionJson
+import bot.seira.companion.core.Connection
+import bot.seira.companion.core.Fleet
+import bot.seira.companion.core.Frame
+import bot.seira.companion.core.StreamFrame
+import bot.seira.companion.storage.ChatPreferences
+import bot.seira.companion.ui.home.HomeShell
+import bot.seira.companion.ui.theme.ThemeMode
+import bot.seira.companion.ui.workflows.WorkflowRunScreen
+import bot.seira.companion.ui.workflows.WorkflowScreen
+import bot.seira.companion.waitFor
+import java.io.File
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.CopyOnWriteArrayList
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.launch
+import kotlinx.serialization.json.jsonObject
+import okhttp3.mockwebserver.Dispatcher
+import okhttp3.mockwebserver.MockResponse
+import okhttp3.mockwebserver.MockWebServer
+import okhttp3.mockwebserver.RecordedRequest
+import org.junit.After
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/** Workflows in the Automations tab and their two screens, against a loopback computer. Also writes them to `build/design-screens`. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34], qualifiers = "w390dp-h2600dp-xxhdpi")
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@OptIn(ExperimentalTestApi::class)
+class AutomationsWorkflowsTest {
+    @get:Rule val compose = createComposeRule(
+        effectContext = object : MotionDurationScale { override val scaleFactor = 0f },
+    )
+
+    /** Answers by method and path. Everything else is a route the computer does not have. */
+    private val answers = ConcurrentHashMap<String, MockResponse>()
+    private val asked = CopyOnWriteArrayList<String>()
+    private lateinit var server: MockWebServer
+    private lateinit var scene: WiringScene
+    private lateinit var navigator: CompanionNavigator
+
+    @Before
+    fun startServer() {
+        server = MockWebServer()
+        server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse {
+                val call = "${request.method} ${request.path}"
+                asked += call
+                return answers[call] ?: MockResponse().setResponseCode(404)
+            }
+        }
+        server.start()
+        answers["GET /api/routines"] = json(ROUTINES)
+        answers["GET /api/workflows"] = fixture("workflows")
+        answers["GET /api/workflows/fixture-workflow"] = fixture("workflow")
+        answers["GET /api/workflows/fixture-workflow/runs"] = fixture("workflow-runs")
+        answers["GET /api/workflow-runs/fixture-run-failed"] = fixture("workflow-run-failed")
+        answers["GET /api/workflow-runs/fixture-run-again"] = fixture("workflow-run-completed")
+    }
+
+    @After
+    fun stopServer() {
+        if (::scene.isInitialized) scene.session.disconnect()
+        server.shutdown()
+    }
+
+    @Test
+    fun aComputerWithoutWorkflowsShowsNoGroup() {
+        answers["GET /api/workflows"] = fixture("board-no-route", code = 404)
+        show { Home() }
+        compose.waitFor { "GET /api/workflows" in asked }
+        waitForTag("routine-fixture-routine")
+        compose.waitForIdle()
+        compose.onNodeWithTag("workflows-header").assertDoesNotExist()
+    }
+
+    @Test
+    fun aWorkflowOpensFromTheList() {
+        show { Home() }
+        waitForTag("workflow-row-fixture-workflow")
+        compose.onNodeWithTag("workflow-row-fixture-workflow").performClick()
+        compose.waitForIdle()
+        assertEquals<Destination>(Destination.Workflow("fixture-workflow"), navigator.current)
+    }
+
+    @Test
+    fun anEmptyListAndARefusalSaySo() {
+        answers["GET /api/workflows"] = fixture("workflows-empty")
+        show { Home() }
+        waitForTag("workflows-empty")
+
+        answers["GET /api/workflows"] = fixture("board-no-permission", code = 403)
+        compose.runOnIdle { reloadList() }
+        waitForTag("workflows-not-allowed")
+        compose.onNodeWithTag("workflows-empty").assertDoesNotExist()
+    }
+
+    @Test
+    fun aWorkflowShowsItsStepsAndRuns() {
+        val opened = mutableListOf<String>()
+        show { WorkflowScreen("fixture-workflow", onBack = {}, onOpenRun = { opened += it }) }
+        waitForTag("workflow-run-fixture-run-failed")
+        compose.onNodeWithTag("workflow-step-collect").assertIsDisplayed()
+        compose.onNodeWithTag("workflow-step-write").assertIsDisplayed()
+        waitForTag("workflow-start-fixture-routine")
+
+        compose.onNodeWithTag("workflow-run-fixture-run-failed").performClick()
+        compose.waitForIdle()
+        assertEquals(listOf("fixture-run-failed"), opened)
+    }
+
+    @Test
+    fun onlyTheFailedStepOffersToRunAgain() {
+        answers[AGAIN] = again("accepted", code = 201)
+        show { Run("fixture-run-failed") }
+        waitForTag("workflow-again-write")
+        compose.onNodeWithTag("workflow-again-collect").assertDoesNotExist()
+        compose.onNodeWithText("Three findings", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("The document service did not answer.", substring = true).assertIsDisplayed()
+
+        compose.onNodeWithTag("workflow-again-write").performClick()
+        waitForTag("workflow-again-result")
+        assertEquals(1, asked.count { it == AGAIN })
+    }
+
+    @Test
+    fun aRefusedRunAgainShowsTheReasonOfTheComputer() {
+        answers[AGAIN] = again("refused", code = 409)
+        show { Run("fixture-run-failed") }
+        waitForTag("workflow-again-write")
+        compose.onNodeWithTag("workflow-again-write").performClick()
+        waitForTag("workflow-again-result")
+        compose.onNodeWithText("Only a failed step can run again.", substring = true).assertIsDisplayed()
+    }
+
+    @Test
+    fun aCompletedRunOffersNothingToRunAgain() {
+        show { Run("fixture-run-again") }
+        waitForTag("workflow-run-step-write")
+        compose.onNodeWithText("The write-up is ready.").assertIsDisplayed()
+        compose.onNodeWithTag("workflow-again-collect").assertDoesNotExist()
+        compose.onNodeWithTag("workflow-again-write").assertDoesNotExist()
+    }
+
+    @Test
+    fun aRunThatIsGoneSaysSo() {
+        show { Run("fixture-run-gone") }
+        waitForTag("workflow-gone")
+    }
+
+    @Test
+    fun captureTheListLight() = capture("workflows-list", ThemeMode.LIGHT, "workflow-row-fixture-workflow") { Home() }
+
+    @Test
+    fun captureTheListDark() = capture("workflows-list", ThemeMode.DARK, "workflow-row-fixture-workflow") { Home() }
+
+    @Test
+    fun captureAWorkflowLight() = capture("workflow", ThemeMode.LIGHT, "workflow-run-fixture-run-failed") { One() }
+
+    @Test
+    fun captureAWorkflowDark() = capture("workflow", ThemeMode.DARK, "workflow-run-fixture-run-failed") { One() }
+
+    @Test
+    fun captureAFailedRunLight() = capture("workflow-run", ThemeMode.LIGHT, "workflow-again-write") { Run("fixture-run-failed") }
+
+    @Test
+    fun captureAFailedRunDark() = capture("workflow-run", ThemeMode.DARK, "workflow-again-write") { Run("fixture-run-failed") }
+
+    private fun capture(file: String, mode: ThemeMode, ready: String, content: @Composable () -> Unit) {
+        start()
+        val written = compose.captureDesign(file, mode, beforeCapture = { waitForTag(ready) }) { Scene(content) }
+        assertTrue(written.length() > 0)
+    }
+
+    private fun show(content: @Composable () -> Unit) {
+        start()
+        compose.setContent { CompanionTheme(mode = ThemeMode.LIGHT, darkTheme = false) { Scene(content) } }
+    }
+
+    private fun reloadList() {
+        CoroutineScope(Dispatchers.Main).launch { scene.session.loadWorkflows() }
+    }
+
+    private fun waitForTag(tag: String) = compose.waitFor {
+        compose.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()
+    }
+
+    private fun start() {
+        val context: Context = RuntimeEnvironment.getApplication()
+        context.getSharedPreferences(ChatPreferences.NAME, Context.MODE_PRIVATE).edit().clear().commit()
+        navigator = CompanionNavigator(homeTab = HomeTab.Automations)
+        scene = WiringScene(
+            connection = Connection(id = "workflow-shot", name = "Fixture", host = "127.0.0.1", port = server.port),
+            fleet = fleet(),
+            events = {
+                flow {
+                    emit(StreamFrame(Frame.Hello(cursor = "fixture:1", resumed = false), seq = 1))
+                    awaitCancellation()
+                }
+            },
+        )
+        scene.session.connect()
+    }
+
+    @Composable
+    private fun Scene(content: @Composable () -> Unit) {
+        val state by scene.session.state.collectAsState()
+        CompositionLocalProvider(
+            LocalCompanion provides scene.environment,
+            LocalHomeHour provides { 9 },
+        ) {
+            if (state.bots.isNotEmpty()) content()
+        }
+    }
+
+    @Composable
+    private fun Home() = HomeShell(navigator)
+
+    @Composable
+    private fun One() = WorkflowScreen("fixture-workflow", onBack = {}, onOpenRun = {})
+
+    @Composable
+    private fun Run(runId: String) = WorkflowRunScreen(runId, onBack = {}, onOpenChat = {})
+
+    private fun json(body: String, code: Int = 200): MockResponse = MockResponse()
+        .setResponseCode(code)
+        .setHeader("Content-Type", "application/json")
+        .setBody(body)
+
+    private fun fixtureText(name: String): String = File("../../ios/Tests/CompanionCoreTests/Fixtures/$name.json").readText()
+
+    private fun fixture(name: String, code: Int = 200): MockResponse = json(fixtureText(name), code)
+
+    /** One of the two answers to "run again" in `workflow-run-again.json`. */
+    private fun again(answer: String, code: Int): MockResponse = json(
+        CompanionJson.parseToJsonElement(fixtureText("workflow-run-again")).jsonObject
+            .getValue(answer).jsonObject.getValue("body").toString(),
+        code,
+    )
+
+    /** The bots that the workflow fixtures name. */
+    private fun fleet(): Fleet {
+        fun bot(id: String, name: String, color: String, thread: String) =
+            """{"id":"$id","threadId":"$thread","name":"$name","title":"","description":"","notifications":true,
+                "color":"$color","unread":false,"createdAt":1.0,"modelSelection":{"instanceId":"fixture","model":"fixture"},
+                "tasks":[{"threadId":"$thread","title":"Fixture","createdAt":1.0}]}"""
+        return CompanionJson.decodeFromString(
+            Fleet.serializer(),
+            """{"bots":[
+                ${bot("fixture-bot-scout", "Scout", "pink", "fixture-thread-failed-scout")},
+                ${bot("fixture-bot-writer", "Quill", "teal", "fixture-thread-failed-writer")}
+            ],"groups":[]}""",
+        )
+    }
+
+    private companion object {
+        const val AGAIN = "POST /api/workflow-runs/fixture-run-failed/steps/write/run-again"
+        const val ROUTINES = """{"routines":[{"id":"fixture-routine","name":"Morning findings","prompt":"",
+            "botId":"fixture-bot-scout","runOn":"maus","enabled":true,"schedule":{"type":"daily","time":"09:00"},
+            "durationMinutes":30,"createdAt":1.0,"updatedAt":1.0,"workflowId":"fixture-workflow"}],"runs":[]}"""
+    }
+}

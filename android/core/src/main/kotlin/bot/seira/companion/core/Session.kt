@@ -246,6 +246,15 @@ class Session(
     private var boardReads = 0
     private var boardCommitted = 0
 
+    private val _workflows = MutableStateFlow(WorkflowsState())
+
+    /** The workflows of the active computer. A change of runtime starts them over. */
+    val workflows: StateFlow<WorkflowsState> = _workflows.asStateFlow()
+
+    /** Numbers the reads as [boardReads] does. Guarded by [runtimeLock]. */
+    private var workflowsReads = 0
+    private var workflowsCommitted = 0
+
     private val _boardMovesOffered = MutableStateFlow(false)
 
     /** True once the active computer said that a phone may move Board cards. */
@@ -318,6 +327,7 @@ class Session(
     private fun retireRuntimeLocked() {
         _archiveAccess.value = null
         _board.value = BoardState()
+        _workflows.value = WorkflowsState()
         boardMovesAskedFor = null
         _boardMovesOffered.value = false
         forgetBurstRouteLocked()
@@ -4108,6 +4118,56 @@ class Session(
         }
         if (outcome !is BoardMoveOutcome.Failed) loadBoard()
         return outcome
+    }
+
+    /** Reads the list of workflows. Automations shows a failure in place, with no action error. */
+    suspend fun loadWorkflows() {
+        val (activeClient, binding) = bound() ?: return
+        val read = synchronized(runtimeLock) { ++workflowsReads }
+        val answer = try {
+            WorkflowsAnswer.View(activeClient.workflows())
+        } catch (error: Throwable) {
+            if (error is CancellationException) throw error
+            if (error is APIError && error.isUnauthorized) binding.markUnauthorized()
+            WorkflowsAnswer.of(error)
+        }
+        currentCoroutineContext().ensureActive()
+        synchronized(runtimeLock) {
+            if (!binding.isCurrentLocked() || read < workflowsCommitted) return
+            workflowsCommitted = read
+            _workflows.update { it.after(answer) }
+        }
+    }
+
+    suspend fun loadWorkflow(id: String): WorkflowRead<Workflow> = readWorkflow { it.workflow(id) }
+
+    suspend fun loadWorkflowRuns(id: String): WorkflowRead<List<WorkflowRun>> = readWorkflow { it.workflowRuns(id) }
+
+    suspend fun loadWorkflowRun(runId: String): WorkflowRead<WorkflowRun> = readWorkflow { it.workflowRun(runId) }
+
+    private suspend fun <T> readWorkflow(read: suspend (CompanionClient) -> T): WorkflowRead<T> {
+        val (activeClient, binding) = bound() ?: return WorkflowRead.Failed
+        return try {
+            val value = read(activeClient)
+            currentCoroutineContext().ensureActive()
+            if (binding.stillCurrent()) WorkflowRead.Found(value) else WorkflowRead.Failed
+        } catch (error: Throwable) {
+            if (error is CancellationException) throw error
+            if (error is APIError && error.isUnauthorized) binding.markUnauthorized()
+            WorkflowRead.of(error)
+        }
+    }
+
+    /** Starts a new run at a step that failed. The run shows a refusal in place, with no action error. */
+    suspend fun runWorkflowStepAgain(runId: String, stepId: String): WorkflowAgainOutcome {
+        val (activeClient, binding) = bound() ?: return WorkflowAgainOutcome.Failed
+        return try {
+            WorkflowAgainOutcome.Started(activeClient.runWorkflowStepAgain(runId, stepId))
+        } catch (error: Throwable) {
+            if (error is CancellationException) throw error
+            if (error is APIError && error.isUnauthorized) binding.markUnauthorized()
+            WorkflowAgainOutcome.of(error)
+        }
     }
 
     /** What the viewer's bots put online; null when the read fails, with no action error. */

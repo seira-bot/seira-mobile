@@ -1532,6 +1532,8 @@ data class Routine(
     val nextRunAt: Double? = null,
     val createdAt: Double,
     val updatedAt: Double,
+    /** The workflow this routine runs instead of [prompt]. Absent for a plain routine and on an older computer. */
+    val workflowId: String? = null,
 ) {
     val runLocation: RoutineRunLocation
         get() = RoutineRunLocation.entries.firstOrNull { it.wireValue == runOn }

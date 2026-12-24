@@ -81,6 +81,12 @@ sealed interface Destination {
     /** A Team Cloud's files, read only. */
     data object TeamFiles : Destination
 
+    /** One workflow with its steps and runs. */
+    data class Workflow(val workflowId: String) : Destination
+
+    /** One run of a workflow, step by step. */
+    data class WorkflowRun(val runId: String) : Destination
+
     /** A bot's profile page, opened on [tab]. Addressed by bot id for the same reason as [Computer]. */
     data class BotProfile(val botId: String, val tab: String = BotProfileTabs.ACTIVITY) : Destination
 
@@ -310,6 +316,8 @@ class CompanionNavigator(
         private const val PUBLISHED_APPS = "published-apps"
         private const val TEAM_FILES = "team-files"
         private const val BOT_PROFILE = "botprofile:"
+        private const val WORKFLOW = "workflow:"
+        private const val WORKFLOW_RUN = "workflowrun:"
         private const val TAB = "tab:"
         private const val SECTION = "section:"
         private const val BOARD_OPEN = "board-open"
@@ -339,6 +347,8 @@ class CompanionNavigator(
                 Destination.TeamMemory -> TEAM_MEMORY
                 Destination.PublishedApps -> PUBLISHED_APPS
                 Destination.TeamFiles -> TEAM_FILES
+                is Destination.Workflow -> WORKFLOW + it.workflowId
+                is Destination.WorkflowRun -> WORKFLOW_RUN + it.runId
                 is Destination.BotProfile -> BOT_PROFILE + join(it.botId, it.tab)
                 is Destination.Thread -> THREAD + it.threadId
                 is Destination.Computer -> COMPUTER + it.botId
@@ -371,6 +381,8 @@ class CompanionNavigator(
                 it == TEAM_MEMORY -> Destination.TeamMemory
                 it == PUBLISHED_APPS -> Destination.PublishedApps
                 it == TEAM_FILES -> Destination.TeamFiles
+                it.startsWith(WORKFLOW) -> Destination.Workflow(it.removePrefix(WORKFLOW))
+                it.startsWith(WORKFLOW_RUN) -> Destination.WorkflowRun(it.removePrefix(WORKFLOW_RUN))
                 it.startsWith(BOT_PROFILE) -> split(it.removePrefix(BOT_PROFILE))
                     ?.let { (owner, tab) -> Destination.BotProfile(owner, tab) }
                 it.startsWith(THREAD) -> Destination.Thread(it.removePrefix(THREAD))
