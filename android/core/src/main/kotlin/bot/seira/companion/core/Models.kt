@@ -1234,6 +1234,8 @@ data class ConfigStatus(
     val reader: String? = null,
     /** The workspace's prompt-cache setting. Raw, so an unknown shape cannot fail the config; read it through [BotModelSettings]. */
     val cacheKeepWarm: JsonElement? = null,
+    /** Present only on a Team Cloud. */
+    val team: ConfigTeam? = null,
 ) {
     /**
      * "This engine can speak", not "a key is on file" — under the built-in

@@ -3808,6 +3808,38 @@ final class Session: ObservableObject {
         }
     }
 
+    // MARK: - Team files
+
+    /// One folder of a Team Cloud's files, with a refusal told apart from a failed read so the page can say why.
+    func teamFiles(path: String) async -> TeamFilesResult {
+        let binding = bindRuntime()
+        do {
+            let listing = try await withClient { try await $0.teamFiles(path: path) }
+            return isCurrent(binding) ? .loaded(listing) : .failed
+        } catch APIError.status(403, _) {
+            return .forbidden
+        } catch {
+            return .failed
+        }
+    }
+
+    /// One team file written to the preview cache. Nil when it cannot be read: the page says so itself.
+    func prepareTeamFilePreview(path: String) async -> DownloadedFile? {
+        let binding = bindRuntime()
+        do {
+            let download = try await withClient { try await $0.teamFile(path: path) }
+            guard isCurrent(binding) else { return nil }
+            let file = try Self.materializePreview(download: download, filename: download.filename)
+            guard isCurrent(binding), !Task.isCancelled else {
+                Self.removePreview(at: file.localURL)
+                return nil
+            }
+            return file
+        } catch {
+            return nil
+        }
+    }
+
     // MARK: - Estates
 
     /// What the person's bots put online. Nil when the read fails, with no action error: the page says so itself.

@@ -1279,6 +1279,38 @@ public struct CompanionClient: Sendable {
         return DownloadedFile(data: data, filename: filename, contentType: contentType)
     }
 
+    /// One folder of a Team Cloud's files; "" is the top. Off a Team Cloud the server answers 404.
+    public func teamFiles(path: String) async throws -> TeamFilesListing {
+        try await send(
+            try makeRequest("GET", "/api/team-files", query: [URLQueryItem(name: "path", value: path)]),
+            as: TeamFilesListing.self
+        )
+    }
+
+    public func teamFile(path: String) async throws -> DownloadedFile {
+        let request = try makeRequest(
+            "GET", "/api/team-files/file", query: [URLQueryItem(name: "path", value: path)]
+        )
+        let (data, response) = try await perform(request)
+        try Self.check(response, data)
+        guard let http = response as? HTTPURLResponse else {
+            throw APIError.transport("The computer sent something this app couldn't read.")
+        }
+        if data.count > Self.maximumFileDownloadBytes {
+            throw APIError.transport("That file is larger than 25 MB.")
+        }
+        let rawContentType = http.value(forHTTPHeaderField: "Content-Type") ?? ""
+        return DownloadedFile(
+            data: data,
+            filename: Self.downloadFilename(
+                from: http.value(forHTTPHeaderField: "Content-Disposition"), fallbackPath: path
+            ),
+            contentType: AttachmentPolicy.validMIME(rawContentType)
+                ? AttachmentPolicy.normalizedMIME(rawContentType)
+                : "application/octet-stream"
+        )
+    }
+
     private static func downloadFilename(from disposition: String?, fallbackPath: String) -> String {
         let parameters = disposition?.split(separator: ";").map {
             $0.trimmingCharacters(in: .whitespacesAndNewlines)

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="team_files_title">ファイル</string>
+    <string name="team_files_folder">フォルダ</string>
+    <string name="team_files_empty">このフォルダは空です。</string>
+    <string name="team_files_load_failed">チームのファイルを読み込めませんでした。</string>
+    <string name="team_files_forbidden">このアカウントではチームのファイルを表示できません。</string>
+    <string name="team_files_too_large">25 MBを超えています。パソコンで開いてください。</string>
+    <string name="team_files_opening">%1$sを開いています…</string>
+    <string name="team_files_open_failed">ファイルを開けませんでした。もう一度お試しください。</string>
+</resources>

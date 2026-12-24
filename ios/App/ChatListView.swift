@@ -500,6 +500,7 @@ struct ChatListView: View {
         case .settings: SettingsView()
         case .teamMap: TeamMapPage()
         case .estates: EstatesPage()
+        case let .teamFiles(path): TeamFilesPage(path: path).id(path)
         case .departmentMemory: DepartmentMemoryPage()
         case .computers: ComputersPage()
         case .botProfiles: BotProfilesPage()

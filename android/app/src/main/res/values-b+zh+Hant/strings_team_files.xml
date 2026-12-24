@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="team_files_title">檔案</string>
+    <string name="team_files_folder">資料夾</string>
+    <string name="team_files_empty">這個資料夾是空的。</string>
+    <string name="team_files_load_failed">無法載入團隊檔案。</string>
+    <string name="team_files_forbidden">你的帳號無法查看團隊檔案。</string>
+    <string name="team_files_too_large">超過 25 MB。請在電腦上開啟。</string>
+    <string name="team_files_opening">正在開啟 %1$s…</string>
+    <string name="team_files_open_failed">無法開啟該檔案。請再試一次。</string>
+</resources>

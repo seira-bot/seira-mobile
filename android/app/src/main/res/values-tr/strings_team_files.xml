@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="team_files_title">Dosyalar</string>
+    <string name="team_files_folder">Klasör</string>
+    <string name="team_files_empty">Bu klasör boş.</string>
+    <string name="team_files_load_failed">Ekibin dosyaları yüklenemedi.</string>
+    <string name="team_files_forbidden">Hesabınız ekibin dosyalarını göremiyor.</string>
+    <string name="team_files_too_large">25 MB’tan büyük. Bir bilgisayarda açın.</string>
+    <string name="team_files_opening">%1$s açılıyor…</string>
+    <string name="team_files_open_failed">Dosya açılamadı. Yeniden deneyin.</string>
+</resources>

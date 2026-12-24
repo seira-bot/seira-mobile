@@ -89,6 +89,11 @@ internal fun HomeShell(navigator: CompanionNavigator, callsEnabled: Boolean = Bu
         }
     }
 
+    var hasTeamFiles by remember(connection?.id) { mutableStateOf(false) }
+    LaunchedEffect(connection?.id, status) {
+        if (status == Session.Status.Live) session.configStatus()?.let { hasTeamFiles = it.team != null }
+    }
+
     val progress by animateFloatAsState(
         targetValue = if (drawerOpen) 1f else 0f,
         animationSpec = seiraTween(SeiraMotion.SHEET, reduced),
@@ -133,6 +138,7 @@ internal fun HomeShell(navigator: CompanionNavigator, callsEnabled: Boolean = Bu
         onTeamMap = { go(Destination.TeamMap) },
         onTeamMemory = { go(Destination.TeamMemory) },
         onPublishedApps = { go(Destination.PublishedApps) },
+        onTeamFiles = { go(Destination.TeamFiles) },
         onCalendar = { go(Destination.Calendar) },
         onConnectedApps = { go(Destination.ConnectedApps) },
         onAiUsage = { go(Destination.AiUsage) },
@@ -160,6 +166,7 @@ internal fun HomeShell(navigator: CompanionNavigator, callsEnabled: Boolean = Bu
         canAdminister = canAdminister,
         planRings = planRings,
         showPublishedApps = advanced,
+        showTeamFiles = hasTeamFiles,
         archivedBots = if (advanced && archiveAccess?.let(session::isServing) == true) ArchivedBots.of(state.bots).size else 0,
     )
 

@@ -3823,6 +3823,40 @@ class Session(
         null
     }
 
+    /** One folder of the team's files, with the status of a refusal so the screen can say why. */
+    suspend fun loadTeamFiles(path: String): TeamFilesResult {
+        val (activeClient, binding) = bound() ?: return TeamFilesResult.Failed
+        return try {
+            val listing = activeClient.teamFiles(path)
+            currentCoroutineContext().ensureActive()
+            if (binding.stillCurrent()) TeamFilesResult.Loaded(listing) else TeamFilesResult.Failed
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: APIError) {
+            if (error.isUnauthorized) binding.markUnauthorized()
+            if (error is APIError.Status && error.code == 403) TeamFilesResult.Forbidden else TeamFilesResult.Failed
+        } catch (_: Throwable) {
+            TeamFilesResult.Failed
+        }
+    }
+
+    /** Null when the file cannot be read, with no action error: the screen says so itself. */
+    suspend fun downloadTeamFile(path: String): DownloadedFile? {
+        val (activeClient, binding) = bound() ?: return null
+        return try {
+            val file = activeClient.teamFile(path)
+            currentCoroutineContext().ensureActive()
+            file.takeIf { binding.stillCurrent() }
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: APIError) {
+            if (error.isUnauthorized) binding.markUnauthorized()
+            null
+        } catch (_: Throwable) {
+            null
+        }
+    }
+
     /**
      * Switch the workspace's voice engine. The sheet reloads the voice list
      * afterwards, because every engine names its own voices.

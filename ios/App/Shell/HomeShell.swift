@@ -44,6 +44,8 @@ enum HomeRoute: Hashable {
     case archivedBots
     case automations(calendar: Bool)
     case botProfile(String)
+    /// A folder of a Team Cloud's files; "" is the top.
+    case teamFiles(path: String)
 }
 
 /// What the + in the home bar can make.
@@ -65,6 +67,8 @@ struct HomeTopBar: View {
     @ObservedObject private var planUsage = PlanUsageStore.shared
 
     @AppStorage(PrefKey.advancedMode) private var advancedMode = false
+    /// The computer last seen to be a Team Cloud, which is what has team files.
+    @State private var teamFilesComputer: String?
 
     private var live: Bool { session.status == .live }
 
@@ -87,6 +91,7 @@ struct HomeTopBar: View {
         .padding(.horizontal, HomeRowMetrics.side)
         .padding(.top, 4)
         .frame(minHeight: 56)
+        .task(id: "\(session.connection?.id ?? "")|\(live)") { await lookForTeamFiles() }
     }
 
     private var computerMenu: some View {
@@ -112,6 +117,7 @@ struct HomeTopBar: View {
                     }
                 }
                 Button { route(.teamMap) } label: { Label { Text("Team map") } icon: { SeiraIcon.map.menuImage() } }
+                teamFilesItem
                 estatesItem
                 if session.canAdminister {
                     Button { route(.departmentMemory) } label: { Label { Text("Department memory") } icon: { SeiraIcon.book.menuImage() } }
@@ -162,6 +168,18 @@ struct HomeTopBar: View {
         .glassCapsule()
         .accessibilityLabel(Text("Computer and workspace"))
         .accessibilityIdentifier("home-menu")
+    }
+
+    @ViewBuilder private var teamFilesItem: some View {
+        if let teamFilesComputer, teamFilesComputer == session.connection?.id {
+            Button { route(.teamFiles(path: "")) } label: { Label { Text("Files") } icon: { SeiraIcon.folder.menuImage() } }
+                .accessibilityIdentifier("home-menu-team-files")
+        }
+    }
+
+    private func lookForTeamFiles() async {
+        guard live, let id = session.connection?.id, let config = await session.configStatus() else { return }
+        teamFilesComputer = config.team == nil ? nil : id
     }
 
     @ViewBuilder private var estatesItem: some View {

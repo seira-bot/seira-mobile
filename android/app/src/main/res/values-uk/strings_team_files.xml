@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="team_files_title">Файли</string>
+    <string name="team_files_folder">Папка</string>
+    <string name="team_files_empty">Ця папка порожня.</string>
+    <string name="team_files_load_failed">Не вдалося завантажити файли команди.</string>
+    <string name="team_files_forbidden">Ваш обліковий запис не бачить файлів команди.</string>
+    <string name="team_files_too_large">Понад 25 МБ. Відкрийте на комп’ютері.</string>
+    <string name="team_files_opening">Відкривається %1$s…</string>
+    <string name="team_files_open_failed">Не вдалося відкрити файл. Спробуйте ще раз.</string>
+</resources>
