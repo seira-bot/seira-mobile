@@ -61,7 +61,10 @@ struct QuickTaskSendIntent: AppIntent {
             return .result()
         }
         let threadId = context.snapshot.prompts?.first { $0.botId == bot }?.threadId
-        let computer = await ShortLivedComputer(connection: context.connection, token: context.token)
+        let computer = await ShortLivedComputer(
+            connection: context.connection, token: context.token,
+            refusals: SeiraSharedConnectionStore.refusedComputers
+        )
         do {
             // A send is consumed on first delivery, so it replays onto another route only
             // when the failure proves the request never left the phone.
@@ -101,7 +104,10 @@ struct RoutineRunNowIntent: AppIntent {
             return .result()
         }
         let threadId = context.snapshot.routines?.first { $0.id == id }?.threadId
-        let computer = await ShortLivedComputer(connection: context.connection, token: context.token)
+        let computer = await ShortLivedComputer(
+            connection: context.connection, token: context.token,
+            refusals: SeiraSharedConnectionStore.refusedComputers
+        )
         do {
             _ = try await computer.perform(replay: .onlyWhenUndelivered) { client in
                 try await client.runRoutine(id: id)

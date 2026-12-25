@@ -436,7 +436,9 @@ final class ShareViewModel: ObservableObject {
         connection = selectedConnection
         token = pairedToken
         client = nil
-        encrypted = EncryptedRoute.ifUsed(by: selectedConnection, token: pairedToken)
+        encrypted = EncryptedRoute.ifUsed(
+            by: selectedConnection, token: pairedToken, refusals: SeiraSharedConnectionStore.refusedComputers
+        )
         let fleet = try await firstReachableFleet(
             connection: selectedConnection,
             token: pairedToken
@@ -542,6 +544,8 @@ final class ShareViewModel: ObservableObject {
         do {
             value = try await route.perform(within: deadline, requestTimeout: requestTimeout, operation)
         } catch let error where error is E2eLinkError || error is RelayError {
+            let needsPairing = error as? E2eLinkError == .noDirectRoute && connection?.relayRoute?.localOnly != true
+            if needsPairing { throw error }
             throw ShareExtensionError.offline(name)
         }
         if let connection { showRoute(Self.routeLabel(for: route.endpoint?.kind), of: connection.id) }

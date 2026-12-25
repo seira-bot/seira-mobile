@@ -36,4 +36,12 @@
     <string name="core_update_for_images">Mettez à jour Seira sur cet ordinateur avant d’envoyer des images.</string>
     <string name="core_cannot_send">Impossible d’envoyer ce message. Réessayez.</string>
     <string name="core_unreadable_response">L’ordinateur a envoyé quelque chose que cette app n’a pas pu lire.</string>
+    <string name="core_session_asleep">Votre ordinateur est en veille ou hors ligne.</string>
+    <string name="core_session_relay_unconfirmed">Impossible de joindre votre ordinateur via Seira Relay. Nouvelle tentative…</string>
+    <string name="core_session_relay_busy">Seira Relay est occupé. Nouvelle tentative…</string>
+    <string name="core_session_relay_unreachable">Impossible de joindre Seira Relay pour le moment. Nouvelle tentative…</string>
+    <string name="core_session_local_only">Ce téléphone est limité au Wi-Fi et à Tailscale.</string>
+    <string name="core_session_no_route">Ce téléphone n’a aucun accès chiffré à votre ordinateur. Associez-le à nouveau sur le même Wi-Fi que l’ordinateur.</string>
+    <string name="core_session_removed">Ce téléphone a été retiré de votre ordinateur. Associez-le à nouveau.</string>
+    <string name="core_session_update_app">Mettez à jour l’app Seira pour vous connecter à cet ordinateur.</string>
 </resources>

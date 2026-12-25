@@ -30,7 +30,9 @@ extension WidgetSnapshotStore {
 /// that truthfully-older snapshot standing.
 enum WidgetSnapshotRefresh {
     static func refresh(connection: Connection, token: String, store: WidgetSnapshotStore?) async {
-        let computer = await ShortLivedComputer(connection: connection, token: token)
+        let computer = await ShortLivedComputer(
+            connection: connection, token: token, refusals: SeiraSharedConnectionStore.refusedComputers
+        )
         await refresh(from: computer, connectionID: connection.id, store: store)
         await computer.close()
     }

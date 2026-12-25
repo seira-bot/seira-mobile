@@ -38824,6 +38824,34 @@
         }
       }
     },
+    "This phone has no encrypted route to your computer. Pair it again with a new QR code from your computer.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ponsel ini tidak punya rute terenkripsi ke komputermu. Pasangkan lagi dengan kode QR baru dari komputermu."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este telefone não tem uma rota criptografada até seu computador. Pareie de novo com um novo código QR do seu computador."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此手机没有连接到你电脑的加密线路。请使用电脑上的新二维码重新配对。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此手機沒有連線至你電腦的加密路線。請使用電腦上的新 QR 碼重新配對。"
+          }
+        }
+      }
+    },
     "This phone is set to Wi-Fi and Tailscale only.": {
       "localizations": {
         "id": {

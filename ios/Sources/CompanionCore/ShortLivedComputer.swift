@@ -30,10 +30,11 @@ public struct ShortLivedComputer: Sendable {
     private let encrypted: EncryptedRoute?
     private let isOn: Bool
 
-    public init(connection: Connection, token: String) async {
+    public init(connection: Connection, token: String, refusals: RefusedComputers) async {
         self.init(
             connection: connection, token: token,
-            encrypted: await EncryptedRoute.ifUsed(by: connection, token: token), isOn: EncryptedTransport.isOn
+            encrypted: await EncryptedRoute.ifUsed(by: connection, token: token, refusals: refusals),
+            isOn: EncryptedTransport.isOn
         )
     }
 

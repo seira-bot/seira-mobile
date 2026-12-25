@@ -207,6 +207,7 @@ targets:
     platform: iOS
     sources:
       - path: UnitTests
+      - path: Tests/CompanionCoreTests/E2eFakeComputer.swift
     dependencies:
       - target: SeiraCompanion
       - package: CompanionCore

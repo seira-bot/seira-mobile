@@ -36,4 +36,12 @@
     <string name="core_update_for_images">Update Seira on this computer before sending images.</string>
     <string name="core_cannot_send">Couldn\'t send this message. Try again.</string>
     <string name="core_unreadable_response">The computer sent something this app couldn\'t read.</string>
+    <string name="core_session_asleep">Your computer is asleep or offline.</string>
+    <string name="core_session_relay_unconfirmed">Couldn\'t reach your computer through Seira Relay. Trying again…</string>
+    <string name="core_session_relay_busy">Seira Relay is busy. Trying again…</string>
+    <string name="core_session_relay_unreachable">Can\'t reach Seira Relay right now. Trying again…</string>
+    <string name="core_session_local_only">This phone is set to Wi-Fi and Tailscale only.</string>
+    <string name="core_session_no_route">This phone has no encrypted way to reach your computer. Pair again on the same Wi-Fi as the computer.</string>
+    <string name="core_session_removed">This phone was removed from your computer. Pair again.</string>
+    <string name="core_session_update_app">Update the Seira app to connect to this computer.</string>
 </resources>

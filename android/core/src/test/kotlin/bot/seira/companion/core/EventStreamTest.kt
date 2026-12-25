@@ -1,11 +1,14 @@
 package bot.seira.companion.core
 
+import java.io.IOException
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import okhttp3.Call
+import okhttp3.EventListener
 import okhttp3.MediaType
 import okhttp3.OkHttpClient
 import okhttp3.Protocol
@@ -87,7 +90,10 @@ class EventStreamTest {
         assertEquals(Frame.Config, frames.single().frame)
     }
 
-    private fun client(body: ResponseBody, status: Int = 200): OkHttpClient = OkHttpClient.Builder()
+    private fun client(body: ChunkedBody, status: Int = 200): OkHttpClient = OkHttpClient.Builder()
+        .eventListener(object : EventListener() {
+            override fun canceled(call: Call) = body.disconnect()
+        })
         .addInterceptor { chain ->
             Response.Builder()
                 .request(chain.request())
@@ -106,6 +112,7 @@ class EventStreamTest {
     ) : ResponseBody() {
         val closed = AtomicBoolean(false)
         private val release = CountDownLatch(1)
+        @Volatile private var isDisconnected = false
         private val bytes = chunks.map { it.toByteArray() }
         private var index = 0
         private val stream: BufferedSource = object : Source {
@@ -116,6 +123,7 @@ class EventStreamTest {
                     return next.size.toLong()
                 }
                 if (blockAtEnd && !closed.get()) release.await()
+                if (isDisconnected) throw IOException("Socket closed")
                 return -1
             }
 
@@ -126,6 +134,12 @@ class EventStreamTest {
                 release.countDown()
             }
         }.buffer()
+
+        /** Cancelling a call closes its socket, which ends a blocked read. */
+        fun disconnect() {
+            isDisconnected = true
+            release.countDown()
+        }
 
         override fun contentType(): MediaType? = null
         override fun contentLength(): Long = -1

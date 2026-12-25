@@ -1,7 +1,6 @@
 package bot.seira.companion.core
 
 import java.io.IOException
-import java.util.concurrent.atomic.AtomicReference
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.awaitClose
@@ -75,11 +74,10 @@ fun eventStream(
     client: OkHttpClient,
 ): Flow<StreamFrame> = callbackFlow {
     val call = client.newCall(request)
-    val responseRef = AtomicReference<Response?>(null)
     val reader = launch(Dispatchers.IO) {
+        var response: Response? = null
         try {
-            val response = call.execute()
-            responseRef.set(response)
+            response = call.execute()
             if (response.code != 200) throw APIError.Status(response.code)
             val body = response.body ?: throw APIError.Transport("The computer sent an empty event stream.")
             val source = body.source()
@@ -102,12 +100,12 @@ fun eventStream(
         } catch (error: IOException) {
             close(APIError.Transport(error.message ?: "Could not reach the computer.", error))
         } finally {
-            responseRef.getAndSet(null)?.close()
+            response?.close()
         }
     }
 
     awaitClose {
-        responseRef.getAndSet(null)?.close()
+        // OkHttp: a call may be cancelled from any thread, but a body belongs to the thread that reads it.
         call.cancel()
         reader.cancel()
     }

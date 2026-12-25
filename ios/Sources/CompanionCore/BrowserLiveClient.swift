@@ -162,16 +162,34 @@ public enum BrowserLiveDecoder {
 public struct BrowserLiveClient: Sendable {
     private let client: CompanionClient
     private let session: URLSession
+    private let route: EncryptedRoute?
 
     public init(connection: Connection, token: String?, session: URLSession? = nil) {
         client = CompanionClient(connection: connection, token: token, session: session ?? .shared)
         self.session = session ?? CompanionClient.streaming
+        route = nil
     }
 
     /// Uses the same route as `client`, also when that is an encrypted session.
     public init(client: CompanionClient) {
         self.client = client
         session = client.streamingSession
+        route = nil
+    }
+
+    /// Opens the session of `route` for the stream and for each action, if there is none.
+    @MainActor
+    public init(route: EncryptedRoute) {
+        client = route.client
+        session = client.streamingSession
+        self.route = route
+    }
+
+    /// A route that ended its use still lets the client of its last session finish.
+    private func current() async -> CompanionClient {
+        guard let route else { return client }
+        let next = await route.ready()
+        return await route.isOpen ? next : client
     }
 
     /// The frame stream. Runs until the server ends it or the consuming task
@@ -181,6 +199,8 @@ public struct BrowserLiveClient: Sendable {
         AsyncThrowingStream(bufferingPolicy: .bufferingOldest(8)) { continuation in
             let task = Task {
                 do {
+                    let client = await current()
+                    let session = route == nil ? self.session : client.streamingSession
                     var request = try client.makeRequest("GET", "/api/bots/\(botId)/browser/live")
                     request.setValue("text/event-stream", forHTTPHeaderField: "Accept")
                     // Same finite idle limit as the main stream. Infinite
@@ -249,6 +269,7 @@ public struct BrowserLiveClient: Sendable {
     public func action(botId: String, viewerId: String, body: [String: Any]) async throws -> [String: Any] {
         var payload = body
         payload["viewerId"] = viewerId
+        let client = await current()
         let request = try client.makeRequest("POST", "/api/bots/\(botId)/browser/action", body: payload)
 
         let (data, response) = try await client.perform(request)

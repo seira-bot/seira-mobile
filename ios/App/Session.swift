@@ -118,12 +118,19 @@ final class Session: ObservableObject {
     }
     /// Set while the active pairing pins the key of its computer; `client` is then always one of its clients.
     private var encrypted: EncryptedRoute?
+    private let encryptedTransport: Bool
+    private let refusedComputers: RefusedComputers
+    /// The gate of the plain clients of each pairing, by connection id. It closes when the pairing gets its pin.
+    private var plainGates: [String: PlainRouteGate] = [:]
     @Published private(set) var reportGeneration = 0
     private let bugReportMutations = BugReportMutations()
 
     func reportFlow(_ scope: BugReportScope, inChat: @escaping @MainActor () -> Bool) -> BugReportFlow? {
         guard let client, status == .live, isServing(scope.access), scope.generation == reportGeneration else { return nil }
-        return BugReportFlow(client: client, offer: scope.offer, mutations: bugReportMutations, refused: { [weak self] in
+        return BugReportFlow(client: client, offer: scope.offer, mutations: bugReportMutations, route: { [weak self] in
+            guard let self else { throw CancellationError() }
+            return try await self.ready($0)
+        }, refused: { [weak self] in
             guard let self, self.isServing(scope.access), self.reportGeneration == scope.generation else { return }
             self.status = .unauthorized
         }) { [weak self] in
@@ -287,8 +294,15 @@ final class Session: ObservableObject {
     private var savedCopyOrder = 0
     private var savedCopyTask: Task<Void, Never>?
 
-    init(arguments: [String] = ProcessInfo.processInfo.arguments, savedCopies: SavedCopyStore = SavedCopyStore()) {
+    init(
+        arguments: [String] = ProcessInfo.processInfo.arguments,
+        savedCopies: SavedCopyStore = SavedCopyStore(),
+        encryptedTransport: Bool = EncryptedTransport.isOn,
+        refusedComputers: RefusedComputers = SeiraSharedConnectionStore.refusedComputers
+    ) {
         self.savedCopies = savedCopies
+        self.encryptedTransport = encryptedTransport
+        self.refusedComputers = refusedComputers
         savedCopyKeeper = SavedCopyKeeper(store: savedCopies)
 #if DEBUG
         offlineAttachmentPreview = arguments.contains("-images-preview") || arguments.contains("-text-preview")
@@ -933,6 +947,8 @@ final class Session: ObservableObject {
         stopActiveRuntime()
         // The old runtime could still save until here.
         savedCopies.remove(stored.id)
+        refusedComputers.remove(id: stored.id)
+        plainGates.removeValue(forKey: stored.id)?.close()
         pairingInvite = CompanionPairingInvitePolicy.nextInvite(
             current: pairingInvite,
             after: .pairingSucceeded
@@ -963,9 +979,9 @@ final class Session: ObservableObject {
         #if DEBUG
         if ProcessInfo.processInfo.arguments.contains("-browser-preview") { return BrowserPreview.client }
         #endif
-        if let encrypted { return BrowserLiveClient(client: encrypted.client) }
-        guard let route = client?.connection ?? connection, let token else { return nil }
-        return BrowserLiveClient(connection: route, token: token)
+        if let encrypted { return BrowserLiveClient(route: encrypted) }
+        guard let client, token != nil else { return nil }
+        return BrowserLiveClient(client: client)
     }
 
     func receiveURL(_ url: URL) {
@@ -1092,7 +1108,7 @@ final class Session: ObservableObject {
             guard session.connection?.id == pairingID, let client = session.client else {
                 throw APIError.transport("The computer changed.")
             }
-            let list = try await client.workspaces()
+            let list = try await session.ready(client).workspaces()
             // The pairing may have changed while the read ran: the list of the old computer is dropped.
             guard session.connection?.id == pairingID else { throw APIError.transport("The computer changed.") }
             return list
@@ -1137,12 +1153,14 @@ final class Session: ObservableObject {
         // A server session is ended on the server too, best effort: the
         // bearer is discarded locally either way.
         if forgotten.pairedWithServer, let token = try? Keychain.token(for: id) {
-            let client = CompanionClient(connection: forgotten, token: token)
-            Task.detached { try? await client.logout() }
+            let plain = try? plainClient(for: forgotten, dialing: nil, token: token)
+            Task.detached { try? await plain?.logout() }
         }
         if wasActive { stopActiveRuntime() }
         preparedPhoneCredentials = preparedPhoneCredentials.filter { $0.value.connectionID != id }
         Keychain.remove(id)
+        refusedComputers.remove(id: id)
+        plainGates[id] = nil
         registry.remove(id: id)
         persistRegistry()
         connections = registry.connections
@@ -1226,7 +1244,8 @@ final class Session: ObservableObject {
         showSavedCopy()
     }
 
-    /// Every client of a pairing is made here, except when a plain route moves to another address.
+    /// Every client of a pairing is made here, except when a plain route moves to another address, which uses
+    /// `plainClient`.
     ///
     /// Security invariant: a pairing with a pinned key never gets a plain client.
     private func makeClient(
@@ -1234,12 +1253,41 @@ final class Session: ObservableObject {
     ) -> CompanionClient {
         encrypted?.retire()
         encrypted = nil
-        guard connection.usesEncryptedSession else {
-            return CompanionClient(connection: endpoint.map(connection.dialing) ?? connection, token: token)
-        }
-        let route = EncryptedRoute(connection: connection, token: token, app: EncryptedRoute.appLabel)
+        if let plain = try? plainClient(for: connection, dialing: endpoint, token: token) { return plain }
+        // The closed gate stays, so a copy of the pairing from before the pin gets no open one.
+        let gate = plainGates[connection.id] ?? PlainRouteGate()
+        gate.close()
+        plainGates[connection.id] = gate
+        let route = EncryptedRoute(
+            connection: connection, token: token, app: EncryptedRoute.appLabel, refusals: refusedComputers
+        )
         encrypted = route
         return route.client
+    }
+
+    private func plainClient(
+        for connection: Connection, dialing endpoint: CompanionEndpoint?, token: String
+    ) throws -> CompanionClient {
+        let gate = plainGates[connection.id] ?? PlainRouteGate()
+        let plain = try connection.plainClient(
+            dialing: endpoint, token: token, gate: gate, isOn: encryptedTransport
+        )
+        plainGates[connection.id] = gate
+        return plain
+    }
+
+    /// The client for one request to the computer of `client`. Call it right before the request: like `withClient`, it
+    /// waits for an encrypted session, and throws when the runtime changed during the wait.
+    ///
+    /// Security invariant: a request takes its client here, in `withClient` or in `perform`, never from a variable that
+    /// was read before a wait.
+    private func ready(_ client: CompanionClient) async throws -> CompanionClient {
+        guard let encrypted, self.client?.connection.id == client.connection.id else { return client }
+        let binding = bindRuntime()
+        let current = await encrypted.ready()
+        guard !Task.isCancelled, isCurrent(binding) else { throw CancellationError() }
+        guard encrypted.isOpen else { throw APIError.transport(E2eLinkError.closed.localizedDescription) }
+        return current
     }
 
     private func dropClient() {
@@ -1333,6 +1381,15 @@ final class Session: ObservableObject {
         status = .live
         archiveAccess = botArchiveRestore ? accessBinding() : nil
         showSavedCopy()
+    }
+
+    /// Test seam. Serve `saved` with its real routes, as a launch with this saved pairing does, with no Keychain.
+    @discardableResult
+    func startRuntimeForTesting(connection saved: Connection, token: String) -> CompanionClient? {
+        restorePending = false
+        configureActiveConnection(saved, token: token)
+        connect()
+        return client
     }
 
     /// Test seam. Read the fleet as the stream does after a hello it could not resume.
@@ -1543,7 +1600,7 @@ final class Session: ObservableObject {
             // one. Unreachable is not "different": the stream attempt below
             // reports that the usual way.
             if let expected = client.connection.serverEnvironmentId {
-                let live = try? await client.environment()
+                let live = try? await ready(client).environment()
                 if Task.isCancelled { return }
                 if let live, live.environmentId != expected {
                     log.error("server identity changed: \(expected, privacy: .public) is now \(live.environmentId, privacy: .public)")
@@ -1561,11 +1618,11 @@ final class Session: ObservableObject {
                 // on what is actually a deliberate reconnect.
                 // With somewhere else to go, find out in seconds whether this
                 // route answers at all rather than in the stream's ninety.
-                let client = try await routedClient(current: client)
+                let host = try await routedClient(current: client)
                 if Task.isCancelled { return }
                 var receivedHello = false
                 var framesAfterHello = 0
-                let events = try client.events(
+                let events = try host.events(
                     since: streamResume.cursor(resuming: state.cursor),
                     screens: screenWatchers > 0
                 )
@@ -1581,7 +1638,7 @@ final class Session: ObservableObject {
                         // the request dies halfway through replay/hydration,
                         // reconnecting must still ask for the missing gap.
                         if !resumed {
-                            try await hydrate(using: client)
+                            try await hydrate(using: host)
                             state.resetCursor(cursor)
                         }
                         guard !Task.isCancelled else { return }
@@ -1601,7 +1658,7 @@ final class Session: ObservableObject {
                         // display and legacy ordering. Typed routes retain
                         // their explicit security priority next launch.
                         rememberWorkingRoute()
-                        refreshConnectionMetadata(using: client)
+                        refreshConnectionMetadata(using: host)
                         continue
                     }
                     // A frame after hello is the stream working. Only that
@@ -1752,7 +1809,7 @@ final class Session: ObservableObject {
         for _ in 0..<2 {
             flushHeldFrames()
             let expectedCursor = state.cursor
-            let snapshot = try await client.fleetForHydration(messages: 50)
+            let snapshot = try await ready(client).fleetForHydration(messages: 50)
             try Task.checkCancellation()
             guard streamGeneration == generation, self.client?.connection.id == client.connection.id else {
                 throw CancellationError()
@@ -1773,7 +1830,7 @@ final class Session: ObservableObject {
             // Wording must not delay hydration or the stream's cursor commit.
             let runtime = runtimeGeneration
             Task { [weak self] in
-                let engines = (try? await client.instances()) ?? []
+                let engines = (try? await self?.ready(client).instances()) ?? []
                 guard let self, self.runtimeGeneration == runtime else { return }
                 self.steeringInstanceIds = Set(engines.filter { $0.capabilities?.queueing == true }.map(\.instanceId))
                 self.agentInstanceIds = Set(engines.filter { $0.capabilities?.agentsMcp == true }.map(\.instanceId))
@@ -1812,8 +1869,9 @@ final class Session: ObservableObject {
             return single.advice().message + " The app keeps retrying automatically."
         }
         var next: String?
-        if let candidate = rotation.advanceEndpoint(after: error), let token {
-            client = CompanionClient(connection: connection.dialing(candidate), token: token)
+        if let candidate = rotation.advanceEndpoint(after: error), let token,
+           let moved = try? plainClient(for: connection, dialing: candidate, token: token) {
+            client = moved
             next = candidate.displayAddress
             log.info("advancing to companion route \(candidate.url, privacy: .public)")
         }
@@ -1869,7 +1927,7 @@ final class Session: ObservableObject {
         guard rotation.currentEndpoint?.url != winner.url
                 || current.connection.activeEndpoint?.url != winner.url else { return current }
         rotation = CandidateRotation(endpoints: [winner] + routes.filter { $0.url != winner.url })
-        let next = CompanionClient(connection: connection.dialing(winner), token: token)
+        let next = try plainClient(for: connection, dialing: winner, token: token)
         client = next
         return next
     }
@@ -1902,7 +1960,8 @@ final class Session: ObservableObject {
         endpointRefreshTask?.cancel()
         endpointRefreshTask = Task { [weak self] in
             do {
-                let metadata = try await sourceClient.connectionMetadata()
+                guard let host = try await self?.ready(sourceClient) else { return }
+                let metadata = try await host.connectionMetadata()
                 try Task.checkCancellation()
                 guard let self,
                       self.connection?.id == connectionID,
@@ -1916,7 +1975,7 @@ final class Session: ObservableObject {
                 }
                 updated.reconcile(metadata)
                 self.persistActiveConnection(updated)
-                if self.encrypted == nil, updated.usesEncryptedSession, let token = self.token {
+                if self.encrypted == nil, updated.usesEncryptedSession(when: self.encryptedTransport), let token = self.token {
                     self.client = self.makeClient(for: updated, dialing: nil, token: token)
                     self.restartStream()
                     return
@@ -1942,6 +2001,7 @@ final class Session: ObservableObject {
     /// The computer announced another transport key than the pinned one: the session ends and does not retry.
     private func refuseComputer() {
         log.error("the computer's transport key is not the pinned one")
+        encrypted?.refuse()
         archiveAccess = nil
         streamGeneration += 1
         streamTask?.cancel()
@@ -2007,7 +2067,7 @@ final class Session: ObservableObject {
         guard let client else { return APIError.transport("Not connected to a computer.").localizedDescription }
         let binding = bindRuntime()
         do {
-            try await client.send(text: text, toRoom: room.id, threadRootId: rootId, alsoInRoom: alsoInRoom)
+            try await ready(client).send(text: text, toRoom: room.id, threadRootId: rootId, alsoInRoom: alsoInRoom)
             return nil
         } catch let error as APIError where error.isUnauthorized {
             if isCurrent(binding) { status = .unauthorized }
@@ -2043,7 +2103,7 @@ final class Session: ObservableObject {
             if attachments.contains(where: { $0.kind == .image }) {
                 let capable: Set<String>?
                 do {
-                    capable = try await client.imageCapableInstanceIDsIfVisible()
+                    capable = try await ready(client).imageCapableInstanceIDsIfVisible()
                 } catch APIError.status(code: 404, message: _) {
                     guard isCurrent(runtime) else { return false }
                     actionError = "Update Seira on this computer before sending images."
@@ -2076,7 +2136,7 @@ final class Session: ObservableObject {
                 let mime = AttachmentPolicy.normalizedMIME(attachment.mime)
                 switch attachment.kind {
                 case .image:
-                    let path = try await client.uploadImage(
+                    let path = try await ready(client).uploadImage(
                         data: attachment.data,
                         mime: mime,
                         uploadId: attachment.id.uuidString
@@ -2087,7 +2147,7 @@ final class Session: ObservableObject {
                         displayName: attachment.name
                     ))
                 case .file:
-                    let file = try await client.uploadFile(
+                    let file = try await ready(client).uploadFile(
                         data: attachment.data,
                         name: attachment.name,
                         mime: mime,
@@ -2108,7 +2168,7 @@ final class Session: ObservableObject {
                 attachments: uploaded
             )
             guard isCurrent(runtime) else { return false }
-            let receipt = try await client.send(text: message, to: destination, sendId: sendID)
+            let receipt = try await ready(client).send(text: message, to: destination, sendId: sendID)
             // The send succeeded on the computer it was addressed to, so the
             // draft clears either way. Its queue row belongs to that computer,
             // and must not be drawn on one selected mid-upload.
@@ -2185,7 +2245,7 @@ final class Session: ObservableObject {
         guard let client else { throw APIError.transport("Not connected to a computer.") }
         let binding = bindRuntime()
         do {
-            return try await client.updateClaude(instanceId: instanceId)
+            return try await ready(client).updateClaude(instanceId: instanceId)
         } catch let error as APIError where error.isUnauthorized {
             // A computer this phone has left does not speak for the next one.
             guard isCurrent(binding) else { throw CancellationError() }
@@ -2237,7 +2297,7 @@ final class Session: ObservableObject {
             // Keep this structured. When the row scrolls away SwiftUI cancels
             // its task, which now propagates directly into URLSession instead
             // of leaving a shared unstructured download running.
-            let download = try await client.downloadFile(
+            let download = try await ready(client).downloadFile(
                 threadId: threadId,
                 messageId: messageId,
                 path: path
@@ -2552,7 +2612,7 @@ final class Session: ObservableObject {
 
         let binding = bindRuntime()
         do {
-            try await client.provideCredential(
+            try await ready(client).provideCredential(
                 botId: prepared.botID,
                 messageId: prepared.messageID,
                 envelope: prepared.envelope
@@ -2614,7 +2674,7 @@ final class Session: ObservableObject {
         }
         let runtime = runtimeGeneration
         do {
-            let outcome = try await client.respond(
+            let outcome = try await ready(client).respond(
                 threadId: chat.threadId,
                 requestId: requestId,
                 behavior: "answer",
@@ -2667,7 +2727,9 @@ final class Session: ObservableObject {
         guard let client, !Task.isCancelled,
               contextTarget(botId: target.botId, threadId: target.threadId, binding: binding) == target else { return nil }
         do {
-            let result = try await client.contextReport(botId: target.botId, threadId: target.threadId)
+            let host = try await ready(client)
+            guard contextTarget(botId: target.botId, threadId: target.threadId, binding: binding) == target else { return nil }
+            let result = try await host.contextReport(botId: target.botId, threadId: target.threadId)
             guard !Task.isCancelled,
                   contextTarget(botId: target.botId, threadId: target.threadId, binding: binding) == target else { return nil }
             return result
@@ -2681,11 +2743,13 @@ final class Session: ObservableObject {
         guard let client, !Task.isCancelled, target.canStartFresh, action != .compact || target.canCompact,
               contextTarget(botId: target.botId, threadId: target.threadId, binding: binding) == target else { return false }
         do {
+            let host = try await ready(client)
+            guard contextTarget(botId: target.botId, threadId: target.threadId, binding: binding) == target else { return false }
             switch action {
-            case .compact: try await client.compact(botId: target.botId, threadId: target.threadId)
+            case .compact: try await host.compact(botId: target.botId, threadId: target.threadId)
             case .startFresh:
                 guard let leafId, target.confirmsLeaf(leafId) else { return false }
-                try await client.startFresh(botId: target.botId, threadId: target.threadId, leafId: leafId)
+                try await host.startFresh(botId: target.botId, threadId: target.threadId, leafId: leafId)
             }
             return !Task.isCancelled && isServing(binding)
         } catch {
@@ -2699,7 +2763,7 @@ final class Session: ObservableObject {
         guard let client else { return false }
         let binding = bindRuntime()
         do {
-            try await client.compact(botId: bot.id, threadId: bot.threadId)
+            try await ready(client).compact(botId: bot.id, threadId: bot.threadId)
             return isCurrent(binding)
         } catch { report(error, for: binding); return false }
     }
@@ -2716,7 +2780,7 @@ final class Session: ObservableObject {
         guard let client else { return nil }
         let binding = bindRuntime()
         do {
-            let bot = try await client.createBot()
+            let bot = try await ready(client).createBot()
             guard commit(.bot(bot), for: binding) else { return nil }
             return bot
         } catch {
@@ -2732,7 +2796,7 @@ final class Session: ObservableObject {
         guard let client else { return nil }
         let binding = bindRuntime()
         do {
-            let room = try await client.createRoom(name: name, memberIds: memberIds)
+            let room = try await ready(client).createRoom(name: name, memberIds: memberIds)
             guard commit(.room(room), for: binding) else { return nil }
             return room
         } catch {
@@ -2752,7 +2816,7 @@ final class Session: ObservableObject {
         let binding = bindRuntime()
         let trimmed = newName.trimmingCharacters(in: .whitespacesAndNewlines)
         do {
-            let sections = try await client.renameSection(name: name, to: trimmed)
+            let sections = try await ready(client).renameSection(name: name, to: trimmed)
             guard isCurrent(binding) else { return .ignored }
             state.setDeclaredSections(sections)
             return .renamed
@@ -2770,7 +2834,7 @@ final class Session: ObservableObject {
         guard let client else { return nil }
         let binding = bindRuntime()
         do {
-            let assignment = try await client.assignSection(name: name, botIds: botIds)
+            let assignment = try await ready(client).assignSection(name: name, botIds: botIds)
             guard isCurrent(binding) else { return nil }
             for bot in assignment.bots { state.apply(.bot(bot)) }
             if let names = assignment.sections { state.setDeclaredSections(names) }
@@ -2787,7 +2851,7 @@ final class Session: ObservableObject {
     func deleteSection(name: String, expected: AccessBinding) async -> Bool {
         guard canDeleteDepartment, isServing(expected), let client else { return false }
         do {
-            let sections = try await client.deleteSection(name: name)
+            let sections = try await ready(client).deleteSection(name: name)
             guard !Task.isCancelled, isServing(expected) else { return false }
             state.setDeclaredSections(sections)
             return true
@@ -2830,7 +2894,7 @@ final class Session: ObservableObject {
         guard let client, canAdminister else { return false }
         let binding = bindRuntime()
         do {
-            try await client.limitResetContinue(botId: botId, threadId: threadId)
+            try await ready(client).limitResetContinue(botId: botId, threadId: threadId)
             return true
         } catch let error as APIError where error.isUnauthorized {
             guard isCurrent(binding) else { return false }
@@ -2849,7 +2913,7 @@ final class Session: ObservableObject {
         guard let client else { return String(localized: "This computer is offline.") }
         let binding = bindRuntime()
         do {
-            try await client.answerSignIn(botId: botId, messageId: messageId, threadId: threadId, choice: choice)
+            try await ready(client).answerSignIn(botId: botId, messageId: messageId, threadId: threadId, choice: choice)
             return nil
         } catch let error as APIError where error.isUnauthorized {
             guard isCurrent(binding) else { return nil }
@@ -2874,7 +2938,7 @@ final class Session: ObservableObject {
         guard burstRouteAskedFor != binding else { return }
         burstRouteAskedFor = binding
         do {
-            _ = try await client.burst(burstId)
+            _ = try await ready(client).burst(burstId)
         } catch {
             if case APIError.transport(_) = error, burstRouteAskedFor == binding { burstRouteAskedFor = nil }
             noteBurstFailure(error, for: binding)
@@ -2886,7 +2950,7 @@ final class Session: ObservableObject {
         guard let client else { return nil }
         let binding = bindRuntime()
         do {
-            let view = try await client.burst(burstId)
+            let view = try await ready(client).burst(burstId)
             return isCurrent(binding) ? view : nil
         } catch {
             noteBurstFailure(error, for: binding)
@@ -2899,7 +2963,7 @@ final class Session: ObservableObject {
         guard let client else { return .failed(String(localized: "This computer is offline.")) }
         let binding = bindRuntime()
         do {
-            try await client.burstAction(burstId, action: action)
+            try await ready(client).burstAction(burstId, action: action)
             return .done
         } catch {
             noteBurstFailure(error, for: binding)
@@ -2988,9 +3052,9 @@ final class Session: ObservableObject {
                 throw APIError.transport("Someone else is already controlling this computer.")
             }
             guard state.held else { throw APIError.transport("The computer could not be taken. Try again.") }
-            return try await withClient(client) { client in
-                let viewer = try await client.localVmViewer(botId: bot.id, threadId: bot.threadId, leaseId: leaseId)
-                return (try client.viewerSocketRequest(viewer), viewer.password, leaseId, client)
+            return try await withClient(client) { host in
+                let viewer = try await host.localVmViewer(botId: bot.id, threadId: bot.threadId, leaseId: leaseId)
+                return (try host.viewerSocketRequest(viewer), viewer.password, leaseId, host)
             }
         } catch {
             if handBackOnFailure { await handBackDetached(bot: bot, leaseId: leaseId, client: client) }
@@ -3026,7 +3090,7 @@ final class Session: ObservableObject {
         guard let client else { throw APIError.transport("This computer is offline.") }
         let binding = bindRuntime()
         do {
-            return try await client.localVmScreenshot(botId: bot.id, threadId: bot.threadId)
+            return try await ready(client).localVmScreenshot(botId: bot.id, threadId: bot.threadId)
         } catch let error as APIError where error.isUnauthorized {
             // A poll still in flight when the phone switched computers must
             // not evict the new session with the old token's 401.
@@ -3051,7 +3115,7 @@ final class Session: ObservableObject {
         guard let client, let oldest = state.transcript(forThread: threadId).first else { return }
         let binding = bindRuntime()
         do {
-            let page = try await client.messages(threadId: threadId, before: oldest.id, limit: 50)
+            let page = try await ready(client).messages(threadId: threadId, before: oldest.id, limit: 50)
             guard isCurrent(binding) else { return }
             state.prepend(page, toThread: threadId)
         } catch {
@@ -3064,14 +3128,15 @@ final class Session: ObservableObject {
         guard let client, !state.hasLoadedPage(forThread: threadId) else { return }
         let binding = bindRuntime()
         do {
-            let page = try await client.messages(threadId: threadId)
+            let page = try await ready(client).messages(threadId: threadId)
             guard isCurrent(binding) else { return }
             state.merge(page, intoThread: threadId)
         } catch { if !Task.isCancelled { report(error, for: binding) } }
     }
 
     func image(threadId: String, messageId: String) async -> Data? {
-        try? await client?.image(threadId: threadId, messageId: messageId)
+        guard let client else { return nil }
+        return try? await ready(client).image(threadId: threadId, messageId: messageId)
     }
 
     func search(_ query: String) async -> [SearchHit] {
@@ -3079,7 +3144,7 @@ final class Session: ObservableObject {
         guard trimmed.count >= 2, let client else { return [] }
         let binding = bindRuntime()
         do {
-            let hits = try await client.search(trimmed)
+            let hits = try await ready(client).search(trimmed)
             return isCurrent(binding) ? hits : []
         } catch {
             report(error, for: binding)
@@ -3095,14 +3160,14 @@ final class Session: ObservableObject {
         do {
             if let botId = hit.botId, var bot = state.bot(botId) {
                 if bot.threadId != hit.threadId {
-                    bot = try await client.switchTask(botId: bot.id, threadId: hit.threadId)
+                    bot = try await ready(client).switchTask(botId: bot.id, threadId: hit.threadId)
                     guard commit(.bot(bot), for: binding) else { return nil }
                 }
                 if !hit.onActivePath {
-                    let leaf = try await client.setActiveBranch(botId: bot.id, messageId: hit.messageId, threadId: hit.threadId)
+                    let leaf = try await ready(client).setActiveBranch(botId: bot.id, messageId: hit.messageId, threadId: hit.threadId)
                     guard commit(.thread(threadId: hit.threadId, activeLeafId: leaf), for: binding) else { return nil }
                 }
-                let page = try await client.messages(threadId: hit.threadId, around: hit.messageId)
+                let page = try await ready(client).messages(threadId: hit.threadId, around: hit.messageId)
                 guard isCurrent(binding) else { return nil }
                 state.merge(page, intoThread: hit.threadId)
                 focusedMessageId = hit.messageId
@@ -3111,10 +3176,10 @@ final class Session: ObservableObject {
             if let groupId = hit.groupId,
                var room = state.rooms.first(where: { $0.id == groupId }) {
                 if room.threadId != hit.threadId {
-                    room = try await client.switchTask(groupId: room.id, threadId: hit.threadId)
+                    room = try await ready(client).switchTask(groupId: room.id, threadId: hit.threadId)
                     guard commit(.room(room), for: binding) else { return nil }
                 }
-                let page = try await client.messages(threadId: hit.threadId, around: hit.messageId)
+                let page = try await ready(client).messages(threadId: hit.threadId, around: hit.messageId)
                 guard isCurrent(binding) else { return nil }
                 state.merge(page, intoThread: hit.threadId)
                 focusedMessageId = hit.messageId
@@ -3159,7 +3224,7 @@ final class Session: ObservableObject {
         guard let client else { return nil }
         let binding = bindRuntime()
         do {
-            let updated = try await client.createTask(botId: bot.id, title: title)
+            let updated = try await ready(client).createTask(botId: bot.id, title: title)
             guard commit(.bot(updated), for: binding) else { return nil }
             return updated
         } catch { report(error, for: binding); return nil }
@@ -3170,7 +3235,7 @@ final class Session: ObservableObject {
         guard let client else { return nil }
         let binding = bindRuntime()
         do {
-            let updated = try await client.switchTask(botId: bot.id, threadId: task.threadId)
+            let updated = try await ready(client).switchTask(botId: bot.id, threadId: task.threadId)
             guard commit(.bot(updated), for: binding) else { return nil }
             return updated
         } catch { report(error, for: binding); return nil }
@@ -3181,7 +3246,7 @@ final class Session: ObservableObject {
         guard let client else { return false }
         let binding = bindRuntime()
         do {
-            try await client.renameTask(botId: bot.id, threadId: task.threadId, title: title)
+            try await ready(client).renameTask(botId: bot.id, threadId: task.threadId, title: title)
             guard isCurrent(binding) else { return false }
             await refresh()
             return true
@@ -3194,7 +3259,7 @@ final class Session: ObservableObject {
         guard let client else { return false }
         let binding = bindRuntime()
         do {
-            try await client.snoozeTask(botId: bot.id, threadId: task.threadId, snoozedUntil: snoozedUntil)
+            try await ready(client).snoozeTask(botId: bot.id, threadId: task.threadId, snoozedUntil: snoozedUntil)
             guard isCurrent(binding) else { return false }
             await refresh()
             return true
@@ -3209,9 +3274,9 @@ final class Session: ObservableObject {
         do {
             switch chat {
             case let .bot(bot):
-                try await client.setTaskPinned(botId: bot.id, threadId: task.threadId, pinned: pinned)
+                try await ready(client).setTaskPinned(botId: bot.id, threadId: task.threadId, pinned: pinned)
             case let .room(room):
-                try await client.setRoomTaskPinned(groupId: room.id, threadId: task.threadId, pinned: pinned, title: task.title)
+                try await ready(client).setRoomTaskPinned(groupId: room.id, threadId: task.threadId, pinned: pinned, title: task.title)
             }
             guard isCurrent(binding) else { return false }
             await refresh()
@@ -3249,7 +3314,7 @@ final class Session: ObservableObject {
         guard let client else { return false }
         let binding = bindRuntime()
         do {
-            try await client.archiveTask(botId: bot.id, threadId: task.threadId, archivedAt: archivedAt)
+            try await ready(client).archiveTask(botId: bot.id, threadId: task.threadId, archivedAt: archivedAt)
             guard isCurrent(binding) else { return false }
             await refresh()
             return true
@@ -3280,7 +3345,7 @@ final class Session: ObservableObject {
         guard let client else { return nil }
         let binding = bindRuntime()
         do {
-            let updated = try await client.deleteTask(botId: bot.id, threadId: task.threadId)
+            let updated = try await ready(client).deleteTask(botId: bot.id, threadId: task.threadId)
             guard commit(.bot(updated), for: binding) else { return nil }
             return updated
         } catch { report(error, for: binding); return nil }
@@ -3290,7 +3355,7 @@ final class Session: ObservableObject {
     func createTask(for room: Room, title: String?) async -> Bool {
         guard let client else { return false }
         let binding = bindRuntime()
-        do { return commit(.room(try await client.createTask(groupId: room.id, title: title)), for: binding) }
+        do { return commit(.room(try await ready(client).createTask(groupId: room.id, title: title)), for: binding) }
         catch { report(error, for: binding); return false }
     }
 
@@ -3299,7 +3364,7 @@ final class Session: ObservableObject {
         guard task.threadId != room.threadId else { return true }
         guard let client else { return false }
         let binding = bindRuntime()
-        do { return commit(.room(try await client.switchTask(groupId: room.id, threadId: task.threadId)), for: binding) }
+        do { return commit(.room(try await ready(client).switchTask(groupId: room.id, threadId: task.threadId)), for: binding) }
         catch { report(error, for: binding); return false }
     }
 
@@ -3307,7 +3372,7 @@ final class Session: ObservableObject {
     func renameTask(_ task: BotTask, for room: Room, title: String) async -> Bool {
         guard let client else { return false }
         do {
-            try await client.renameTask(groupId: room.id, threadId: task.threadId, title: title)
+            try await ready(client).renameTask(groupId: room.id, threadId: task.threadId, title: title)
             await refresh()
             return true
         } catch { actionError = error.localizedDescription; return false }
@@ -3317,7 +3382,7 @@ final class Session: ObservableObject {
     func deleteTask(_ task: BotTask, for room: Room) async -> Bool {
         guard let client else { return false }
         let binding = bindRuntime()
-        do { return commit(.room(try await client.deleteTask(groupId: room.id, threadId: task.threadId)), for: binding) }
+        do { return commit(.room(try await ready(client).deleteTask(groupId: room.id, threadId: task.threadId)), for: binding) }
         catch { report(error, for: binding); return false }
     }
 
@@ -3328,7 +3393,7 @@ final class Session: ObservableObject {
     func modelInstances() async -> [Instance] {
         guard let client else { return [] }
         do {
-            return try await client.instances()
+            return try await ready(client).instances()
         } catch {
             if !Task.isCancelled { actionError = error.localizedDescription }
             return []
@@ -3347,7 +3412,7 @@ final class Session: ObservableObject {
     func loadEngineLimits(refresh: Bool = false) async -> UsageLoad {
         guard canAdminister, let client else { return .unavailable }
         do {
-            guard let report = try await client.engineLimits(refresh: refresh) else { return .unavailable }
+            guard let report = try await ready(client).engineLimits(refresh: refresh) else { return .unavailable }
             return .report(report)
         } catch {
             return .failed
@@ -3357,7 +3422,7 @@ final class Session: ObservableObject {
     /// The model's name as the catalog words it, or its id when the catalog
     /// cannot be read.
     func modelLabel(for selection: ModelSelection) async -> String {
-        guard let client, let instances = try? await client.instances() else { return selection.model }
+        guard let client, let instances = try? await ready(client).instances() else { return selection.model }
         let instance = instances.first { $0.instanceId == selection.instanceId }
         return instance?.models.options.first { $0.id == selection.model }?.label ?? selection.model
     }
@@ -3366,7 +3431,7 @@ final class Session: ObservableObject {
         guard let client else { return nil }
         let binding = bindRuntime()
         do {
-            let updated = try await client.updateModel(
+            let updated = try await ready(client).updateModel(
                 botId: bot.id, selection: selection, threadId: bot.threadId, updateBotDefault: updateBotDefault
             )
             guard !Task.isCancelled, commit(.bot(updated), for: binding) else { return nil }
@@ -3382,7 +3447,7 @@ final class Session: ObservableObject {
         guard let client else { return false }
         let binding = bindRuntime()
         do {
-            let updated = try await client.setBotFlags(botId: botId, pinned: pinned, unread: unread)
+            let updated = try await ready(client).setBotFlags(botId: botId, pinned: pinned, unread: unread)
             return commit(.bot(updated), for: binding)
         } catch {
             return false
@@ -3395,7 +3460,7 @@ final class Session: ObservableObject {
         guard let client else { return false }
         let binding = bindRuntime()
         do {
-            let updated = try await client.setSidebarHidden(botId: botId, hidden: hidden)
+            let updated = try await ready(client).setSidebarHidden(botId: botId, hidden: hidden)
             guard commit(.bot(updated), for: binding) else { return false }
             return (updated.sidebarHidden == true) == hidden
         } catch {
@@ -3410,7 +3475,7 @@ final class Session: ObservableObject {
         let binding = bindRuntime()
         // The batch stops before its next request once the runtime retires.
         let outcome = await RuntimeBatch.run(bot.unreadThreadIds, isCurrent: { self.isCurrent(binding) }) { threadId in
-            try await client.markRead(botId: botId, threadId: threadId)
+            try await ready(client).markRead(botId: botId, threadId: threadId)
         }
         guard case let .finished(failures) = outcome else { return false }
         if failures > 0 { Task { await refresh() } }
@@ -3433,7 +3498,7 @@ final class Session: ObservableObject {
                   BotActionRules.archiveBlock(bot, bots: state.bots) == nil else { return .failed }
         }
         do {
-            let updated = try await client.setArchived(botId: botId, archived: archived)
+            let updated = try await ready(client).setArchived(botId: botId, archived: archived)
             guard !Task.isCancelled, commit(.bot(updated), for: expected) else { return .failed }
             return .saved
         } catch APIError.status(code: 403, message: _) {
@@ -3455,7 +3520,7 @@ final class Session: ObservableObject {
         let binding = bindRuntime()
         for chunk in BulkDeleteOutcome.chunks(threadIds) {
             do {
-                let answer = try await client.deleteTasks(botId: botId, threadIds: chunk)
+                let answer = try await ready(client).deleteTasks(botId: botId, threadIds: chunk)
                 guard !Task.isCancelled, isCurrent(binding) else {
                     outcome.error = offline
                     return outcome
@@ -3475,7 +3540,7 @@ final class Session: ObservableObject {
         guard let client else { return nil }
         let binding = bindRuntime()
         do {
-            let loaded = try await client.pauseState()
+            let loaded = try await ready(client).pauseState()
             guard !Task.isCancelled, isCurrent(binding) else { return nil }
             return loaded
         } catch {
@@ -3489,7 +3554,7 @@ final class Session: ObservableObject {
         guard let client else { return nil }
         let binding = bindRuntime()
         do {
-            let next = try await client.setPaused(id: botId, paused: paused)
+            let next = try await ready(client).setPaused(id: botId, paused: paused)
             return isCurrent(binding) ? next : nil
         } catch {
             report(error, for: binding)
@@ -3501,7 +3566,7 @@ final class Session: ObservableObject {
         guard let client else { return .refused(.failed) }
         let binding = bindRuntime()
         do {
-            let updated = try await client.setWorksOn(botId: botId, ownServer: ownServer)
+            let updated = try await ready(client).setWorksOn(botId: botId, ownServer: ownServer)
             guard commit(.bot(updated), for: binding) else { return .refused(.failed) }
             return .changed
         } catch {
@@ -3514,7 +3579,7 @@ final class Session: ObservableObject {
         guard let client else { return nil }
         let binding = bindRuntime()
         do {
-            let updated = try await client.updateProfile(botId: bot.id, patch: patch)
+            let updated = try await ready(client).updateProfile(botId: bot.id, patch: patch)
             guard !Task.isCancelled, commit(.bot(updated), for: binding) else { return nil }
             return updated
         } catch {
@@ -3531,7 +3596,7 @@ final class Session: ObservableObject {
         guard let client else { return false }
         let binding = bindRuntime()
         do {
-            let updated = try await client.updateLook(botId: bot.id, patch: patch)
+            let updated = try await ready(client).updateLook(botId: bot.id, patch: patch)
             return commit(.bot(updated), for: binding)
         } catch {
             return false
@@ -3541,7 +3606,7 @@ final class Session: ObservableObject {
     func uploadAvatar(_ data: Data, mime: String, for bot: Bot, crop: AvatarCrop) async -> Bot? {
         guard let client else { return nil }
         do {
-            let avatarUrl = try await client.uploadAvatar(data: data, mime: mime)
+            let avatarUrl = try await ready(client).uploadAvatar(data: data, mime: mime)
             guard !Task.isCancelled else { return nil }
             let current = state.bot(bot.id) ?? bot
             return await updateProfile(
@@ -3558,7 +3623,7 @@ final class Session: ObservableObject {
         guard let client else { return nil }
         let binding = bindRuntime()
         do {
-            let updated = try await client.generateAvatar(botId: bot.id, prompt: prompt)
+            let updated = try await ready(client).generateAvatar(botId: bot.id, prompt: prompt)
             guard !Task.isCancelled, commit(.bot(updated), for: binding) else { return nil }
             return updated
         } catch {
@@ -3578,7 +3643,7 @@ final class Session: ObservableObject {
         } else {
             let pending = (
                 id: UUID(),
-                task: Task<Data?, Never> { try? await client.avatar(path: path) }
+                task: Task<Data?, Never> { try? await self.ready(client).avatar(path: path) }
             )
             avatarFetches[path] = pending
             fetch = pending
@@ -3618,7 +3683,7 @@ final class Session: ObservableObject {
         } else {
             let pending = (
                 id: UUID(),
-                task: Task<Data?, Never> { try? await client.voiceNote(path: note.path) }
+                task: Task<Data?, Never> { try? await self.ready(client).voiceNote(path: note.path) }
             )
             voiceNoteFetches[note.path] = pending
             fetch = pending
@@ -3644,13 +3709,13 @@ final class Session: ObservableObject {
     /// real engine choice there or a row that must stay disabled.
     func serverEnvironment() async -> ServerEnvironment? {
         guard let client else { return nil }
-        return try? await client.environment()
+        return try? await ready(client).environment()
     }
 
     /// The version of Seira on the computer; nil when it says none or the read fails.
     func computerVersion() async -> String? {
         guard let client else { return nil }
-        return (try? await client.computerVersion()) ?? nil
+        return (try? await ready(client).computerVersion()) ?? nil
     }
 
     func previewVoice(_ voiceId: String, for bot: Bot) async -> Data? {
@@ -3659,7 +3724,7 @@ final class Session: ObservableObject {
 
     func configStatus() async -> ConfigStatus? {
         guard let client else { return nil }
-        return try? await client.config()
+        return try? await ready(client).config()
     }
 
     // MARK: - Live calls
@@ -3674,14 +3739,15 @@ final class Session: ObservableObject {
         guard let client else { throw APIError.transport("This computer is offline.") }
         let binding = bindRuntime()
         do {
-            let answer = try await client.startLiveCall(botId: botId, threadId: threadId, sdp: sdp)
+            let host = try await ready(client)
+            let answer = try await host.startLiveCall(botId: botId, threadId: threadId, sdp: sdp)
             guard isCurrent(binding) else {
-                _ = try? await Task { try await client.endLiveCall(callId: answer.call.callId) }.value
+                _ = try? await Task { try await host.endLiveCall(callId: answer.call.callId) }.value
                 throw APIError.transport("The computer changed while the call was starting.")
             }
             // The controller may be suspended applying the answer when the
             // computer changes. Its abandoned-start cleanup still belongs here.
-            return (answer, { self.endLiveCall(callId: answer.call.callId, using: client) })
+            return (answer, { self.endLiveCall(callId: answer.call.callId, using: host) })
         } catch let error as APIError where error.isUnauthorized {
             // A computer this phone just left does not speak for the next one.
             if isCurrent(binding) { status = .unauthorized }
@@ -3704,19 +3770,19 @@ final class Session: ObservableObject {
 
     private func endLiveCall(callId: String, using client: CompanionClient?) -> Task<LiveCallState?, Never> {
         return Task {
-            guard var client else { return nil }
-            let connectionID = client.connection.id
+            guard var host = client else { return nil }
+            let connectionID = host.connection.id
             let current = { self.client?.connection.id == connectionID }
             // The session that started the call may be gone while its computer is still the active one.
-            if current(), let encrypted { client = await encrypted.ready() }
+            if current(), let encrypted { host = await encrypted.ready() }
             do {
-                let answer = try await client.endLiveCall(callId: callId)
+                let answer = try await host.endLiveCall(callId: callId)
                 // The answer is the Mac's word that the call ended: apply it
                 // now, as the remote bar's hang-up does, rather than leave the
                 // line reading as this call until the frame that follows it.
                 guard current() else { return answer }
                 if state.applyLiveCallEnd(callId: callId, answer: answer) {
-                    await refreshLiveCall(using: client)
+                    await refreshLiveCall(using: host)
                 }
                 return answer
             } catch let error as APIError where error.isUnauthorized {
@@ -3743,7 +3809,7 @@ final class Session: ObservableObject {
         let binding = bindRuntime()
         let current = { self.isCurrent(binding) }
         do {
-            let answer = try await client.endLiveCall(callId: callId)
+            let answer = try await ready(client).endLiveCall(callId: callId)
             guard current() else { return }
             if state.applyLiveCallEnd(callId: callId, answer: answer) {
                 await refreshLiveCall(using: client)
@@ -3766,7 +3832,7 @@ final class Session: ObservableObject {
         let binding = bindRuntime()
         let current = { self.isCurrent(binding) }
         do {
-            return try await client.updateLiveSettings(patch)
+            return try await ready(client).updateLiveSettings(patch)
         } catch let error as APIError where error.isUnauthorized {
             // A computer this phone just left does not speak for the next one.
             if current() { status = .unauthorized }
@@ -3795,7 +3861,7 @@ final class Session: ObservableObject {
         let runtime = runtimeGeneration
         let revision = state.liveCallRevision
         do {
-            let call = try await client.liveCall()
+            let call = try await ready(client).liveCall()
             guard runtimeGeneration == runtime, liveCallLookup == lookup,
                   self.client?.connection.id == client.connection.id else { return }
             if !state.applyLiveCallLookup(call, ifRevisionIs: revision) {
@@ -3810,7 +3876,7 @@ final class Session: ObservableObject {
         guard let client else { return nil }
         let binding = bindRuntime()
         do {
-            let overview = try await client.overview(botId: bot.id)
+            let overview = try await ready(client).overview(botId: bot.id)
             guard !Task.isCancelled, isCurrent(binding) else { return nil }
             return overview
         } catch {
@@ -3826,7 +3892,7 @@ final class Session: ObservableObject {
         guard let client else { return nil }
         let binding = bindRuntime()
         do {
-            let preview = try await client.systemPrompt(botId: bot.id)
+            let preview = try await ready(client).systemPrompt(botId: bot.id)
             guard !Task.isCancelled, isCurrent(binding) else { return nil }
             return preview
         } catch {
@@ -3839,7 +3905,7 @@ final class Session: ObservableObject {
         guard let client else { return nil }
         let binding = bindRuntime()
         do {
-            let history = try await client.history(botId: bot.id)
+            let history = try await ready(client).history(botId: bot.id)
             guard !Task.isCancelled, isCurrent(binding) else { return nil }
             return history
         } catch {
@@ -3852,7 +3918,7 @@ final class Session: ObservableObject {
         guard let client else { return nil }
         let binding = bindRuntime()
         do {
-            let updated = try await client.rollbackHistory(botId: bot.id, rowId: rowId, expectedRevision: expectedRevision)
+            let updated = try await ready(client).rollbackHistory(botId: bot.id, rowId: rowId, expectedRevision: expectedRevision)
             return commit(.bot(updated), for: binding) ? updated : nil
         } catch {
             if !Task.isCancelled { report(error, for: binding) }
@@ -3865,7 +3931,7 @@ final class Session: ObservableObject {
         guard let client else { return nil }
         let binding = bindRuntime()
         do {
-            let rows = try await client.activityIfVisible(botId: bot.id)
+            let rows = try await ready(client).activityIfVisible(botId: bot.id)
             guard !Task.isCancelled, isCurrent(binding) else { return nil }
             return rows
         } catch {
@@ -3882,21 +3948,21 @@ final class Session: ObservableObject {
     func teamCatalog() async -> TeamCatalog? {
         guard let client else { return nil }
         let binding = bindRuntime()
-        guard let catalog = try? await client.teamCatalog(), isCurrent(binding) else { return nil }
+        guard let catalog = try? await ready(client).teamCatalog(), isCurrent(binding) else { return nil }
         return catalog
     }
 
     /// One template's file, for its preview and for `addTemplate`. Throws when the read fails.
     func libraryTeam(slug: String) async throws -> JSONValue {
         guard let client else { throw APIError.transport(String(localized: "This computer is offline.")) }
-        return try await client.libraryTeam(slug: slug)
+        return try await ready(client).libraryTeam(slug: slug)
     }
 
     /// Adds a template's bots and shows them at once. Throws when the computer refuses it.
     func addTemplate(_ manifest: JSONValue) async throws -> TeamImportResult {
         guard let client else { throw APIError.transport(String(localized: "This computer is offline.")) }
         let binding = bindRuntime()
-        let result = try await client.importTeam(manifest: manifest)
+        let result = try await ready(client).importTeam(manifest: manifest)
         for bot in result.bots { commit(.bot(bot), for: binding) }
         return result
     }
@@ -3908,7 +3974,7 @@ final class Session: ObservableObject {
         guard let client else { return nil }
         let binding = bindRuntime()
         do {
-            let page = try await client.teamMemory(section: section)
+            let page = try await ready(client).teamMemory(section: section)
             guard !Task.isCancelled, isCurrent(binding) else { return nil }
             return page
         } catch {
@@ -3927,7 +3993,7 @@ final class Session: ObservableObject {
         editingTeamMemory = true
         defer { editingTeamMemory = false }
         do {
-            let entries = try await body(client)
+            let entries = try await body(ready(client))
             guard !Task.isCancelled, isCurrent(binding) else { return nil }
             return entries
         } catch let error as APIError where error.isUnauthorized {
@@ -4222,17 +4288,17 @@ final class Session: ObservableObject {
     }
 
     func loadRoutineRunAvailability() async -> RoutineRunAvailability? {
-        await call { (client: CompanionClient) async throws -> RoutineRunAvailability in
-            async let config = client.config()
-            async let instances = client.instances()
+        await call { (host: CompanionClient) async throws -> RoutineRunAvailability in
+            async let config = host.config()
+            async let instances = host.instances()
             return try await RoutineRunAvailability(config: config, instances: instances)
         }
     }
 
     func saveRoutine(_ input: RoutineInput, id: String?) async -> Routine? {
-        await call { (client: CompanionClient) async throws -> Routine in
-            if let id { return try await client.updateRoutine(id: id, input: input) }
-            return try await client.createRoutine(input)
+        await call { (host: CompanionClient) async throws -> Routine in
+            if let id { return try await host.updateRoutine(id: id, input: input) }
+            return try await host.createRoutine(input)
         }
     }
 
@@ -4331,7 +4397,7 @@ final class Session: ObservableObject {
             }
             guard let owner = target.listedOwner(in: state) else { return }
             if case let .room(room) = owner, room.threadId != target.threadId {
-                let updated = try await client.switchTask(groupId: room.id, threadId: target.threadId)
+                let updated = try await ready(client).switchTask(groupId: room.id, threadId: target.threadId)
                 guard updated.id == room.id, updated.threadId == target.threadId,
                       commit(.room(updated), for: binding) else { return }
             }
@@ -4379,7 +4445,7 @@ final class Session: ObservableObject {
             guard var selected = bot else { throw APIError.status(code: 404, message: "That agent no longer exists.") }
             if selected.threadId != ref.threadId {
                 do {
-                    selected = try await client.switchTask(botId: selected.id, threadId: ref.threadId)
+                    selected = try await ready(client).switchTask(botId: selected.id, threadId: ref.threadId)
                     guard requestIsCurrent() else { return nil }
                     state.apply(.bot(selected))
                 } catch APIError.status(code: 404, message: _) {
@@ -4405,7 +4471,7 @@ final class Session: ObservableObject {
         guard let client else { return }
         let binding = bindRuntime()
         do {
-            let patched = try await client.toggleReaction(threadId: threadId, messageId: message.id, emoji: emoji)
+            let patched = try await ready(client).toggleReaction(threadId: threadId, messageId: message.id, emoji: emoji)
             commit(.messagePatch(threadId: threadId, message: patched), for: binding)
         } catch { report(error, for: binding) }
     }
@@ -4422,7 +4488,7 @@ final class Session: ObservableObject {
         guard let client else { return false }
         let binding = bindRuntime()
         do {
-            let patched = try await client.taskSuggestion(
+            let patched = try await ready(client).taskSuggestion(
                 botId: botId, threadId: threadId, messageId: message.id, suggestionId: suggestionId, action: action
             )
             commit(.messagePatch(threadId: threadId, message: patched), for: binding)
@@ -4469,7 +4535,7 @@ final class Session: ObservableObject {
         guard let client else { return }
         let binding = bindRuntime()
         do {
-            let leaf = try await client.setActiveBranch(botId: bot.id, messageId: message.id, threadId: bot.threadId)
+            let leaf = try await ready(client).setActiveBranch(botId: bot.id, messageId: message.id, threadId: bot.threadId)
             commit(.thread(threadId: bot.threadId, activeLeafId: leaf), for: binding)
         } catch { report(error, for: binding) }
     }
@@ -4478,7 +4544,7 @@ final class Session: ObservableObject {
         guard let client else { return nil }
         let binding = bindRuntime()
         do {
-            let exported = try await client.export(threadId: threadId, format: format)
+            let exported = try await ready(client).export(threadId: threadId, format: format)
             guard isCurrent(binding) else { return nil }
             let name = URL(fileURLWithPath: exported.filename).lastPathComponent
             let url = FileManager.default.temporaryDirectory.appendingPathComponent(name)
@@ -4614,7 +4680,7 @@ final class Session: ObservableObject {
         guard let client, isCurrent(expected) else { return .refused(.other(nil)) }
         let binding = expected
         do {
-            let updated = try await client.setApprovalMode(
+            let updated = try await ready(client).setApprovalMode(
                 botId: bot.id, threadId: threadId, mode: mode, acknowledgeLocalAuto: acknowledgeLocalAuto
             )
             // The answer of a computer that is no longer the paired one says nothing about this one.

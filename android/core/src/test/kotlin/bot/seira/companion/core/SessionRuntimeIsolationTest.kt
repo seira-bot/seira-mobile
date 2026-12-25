@@ -668,6 +668,48 @@ class SessionRuntimeIsolationTest {
     }
 
     @Test
+    fun aDepartmentPauseIsForAdminsAndKeepsARefusalOffTheErrorBar() = runTest {
+        val body = """{"departments":["Ops"],"bots":[],"heldBots":[],"all":false}"""
+        val memberGate = Gate(status = 200, body = body)
+        val member = session(memberGate, active = adminServer.copy(serverScopes = listOf("read")))
+        val memberAccess = requireNotNull(member.accessBinding())
+        memberGate.release()
+        assertEquals(null, member.loadDepartmentPauseState(memberAccess))
+        assertEquals(null, member.setDepartmentPaused("Ops", true, memberAccess))
+        assertEquals(0, memberGate.requests.get())
+
+        for (connection in listOf(air, adminServer)) {
+            val gate = Gate(status = 200, body = body)
+            val session = session(gate, active = connection)
+            val access = requireNotNull(session.accessBinding())
+            gate.release()
+            assertEquals(listOf("Ops"), session.setDepartmentPaused("Ops", true, access)?.departments)
+        }
+
+        val refusedGate = Gate(status = 404, body = """{"error":"no route"}""")
+        val refused = session(refusedGate, active = adminServer)
+        val refusedAccess = requireNotNull(refused.accessBinding())
+        refusedGate.release()
+        assertEquals(null, refused.loadDepartmentPauseState(refusedAccess))
+        assertEquals(null, refused.setDepartmentPaused("Ops", true, refusedAccess))
+        assertEquals(null, refused.actionError)
+    }
+
+    @Test
+    fun aDepartmentPauseAnsweredByTheOldComputerIsDropped() = runTest {
+        val gate = Gate(status = 200, body = """{"departments":["Ops"]}""")
+        val session = session(gate, active = adminServer)
+        val access = requireNotNull(session.accessBinding())
+
+        val result = async { session.setDepartmentPaused("Ops", true, access) }
+        gate.awaitParked()
+        switchToPro(session)
+        gate.release()
+
+        assertEquals(null, result.await())
+    }
+
+    @Test
     fun aCompactAnsweredByTheOldComputerGivesTheOfflineValue() = runTest {
         val gate = Gate(status = 202, body = "{}")
         val session = session(gate)

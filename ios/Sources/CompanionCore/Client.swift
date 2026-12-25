@@ -697,6 +697,26 @@ private struct InstanceCapabilityResponse: Decodable {
     let instances: [Entry]
 }
 
+/// Lets the plain clients of one pairing send, until the pairing pins the key of its computer.
+///
+/// Security invariant: after `close` no client with this gate starts a request, whoever still holds the client.
+public final class PlainRouteGate: @unchecked Sendable {
+    private let lock = NSLock()
+    private var closed = false
+
+    public init() {}
+
+    var isClosed: Bool { lock.withLock { closed } }
+
+    public func close() {
+        lock.withLock { closed = true }
+    }
+
+    func check() throws {
+        if isClosed { throw E2eLinkError.closed }
+    }
+}
+
 public struct CompanionClient: Sendable {
     public static let maximumImageUploadBytes = AttachmentPolicy.maximumImageBytes
     public static let maximumFileUploadBytes = AttachmentPolicy.maximumFileBytes
@@ -707,15 +727,18 @@ public struct CompanionClient: Sendable {
     private let session: URLSession
     private let requestTimeout: TimeInterval
     private let origin: E2eOrigin?
+    private let gate: PlainRouteGate?
 
     public init(
         connection: Connection,
         token: String?,
         session: URLSession = .shared,
-        requestTimeout: TimeInterval = 20
+        requestTimeout: TimeInterval = 20,
+        gate: PlainRouteGate? = nil
     ) {
         self.init(
-            connection: connection, token: token, session: session, requestTimeout: requestTimeout, origin: nil
+            connection: connection, token: token, session: session, requestTimeout: requestTimeout, origin: nil,
+            gate: gate
         )
     }
 
@@ -725,23 +748,27 @@ public struct CompanionClient: Sendable {
         token: String?,
         session: URLSession,
         requestTimeout: TimeInterval = 20,
-        origin: E2eOrigin?
+        origin: E2eOrigin?,
+        gate: PlainRouteGate? = nil
     ) {
         self.connection = connection
         self.token = token
         self.session = session
         self.requestTimeout = min(max(requestTimeout, 1), 150)
         self.origin = origin
+        self.gate = gate
     }
 
     /// The same client with another limit for each request.
     func limited(to requestTimeout: TimeInterval) -> CompanionClient {
         CompanionClient(
-            connection: connection, token: token, session: session, requestTimeout: requestTimeout, origin: origin
+            connection: connection, token: token, session: session, requestTimeout: requestTimeout, origin: origin,
+            gate: gate
         )
     }
 
     private func baseURL() throws -> URL {
+        try gate?.check()
         if let origin { return try origin.url() }
         guard let url = connection.baseURL else { throw APIError.badURL }
         return url
@@ -750,7 +777,8 @@ public struct CompanionClient: Sendable {
     var streamingSession: URLSession { origin?.streaming ?? Self.streaming }
 
     /// The socket for the request of `viewerSocketRequest`, not started.
-    public func viewerSocket(_ request: URLRequest) -> URLSessionWebSocketTask {
+    public func viewerSocket(_ request: URLRequest) throws -> URLSessionWebSocketTask {
+        try gate?.check()
         let socket = (origin?.streaming ?? .shared).webSocketTask(with: request)
         if !mayFollowRedirects { socket.delegate = RejectRedirects() }
         return socket
@@ -879,6 +907,7 @@ public struct CompanionClient: Sendable {
     }
 
     func perform(_ request: URLRequest, followRedirects: Bool = true) async throws -> (Data, URLResponse) {
+        try gate?.check()
         do {
             if followRedirects && mayFollowRedirects { return try await session.data(for: request) }
             return try await session.data(for: request, delegate: RejectRedirects())

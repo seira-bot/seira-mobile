@@ -39,8 +39,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -50,6 +52,8 @@ import androidx.compose.ui.unit.sp
 import bot.seira.companion.R
 import bot.seira.companion.core.Bot
 import bot.seira.companion.core.DepartmentEdit
+import bot.seira.companion.core.DepartmentPauseNote
+import bot.seira.companion.core.DepartmentPauseView
 import bot.seira.companion.core.DepartmentPlacement
 import bot.seira.companion.core.DepartmentRules
 import bot.seira.companion.core.HomeLayoutRules
@@ -81,6 +85,10 @@ internal fun DepartmentMenuSheet(
     onRename: (() -> Unit)? = null,
     onDelete: (() -> Unit)?,
     onDismiss: () -> Unit,
+    pause: DepartmentPauseView? = null,
+    onPause: () -> Unit = {},
+    onResume: () -> Unit = {},
+    onPauseAgain: () -> Unit = {},
 ) {
     val colors = Seira.colors
     ModalBottomSheet(
@@ -116,6 +124,7 @@ internal fun DepartmentMenuSheet(
                     onRename,
                 )
             }
+            if (pause != null) DepartmentPauseRow(pause, onPause, onResume, onPauseAgain)
             if (onDelete != null) {
                 MenuRow(
                     stringResource(R.string.home2_department_delete),
@@ -126,6 +135,76 @@ internal fun DepartmentMenuSheet(
             }
         }
     }
+}
+
+/** Pause or Resume, once the computer has said which, and what became of the last request. */
+@Composable
+internal fun DepartmentPauseRow(
+    pause: DepartmentPauseView,
+    onPause: () -> Unit,
+    onResume: () -> Unit,
+    onPauseAgain: () -> Unit,
+) {
+    val colors = Seira.colors
+    pause.paused?.let { paused ->
+        MenuRow(
+            stringResource(if (paused) R.string.home2_department_resume else R.string.home2_department_pause),
+            "department-menu-pause",
+            if (paused) onResume else onPause,
+            enabled = !pause.busy,
+        )
+    }
+    val note = pause.note ?: return
+    Column(modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)) {
+        Text(
+            text = departmentPauseText(pause.department.orEmpty(), note),
+            style = SeiraType.caption,
+            color = if (note.failed) colors.danger else colors.ink2,
+            modifier = Modifier
+                .testTag("department-menu-pause-note")
+                .semantics { liveRegion = LiveRegionMode.Polite },
+        )
+        if (note == DepartmentPauseNote.MayStillRun) {
+            TextButton(
+                enabled = !pause.busy,
+                onClick = onPauseAgain,
+                modifier = Modifier.testTag("department-menu-pause-again"),
+            ) {
+                Text(stringResource(R.string.home2_try_again))
+            }
+        }
+    }
+}
+
+@Composable
+private fun departmentPauseText(department: String, note: DepartmentPauseNote): String = when (note) {
+    DepartmentPauseNote.Paused -> stringResource(R.string.home2_department_paused)
+    DepartmentPauseNote.MayStillRun -> stringResource(R.string.home2_department_may_still_run)
+    DepartmentPauseNote.Resumed -> stringResource(R.string.home2_department_resumed)
+    is DepartmentPauseNote.ResumedSomeHeld ->
+        stringResource(R.string.home2_department_resumed_some_held, department, note.bots)
+    DepartmentPauseNote.ResumedAllHeld -> stringResource(R.string.home2_department_resumed_all_held, department)
+    DepartmentPauseNote.PauseFailed -> stringResource(R.string.home2_department_pause_failed)
+    DepartmentPauseNote.ResumeFailed -> stringResource(R.string.home2_department_resume_failed)
+    DepartmentPauseNote.Unknown -> stringResource(R.string.home2_department_pause_unknown)
+}
+
+/** A pause stops work that Resume does not bring back, so it asks first. */
+@Composable
+internal fun PauseDepartmentDialog(department: String, enabled: Boolean, onPause: () -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.home2_department_pause_confirm, department)) },
+        text = { Text(stringResource(R.string.home2_department_pause_info)) },
+        confirmButton = {
+            TextButton(enabled = enabled, onClick = onPause, modifier = Modifier.testTag("department-pause-confirm")) {
+                Text(stringResource(R.string.home2_department_pause))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.home2_cancel)) }
+        },
+    )
 }
 
 /** Rename dialog that keeps server validation errors visible inline. */
@@ -194,6 +273,7 @@ private fun MenuRow(
     tag: String,
     onClick: () -> Unit,
     color: Color = Seira.colors.ink,
+    enabled: Boolean = true,
 ) {
     Box(
         modifier = Modifier
@@ -201,11 +281,11 @@ private fun MenuRow(
             .testTag(tag)
             .heightIn(min = 56.dp)
             .clip(RoundedCornerShape(14.dp))
-            .clickable(role = Role.Button, onClick = onClick)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .padding(horizontal = 8.dp),
         contentAlignment = Alignment.CenterStart,
     ) {
-        Text(text = label, fontSize = 16.sp, color = color)
+        Text(text = label, fontSize = 16.sp, color = if (enabled) color else Seira.colors.ink3)
     }
 }
 
