@@ -24,20 +24,22 @@ final class LocalVmDesktop: ObservableObject {
     @Published private(set) var desktopSize = CGSize.zero
 
     private let request: URLRequest
+    private let client: CompanionClient
     private let rfb: RFBClient
     private var socket: URLSessionWebSocketTask?
     private var receiving: Task<Void, Never>?
     private var keepAlive: Task<Void, Never>?
     private var buttons: RFBButtons = []
 
-    init(request: URLRequest, password: String?) {
+    init(request: URLRequest, password: String?, client: CompanionClient) {
         self.request = request
+        self.client = client
         rfb = RFBClient(password: password)
     }
 
     func start() {
         guard socket == nil else { return }
-        let socket = URLSession.shared.webSocketTask(with: request)
+        let socket = client.viewerSocket(request)
         // A Local VM framebuffer arrives as one multi-megabyte update.
         socket.maximumMessageSize = 64 << 20
         self.socket = socket
