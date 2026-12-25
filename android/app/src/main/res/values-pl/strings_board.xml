@@ -40,4 +40,14 @@
     <string name="board_redo_title">Wykonać tę pracę ponownie?</string>
     <string name="board_redo_text">Wynik zostanie usunięty, a bot wykona pracę ponownie.</string>
     <string name="board_redo_confirm">Wykonaj ponownie</string>
+    <string name="board_todo_add">Dodaj zadanie</string>
+    <string name="board_todo_title_hint">Co ma zrobić bot?</string>
+    <string name="board_todo_note">Notatka (opcjonalnie)</string>
+    <string name="board_todo_adding">Dodawanie zadania</string>
+    <string name="board_todo_failed">Nie udało się dodać tego zadania.</string>
+    <string name="board_todo_failed_reason">Nie udało się dodać tego zadania: %1$s</string>
+    <string name="board_todo_no_route">Ten komputer nie może jeszcze przyjmować zadań z telefonu. Zaktualizuj na nim Seira.</string>
+    <string name="board_todo_not_added">Komputer nie odpowiedział, a zadania nie ma na tablicy. Spróbuj ponownie.</string>
+    <string name="board_todo_unclear">Komputer nie odpowiedział. Zadanie może już być na tablicy, więc najpierw sprawdź tablicę.</string>
+    <string name="board_todo_check">Sprawdź tablicę</string>
 </resources>

@@ -516,12 +516,7 @@ class CompanionClient internal constructor(
         val request = raw.newBuilder().header("Cache-Control", "no-store")
         raw.body?.let { bytes ->
             // Never replay consent after a transport failure or a Retry-After response.
-            request.post(object : RequestBody() {
-                override fun contentType() = bytes.contentType()
-                override fun contentLength() = bytes.contentLength()
-                override fun writeTo(sink: okio.BufferedSink) = bytes.writeTo(sink)
-                override fun isOneShot() = true
-            })
+            request.post(oneShot(bytes))
         }
         kotlin.check(current())
         ensureServerIdentity()
@@ -785,6 +780,20 @@ class CompanionClient internal constructor(
 
     /** Asks for a move of no card. A computer with the route answers 400 and changes nothing. */
     suspend fun askBoardMoveRoute() = sendUnit(makeRequest("POST", "/api/board/move", body = buildJsonObject {}))
+
+    /** The server has no retry key: the same request sent twice adds two todos. */
+    suspend fun addTodo(draft: TodoDraft) {
+        val todo = buildJsonObject {
+            put("title", draft.title)
+            if (draft.note.isNotEmpty()) put("note", draft.note)
+            put("botId", draft.botId)
+        }
+        val request = makeRequest("POST", "/api/todos", body = buildJsonObject { put("todos", JsonArray(listOf(todo))) })
+        sendUnit(request.newBuilder().post(oneShot(requireNotNull(request.body))).build())
+    }
+
+    /** Asks to add no todo. A computer with the route answers 400 and adds nothing. */
+    suspend fun askTodoRoute() = sendUnit(makeRequest("POST", "/api/todos", body = buildJsonObject {}))
 
     suspend fun publishedApps(): PublishedAppsList = send(makeRequest("GET", "/api/published-apps"))
 
@@ -1461,12 +1470,7 @@ class CompanionClient internal constructor(
         else jsonBody("threadId" to threadId, "leafId" to leafId)
         val base = makeRequest("POST", "/api/bots/${safeRouteId(botId)}/$action", body = body)
         val bytes = requireNotNull(base.body)
-        val request = base.newBuilder().post(object : RequestBody() {
-            override fun contentType() = bytes.contentType()
-            override fun contentLength() = bytes.contentLength()
-            override fun writeTo(sink: okio.BufferedSink) = bytes.writeTo(sink)
-            override fun isOneShot() = true
-        }).build()
+        val request = base.newBuilder().post(oneShot(bytes)).build()
         ensureServerIdentity()
         if (!current()) throw APIError.Transport("The conversation changed.")
         val response = performUnchecked(request, contextClient)
@@ -1903,6 +1907,14 @@ class CompanionClient internal constructor(
             .method(method, requestBody)
             .apply { token?.let { header("Authorization", "Bearer $it") } }
             .build()
+    }
+
+    /** OkHttp sends such a body once: it does not repeat the request when a connection drops or on a 408 or 503. */
+    private fun oneShot(body: RequestBody) = object : RequestBody() {
+        override fun contentType() = body.contentType()
+        override fun contentLength() = body.contentLength()
+        override fun writeTo(sink: okio.BufferedSink) = body.writeTo(sink)
+        override fun isOneShot() = true
     }
 
     private suspend inline fun <reified T> send(

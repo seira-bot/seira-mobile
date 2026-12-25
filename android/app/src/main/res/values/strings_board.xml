@@ -38,4 +38,14 @@
     <string name="board_redo_title">Do this work again?</string>
     <string name="board_redo_text">The result is cleared, and the bot does the work again.</string>
     <string name="board_redo_confirm">Do it again</string>
+    <string name="board_todo_add">Add a todo</string>
+    <string name="board_todo_title_hint">What should the bot do?</string>
+    <string name="board_todo_note">Note (optional)</string>
+    <string name="board_todo_adding">Adding the todo</string>
+    <string name="board_todo_failed">Couldn\'t add this todo.</string>
+    <string name="board_todo_failed_reason">Couldn\'t add this todo: %1$s</string>
+    <string name="board_todo_no_route">This computer can\'t take a todo from a phone yet. Update Seira on it.</string>
+    <string name="board_todo_not_added">The computer didn\'t answer, and the todo is not on the Board. Try again.</string>
+    <string name="board_todo_unclear">The computer didn\'t answer. The todo may already be on the Board, so check the Board first.</string>
+    <string name="board_todo_check">Check the Board</string>
 </resources>

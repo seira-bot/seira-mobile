@@ -37,4 +37,14 @@
     <string name="board_redo_title">重新做這項工作？</string>
     <string name="board_redo_text">結果會被清除，機器人會重新做這項工作。</string>
     <string name="board_redo_confirm">重新做</string>
+    <string name="board_todo_add">新增待辦</string>
+    <string name="board_todo_title_hint">要讓機器人做什麼？</string>
+    <string name="board_todo_note">備註（選填）</string>
+    <string name="board_todo_adding">正在新增待辦</string>
+    <string name="board_todo_failed">無法新增此待辦。</string>
+    <string name="board_todo_failed_reason">無法新增此待辦：%1$s</string>
+    <string name="board_todo_no_route">這部電腦還不能接收手機傳來的待辦。請在這部電腦上更新 Seira。</string>
+    <string name="board_todo_not_added">電腦沒有回應，看板上也沒有此待辦。請再試一次。</string>
+    <string name="board_todo_unclear">電腦沒有回應。此待辦可能已在看板上，請先檢查看板。</string>
+    <string name="board_todo_check">檢查看板</string>
 </resources>
