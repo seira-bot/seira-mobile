@@ -18,7 +18,14 @@ struct InboxTab: View {
         let open: [String]
     }
 
+    /// The computer that a new todo is for.
+    private struct NewTodo: Identifiable {
+        let id = UUID()
+        let binding: AccessBinding?
+    }
+
     @ObservedObject var board: BoardModel
+    @ObservedObject var todos: TodoModel
     let open: (Chat) -> Void
     let openGoal: (String) -> Void
     var openBriefing: () -> Void = {}
@@ -29,6 +36,7 @@ struct InboxTab: View {
     @State private var runs: [RoutineRun] = []
     @State private var segment = Segment.inbox
     @State private var redo: BoardRedo?
+    @State private var newTodo: NewTodo?
     @State private var decided: [AnsweredAsk] = []
     /// The computer `decided` was read from, so another one never shows it.
     @State private var decidedBinding: AccessBinding?
@@ -44,7 +52,18 @@ struct InboxTab: View {
         let showsBoard = shown.isOffered && segment == .board
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 12) {
-                HomeTitle(text: "Inbox")
+                HStack(alignment: .top, spacing: 0) {
+                    HomeTitle(text: "Inbox")
+                    if showsBoard, todos.isOffered(for: session.accessBinding()), !Todos.bots(session.state.bots).isEmpty {
+                        HomeGroupIconButton(icon: .plus, label: Text("Add a todo")) {
+                            Haptics.selection()
+                            todos.forgetAdd()
+                            newTodo = NewTodo(binding: session.accessBinding())
+                        }
+                        .accessibilityIdentifier("board-todo-add")
+                        .padding(.trailing, HomeRowMetrics.side)
+                    }
+                }
                 if shown.isOffered {
                     SeiraSegments(selection: $segment, options: [(Segment.inbox, "Inbox"), (Segment.board, "Board")])
                         .padding(.horizontal, HomeRowMetrics.side)
@@ -88,11 +107,13 @@ struct InboxTab: View {
             await reloadBoard()
         }
         .modifier(BoardRedoAlert(redo: $redo))
+        .sheet(item: $newTodo) { NewTodoSheet(todos: todos, binding: $0.binding) }
     }
 
     private func reloadBoard() async {
         await session.refreshBoard()
         await session.checkBoardMoves()
+        await session.checkTodos()
     }
 
     private func move(_ card: BoardCard) {

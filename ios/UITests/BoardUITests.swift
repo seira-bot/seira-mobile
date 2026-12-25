@@ -163,6 +163,40 @@ final class BoardUITests: XCTestCase {
     }
 
     @MainActor
+    func testANewTodoShowsOnTheBoardAndARefusedOneKeepsItsText() {
+        let app = launchInbox("full")
+        openBoard(app)
+        let plus = app.buttons["board-todo-add"]
+        XCTAssertTrue(plus.waitForExistence(timeout: 10))
+        plus.tap()
+        let title = app.textFields["new-todo-title"]
+        XCTAssertTrue(title.waitForExistence(timeout: 5))
+        let add = app.buttons["new-todo-add"]
+        XCTAssertFalse(add.isEnabled, "a todo needs a title")
+        title.tap()
+        title.typeText("Refuse")
+        recordScreenshot("New todo", in: app)
+        add.tap()
+        XCTAssertTrue(app.staticTexts["Couldn't add this todo: You cannot give work to this bot."].waitForExistence(timeout: 5))
+        XCTAssertEqual(title.value as? String, "Refuse")
+        recordScreenshot("New todo refused", in: app)
+
+        title.tap()
+        title.typeText("d the deposit")
+        add.tap()
+        XCTAssertTrue(title.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(row("Refused the deposit", showing: "Waiting for a bot", in: app).waitForExistence(timeout: 5))
+        recordScreenshot("Board with the new todo", in: app)
+    }
+
+    @MainActor
+    func testAComputerWithoutTheTodoRouteShowsNoPlus() {
+        let app = launchInbox("goals")
+        openBoard(app)
+        XCTAssertFalse(app.buttons["board-todo-add"].waitForExistence(timeout: 5))
+    }
+
+    @MainActor
     func testAComputerWithoutTheRouteShowsNoSwitch() {
         let app = launchInbox("missing")
         XCTAssertFalse(app.buttons["Board"].waitForExistence(timeout: 3))

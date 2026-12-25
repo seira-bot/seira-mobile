@@ -1,14 +1,16 @@
 # iOS Board
 
 The Inbox tab shows the Board next to the updates. It comes from `GET /api/board?goals=1`. A menu on a card moves it with
-`POST /api/board/move`. The tests use made-up data. Do not pair a verification build with a live desktop.
+`POST /api/board/move`. The **+** button adds a todo with `POST /api/todos`. The tests use made-up data. Do not pair a verification build with a live desktop.
 
 ## Tests
 
 `BoardTests` in `ios/Tests/CompanionCoreTests` reads the server fixtures `board*.json`: a full Board, an empty Board, a
 computer without the route, no permission, and the answers to a move. `board-goals.json` holds the hand-offs of three
 goals. `NeedsYouTests` checks the one number of the Inbox tab, the Board and the app icon with `board-needs-you.json`
-and `board-needs-you-answered.json`. `SessionRuntimeIsolationTests` checks that a
+and `board-needs-you-answered.json`. `TodosTests` reads `todo-*.json` and
+`board-todo-added.json`: a todo that is added, refused, or sent to a computer without the route, and an answer that is
+lost on the way. `SessionRuntimeIsolationTests` checks that a
 Board belongs to one computer. `BoardUITests` drives the Inbox tab against bundled data and records screenshots. It
 runs only by hand:
 
@@ -35,6 +37,24 @@ other kinds are `goals`, `empty`, `missing`, `refused` and `offline`.
    opens, and Back goes over the thread list of the bot to the goal, then to the Board. Needs you counts each question of a goal.
 7. Computer with an older Seira: each hand-off shows as its own card.
 8. With VoiceOver, the menu reads **Move** and the title of the card. A move that fails is read aloud.
+
+## Add a todo
+
+1. Open the Board and tap **+** next to the title. The sheet starts with the Chief. Without a Chief it starts with the
+   bot that got the last todo from this phone, else with the first bot.
+2. Tap the bot: the list has only bots that you may chat with. A bot that you may only view on a shared server is not
+   there. Choose another bot: the title and the note stay.
+3. **Add** works only with a title. A title over 120 characters or a note over 2,000 shows its count and turns **Add**
+   off.
+4. Add a todo with a title and a note: the sheet closes, and the todo shows in To do, or in Working when the bot starts
+   it at once. The computer shows the same title, note and bot.
+5. Tap **Add** two times quickly: the Board gets one todo.
+6. Open the sheet. On the shared server, change your access to that bot to view only. Tap **Add**: the sheet stays open
+   with the text and says why.
+7. Stop Seira on the computer and tap **Add**: the sheet stays open with the text. When it says that the todo may
+   already be on the Board, the text is locked. Start Seira again and tap **Check the Board**: the sheet closes when the
+   todo is there, else it says so and you can add it again.
+8. Computer with the Board but without the route: the Board has no **+**.
 
 ## Needs you
 

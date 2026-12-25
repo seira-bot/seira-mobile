@@ -35,33 +35,7 @@ struct WhatShouldHappenSheet: View {
                             .accessibilityIdentifier("what-should-happen-prompt")
                     }
                     if let chosen {
-                        Button {
-                            Haptics.selection()
-                            picking = true
-                        } label: {
-                            HStack(spacing: 12) {
-                                SeiraAvatar(bot: chosen, size: 36)
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(verbatim: chosen.name)
-                                        .font(.seira(15, .medium, relativeTo: .body))
-                                        .foregroundStyle(Color.seiraInk)
-                                    Text("Who should do it?")
-                                        .font(.seira(13, relativeTo: .caption))
-                                        .foregroundStyle(Color.seiraInk3)
-                                }
-                                Spacer(minLength: 0)
-                                Image(systemName: "chevron.right")
-                                    .font(.system(size: 13, weight: .semibold))
-                                    .foregroundStyle(Color.seiraInk3)
-                            }
-                            .frame(minHeight: 56)
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityElement(children: .ignore)
-                        .accessibilityLabel(Text("\(chosen.name), who should do it?"))
-                        .accessibilityHint(Text("Tap to change."))
-                        .accessibilityIdentifier("what-should-happen-bot")
+                        WhoDoesItRow(bot: chosen, identifier: "what-should-happen-bot") { picking = true }
                     }
                     Button {
                         Haptics.selection()
@@ -115,8 +89,45 @@ struct WhatShouldHappenSheet: View {
     }
 }
 
+/// The chosen bot. A tap opens the list of bots.
+struct WhoDoesItRow: View {
+    let bot: Bot
+    let identifier: String
+    let pick: () -> Void
+
+    var body: some View {
+        Button {
+            Haptics.selection()
+            pick()
+        } label: {
+            HStack(spacing: 12) {
+                SeiraAvatar(bot: bot, size: 36)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(verbatim: bot.name)
+                        .font(.seira(15, .medium, relativeTo: .body))
+                        .foregroundStyle(Color.seiraInk)
+                    Text("Who should do it?")
+                        .font(.seira(13, relativeTo: .caption))
+                        .foregroundStyle(Color.seiraInk3)
+                }
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(Color.seiraInk3)
+            }
+            .frame(minHeight: 56)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text("\(bot.name), who should do it?"))
+        .accessibilityHint(Text("Tap to change."))
+        .accessibilityIdentifier(identifier)
+    }
+}
+
 /// The bot list: name and role, a check on the current one.
-private struct WhoDoesItList: View {
+struct WhoDoesItList: View {
     let bots: [Bot]
     let selectedId: String?
     let onPick: (Bot) -> Void

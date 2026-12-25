@@ -1588,6 +1588,7 @@ final class Session: ObservableObject {
                         // The computer may have restarted into a version with these routes.
                         if !resumed {
                             boardModel.forgetMoveCheck()
+                            todoModel.forgetCheck()
                             burstRouteAskedFor = nil
                             burstRouteMissingFor = nil
                         }
@@ -3947,13 +3948,15 @@ final class Session: ObservableObject {
 
     /// Reads the Board of the computer the app serves. The Board shows a failure in place, never as an alert. While the
     /// stream is live, a lost read is tried again a few times.
-    func refreshBoard() async {
+    @discardableResult
+    func refreshBoard() async -> BoardView? {
         let asked = Set(state.asking().map(\.chat.threadId))
-        await boardModel.refresh(for: accessBinding(), asked: asked, current: { accessBinding() }) {
+        let view = await boardModel.refresh(for: accessBinding(), asked: asked, current: { accessBinding() }) {
             try await withClient { try await $0.board() }
         }
         updateBadge()
         if status == .live, streamTask != nil, boardModel.state(for: accessBinding()).wantsAnotherRead { readBoardSoon() }
+        return view
     }
 
     private var boardReadWanted = false
@@ -4007,8 +4010,50 @@ final class Session: ObservableObject {
             for: binding,
             current: { accessBinding() },
             send: { id, column in try await withClient { try await $0.moveBoardCard(id, to: column) } },
-            reread: { await refreshBoard() }
+            reread: { _ = await refreshBoard() }
         )
+    }
+
+    let todoModel = TodoModel()
+
+    /// The bot that got the last todo from this phone, on the computer the app serves.
+    var lastTodoBot: String? {
+        get { connection.flatMap { UserDefaults.standard.string(forKey: "board.last-todo-bot.\($0.id)") } }
+        set {
+            guard let connection else { return }
+            UserDefaults.standard.set(newValue, forKey: "board.last-todo-bot.\(connection.id)")
+        }
+    }
+
+    /// Asks once per access whether this phone may add todos, after the Board loaded.
+    func checkTodos() async {
+        let binding = accessBinding()
+        guard boardModel.state(for: binding).cards != nil else { return }
+        await todoModel.check(for: binding, current: { accessBinding() }) {
+            try await withClient { try await $0.askTodoRoute() }
+        }
+    }
+
+    /// Adds one todo; `todoModel` tells how it ends. The request belongs to the session, so a screen that goes away does
+    /// not lose the answer.
+    func addTodo(_ draft: TodoDraft, for binding: AccessBinding?) {
+        Task {
+            await todoModel.add(
+                draft,
+                for: binding,
+                known: boardModel.state(for: binding).todoIds,
+                current: { accessBinding() },
+                send: { todo in try await withClient { try await $0.addTodo(todo) } },
+                readBoard: { await refreshBoard() }
+            )
+        }
+    }
+
+    /// Looks on the Board for the todo whose answer was lost.
+    func checkLostTodo(for binding: AccessBinding?) {
+        Task {
+            await todoModel.checkLost(for: binding, current: { accessBinding() }) { await refreshBoard() }
+        }
     }
 
     // MARK: - Team files

@@ -860,6 +860,14 @@ public struct CompanionClient: Sendable {
         try Self.check(response, data)
     }
 
+    /// Like `send`, but a failed connection keeps its `URLError`, which tells whether the request left the phone.
+    func sendKeepingFailure(_ request: URLRequest) async throws {
+        let (data, response) = mayFollowRedirects
+            ? try await session.data(for: request)
+            : try await session.data(for: request, delegate: RejectRedirects())
+        try Self.check(response, data)
+    }
+
     /// A send that succeeded is a send that succeeded: the harness's own
     /// message for it arrives on the event stream, so the receipt here is
     /// best-effort state. A body this build cannot read means "not queued"
