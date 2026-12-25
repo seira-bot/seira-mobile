@@ -268,6 +268,20 @@ class ServerSessionPairingTest {
     }
 
     @Test
+    fun theSessionReadsTheVersionOfTheConnectedComputer() = runBlocking<Unit> {
+        val body = """{"environmentId":"env-fixture","label":"headless mini","version":"0.1.55"}"""
+        Fixture(saved = serverSaved()) { 200 to body }.use { f ->
+            f.session.awaitRestored()
+            assertEquals("0.1.55", f.session.serverEnvironment()?.version)
+        }
+        Fixture(saved = serverSaved()) { 500 to "{}" }.use { f ->
+            f.session.awaitRestored()
+            assertNull(f.session.serverEnvironment())
+        }
+        Fixture().use { f -> assertNull(f.session.serverEnvironment()) }
+    }
+
+    @Test
     fun legacyConnectionsDecodeWithoutServerFields() {
         val old = CompanionJson.decodeFromString<Connection>("""{"name":"Mac","host":"192.168.1.9","port":8810}""")
         assertFalse(old.pairedWithServer)

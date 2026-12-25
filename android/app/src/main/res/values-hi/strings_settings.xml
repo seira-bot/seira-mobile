@@ -59,4 +59,9 @@
     <string name="settings_update_checking">जाँच हो रही है…</string>
     <string name="settings_update_found">अपडेट डाउनलोड हो रहा है</string>
     <string name="settings_update_current">अप टू डेट</string>
+    <string name="settings_help_center">सहायता केंद्र</string>
+    <string name="settings_help_whats_new">नया क्या है</string>
+    <string name="settings_help_about">Seira के बारे में</string>
+    <string name="settings_about_version">संस्करण %1$s</string>
+    <string name="settings_about_connected_to">%1$s से कनेक्टेड · संस्करण %2$s</string>
 </resources>

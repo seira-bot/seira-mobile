@@ -446,12 +446,33 @@ struct SettingsView: View {
         VStack(spacing: 0) {
             SettingsSectionHeader(title: "Help")
             SettingsCard {
-                helpLink(symbol: "questionmark.circle", title: "Questions and answers", url: "https://seira.bot/#faq")
-                SettingsDivider()
-                helpLink(symbol: "doc.text", title: "Report a problem", url: "https://github.com/seira-bot/seira/issues")
-                SettingsDivider()
-                helpLink(symbol: "hand.raised", title: "Privacy policy", url: "https://seira.bot/privacy")
+                ForEach(Array(HelpRow.rows(advancedMode: advancedMode).enumerated()), id: \.element) { index, row in
+                    if index > 0 { SettingsDivider() }
+                    helpRow(row)
+                }
             }
+        }
+    }
+
+    @ViewBuilder private func helpRow(_ row: HelpRow) -> some View {
+        switch row {
+        case .helpCenter:
+            helpLink(symbol: "book", title: "Help Center", url: "https://github.com/seira-bot/seira/tree/main/docs")
+        case .whatsNew:
+            helpLink(symbol: "sparkles", title: "What's new", url: "https://github.com/seira-bot/seira/releases")
+        case .faq:
+            helpLink(symbol: "questionmark.circle", title: "Questions and answers", url: "https://seira.bot/#faq")
+        case .report:
+            helpLink(symbol: "doc.text", title: "Report a problem", url: "https://github.com/seira-bot/seira/issues")
+        case .privacy:
+            helpLink(symbol: "hand.raised", title: "Privacy policy", url: "https://seira.bot/privacy")
+        case .about:
+            NavigationLink {
+                AboutView()
+            } label: {
+                SettingsLinkLabel(symbol: "info.circle", title: "About Seira")
+            }
+            .buttonStyle(SettingsRowButtonStyle())
         }
     }
 

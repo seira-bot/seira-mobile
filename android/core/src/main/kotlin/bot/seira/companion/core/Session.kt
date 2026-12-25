@@ -3801,6 +3801,19 @@ class Session(
         return BulkDeleteOutcome(deleted, busy, missing)
     }
 
+    /** The computer's public descriptor; null when the read fails, with no action error. */
+    suspend fun serverEnvironment(): ServerEnvironment? {
+        val (activeClient, binding) = bound() ?: return null
+        return try {
+            val loaded = activeClient.environment()
+            currentCoroutineContext().ensureActive()
+            loaded.takeIf { binding.stillCurrent() }
+        } catch (error: Throwable) {
+            if (error is CancellationException) throw error
+            null
+        }
+    }
+
     /** Who is paused; null when the read fails, with no action error. */
     suspend fun loadPauseState(): PauseState? {
         val (activeClient, binding) = bound() ?: return null

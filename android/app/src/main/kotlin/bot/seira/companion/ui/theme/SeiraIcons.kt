@@ -155,6 +155,12 @@ object SeiraIcons {
     )
     val Network = strokeIcon("Network", "M9 4h6v5H9Z M3 15h6v5H3Z M15 15h6v5h-6Z M12 9v3 M6 15v-3h12v3")
     val BookMarked = strokeIcon("BookMarked", "M5 4h10a4 4 0 0 1 4 4v12H9a4 4 0 0 1-4-4Z", "M5 16a4 4 0 0 1 4-4h10")
+    val Sparkles = strokeIcon(
+        "Sparkles",
+        "M11 4l1.8 5.2L18 11l-5.2 1.8L11 18l-1.8-5.2L4 11l5.2-1.8Z",
+        "M19 3v4 M17 5h4 M19 17v4 M17 19h4",
+    )
+    val Info = strokeIcon("Info", "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Z", "M12 11v5 M12 8v.01")
     val Calendar = strokeIcon("Calendar", "M4 6h16v14H4Z M4 10h16 M8 3v5 M16 3v5")
     val Sliders = strokeIcon("Sliders", "M4 7h9 M17 7h3 M4 17h3 M11 17h9 M15 5v4 M9 15v4")
     val Plug = strokeIcon("Plug", "M9 3v5 M15 3v5 M6 8h12v3a6 6 0 0 1-12 0Z M12 17v4")
@@ -201,7 +207,7 @@ object SeiraIcons {
             Phone, PhoneOff, Mic, MicOff, Volume2, VolumeOff, Captions, Camera, Image, File, CalendarClock,
             Monitor, Flashlight, FlashlightOff, Check, Sun, Moon, Smartphone, User, LogOut,
             Bell, Shield, Download, Laptop, BarChart, Menu, MessageCircle, Inbox, Clock, Users, Network,
-            BookMarked, Calendar, Sliders, Plug, Gauge, MoreHorizontal, Warning, Globe,
+            BookMarked, Sparkles, Info, Calendar, Sliders, Plug, Gauge, MoreHorizontal, Warning, Globe,
             MapPin,
             TextFormat, Bold, Italic, Code, CodeBlock, Quote, BulletList, Link,
         )

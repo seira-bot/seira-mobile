@@ -59,4 +59,9 @@
     <string name="settings_update_checking">Sprawdzanie…</string>
     <string name="settings_update_found">Pobieranie aktualizacji</string>
     <string name="settings_update_current">Aktualne</string>
+    <string name="settings_help_center">Centrum pomocy</string>
+    <string name="settings_help_whats_new">Co nowego</string>
+    <string name="settings_help_about">O Seira</string>
+    <string name="settings_about_version">Wersja %1$s</string>
+    <string name="settings_about_connected_to">Połączono z: %1$s · wersja %2$s</string>
 </resources>

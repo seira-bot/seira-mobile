@@ -59,4 +59,9 @@
     <string name="settings_update_checking">확인 중…</string>
     <string name="settings_update_found">업데이트 다운로드 중</string>
     <string name="settings_update_current">최신 버전이에요</string>
+    <string name="settings_help_center">도움말 센터</string>
+    <string name="settings_help_whats_new">새로운 기능</string>
+    <string name="settings_help_about">Seira 정보</string>
+    <string name="settings_about_version">버전 %1$s</string>
+    <string name="settings_about_connected_to">%1$s에 연결됨 · 버전 %2$s</string>
 </resources>
