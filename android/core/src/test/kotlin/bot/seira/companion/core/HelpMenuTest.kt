@@ -2,7 +2,6 @@ package bot.seira.companion.core
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertNull
 
 class HelpMenuTest {
     @Test
@@ -22,19 +21,16 @@ class HelpMenuTest {
 
     @Test
     fun aboutShowsTheVersionThatTheComputerSends() {
-        val environment = decodeFixture<ServerEnvironment>("environment")
         assertEquals(
             listOf(AboutLine.App("1.4.0"), AboutLine.Computer("cab mini", "0.1.55")),
-            AboutLine.lines("1.4.0", "cab mini", environment.version),
+            AboutLine.lines("1.4.0", "cab mini", "0.1.55"),
         )
     }
 
     @Test
     fun aboutLeavesOutAComputerThatSendsNoVersion() {
-        val older = CompanionJson.decodeFromString<ServerEnvironment>("""{"environmentId":"e","label":"cab mini"}""")
-        assertNull(older.version)
         val appOnly = listOf(AboutLine.App("1.4.0"))
-        assertEquals(appOnly, AboutLine.lines("1.4.0", "cab mini", older.version))
+        assertEquals(appOnly, AboutLine.lines("1.4.0", "cab mini", null))
         assertEquals(appOnly, AboutLine.lines("1.4.0", "cab mini", " "))
         assertEquals(appOnly, AboutLine.lines("1.4.0", "cab mini", "unknown"))
     }

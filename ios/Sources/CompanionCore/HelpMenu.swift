@@ -15,6 +15,11 @@ public enum HelpRow: CaseIterable, Hashable, Sendable {
     }
 }
 
+/// The part of `/api/health` that About reads.
+struct ComputerHealth: Decodable {
+    let version: String?
+}
+
 /// The version lines of About: the phone app, then the connected computer when
 /// it says its version.
 public enum AboutLine: Hashable, Sendable {

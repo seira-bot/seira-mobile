@@ -2099,7 +2099,6 @@ data class ServerEnvironment(
     val environmentId: String,
     val label: String,
     val capabilities: ServerCapabilities? = null,
-    val version: String? = null,
 ) {
     val offersAppEmailSignIn: Boolean
         get() = capabilities?.emailSignIn == true && capabilities.appEmailSignIn == true

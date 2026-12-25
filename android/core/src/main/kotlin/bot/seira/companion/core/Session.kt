@@ -3801,11 +3801,11 @@ class Session(
         return BulkDeleteOutcome(deleted, busy, missing)
     }
 
-    /** The computer's public descriptor; null when the read fails, with no action error. */
-    suspend fun serverEnvironment(): ServerEnvironment? {
+    /** The version of Seira on the computer; null when it says none or the read fails, with no action error. */
+    suspend fun computerVersion(): String? {
         val (activeClient, binding) = bound() ?: return null
         return try {
-            val loaded = activeClient.environment()
+            val loaded = activeClient.computerVersion()
             currentCoroutineContext().ensureActive()
             loaded.takeIf { binding.stillCurrent() }
         } catch (error: Throwable) {

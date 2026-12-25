@@ -45,19 +45,19 @@ class SettingsHelpMenuTest {
 
     private lateinit var server: MockWebServer
     private var scene: WiringScene? = null
-    private val environmentReads = AtomicInteger(0)
+    private val healthReads = AtomicInteger(0)
 
     @Volatile
-    private var environmentBody = "{}"
+    private var healthBody = "{}"
 
     @Before
     fun start() {
         server = MockWebServer()
         server.dispatcher = object : Dispatcher() {
             override fun dispatch(request: RecordedRequest): MockResponse =
-                if (request.path == "/.well-known/openmausbot/environment") {
-                    environmentReads.incrementAndGet()
-                    MockResponse().setHeader("Content-Type", "application/json").setBody(environmentBody)
+                if (request.path == "/api/health") {
+                    healthReads.incrementAndGet()
+                    MockResponse().setHeader("Content-Type", "application/json").setBody(healthBody)
                 } else {
                     MockResponse().setResponseCode(404)
                 }
@@ -100,8 +100,10 @@ class SettingsHelpMenuTest {
         compose.runOnIdle { mounted.session.connect() }
         compose.waitFor { mounted.session.status.value == Session.Status.Live }
         compose.onNodeWithText("About Seira").performScrollTo().performClick()
-        compose.waitFor { environmentReads.get() > 0 }
-        compose.onNodeWithTag("about-sheet").assertExists()
+        // The read starts when the sheet composes, and only a node read lets Compose catch up with the tap.
+        compose.waitFor {
+            compose.onAllNodesWithTag("about-sheet").fetchSemanticsNodes().isNotEmpty() && healthReads.get() > 0
+        }
     }
 
     private fun assertOpens(label: String, url: String) {
@@ -132,7 +134,7 @@ class SettingsHelpMenuTest {
 
     @Test
     fun `about shows the version of the connected computer`() {
-        environmentBody = """{"environmentId":"environment-1","label":"Fixture","version":"0.1.55"}"""
+        healthBody = """{"app":"openmausbot","version":"0.1.55"}"""
         openAboutOnAConnectedPhone()
         compose.waitFor {
             compose.onAllNodesWithText("Connected to Fixture · version 0.1.55").fetchSemanticsNodes().isNotEmpty()
@@ -141,7 +143,7 @@ class SettingsHelpMenuTest {
 
     @Test
     fun `about leaves out a computer that sends no version`() {
-        environmentBody = """{"environmentId":"environment-1","label":"Fixture"}"""
+        healthBody = """{"app":"openmausbot"}"""
         openAboutOnAConnectedPhone()
         compose.waitForIdle()
         compose.onAllNodesWithText("Connected to Fixture", substring = true).assertCountEquals(0)
@@ -152,6 +154,6 @@ class SettingsHelpMenuTest {
         mount(advanced = true)
         compose.onNodeWithText("About Seira").performScrollTo().performClick()
         compose.waitFor { compose.onAllNodesWithTag("about-sheet").fetchSemanticsNodes().isNotEmpty() }
-        assertEquals(0, environmentReads.get())
+        assertEquals(0, healthReads.get())
     }
 }

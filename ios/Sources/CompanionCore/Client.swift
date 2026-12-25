@@ -921,6 +921,12 @@ public struct CompanionClient: Sendable {
         return try await client.send(request, as: ServerPairResponse.self)
     }
 
+    /// The version of Seira on the computer, which it tells only a paired
+    /// phone. An older computer sends none.
+    public func computerVersion() async throws -> String? {
+        try await send(makeRequest("GET", "/api/health"), as: ComputerHealth.self).version
+    }
+
     /// The server's public descriptor: reachable before pairing, and the way
     /// to notice that the address now belongs to a different server.
     public func environment() async throws -> ServerEnvironment {

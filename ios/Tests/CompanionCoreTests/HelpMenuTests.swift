@@ -2,12 +2,8 @@ import XCTest
 @testable import CompanionCore
 
 final class HelpMenuTests: XCTestCase {
-    private func fixture(_ name: String) throws -> Data {
-        let url = try XCTUnwrap(
-            Bundle.module.url(forResource: name, withExtension: "json", subdirectory: "Fixtures")
-                ?? Bundle.module.url(forResource: name, withExtension: "json")
-        )
-        return try Data(contentsOf: url)
+    private func version(in health: String) throws -> String? {
+        try JSONDecoder().decode(ComputerHealth.self, from: Data(health.utf8)).version
     }
 
     func testSimpleModeKeepsTheThreeRowsItAlwaysHad() {
@@ -22,20 +18,17 @@ final class HelpMenuTests: XCTestCase {
     }
 
     func testAboutShowsTheVersionThatTheComputerSends() throws {
-        let environment = try JSONDecoder().decode(ServerEnvironment.self, from: fixture("environment"))
+        let sent = try version(in: #"{"app":"openmausbot","version":"0.1.55"}"#)
         XCTAssertEqual(
-            AboutLine.lines(appVersion: "1.4.0", computerName: "cab mini", computerVersion: environment.version),
+            AboutLine.lines(appVersion: "1.4.0", computerName: "cab mini", computerVersion: sent),
             [.app(version: "1.4.0"), .computer(name: "cab mini", version: "0.1.55")]
         )
     }
 
     func testAboutLeavesOutAComputerThatSendsNoVersion() throws {
-        let older = try JSONDecoder().decode(
-            ServerEnvironment.self,
-            from: Data(#"{"environmentId":"e","label":"cab mini"}"#.utf8)
-        )
-        XCTAssertNil(older.version)
-        for version in [older.version, " ", "unknown"] {
+        let older = try version(in: #"{"app":"openmausbot"}"#)
+        XCTAssertNil(older)
+        for version in [older, " ", "unknown"] {
             XCTAssertEqual(
                 AboutLine.lines(appVersion: "1.4.0", computerName: "cab mini", computerVersion: version),
                 [.app(version: "1.4.0")]

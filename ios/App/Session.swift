@@ -3627,6 +3627,12 @@ final class Session: ObservableObject {
         return try? await client.environment()
     }
 
+    /// The version of Seira on the computer; nil when it says none or the read fails.
+    func computerVersion() async -> String? {
+        guard let client else { return nil }
+        return (try? await client.computerVersion()) ?? nil
+    }
+
     func previewVoice(_ voiceId: String, for bot: Bot) async -> Data? {
         await call { try await $0.previewVoice(text: "Hello, I'm \(bot.name).", voiceId: voiceId) }
     }

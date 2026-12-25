@@ -24,7 +24,7 @@ import bot.seira.companion.ui.theme.SeiraType
 internal fun AboutSheet(session: Session, computer: Connection?, appVersion: String, onDismiss: () -> Unit) {
     var computerVersion by remember(computer?.id) { mutableStateOf<String?>(null) }
     LaunchedEffect(computer?.id) {
-        if (computer != null) computerVersion = session.serverEnvironment()?.version
+        if (computer != null) computerVersion = session.computerVersion()
     }
     SettingsSheet(title = stringResource(R.string.settings_help_about), onDismiss = onDismiss, tag = "about-sheet") {
         Column(modifier = Modifier.padding(bottom = 20.dp)) {

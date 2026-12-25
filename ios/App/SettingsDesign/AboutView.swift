@@ -39,9 +39,9 @@ struct AboutView: View {
         .task(id: computer?.id) {
             computerVersion = nil
             guard computer != nil else { return }
-            let environment = await session.serverEnvironment()
+            let version = await session.computerVersion()
             guard !Task.isCancelled else { return }
-            computerVersion = environment?.version
+            computerVersion = version
         }
     }
 

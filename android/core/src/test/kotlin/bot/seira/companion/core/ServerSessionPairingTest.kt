@@ -269,16 +269,21 @@ class ServerSessionPairingTest {
 
     @Test
     fun theSessionReadsTheVersionOfTheConnectedComputer() = runBlocking<Unit> {
-        val body = """{"environmentId":"env-fixture","label":"headless mini","version":"0.1.55"}"""
-        Fixture(saved = serverSaved()) { 200 to body }.use { f ->
-            f.session.awaitRestored()
-            assertEquals("0.1.55", f.session.serverEnvironment()?.version)
+        val desktop = Connection(name = "desktop", host = "192.168.1.20", port = 8810)
+        suspend fun versionOf(saved: Connection, status: Int, body: String): String? =
+            Fixture(saved = saved) { if (it.url.encodedPath == "/api/health") status to body else null }.use { f ->
+                f.session.awaitRestored()
+                f.session.computerVersion().also {
+                    val read = f.requests.single { it.url.encodedPath == "/api/health" }
+                    assertEquals("Bearer seira_sess_fixture", read.header("Authorization"))
+                }
+            }
+        for (saved in listOf(desktop, serverSaved())) {
+            assertEquals("0.1.55", versionOf(saved, 200, """{"app":"openmausbot","version":"0.1.55"}"""))
+            assertNull(versionOf(saved, 200, """{"app":"openmausbot"}"""))
+            assertNull(versionOf(saved, 500, "{}"))
         }
-        Fixture(saved = serverSaved()) { 500 to "{}" }.use { f ->
-            f.session.awaitRestored()
-            assertNull(f.session.serverEnvironment())
-        }
-        Fixture().use { f -> assertNull(f.session.serverEnvironment()) }
+        Fixture().use { f -> assertNull(f.session.computerVersion()) }
     }
 
     @Test
