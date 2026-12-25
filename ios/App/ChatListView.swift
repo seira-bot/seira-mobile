@@ -33,6 +33,7 @@ struct ChatListView: View {
     @State private var renamingDepartment: HomeDepartmentTarget?
     @State private var confirmingDepartmentDeletion: DepartmentDeletion?
     @State private var pendingDepartmentDeletions = PendingDepartmentDeletions()
+    @StateObject private var departmentPause = DepartmentPauseModel()
     @State private var showingWorkspaces = false
     @State private var showingNewBot = false
     @State private var showingNewRoutine = false
@@ -409,6 +410,7 @@ struct ChatListView: View {
         .frame(maxWidth: CompanionLayout.rosterWidth, maxHeight: .infinity, alignment: .top)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .modifier(HomeLiveCallDisclosure(bot: $disclosingLiveCall, start: startLiveCall))
+        .modifier(DepartmentPauseDialogs(model: departmentPause, covered: !path.isEmpty))
         .modifier(PlanUsageSupport(trigger: "home", showingSheet: $showingPlanUsage))
     }
 
@@ -731,6 +733,7 @@ struct ChatListView: View {
                     rename: session.canAdminister && session.pairedWithServer && session.status == .live
                         ? { Haptics.selection(); renamingDepartment = target }
                         : nil,
+                    pause: departmentPause.row(name, session: session),
                     delete: departmentDeleteAction(name, access: deleteAccess)
                 )
                 if advancedMode {

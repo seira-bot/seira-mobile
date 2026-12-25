@@ -6,7 +6,7 @@ import os
 /// Two made-up servers for `-department-delete-preview`. The app starts on the old one, which declares Research.
 /// The first DELETE is held and moves the app to the new one, which declares Research and Archive. The next DELETE
 /// first answers the held request with 401 and then removes Research from the new one. The Darwin notification
-/// `accessRemoved` takes the admin scope away. Every request is intercepted, so no computer is reached.
+/// `accessRemoved` takes the admin scope away. Research can also be paused and resumed. Every request is intercepted, so no computer is reached.
 @MainActor
 enum DepartmentDeletePreview {
     private static let accessRemoved = "bot.seira.preview.admin-access-removed"
@@ -51,12 +51,17 @@ final class DepartmentDeletePreviewProtocol: URLProtocol {
     static let oldToken = "department-fixture-old"
     static let newToken = "department-fixture-new"
     @MainActor static var onHeldDelete: (() -> Void)?
+    private static let researchPaused = OSAllocatedUnfairLock(initialState: false)
     private static let held = OSAllocatedUnfairLock<DepartmentDeletePreviewProtocol?>(uncheckedState: nil)
 
     override class func canInit(with request: URLRequest) -> Bool { true }
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
 
     override func startLoading() {
+        if request.url?.path == "/api/sidebar-sections/paused" {
+            answerPause()
+            return
+        }
         guard request.httpMethod == "DELETE", request.url?.path == "/api/sidebar-sections" else {
             answer(404, ["error": "not in the offline fixture"])
             return
@@ -79,6 +84,38 @@ final class DepartmentDeletePreviewProtocol: URLProtocol {
         old.answer(401, ["error": "old server revoked"])
         DispatchQueue.global().asyncAfter(deadline: .now() + 1) { [self] in
             answer(200, ["sections": ["Archive"]])
+        }
+    }
+
+    /// Research can be paused. The first pause leaves work behind, and the same request again stops it.
+    private func answerPause() {
+        var left = 0
+        if request.httpMethod == "POST" {
+            guard let sent = (try? JSONSerialization.jsonObject(with: sentBody())) as? [String: Any],
+                  sent["name"] as? String == "Research", let paused = sent["paused"] as? Bool else {
+                answer(404, ["error": "no such department"])
+                return
+            }
+            left = Self.researchPaused.withLock { state in
+                defer { state = paused }
+                return paused && !state ? 1 : 0
+            }
+        }
+        let departments = Self.researchPaused.withLock { $0 } ? ["Research"] : []
+        answer(200, ["departments": departments, "bots": [String](), "heldBots": [String](), "all": false, "mayStillRun": left])
+    }
+
+    private func sentBody() -> Data {
+        if let body = request.httpBody { return body }
+        guard let stream = request.httpBodyStream else { return Data() }
+        stream.open()
+        defer { stream.close() }
+        var data = Data()
+        var buffer = [UInt8](repeating: 0, count: 1_024)
+        while true {
+            let count = stream.read(&buffer, maxLength: buffer.count)
+            guard count > 0 else { return data }
+            data.append(buffer, count: count)
         }
     }
 
