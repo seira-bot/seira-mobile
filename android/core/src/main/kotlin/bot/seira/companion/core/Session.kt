@@ -4207,10 +4207,8 @@ class Session(
         }
     }
 
-    /** Reads the Board into [board]. A failure shows there, with no action error. */
-    suspend fun loadBoard() {
-        readBoard()
-    }
+    /** Reads the Board into [board], and says whether the computer sent it. A failure shows there, with no action error. */
+    suspend fun loadBoard(): Boolean = readBoard() is BoardAnswer.View
 
     /** What this read got, also when a newer read replaced it. Null when the phone left the computer. */
     private suspend fun readBoard(): BoardAnswer? {

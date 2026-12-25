@@ -20,7 +20,7 @@ struct BoardGoalPage: View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 12) {
                 if let problem = shown.problem {
-                    BoardProblemCard(problem: problem) { Task { await reload() } }
+                    BoardProblemCard(problem: problem) { Task { await reload(byPerson: true) } }
                 }
                 if let goal = shown.goal(goalId) {
                     header(goal, on: shown)
@@ -43,7 +43,7 @@ struct BoardGoalPage: View {
         }
         .navigationTitle(Text("Board"))
         .seiraPageChrome()
-        .refreshable { await reload() }
+        .refreshable { await reload(byPerson: true) }
         .task(id: Read(binding: session.accessBinding(), status: session.status)) {
             guard session.status != .connecting else { return }
             await reload()
@@ -51,8 +51,8 @@ struct BoardGoalPage: View {
         .modifier(BoardRedoAlert(redo: $redo))
     }
 
-    private func reload() async {
-        await session.refreshBoard()
+    private func reload(byPerson: Bool = false) async {
+        await session.refreshBoard(byPerson: byPerson)
         await session.checkBoardMoves()
     }
 

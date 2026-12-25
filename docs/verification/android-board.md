@@ -45,7 +45,8 @@ and writes its form there too.
    which asks first because the result is cleared. Other cards, and todos of an
    automation, have no menu there.
 8. Finish a todo on the computer while its menu is open on the phone, then tap
-   the action: the card stays and shows why it did not move.
+   the action: the card stays and shows why it did not move. The message stays
+   while the app reads the Board on its own, and goes when you pull down.
 9. Computer with the Board but without the move route: no card has a menu.
 10. Give a bot a goal that it splits between teammates: one card shows how many
     parts are done and how many need you. Its parts do not show as cards. Tap it:

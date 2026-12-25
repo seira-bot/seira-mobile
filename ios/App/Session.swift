@@ -4069,11 +4069,13 @@ final class Session: ObservableObject {
     let boardModel = BoardModel()
 
     /// Reads the Board of the computer the app serves. The Board shows a failure in place, never as an alert. While the
-    /// stream is live, a lost read is tried again a few times.
+    /// stream is live, a lost read is tried again a few times. `byPerson` is for a read that the person asked for.
     @discardableResult
-    func refreshBoard() async -> BoardView? {
+    func refreshBoard(byPerson: Bool = false) async -> BoardView? {
         let asked = Set(state.asking().map(\.chat.threadId))
-        let view = await boardModel.refresh(for: accessBinding(), asked: asked, current: { accessBinding() }) {
+        let view = await boardModel.refresh(
+            for: accessBinding(), asked: asked, byPerson: byPerson, current: { accessBinding() }
+        ) {
             try await withClient { try await $0.board() }
         }
         updateBadge()

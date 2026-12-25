@@ -20,6 +20,8 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeDown
 import bot.seira.companion.TestWaits
 import bot.seira.companion.core.ChatTarget
 import bot.seira.companion.core.CompanionJson
@@ -334,6 +336,33 @@ class InboxBoardTest {
     }
 
     @Test
+    fun onlyAPullThatWorksRemovesTheReasonOfARefusedMove() {
+        showMovable("board")
+        move = fixture("board-move-refused", code = 409)
+        choose("handoff:h7", "Move to Done")
+        val reason = "Couldn\'t move this card: only a todo in To do can start"
+        compose.waitFor { compose.onAllNodesWithText(reason).fetchSemanticsNodes().isNotEmpty() }
+
+        // The app reads the Board on its own when it opens.
+        compose.onNodeWithTag("inbox-title").performClick()
+        val before = boardReads.get()
+        openBoard()
+        compose.waitFor { boardReads.get() > before }
+        compose.waitForIdle()
+        compose.onNodeWithText(reason).assertIsDisplayed()
+
+        board = MockResponse().setResponseCode(500)
+        pull()
+        waitForTag("board-failed")
+        compose.onNodeWithText(reason).assertIsDisplayed()
+
+        board = fixture("board")
+        pull()
+        compose.waitFor { compose.onAllNodesWithText(reason).fetchSemanticsNodes().isEmpty() }
+        waitForTag("board-card-handoff:h7")
+    }
+
+    @Test
     fun aFinishedTodoGoesBackOnlyAfterAYes() {
         showMovable("board-todos")
         move = ok()
@@ -396,6 +425,11 @@ class InboxBoardTest {
         moveRoute = fixture("board-move-empty-body", code = 400)
         show()
         openBoard()
+    }
+
+    private fun pull() {
+        compose.waitForIdle()
+        compose.onNodeWithTag("inbox-tab").performTouchInput { swipeDown() }
     }
 
     private fun choose(card: String, action: String) {
