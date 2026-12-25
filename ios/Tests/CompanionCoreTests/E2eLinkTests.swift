@@ -1273,15 +1273,62 @@ final class E2eLinkTests: XCTestCase {
         return lines.joined(separator: "\n")
     }
 
+    private func directHandshake() throws -> E2ePhoneHandshake {
+        try E2ePhoneHandshake(
+            transportPublicKey: key.publicKey.x963Representation, psk: try pinnedPsk(), route: .direct, app: "test 1.0"
+        )
+    }
+
+    private func connect(_ channel: E2eChannel, to computer: FakeComputer) async throws {
+        let port = try computer.endpoint().port
+        try await channel.connect(to: try XCTUnwrap(URL(string: "ws://127.0.0.1:\(port)/v1/e2e")))
+    }
+
+    func testAPingDuringALargeUploadOnASlowNetworkKeepsTheSession() async throws {
+        let computer = try await self.computer()
+        let network = SlowNetwork()
+        let channel = E2eChannel(handshake: try directHandshake(), transmit: network.transmit)
+        try await connect(channel, to: computer)
+        network.setSpeed(64 * 1024)
+        // More than 1 MiB, and below the receive window of 2 MiB, because the fake computer consumes nothing.
+        let size = 1280 * 1024
+        let upload = Upload(channel, Data(count: size))
+        upload.start()
+        await fulfillment(of: [upload.queued], timeout: 10)
+        channel.queue.async { channel.ping() }
+        // The channel waits 10 seconds for the pong.
+        try await Task.sleep(nanoseconds: 11_000_000_000)
+        XCTAssertNil(channel.failure)
+        XCTAssertTrue(channel.isOpen)
+        XCTAssertGreaterThan(channel.queue.sync { upload.left.count }, 0)
+
+        network.setSpeed(.infinity)
+        await fulfillment(of: [upload.written], timeout: 10)
+        channel.shutdown()
+        await fulfillment(of: [computer.closed], timeout: 10)
+        XCTAssertEqual(computer.closeCode, 1000)
+        XCTAssertEqual(computer.received.count, size)
+    }
+
+    func testANetworkThatDiesDuringAnUploadEndsTheSession() async throws {
+        let computer = try await self.computer()
+        let network = SlowNetwork()
+        let channel = E2eChannel(handshake: try directHandshake(), transmit: network.transmit)
+        try await connect(channel, to: computer)
+        network.setSpeed(0)
+        let upload = Upload(channel, Data(count: 1280 * 1024))
+        upload.start()
+        channel.queue.async { channel.ping() }
+        await fulfillment(of: [upload.lost], timeout: 15)
+        XCTAssertEqual(channel.failure as? E2eLinkError, .timedOut)
+        XCTAssertFalse(channel.isOpen)
+    }
+
     func testAChannelThatHeardNothingForLongIsNotOpen() async throws {
         let computer = try await self.computer()
         let clock = Kept(Date())
-        let handshake = try E2ePhoneHandshake(
-            transportPublicKey: key.publicKey.x963Representation, psk: try pinnedPsk(), route: .direct, app: "test 1.0"
-        )
-        let channel = E2eChannel(handshake: handshake, now: { clock.value })
-        let port = try computer.endpoint().port
-        try await channel.connect(to: try XCTUnwrap(URL(string: "ws://127.0.0.1:\(port)/v1/e2e")))
+        let channel = E2eChannel(handshake: try directHandshake(), now: { clock.value })
+        try await connect(channel, to: computer)
         XCTAssertTrue(channel.isOpen)
         clock.value += 34
         XCTAssertTrue(channel.isOpen)
@@ -1346,6 +1393,102 @@ private final class Kept<Value>: @unchecked Sendable {
         get { lock.withLock { current } }
         set { lock.withLock { current = newValue } }
     }
+}
+
+/// A network of `bytesPerSecond`: a message leaves only after all the messages before it. 0 is a dead network.
+private final class SlowNetwork: @unchecked Sendable {
+    private struct Waiting {
+        let task: URLSessionWebSocketTask
+        let message: URLSessionWebSocketTask.Message
+        let done: @Sendable (Error?) -> Void
+
+        var size: Int {
+            switch message {
+            case .data(let data): return data.count
+            case .string(let text): return text.utf8.count
+            @unknown default: return 0
+            }
+        }
+    }
+
+    private let queue = DispatchQueue(label: "slow-network")
+    private var bytesPerSecond = Double.infinity
+    private var waiting: [Waiting] = []
+    private var isCarrying = false
+
+    var transmit: E2eChannel.Transmit {
+        { task, message, done in
+            self.queue.async {
+                self.waiting.append(Waiting(task: task, message: message, done: done))
+                self.carry()
+            }
+        }
+    }
+
+    func setSpeed(_ bytesPerSecond: Double) {
+        queue.async {
+            self.bytesPerSecond = bytesPerSecond
+            self.carry()
+        }
+    }
+
+    private func carry() {
+        guard !isCarrying, bytesPerSecond > 0, let next = waiting.first else { return }
+        isCarrying = true
+        queue.asyncAfter(deadline: .now() + Double(next.size) / bytesPerSecond) {
+            self.waiting.removeFirst()
+            next.task.send(next.message, completionHandler: next.done)
+            self.isCarrying = false
+            self.carry()
+        }
+    }
+}
+
+/// Writes one body to a new stream as fast as the channel takes it. Everything is confined to the queue of the channel.
+private final class Upload: E2eStreamHandler, @unchecked Sendable {
+    /// The computer opened its window, and the channel then took all that it takes at once.
+    let queued = XCTestExpectation(description: "the upload filled the queue")
+    let written = XCTestExpectation(description: "the channel took the whole upload")
+    let lost = XCTestExpectation(description: "the upload lost its stream")
+    private(set) var left: Data
+    private let channel: E2eChannel
+    private var id: UInt32?
+
+    init(_ channel: E2eChannel, _ body: Data) {
+        self.channel = channel
+        left = body
+        queued.assertForOverFulfill = false
+    }
+
+    func start() {
+        channel.queue.async {
+            do {
+                self.id = try self.channel.openStream(self)
+            } catch {
+                XCTFail("the stream did not open: \(error)")
+            }
+            self.forward()
+        }
+    }
+
+    private func forward() {
+        guard let id, !left.isEmpty else { return }
+        while !left.isEmpty {
+            let taken = channel.write(id, left)
+            guard taken > 0 else { return }
+            left = Data(left.dropFirst(taken))
+        }
+        written.fulfill()
+    }
+
+    func streamWritable() {
+        forward()
+        queued.fulfill()
+    }
+
+    func streamReceived(_ data: Data) {}
+    func streamEnded() {}
+    func streamLost() { lost.fulfill() }
 }
 
 /// Counts the connections that arrive outside the session, and closes them, or says nothing if it does not answer.

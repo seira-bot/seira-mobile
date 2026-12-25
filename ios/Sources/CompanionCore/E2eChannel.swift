@@ -92,14 +92,22 @@ final class E2eChannel: NSObject, URLSessionWebSocketDelegate, @unchecked Sendab
     private var awaitedPong: UInt32?
     private var endWatchers: [() -> Void] = []
     private let now: @Sendable () -> Date
+    private let transmit: Transmit
     private var lastHeard = Date.distantPast
 
+    /// Hands one message to the WebSocket and reports when it left.
+    typealias Transmit = @Sendable (
+        URLSessionWebSocketTask, URLSessionWebSocketTask.Message, @escaping @Sendable (Error?) -> Void
+    ) -> Void
+
     init(
-        handshake: E2ePhoneHandshake, relayHello: String? = nil, now: @escaping @Sendable () -> Date = { Date() }
+        handshake: E2ePhoneHandshake, relayHello: String? = nil, now: @escaping @Sendable () -> Date = { Date() },
+        transmit: @escaping Transmit = { task, message, done in task.send(message, completionHandler: done) }
     ) {
         self.handshake = handshake
         self.relayHello = relayHello
         self.now = now
+        self.transmit = transmit
         subprotocol = relayHello == nil ? Self.subprotocol : E2eRelay.subprotocol
     }
 
@@ -380,7 +388,8 @@ final class E2eChannel: NSObject, URLSessionWebSocketDelegate, @unchecked Sendab
 
     private func sendMessage(_ message: URLSessionWebSocketTask.Message, _ count: Int) {
         unsentBytes += count
-        task?.send(message) { [weak self] error in
+        guard let task else { return }
+        transmit(task, message) { [weak self] error in
             guard let self else { return }
             self.queue.async { self.sent(count, error) }
         }
@@ -413,7 +422,7 @@ final class E2eChannel: NSObject, URLSessionWebSocketDelegate, @unchecked Sendab
         }
     }
 
-    private func ping() {
+    func ping() {
         guard state == .open else { return }
         pingValue &+= 1
         let value = pingValue
