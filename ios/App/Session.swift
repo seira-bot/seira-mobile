@@ -1417,6 +1417,7 @@ final class Session: ObservableObject {
         guard client != nil else { return }
         guard streamTask == nil else {
             readBoardSoon()
+            readAutomationsSoon()
             return
         }
         reconnectDelay = 0
@@ -1599,6 +1600,7 @@ final class Session: ObservableObject {
                         status = .live
                         archiveAccess = botArchiveRestore ? accessBinding() : nil
                         readBoardSoon()
+                        readAutomationsSoon()
                         // Remember what actually carried the stream for
                         // display and legacy ordering. Typed routes retain
                         // their explicit security priority next launch.
@@ -1744,6 +1746,7 @@ final class Session: ObservableObject {
             }
         }
         followNeedsYou(after: batch)
+        if batch.contains(where: { $0.frame.changesAutomations }) { readAutomationsSoon() }
     }
 
     private func hydrate(using client: CompanionClient) async throws {
@@ -4123,7 +4126,49 @@ final class Session: ObservableObject {
     }
 
     func loadRoutines() async -> (routines: [Routine], runs: [RoutineRun]) {
-        await call { try await $0.routines() } ?? ([], [])
+        let read = automationProblems.startRead(for: accessBinding())
+        guard let loaded = await call({ try await $0.routines() }) else { return ([], []) }
+        automationProblems.finish(read, routines: loaded.routines, runs: loaded.runs, current: accessBinding())
+        return loaded
+    }
+
+    let automationProblems = AutomationProblemsModel()
+    private var automationsReadWanted = false
+    private var automationsReadTask: Task<Void, Never>?
+
+    /// Reads the unseen problem runs of the computer the app serves, with no alert. False when it did not give them.
+    @discardableResult
+    func refreshAutomations() async -> Bool {
+        let read = automationProblems.startRead(for: accessBinding())
+        guard let loaded = try? await withClient({ try await $0.routines(since: Date()) }) else { return false }
+        automationProblems.finish(read, routines: loaded.routines, runs: loaded.runs, current: accessBinding())
+        return true
+    }
+
+    /// Reads the automations again shortly, once for everything that changed together and at most every five seconds.
+    /// While the stream is live, a lost read is tried again until three in a row fail.
+    private func readAutomationsSoon() {
+        automationsReadWanted = true
+        guard automationsReadTask == nil else { return }
+        automationsReadTask = Task { [weak self] in
+            var failed = 0
+            while let self, self.automationsReadWanted {
+                try? await Task.sleep(nanoseconds: 1_000_000_000)
+                self.automationsReadWanted = false
+                failed = await self.refreshAutomations() ? 0 : failed + 1
+                if (1...2).contains(failed), self.status == .live { self.automationsReadWanted = true }
+                try? await Task.sleep(nanoseconds: 4_000_000_000)
+            }
+            self?.automationsReadTask = nil
+        }
+    }
+
+    /// The person looks at Automations: reads the runs again and marks each unseen problem run as seen, with no alert.
+    func lookAtAutomations() async {
+        await refreshAutomations()
+        await automationProblems.markSeen(for: accessBinding(), bots: state.bots, current: { accessBinding() }) { id in
+            try await withClient { try await $0.markRunSeen(id: id) }
+        }
     }
 
     func loadRoutineRunAvailability() async -> RoutineRunAvailability? {

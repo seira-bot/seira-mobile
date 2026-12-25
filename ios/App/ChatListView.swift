@@ -162,15 +162,18 @@ struct ChatListView: View {
 
     private func homeRail(updates: [ChatUpdate]) -> some View {
         NeedsYouCount(board: session.boardModel, updates: updates) { count in
-            HomeRail(
-                tab: $tab,
-                inboxCount: count,
-                updates: updates,
-                openUpdates: { Haptics.selection(); showingUpdates = true },
-                openSearch: { Haptics.selection(); show(HomeRoute.search) },
-                route: { show($0) },
-                new: startNew
-            )
+            AutomationsNeedYou(problems: session.automationProblems) { needYou in
+                HomeRail(
+                    tab: $tab,
+                    inboxCount: count,
+                    automationsNeedYou: needYou,
+                    updates: updates,
+                    openUpdates: { Haptics.selection(); showingUpdates = true },
+                    openSearch: { Haptics.selection(); show(HomeRoute.search) },
+                    route: { show($0) },
+                    new: startNew
+                )
+            }
         }
     }
 
@@ -476,11 +479,14 @@ struct ChatListView: View {
                 .transition(.move(edge: .bottom).combined(with: .opacity))
             }
             NeedsYouCount(board: session.boardModel, updates: updates) { count in
-                HomeTabBar(
-                    tab: $tab,
-                    inboxCount: count,
-                    openSearch: { Haptics.selection(); show(HomeRoute.search) }
-                )
+                AutomationsNeedYou(problems: session.automationProblems) { needYou in
+                    HomeTabBar(
+                        tab: $tab,
+                        inboxCount: count,
+                        automationsNeedYou: needYou,
+                        openSearch: { Haptics.selection(); show(HomeRoute.search) }
+                    )
+                }
             }
         }
         .seiraAnimation(SeiraMotion.base, value: updates.isEmpty)

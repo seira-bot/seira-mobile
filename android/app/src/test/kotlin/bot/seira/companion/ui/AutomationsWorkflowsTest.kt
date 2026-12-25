@@ -7,6 +7,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -73,7 +74,7 @@ class AutomationsWorkflowsTest {
             override fun dispatch(request: RecordedRequest): MockResponse {
                 val call = "${request.method} ${request.path}"
                 asked += call
-                return answers[call] ?: MockResponse().setResponseCode(404)
+                return answers[call.substringBefore('?')] ?: MockResponse().setResponseCode(404)
             }
         }
         server.start()
@@ -99,6 +100,23 @@ class AutomationsWorkflowsTest {
         waitForTag("routine-fixture-routine")
         compose.waitForIdle()
         compose.onNodeWithTag("workflows-header").assertDoesNotExist()
+    }
+
+    @Test
+    fun aFailedRunPutsADotOnTheTabUntilTheTabMarksItSeen() {
+        answers["GET /api/routines"] = json(FAILED_RUN)
+        show { Home() }
+        compose.waitFor { SEEN in asked && dots() == 1 }
+        compose.onNodeWithTag("home-tab-automations")
+            .assertContentDescriptionEquals("Automations, an automation needs attention")
+
+        answers[SEEN] = json("{}")
+        compose.runOnIdle { navigator.selectTab(HomeTab.Chats) }
+        compose.waitForIdle()
+        assertEquals(1, dots(), "a failed call keeps the dot")
+        compose.runOnIdle { navigator.selectTab(HomeTab.Automations) }
+        compose.waitFor { dots() == 0 }
+        assertEquals(2, asked.count { it == SEEN })
     }
 
     @Test
@@ -209,6 +227,9 @@ class AutomationsWorkflowsTest {
         CoroutineScope(Dispatchers.Main).launch { scene.session.loadWorkflows() }
     }
 
+    private fun dots(): Int =
+        compose.onAllNodesWithTag("home-tab-automations-dot", useUnmergedTree = true).fetchSemanticsNodes().size
+
     private fun waitForTag(tag: String) = compose.waitFor {
         compose.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()
     }
@@ -282,9 +303,15 @@ class AutomationsWorkflowsTest {
     }
 
     private companion object {
+        const val SEEN = "POST /api/routine-runs/run-1/seen"
         const val AGAIN = "POST /api/workflow-runs/fixture-run-failed/steps/write/run-again"
         const val ROUTINES = """{"routines":[{"id":"fixture-routine","name":"Morning findings","prompt":"",
             "botId":"fixture-bot-scout","runOn":"maus","enabled":true,"schedule":{"type":"daily","time":"09:00"},
             "durationMinutes":30,"createdAt":1.0,"updatedAt":1.0,"workflowId":"fixture-workflow"}],"runs":[]}"""
+        val FAILED_RUN = ROUTINES.replace(
+            """"runs":[]""",
+            """"runs":[{"id":"run-1","routineId":"fixture-routine","routineName":"Morning findings",
+                "botId":"fixture-bot-scout","runOn":"maus","scheduledFor":1.0,"status":"failed","manual":false,"createdAt":1.0}]""",
+        )
     }
 }

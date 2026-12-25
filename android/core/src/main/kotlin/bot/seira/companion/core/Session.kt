@@ -241,6 +241,16 @@ class Session(
     /** Counts the live frames after which the Board can hold other work that needs the person. */
     val needsYouSignals: StateFlow<Int> = _needsYouSignals.asStateFlow()
 
+    private val automationProblems = AutomationProblems()
+
+    /** The failed and missed runs that nobody has looked at. A change of runtime starts them over. */
+    val unseenProblemRuns: StateFlow<List<UnseenProblemRun>> = automationProblems.unseen
+
+    private val _automationSignals = MutableStateFlow(0)
+
+    /** Counts the live frames after which an automation or one of its runs can have changed. */
+    val automationSignals: StateFlow<Int> = _automationSignals.asStateFlow()
+
     /** Numbers the Board reads, so an older read that ends late does not replace a newer one. Guarded by [runtimeLock]. */
     private var boardReads = 0
     private var boardCommitted = 0
@@ -340,6 +350,7 @@ class Session(
         _archiveAccess.value = null
         _board.value = BoardState()
         _workflows.value = WorkflowsState()
+        automationProblems.reset()
         boardMovesAskedFor = null
         _boardMovesOffered.value = false
         todosAskedFor = null
@@ -1620,6 +1631,7 @@ class Session(
                                 recovery.observe(it.frame)
                                 if (it.frame is Frame.Config) _reportContext.update { generation -> generation + 1 }
                                 if (it.frame.changesNeedsYou) _needsYouSignals.update { signals -> signals + 1 }
+                                if (it.frame.changesAutomations) _automationSignals.update { signals -> signals + 1 }
                             }
                             _state.update { state -> batch.fold(state) { next, frame -> next.apply(frame).advance(frame.seq) } }
                             // A notification carries the number, so the number comes first.
@@ -3973,11 +3985,45 @@ class Session(
     suspend fun loadRoutines(): RoutinesResponse {
         val (activeClient, binding) = bound() ?: return RoutinesResponse(emptyList(), emptyList())
         return try {
-            activeClient.routines()
+            readAutomations(binding) { activeClient.routines() }
         } catch (error: Throwable) {
             if (error is kotlinx.coroutines.CancellationException) throw error
             binding.reportError(error.message)
             RoutinesResponse(emptyList(), emptyList())
+        }
+    }
+
+    private suspend fun readAutomations(binding: RuntimeBinding, read: suspend () -> RoutinesResponse): RoutinesResponse {
+        val number = automationProblems.startRead()
+        val answer = read()
+        synchronized(runtimeLock) { if (binding.isCurrentLocked()) automationProblems.finishRead(number, answer) }
+        return answer
+    }
+
+    /** Reads [unseenProblemRuns] again, with no action error. False when the computer did not give them. */
+    suspend fun refreshAutomations(): Boolean {
+        val (activeClient, binding) = bound() ?: return false
+        return try {
+            readAutomations(binding) { activeClient.routines(since = System.currentTimeMillis()) }
+            true
+        } catch (error: Throwable) {
+            if (error is CancellationException) throw error
+            if (error is APIError && error.isUnauthorized) binding.markUnauthorized()
+            false
+        }
+    }
+
+    /** The person looks at Automations: reads the runs again and marks each unseen problem run as seen. A failure is silent. */
+    suspend fun lookAtAutomations() {
+        refreshAutomations()
+        val (activeClient, binding) = bound() ?: return
+        automationProblems.markSeen(_state.value.bots) { id ->
+            try {
+                activeClient.markRunSeen(id)
+            } catch (error: APIError) {
+                if (error.isUnauthorized) binding.markUnauthorized()
+                throw error
+            }
         }
     }
 

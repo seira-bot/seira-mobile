@@ -452,6 +452,23 @@ final class SessionRuntimeIsolationTests: XCTestCase {
         XCTAssertNil(run.session.actionError)
     }
 
+    func testAFailedRunOfTheOldComputerPutsNoDotOnTheNewOne() async {
+        let body = #"""
+        {"routines":[{"id":"routine-1","name":"Pulse","prompt":"","botId":"bot-1","runOn":"maus","enabled":true,
+          "schedule":{"type":"daily","time":"09:00"},"durationMinutes":30,"createdAt":1,"updatedAt":1}],
+         "runs":[{"id":"run-1","routineId":"routine-1","routineName":"Pulse","botId":"bot-1","runOn":"maus",
+          "scheduledFor":1,"status":"failed","manual":false,"createdAt":1}]}
+        """#
+        for switching in [false, true] {
+            GateProtocol.reset()
+            let run = await drive(status: 200, body: body, switching: switching) { session in
+                await session.refreshAutomations()
+            }
+            let unseen = run.session.automationProblems.unseen(for: run.session.accessBinding())
+            XCTAssertEqual(unseen.map(\.id), switching ? [] : ["run-1"])
+        }
+    }
+
     func testTheMoveRouteIsNotAskedAboutBeforeTheBoardLoads() async {
         let run = await drive(status: 500, body: oldComputerError, switching: false) { session in
             await session.refreshBoard()

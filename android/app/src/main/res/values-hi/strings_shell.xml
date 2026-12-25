@@ -5,6 +5,7 @@
     <string name="shell_menu">मेनू</string>
     <string name="shell_tab_inbox">इनबॉक्स</string>
     <string name="shell_tab_automations">ऑटोमेशन</string>
+    <string name="shell_automations_attention">ऑटोमेशन, एक ऑटोमेशन पर ध्यान देने की ज़रूरत है</string>
     <plurals name="shell_updates_waiting">
         <item quantity="one">%1$d आपका इंतज़ार कर रहा है</item>
         <item quantity="other">%1$d आपका इंतज़ार कर रहे हैं</item>

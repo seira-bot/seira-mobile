@@ -122,6 +122,13 @@ final class RoutineClientTests: XCTestCase {
         XCTAssertEqual(created.schedule.type, .interval)
     }
 
+    func testMarksOneRunAsSeen() async throws {
+        try await client.markRunSeen(id: "run-1")
+        let request = try XCTUnwrap(RoutineRequestStub.capturedRequest)
+        XCTAssertEqual(request.httpMethod, "POST")
+        XCTAssertEqual(request.url?.path, "/api/routine-runs/run-1/seen")
+    }
+
     func testOmitsAnUnchangedRunLimitFromPatch() async throws {
         let unchangedTimeout: Int? = nil
         _ = try await client.updateRoutine(id: "routine-1", input: RoutineInput(
