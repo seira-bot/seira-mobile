@@ -12,6 +12,7 @@
     <string name="workflows_runs">रन</string>
     <string name="workflows_no_runs">अभी कोई रन नहीं</string>
     <string name="workflows_runs_load_failed">रन लोड नहीं हो सके। जाँचें कि आप ऑनलाइन हैं और फिर कोशिश करें।</string>
+    <string name="workflows_routines_load_failed">रूटीन लोड नहीं हो सके। जाँचें कि आप ऑनलाइन हैं और फिर कोशिश करें।</string>
     <string name="workflows_run_bot">वह बॉट जिसने रन किया</string>
     <string name="workflows_kind_input">इवेंट डेटा</string>
     <string name="workflows_kind_rule">नियम</string>

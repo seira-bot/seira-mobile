@@ -6,14 +6,18 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.MotionDurationScale
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasProgressBarRangeInfo
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeDown
 import bot.seira.companion.core.CompanionJson
 import bot.seira.companion.core.Connection
 import bot.seira.companion.core.Fleet
@@ -29,6 +33,7 @@ import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -155,6 +160,46 @@ class AutomationsWorkflowsTest {
     }
 
     @Test
+    fun aFailedReadOfTheRoutinesKeepsTheRunNowButton() {
+        show { One() }
+        waitForTag("workflow-start-fixture-routine")
+
+        answers["GET /api/routines"] = json("{}", code = 500)
+        pullToRefresh()
+
+        compose.onNodeWithTag("workflow-start-fixture-routine").assertIsDisplayed()
+        compose.onNodeWithTag("workflow-routines-failed").assertDoesNotExist()
+        compose.onNodeWithTag("workflow-unused").assertDoesNotExist()
+    }
+
+    @Test
+    fun aFirstReadOfTheRoutinesThatFailsSaysSoAndCanBeTriedAgain() {
+        answers["GET /api/routines"] = json("{}", code = 500)
+        show { One() }
+        waitForTag("workflow-routines-failed")
+        compose.onNodeWithTag("workflow-unused").assertDoesNotExist()
+        assertNull(scene.session.actionError, "the page says it in place")
+
+        answers["GET /api/routines"] = json(ROUTINES)
+        compose.onNodeWithText("Try again").performClick()
+        waitForTag("workflow-start-fixture-routine")
+        compose.onNodeWithTag("workflow-routines-failed").assertDoesNotExist()
+    }
+
+    @Test
+    fun anAnswerWithoutRoutinesStillSaysThatNoneRunsTheWorkflow() {
+        show { One() }
+        waitForTag("workflow-start-fixture-routine")
+
+        answers["GET /api/routines"] = json("""{"routines":[],"runs":[]}""")
+        pullToRefresh()
+
+        waitForTag("workflow-unused")
+        compose.onNodeWithText("No routine runs it").assertIsDisplayed()
+        compose.onNodeWithTag("workflow-start-fixture-routine").assertDoesNotExist()
+    }
+
+    @Test
     fun onlyTheFailedStepOffersToRunAgain() {
         answers[AGAIN] = again("accepted", code = 201)
         show { Run("fixture-run-failed") }
@@ -222,6 +267,20 @@ class AutomationsWorkflowsTest {
         start()
         compose.setContent { CompanionTheme(mode = ThemeMode.LIGHT, darkTheme = false) { Scene(content) } }
     }
+
+    /** Pulls the page down and waits until the spinner goes: the page reads the routines last. */
+    private fun pullToRefresh() {
+        val before = routineReads()
+        compose.waitForIdle()
+        compose.onNodeWithTag("workflow-screen").performTouchInput { swipeDown() }
+        compose.waitFor { routineReads() > before }
+        compose.waitFor {
+            compose.onAllNodes(hasProgressBarRangeInfo(ProgressBarRangeInfo.Indeterminate), useUnmergedTree = true)
+                .fetchSemanticsNodes().isEmpty()
+        }
+    }
+
+    private fun routineReads(): Int = asked.count { it.startsWith("GET /api/routines") }
 
     private fun reloadList() {
         CoroutineScope(Dispatchers.Main).launch { scene.session.loadWorkflows() }

@@ -12,6 +12,7 @@
     <string name="workflows_runs">Runs</string>
     <string name="workflows_no_runs">No runs yet</string>
     <string name="workflows_runs_load_failed">Couldn\'t load the runs. Check that you\'re online and try again.</string>
+    <string name="workflows_routines_load_failed">Couldn\'t load the routines. Check that you\'re online and try again.</string>
     <string name="workflows_run_bot">The bot that did the run</string>
     <string name="workflows_kind_input">Event data</string>
     <string name="workflows_kind_rule">Rule</string>

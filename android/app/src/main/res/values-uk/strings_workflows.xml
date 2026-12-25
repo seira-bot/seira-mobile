@@ -12,6 +12,7 @@
     <string name="workflows_runs">Запуски</string>
     <string name="workflows_no_runs">Запусків ще немає</string>
     <string name="workflows_runs_load_failed">Не вдалося завантажити запуски. Перевірте з’єднання та спробуйте ще раз.</string>
+    <string name="workflows_routines_load_failed">Не вдалося завантажити рутини. Перевірте з’єднання та спробуйте ще раз.</string>
     <string name="workflows_run_bot">Бот, який виконав запуск</string>
     <string name="workflows_kind_input">Дані події</string>
     <string name="workflows_kind_rule">Правило</string>

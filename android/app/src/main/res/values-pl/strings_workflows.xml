@@ -12,6 +12,7 @@
     <string name="workflows_runs">Przebiegi</string>
     <string name="workflows_no_runs">Brak przebiegów</string>
     <string name="workflows_runs_load_failed">Nie udało się wczytać przebiegów. Sprawdź połączenie i spróbuj ponownie.</string>
+    <string name="workflows_routines_load_failed">Nie udało się wczytać rutyn. Sprawdź połączenie i spróbuj ponownie.</string>
     <string name="workflows_run_bot">Bot, który wykonał przebieg</string>
     <string name="workflows_kind_input">Dane zdarzenia</string>
     <string name="workflows_kind_rule">Reguła</string>

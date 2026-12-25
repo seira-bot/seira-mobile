@@ -56,14 +56,17 @@ internal fun WorkflowScreen(workflowId: String, onBack: () -> Unit, onOpenRun: (
     val scope = rememberCoroutineScope()
     var workflow by remember(workflowId) { mutableStateOf<WorkflowRead<Workflow>?>(null) }
     var runs by remember(workflowId) { mutableStateOf<WorkflowRead<List<WorkflowRun>>?>(null) }
-    var routines by remember(workflowId) { mutableStateOf<List<Routine>>(emptyList()) }
+    var routines by remember(workflowId) { mutableStateOf<List<Routine>?>(null) }
+    var routinesFailed by remember(workflowId) { mutableStateOf(false) }
     var starting by remember(workflowId) { mutableStateOf(false) }
     var startFailed by remember(workflowId) { mutableStateOf(false) }
 
     suspend fun reload() {
         workflow = session.loadWorkflow(workflowId).orLast(workflow)
         runs = session.loadWorkflowRuns(workflowId).orLast(runs)
-        routines = session.loadRoutines().routines
+        val read = session.workflowRoutines()
+        routines = read ?: routines
+        routinesFailed = read == null
     }
     LaunchedEffect(workflowId) { reload() }
 
@@ -91,9 +94,11 @@ internal fun WorkflowScreen(workflowId: String, onBack: () -> Unit, onOpenRun: (
         val botName: (String) -> String? = { state.bot(it)?.name }
         StartGroup(
             workflow = found,
-            routines = found.routinesIn(routines),
+            routines = routines?.let(found::routinesIn),
+            routinesFailed = routinesFailed,
             enabled = !starting,
             failed = startFailed,
+            onRetry = { scope.launch { reload() } },
             onRun = { routine ->
                 starting = true
                 scope.launch {
@@ -139,20 +144,29 @@ internal fun WorkflowScreen(workflowId: String, onBack: () -> Unit, onOpenRun: (
 internal fun <T> WorkflowRead<T>.orLast(last: WorkflowRead<T>?): WorkflowRead<T> =
     if (this == WorkflowRead.Failed && last is WorkflowRead.Found) last else this
 
-/** A phone starts a workflow through a routine that runs it, as the computer does. */
+/** A phone starts a workflow through a routine that runs it, as the computer does. [routines] is null before the first answer. */
 @Composable
 private fun StartGroup(
     workflow: Workflow,
-    routines: List<Routine>,
+    routines: List<Routine>?,
+    routinesFailed: Boolean,
     enabled: Boolean,
     failed: Boolean,
+    onRetry: () -> Unit,
     onRun: (Routine) -> Unit,
 ) {
     ProfileGroup(title = null) {
-        if (routines.isEmpty()) {
-            ProfileNotice(usedByText(workflow, routines))
+        when {
+            workflow.builtIn != null && routines.isNullOrEmpty() -> ProfileNotice(usedByText(workflow, emptyList()))
+            routines == null && routinesFailed -> ProfileNotice(
+                stringResource(R.string.workflows_routines_load_failed),
+                Modifier.testTag("workflow-routines-failed"),
+                retry = onRetry,
+            )
+            routines == null -> ProfileLoading()
+            routines.isEmpty() -> ProfileNotice(usedByText(workflow, routines), Modifier.testTag("workflow-unused"))
         }
-        routines.forEachIndexed { index, routine ->
+        routines.orEmpty().forEachIndexed { index, routine ->
             if (index > 0) CardDivider()
             ProfileRow(title = routine.name) {
                 TextButton(

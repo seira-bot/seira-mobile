@@ -40,7 +40,10 @@ Automations tab and both screens. It also writes them, light and dark, to
    that it is gone.
 8. Stop Seira on the computer and pull down: the last page stays or a text with
    **Try again** shows. Start it again: the page loads.
-9. Older computer without workflows: the Automations tab has no **Workflows**.
+9. Block `/api/routines` with a workflow open and pull down: its routines and **Run
+   now** stay. Open another workflow: a text says that the routines did not load, with
+   **Try again**. It does not say that no routine runs the workflow.
+10. Older computer without workflows: the Automations tab has no **Workflows**.
 
 ## The dot of the Automations tab
 
