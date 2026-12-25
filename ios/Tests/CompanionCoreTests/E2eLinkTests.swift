@@ -957,6 +957,169 @@ final class E2eLinkTests: XCTestCase {
         XCTAssertEqual(dials.value, 2)
     }
 
+    // MARK: - The widgets and the share extension
+
+    private func shortLived(_ connection: Connection, _ route: EncryptedRoute?) -> ShortLivedComputer {
+        ShortLivedComputer(connection: connection, token: token, encrypted: route, isOn: true)
+    }
+
+    private let read: @Sendable (CompanionClient) async throws -> Void = { client in
+        try await client.send(try client.makeRequest("GET", "/api/health"))
+    }
+
+    @MainActor
+    func testAWidgetActionRunsAllItsRequestsInOneSession() async throws {
+        let computer = try await self.computer()
+        let pairing = connection([try computer.endpoint()])
+        let widget = shortLived(pairing, route(pairing))
+        try await widget.perform(replay: .onlyWhenUndelivered) { client in
+            try await client.send(try client.makeRequest("POST", "/api/bots/bot/messages", body: ["text": "Hi"]))
+        }
+        try await widget.perform(operation: read)
+        XCTAssertEqual(computer.offered.count, 1)
+        XCTAssertEqual(computer.heads.count, 2)
+        XCTAssertTrue(computer.heads.allSatisfy { $0.contains("Authorization: Bearer \(token)") })
+        XCTAssertFalse(computer.outerHeaders.contains { $0.contains(token) })
+        await widget.close()
+        await fulfillment(of: [computer.closed], timeout: 15)
+    }
+
+    @MainActor
+    func testAWriteOfAWidgetIsSentOnceInTheSession() async throws {
+        let first = try await self.computer(status: "521 Web Server Is Down")
+        let second = try await self.computer()
+        let pairing = connection([try first.endpoint(), try second.endpoint(priority: 1)])
+        let widget = shortLived(pairing, route(pairing))
+        do {
+            try await widget.perform(replay: .onlyWhenUndelivered) { client in
+                try await client.send(try client.makeRequest("POST", "/api/bots/bot/messages", body: ["text": "Hi"]))
+            }
+            XCTFail("the refusal must reach the widget")
+        } catch let APIError.status(code, _) {
+            XCTAssertEqual(code, 521)
+        }
+        XCTAssertEqual(first.heads.count, 1)
+        XCTAssertTrue(second.offered.isEmpty)
+        await widget.close()
+    }
+
+    @MainActor
+    func testAWidgetSendsNothingToAnotherComputer() async throws {
+        let forger = try await self.computer(message2: { message in
+            var forged = message
+            forged[forged.endIndex - 1] ^= 1
+            return forged
+        })
+        let pairing = connection([try forger.endpoint()])
+        let widget = shortLived(pairing, route(pairing))
+        for _ in 0..<2 {
+            do {
+                try await widget.perform(operation: read)
+                XCTFail("a computer without the pinned key was used")
+            } catch {
+                XCTAssertTrue(error is ComputerNotVerifiedError)
+            }
+        }
+        XCTAssertEqual(forger.offered.count, 1)
+        XCTAssertTrue(forger.received.isEmpty)
+        XCTAssertFalse(forger.outerHeaders.contains { $0.contains(token) })
+    }
+
+    @MainActor
+    func testARequestWithALimitGivesUpAndClosesTheSession() async throws {
+        let computer = try await self.computer()
+        let route = self.route(connection([try computer.endpoint()]))
+        do {
+            try await route.perform(within: .seconds(3), requestTimeout: 5) { client in
+                try await client.send(try client.makeRequest("GET", "/api/health"))
+                try await Task.sleep(for: .seconds(4))
+                try await client.send(try client.makeRequest("GET", "/api/health"))
+            }
+            XCTFail("the limit did not end the request")
+        } catch {
+            XCTAssertEqual(error as? E2eLinkError, .timedOut)
+        }
+        XCTAssertEqual(computer.heads.count, 1)
+        XCTAssertNil(route.endpoint)
+    }
+
+    @MainActor
+    func testTheLimitAlsoEndsAnAttemptToOpenTheSession() async throws {
+        let direct = try XCTUnwrap(CompanionEndpoint.direct(host: "127.0.0.1", port: 1, kind: .lan, priority: 0))
+        let route = EncryptedRoute(connection: connection([direct]), token: token) { _, _ in
+            try await Task.sleep(for: .seconds(60))
+            throw E2eLinkError.closed
+        }
+        let start = Date()
+        do {
+            try await route.perform(within: .seconds(1), requestTimeout: 5, read)
+            XCTFail("the limit did not end the attempt")
+        } catch {
+            XCTAssertEqual(error as? E2eLinkError, .timedOut)
+        }
+        XCTAssertLessThan(Date().timeIntervalSince(start), 30)
+    }
+
+    @MainActor
+    func testAPairingInTheEncryptedSessionGetsNoPlainClient() async throws {
+        let direct = try XCTUnwrap(CompanionEndpoint.direct(host: "127.0.0.1", port: 1, kind: .lan, priority: 0))
+        let pinned = connection([direct])
+        let unpinned = connection([direct], pinned: false)
+        XCTAssertThrowsError(try pinned.plainClient(dialing: direct, token: token, requestTimeout: 5, isOn: true))
+        XCTAssertNoThrow(try pinned.plainClient(dialing: direct, token: token, requestTimeout: 5, isOn: false))
+        XCTAssertNoThrow(try unpinned.plainClient(dialing: direct, token: token, requestTimeout: 5, isOn: true))
+
+        do {
+            try await shortLived(pinned, nil).perform { _ -> Void in XCTFail("a widget got a plain client") }
+            XCTFail("a widget without a session was not refused")
+        } catch {
+            XCTAssertEqual(error as? E2eLinkError, .closed)
+        }
+        let client = try await shortLived(unpinned, nil).perform { $0 }
+        XCTAssertEqual(client.connection.activeEndpoint, direct)
+        XCTAssertNil(EncryptedRoute.ifUsed(by: unpinned, token: token))
+        XCTAssertEqual(EncryptedRoute.ifUsed(by: pinned, token: token) != nil, EncryptedTransport.isOn)
+    }
+
+    func testAnUndeliveredWriteOfAWidgetMovesToTheNextPlainRouteAndAnotherDoesNot() async throws {
+        let first = try XCTUnwrap(CompanionEndpoint(url: "https://one.example.com", kind: .hosted, priority: 0))
+        let second = try XCTUnwrap(CompanionEndpoint(url: "https://two.example.com", kind: .hosted, priority: 1))
+        let pairing = connection([first, second], pinned: false)
+        let undelivered = Kept(0)
+        try? await shortLived(pairing, nil).perform(replay: .onlyWhenUndelivered) { _ -> Void in
+            undelivered.value += 1
+            throw APIError.status(code: 521, message: nil)
+        }
+        XCTAssertEqual(undelivered.value, 2)
+        let ambiguous = Kept(0)
+        try? await shortLived(pairing, nil).perform(replay: .onlyWhenUndelivered) { _ -> Void in
+            ambiguous.value += 1
+            throw APIError.status(code: 504, message: nil)
+        }
+        XCTAssertEqual(ambiguous.value, 1)
+    }
+
+    /// They reach the computer through `ShortLivedComputer`, `EncryptedRoute` or `plainClient`, which keep the bearer
+    /// of a pinned pairing inside the session.
+    func testTheExtensionsMakeNoClientThemselves() throws {
+        let ios = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        for folder in ["Shared", "Widgets", "ShareExtension", "AppShared"] {
+            let all = FileManager.default.enumerator(
+                at: ios.appendingPathComponent(folder), includingPropertiesForKeys: nil
+            )
+            let files = (all?.allObjects as? [URL] ?? []).filter { $0.pathExtension == "swift" }
+            XCTAssertFalse(files.isEmpty, folder)
+            for file in files {
+                let source = try String(contentsOf: file, encoding: .utf8)
+                let made = source.range(
+                    of: #"(CompanionClient|BrowserLiveClient)\s*(\.init)?\s*\("#, options: .regularExpression
+                )
+                XCTAssertNil(made, file.lastPathComponent)
+            }
+        }
+    }
+
     func testAChannelThatHeardNothingForLongIsNotOpen() async throws {
         let computer = try await self.computer()
         let clock = Kept(Date())

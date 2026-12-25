@@ -734,6 +734,13 @@ public struct CompanionClient: Sendable {
         self.origin = origin
     }
 
+    /// The same client with another limit for each request.
+    func limited(to requestTimeout: TimeInterval) -> CompanionClient {
+        CompanionClient(
+            connection: connection, token: token, session: session, requestTimeout: requestTimeout, origin: origin
+        )
+    }
+
     private func baseURL() throws -> URL {
         if let origin { return try origin.url() }
         guard let url = connection.baseURL else { throw APIError.badURL }
