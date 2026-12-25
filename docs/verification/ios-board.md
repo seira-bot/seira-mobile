@@ -30,7 +30,7 @@ other kinds are `goals`, `empty`, `missing`, `refused` and `offline`.
    todo with a bot: **Move to To do**, which asks first because the result is cleared. Other cards, and todos of an
    automation, have no menu there.
 4. Finish a todo on the computer while its menu is open on the phone, then tap the action: the card stays and shows why
-   it did not move.
+   it did not move. The message stays while the app reads the Board on its own, and goes when you pull down.
 5. Computer with the Board but without the move route: no card has a menu.
 6. Ask a bot for work that it splits between other bots: the Board shows one card with the goal and, for example,
    **2 of 3 done · 1 needs you**. Tap it: its parts show as rows, the ones that need you first. Tap a part: its chat

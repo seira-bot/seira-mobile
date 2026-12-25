@@ -146,7 +146,7 @@ internal fun InboxTab(navigator: CompanionNavigator) {
         onRefresh = {
             scope.launch {
                 refreshing = true
-                boardActions.reload()
+                boardActions.reload(byPerson = true)
                 if (!onBoard) {
                     reload()
                     reloadDecided()

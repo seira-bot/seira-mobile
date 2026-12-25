@@ -251,12 +251,15 @@ public struct BoardMoves: Equatable, Sendable {
         /// Where the card was when the move failed.
         public var column: BoardColumn
         public var reason: String?
+        /// Counts the failed moves up, so that a read removes only those from before it.
+        fileprivate var number: Int
     }
 
     /// False until the computer said that a phone may move cards.
     public fileprivate(set) var isOffered = false
     fileprivate var moving: Set<String> = []
     fileprivate var failures: [String: Failure] = [:]
+    fileprivate var failed = 0
 
     public init() {}
 
@@ -268,6 +271,11 @@ public struct BoardMoves: Equatable, Sendable {
     public func failure(of card: BoardCard) -> Failure? {
         guard isOffered, let failure = failures[card.id], failure.column == card.column else { return nil }
         return failure
+    }
+
+    fileprivate mutating func fail(_ card: BoardCard, reason: String?) {
+        failed += 1
+        failures[card.id] = Failure(column: card.column, reason: reason, number: failed)
     }
 }
 
@@ -428,11 +436,14 @@ public final class BoardModel: ObservableObject {
     }
 
     /// `asked` holds the conversations that wait for the person on this phone now. Returns the Board that this read got,
-    /// also when a newer read replaced it; nil when it failed or the phone left the computer.
+    /// also when a newer read replaced it; nil when it failed or the phone left the computer. A read that the person
+    /// asked for (`byPerson`) removes the messages of the moves that failed before it started. Any other read keeps
+    /// them, because the person may not have seen them.
     @discardableResult
     public func refresh(
         for binding: AccessBinding?,
         asked: Set<String> = [],
+        byPerson: Bool = false,
         current: @MainActor () -> AccessBinding?,
         read: @MainActor () async throws -> BoardView
     ) async -> BoardView? {
@@ -445,6 +456,7 @@ public final class BoardModel: ObservableObject {
         guard let binding else { return nil }
         started += 1
         let ticket = started
+        let failedBefore = heldMoves.failed
         let answer: BoardAnswer
         do {
             answer = .view(try await read())
@@ -459,6 +471,9 @@ public final class BoardModel: ObservableObject {
             if next != held { held = next }
         }
         guard case let .view(view) = answer else { return nil }
+        if byPerson, heldMoves.failures.values.contains(where: { $0.number <= failedBefore }) {
+            heldMoves.failures = heldMoves.failures.filter { $0.value.number > failedBefore }
+        }
         return view
     }
 
@@ -515,7 +530,7 @@ public final class BoardModel: ObservableObject {
         }
         guard bound == binding, current() == binding else { return }
         if case let .failed(reason) = outcome {
-            heldMoves.failures[card.id] = BoardMoves.Failure(column: card.column, reason: reason)
+            heldMoves.fail(card, reason: reason)
         } else {
             await reread()
         }

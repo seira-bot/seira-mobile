@@ -73,7 +73,7 @@ struct InboxTab: View {
                         board: shown,
                         needs: needs,
                         moves: board.moves(for: session.accessBinding()),
-                        retry: { Task { await reloadBoard() } },
+                        retry: { Task { await reloadBoard(byPerson: true) } },
                         move: { move($0) },
                         openGoal: { openGoal($0.id) },
                         open: open
@@ -85,12 +85,11 @@ struct InboxTab: View {
             .padding(.bottom, 12)
         }
         .refreshable {
-            if showsBoard {
-                await reloadBoard()
-            } else {
+            let onBoard = showsBoard
+            await reloadBoard(byPerson: true)
+            if !onBoard {
                 await reload()
                 await reloadDecided()
-                await reloadBoard()
             }
         }
         .task { await reload() }
@@ -116,8 +115,8 @@ struct InboxTab: View {
         .sheet(item: $newTodo) { NewTodoSheet(todos: todos, binding: $0.binding) }
     }
 
-    private func reloadBoard() async {
-        await session.refreshBoard()
+    private func reloadBoard(byPerson: Bool = false) async {
+        await session.refreshBoard(byPerson: byPerson)
         await session.checkBoardMoves()
         await session.checkTodos()
     }
