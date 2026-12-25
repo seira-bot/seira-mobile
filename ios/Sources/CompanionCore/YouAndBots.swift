@@ -53,8 +53,14 @@ public struct YouAndBotsSettings: Equatable, Sendable {
         self.parallelThreads = parallelThreads
     }
 
-    public init(config: ConfigStatus) {
+    /// `canAdminister` is whether this phone's pairing has the admin scope.
+    public init(config: ConfigStatus, canAdminister: Bool) {
         let name = config.profile?.name.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        // The desktop hides Limits from a member of a team who is not an admin.
+        guard config.team == nil || canAdminister else {
+            self.init(name: name.isEmpty ? nil : name, newBotEffort: Self.effort(config.newBots))
+            return
+        }
         // The desktop from the Mac App Store has no tool time setting, though its server still sends the number.
         let hasToolTime = config.macAppStore != JSONValue.bool(true)
         self.init(

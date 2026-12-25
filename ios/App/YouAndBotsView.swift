@@ -10,7 +10,7 @@ struct YouAndBotsView: View {
 
     private struct Loaded {
         let connectionId: String?
-        let settings: YouAndBotsSettings
+        let config: ConfigStatus
     }
 
     private struct Request: Equatable {
@@ -23,7 +23,8 @@ struct YouAndBotsView: View {
     }
 
     private var settings: YouAndBotsSettings? {
-        loaded?.connectionId == session.connection?.id ? loaded?.settings : nil
+        guard let loaded, loaded.connectionId == session.connection?.id else { return nil }
+        return YouAndBotsSettings(config: loaded.config, canAdminister: session.canAdminister)
     }
 
     var body: some View {
@@ -51,7 +52,7 @@ struct YouAndBotsView: View {
         let config = await session.configStatus()
         guard !Task.isCancelled, connectionId == session.connection?.id else { return }
         if let config {
-            loaded = Loaded(connectionId: connectionId, settings: YouAndBotsSettings(config: config))
+            loaded = Loaded(connectionId: connectionId, config: config)
         } else {
             failed = true
         }

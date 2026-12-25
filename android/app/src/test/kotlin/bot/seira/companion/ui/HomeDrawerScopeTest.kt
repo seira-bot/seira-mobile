@@ -15,8 +15,10 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import bot.seira.companion.core.Connection
 import bot.seira.companion.core.Frame
 import bot.seira.companion.core.StreamFrame
@@ -57,6 +59,9 @@ class HomeDrawerScopeTest {
     private lateinit var scene: WiringScene
     private val paths = ConcurrentLinkedQueue<String>()
 
+    @Volatile
+    private var config = """{"threads":{"maxConcurrentPerBot":3}}"""
+
     @Before
     fun start() {
         server = MockWebServer()
@@ -68,6 +73,9 @@ class HomeDrawerScopeTest {
                     "/.well-known/seira/environment", "/.well-known/openmausbot/environment" -> MockResponse()
                         .setHeader("Content-Type", "application/json")
                         .setBody("""{"environmentId":"environment-1","label":"Fixture"}""")
+                    "/api/config" -> MockResponse()
+                        .setHeader("Content-Type", "application/json")
+                        .setBody(config)
                     "/api/limit-resets" -> MockResponse()
                         .setHeader("Content-Type", "application/json")
                         .setBody("""{"checkedAt":1,"engines":[{"engine":"a","name":"A","driver":"claude","usedPercent":1}]}""")
@@ -140,6 +148,33 @@ class HomeDrawerScopeTest {
         openComputers()
         assertEquals(1, count("Connected apps"))
         assertEquals(1, count("AI usage"))
+    }
+
+    @Test
+    fun advancedModeOpensYouAndYourBotsFromSettings() {
+        openDrawer(listOf("client"), wholeApp = true)
+        openSettings()
+        assertEquals(0, count("You and your bots"))
+
+        compose.runOnIdle { scene.environment.chatPreferences.setAdvancedMode(true) }
+        compose.waitFor { count("You and your bots") == 1 }
+        compose.onNodeWithText("You and your bots").performScrollTo().performClick()
+        compose.waitFor { count("These are changed on the computer.") == 1 }
+        compose.onNodeWithText("Parallel threads").assertExists()
+    }
+
+    @Test
+    fun aTeamMemberWhoIsNoAdminSeesNoLimits() {
+        config = """{"team":{"id":"t1","name":"Studio"},"profile":{"name":"Ada Lovelace","email":""},
+            "threads":{"maxConcurrentPerBot":3}}"""
+        openDrawer(listOf("client"), wholeApp = true)
+        openSettings()
+        compose.runOnIdle { scene.environment.chatPreferences.setAdvancedMode(true) }
+        compose.waitFor { count("You and your bots") == 1 }
+        compose.onNodeWithText("You and your bots").performScrollTo().performClick()
+        compose.waitFor { count("Ada Lovelace") == 1 }
+        assertEquals(0, count("Limits"))
+        assertEquals(0, count("Parallel threads"))
     }
 
     @Test

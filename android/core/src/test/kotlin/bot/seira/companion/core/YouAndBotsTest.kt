@@ -7,7 +7,7 @@ import kotlin.test.assertNull
 class YouAndBotsTest {
     private fun config(body: String): ConfigStatus = CompanionJson.decodeFromString(body)
 
-    private fun settings(body: String): YouAndBotsSettings = YouAndBotsSettings.of(config(body))
+    private fun settings(body: String): YouAndBotsSettings = YouAndBotsSettings.of(config(body), canAdminister = true)
 
     private fun memory(body: String): BotMemoryLimit? = settings("""{"botMemory":$body}""").botMemory
 
@@ -22,7 +22,7 @@ class YouAndBotsTest {
                 botMemory = BotMemoryLimit.Auto("10"),
                 parallelThreads = 16,
             ),
-            YouAndBotsSettings.of(decodeFixture<ConfigStatus>("config-you-and-bots")),
+            YouAndBotsSettings.of(decodeFixture<ConfigStatus>("config-you-and-bots"), canAdminister = false),
         )
     }
 
@@ -30,7 +30,7 @@ class YouAndBotsTest {
     fun anOlderAnswerHidesTheRowsThatItDoesNotSend() {
         assertEquals(
             YouAndBotsSettings(name = "Ada Lovelace", groupTurnMinutes = 5),
-            YouAndBotsSettings.of(decodeFixture<ConfigStatus>("config")),
+            YouAndBotsSettings.of(decodeFixture<ConfigStatus>("config"), canAdminister = false),
         )
         assertEquals(YouAndBotsSettings(), settings("{}"))
     }
@@ -110,6 +110,28 @@ class YouAndBotsTest {
             assertNull(settings("""{"profile":$profile}""").name, profile)
         }
         assertEquals("Ada", settings("""{"profile":{"name":" Ada "}}""").name)
+    }
+
+    @Test
+    fun aBrokenNameKeepsTheEmailAndAGoodProfileKeepsBoth() {
+        val good = config("""{"profile":{"name":"Ada","email":"ada@example.com","later":1}}""")
+        assertEquals(Profile("Ada", "ada@example.com"), good.profile)
+        for (name in listOf("3", "null", "{}", "[\"Ada\"]")) {
+            val broken = config("""{"profile":{"name":$name,"email":"ada@example.com"}}""")
+            assertEquals(Profile("", "ada@example.com"), broken.profile, name)
+        }
+    }
+
+    @Test
+    fun onlyAnAdminOfATeamSeesItsLimits() {
+        val values = """"profile":{"name":"Ada","email":""},"newBots":{"effort":"high"},
+            "rooms":{"turnTimeoutMinutes":5},"mcp":{"callTimeoutMinutes":10},
+            "botMemory":{"gb":8,"autoGb":10,"envGb":null},"threads":{"maxConcurrentPerBot":3}"""
+        val full = YouAndBotsSettings("Ada", NewBotEffort.HIGH, 5, 10, BotMemoryLimit.Fixed("8"), 3)
+        val team = config("""{"team":{"id":"t1","name":"Studio"},$values}""")
+        assertEquals(YouAndBotsSettings("Ada", NewBotEffort.HIGH), YouAndBotsSettings.of(team, canAdminister = false))
+        assertEquals(full, YouAndBotsSettings.of(team, canAdminister = true))
+        assertEquals(full, YouAndBotsSettings.of(config("{$values}"), canAdminister = false))
     }
 
     @Test

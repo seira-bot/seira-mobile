@@ -7,11 +7,16 @@ final class YouAndBotsTests: XCTestCase {
         let url = try XCTUnwrap(
             Bundle.module.url(forResource: name, withExtension: "json", subdirectory: "Fixtures")
         )
-        return YouAndBotsSettings(config: try JSONDecoder().decode(ConfigStatus.self, from: Data(contentsOf: url)))
+        let config = try JSONDecoder().decode(ConfigStatus.self, from: Data(contentsOf: url))
+        return YouAndBotsSettings(config: config, canAdminister: false)
+    }
+
+    private func config(_ body: String) throws -> ConfigStatus {
+        try JSONDecoder().decode(ConfigStatus.self, from: Data(body.utf8))
     }
 
     private func settings(_ body: String) throws -> YouAndBotsSettings {
-        YouAndBotsSettings(config: try JSONDecoder().decode(ConfigStatus.self, from: Data(body.utf8)))
+        YouAndBotsSettings(config: try config(body), canAdminister: true)
     }
 
     private func memory(_ body: String) throws -> BotMemoryLimit? {
@@ -106,6 +111,39 @@ final class YouAndBotsTests: XCTestCase {
             XCTAssertNil(try settings(#"{"profile":\#(profile)}"#).name, profile)
         }
         XCTAssertEqual(try settings(#"{"profile":{"name":" Ada "}}"#).name, "Ada")
+    }
+
+    func testABrokenNameKeepsTheEmailAndAGoodProfileKeepsBoth() throws {
+        let good = try config(#"{"profile":{"name":"Ada","email":"ada@example.com","later":1}}"#)
+        XCTAssertEqual(good.profile?.name, "Ada")
+        XCTAssertEqual(good.profile?.email, "ada@example.com")
+        for name in ["3", "null", "{}", #"["Ada"]"#] {
+            let broken = try config(#"{"profile":{"name":\#(name),"email":"ada@example.com"}}"#)
+            XCTAssertEqual(broken.profile?.name, "", name)
+            XCTAssertEqual(broken.profile?.email, "ada@example.com", name)
+        }
+    }
+
+    func testOnlyAnAdminOfATeamSeesItsLimits() throws {
+        let values = #""profile":{"name":"Ada","email":""},"newBots":{"effort":"high"},"#
+            + #""rooms":{"turnTimeoutMinutes":5},"mcp":{"callTimeoutMinutes":10},"#
+            + #""botMemory":{"gb":8,"autoGb":10,"envGb":null},"threads":{"maxConcurrentPerBot":3}"#
+        let full = YouAndBotsSettings(
+            name: "Ada",
+            newBotEffort: .high,
+            groupTurnMinutes: 5,
+            toolTimeMinutes: 10,
+            botMemory: .fixed(gb: "8"),
+            parallelThreads: 3
+        )
+        let team = try config(#"{"team":{"id":"t1","name":"Studio"},\#(values)}"#)
+        let computer = try config("{\(values)}")
+        XCTAssertEqual(
+            YouAndBotsSettings(config: team, canAdminister: false),
+            YouAndBotsSettings(name: "Ada", newBotEffort: .high)
+        )
+        XCTAssertEqual(YouAndBotsSettings(config: team, canAdminister: true), full)
+        XCTAssertEqual(YouAndBotsSettings(config: computer, canAdminister: false), full)
     }
 
     func testTheMacAppStoreDesktopHasNoToolTimeLimit() throws {

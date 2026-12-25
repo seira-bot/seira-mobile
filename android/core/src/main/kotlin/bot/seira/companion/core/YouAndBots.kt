@@ -39,9 +39,17 @@ data class YouAndBotsSettings(
     val parallelThreads: Int? = null,
 ) {
     companion object {
-        fun of(config: ConfigStatus): YouAndBotsSettings = YouAndBotsSettings(
-            name = config.profile?.name?.trim()?.takeIf { it.isNotEmpty() },
-            newBotEffort = effort(config.newBots),
+        /** [canAdminister] is whether this phone's pairing has the admin scope. */
+        fun of(config: ConfigStatus, canAdminister: Boolean): YouAndBotsSettings {
+            val settings = YouAndBotsSettings(
+                name = config.profile?.name?.trim()?.takeIf { it.isNotEmpty() },
+                newBotEffort = effort(config.newBots),
+            )
+            // The desktop hides Limits from a member of a team who is not an admin.
+            return if (config.team != null && !canAdminister) settings else settings.withLimits(config)
+        }
+
+        private fun YouAndBotsSettings.withLimits(config: ConfigStatus): YouAndBotsSettings = copy(
             groupTurnMinutes = config.rooms["turnTimeoutMinutes"].count,
             // The desktop from the Mac App Store has no such setting, though its server still sends the number.
             toolTimeMinutes = config.mcp["callTimeoutMinutes"].count.takeUnless { config.macAppStore.isTrue },

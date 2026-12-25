@@ -17,4 +17,5 @@ Check on each phone against a real computer:
 5. Turn on flight mode, then open the page. It says that the settings could not be loaded.
    Turn flight mode off. The values show, also after "Try again".
 6. Switch to another computer. The page shows the values of that computer.
+   On a Team Cloud, a member who is not an admin sees no Limits, as on the desktop.
 7. With TalkBack or VoiceOver on, each row reads its name and its value together.

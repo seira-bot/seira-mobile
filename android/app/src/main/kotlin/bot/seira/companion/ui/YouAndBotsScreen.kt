@@ -27,6 +27,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import bot.seira.companion.R
 import bot.seira.companion.core.BotMemoryLimit
+import bot.seira.companion.core.ConfigStatus
 import bot.seira.companion.core.NewBotEffort
 import bot.seira.companion.core.Session
 import bot.seira.companion.core.YouAndBotsSettings
@@ -45,14 +46,14 @@ internal fun YouAndBotsScreen(onBack: () -> Unit) {
     val status by session.status.collectAsState()
     val connectionId = connection?.id
     val live = status == Session.Status.Live
-    var settings by remember(connectionId) { mutableStateOf<YouAndBotsSettings?>(null) }
+    var config by remember(connectionId) { mutableStateOf<ConfigStatus?>(null) }
     var failed by remember(connectionId) { mutableStateOf(false) }
     var attempt by remember { mutableIntStateOf(0) }
 
     LaunchedEffect(connectionId, live, attempt) {
         failed = false
-        val config = session.configStatus()
-        if (config != null) settings = YouAndBotsSettings.of(config) else failed = settings == null
+        val loaded = session.configStatus()
+        if (loaded != null) config = loaded else failed = config == null
     }
 
     Column(modifier = Modifier.fillMaxSize().background(Seira.colors.app)) {
@@ -63,7 +64,7 @@ internal fun YouAndBotsScreen(onBack: () -> Unit) {
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp, vertical = 8.dp),
         ) {
-            val current = settings
+            val current = config?.let { YouAndBotsSettings.of(it, canAdminister = connection?.canAdminister == true) }
             when {
                 current != null -> YouAndBotsRows(current)
                 failed -> Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
