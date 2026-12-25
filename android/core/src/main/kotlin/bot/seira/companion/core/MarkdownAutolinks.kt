@@ -135,7 +135,7 @@ object MarkdownAutolinks {
                 index += 2
                 continue
             }
-            val escape = if (windows) character in "\\_*~&" else character == '[' || character == ']' || character == '\\'
+            val escape = if (windows) character in "\\_*~&" else character in "[]\\~"
             if (escape) escaped.append('\\')
             escaped.append(character)
             index += 1

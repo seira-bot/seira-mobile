@@ -152,7 +152,7 @@ public enum MarkdownAutolinks {
     }
 
     private static let windowsLabelEscapes: Set<UInt16> = Set("\\_*~&".utf16)
-    private static let webLabelEscapes: Set<UInt16> = Set("[]\\".utf16)
+    private static let webLabelEscapes: Set<UInt16> = Set("[]\\~".utf16)
 
     // MARK: Stretches and tokens
 

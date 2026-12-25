@@ -117,6 +117,25 @@ class InlineMarkdownTest {
     }
 
     @Test
+    fun `double tildes inside a plain address or path do not end a spoiler`() {
+        for (address in listOf("https://example.com/~~b", "/tmp/~~a/b.txt")) {
+            assertEquals(
+                listOf(
+                    InlineSpan("see ", spoiler = 0),
+                    InlineSpan(address, link = address, spoiler = 0),
+                    InlineSpan(" end", spoiler = 0),
+                ),
+                InlineMarkdown.parse("~~see $address end~~"),
+            )
+        }
+        for (address in listOf("https://example.com/b", "/tmp/a/b.txt")) {
+            val spans = InlineMarkdown.parse("~~$address~~ and ~~see $address~~ end")
+            assertEquals("$address and see $address end", InlineMarkdown.plain(spans))
+            assertEquals(" and  end", InlineMarkdown.plain(spans.filter { it.spoiler == null }))
+        }
+    }
+
+    @Test
     fun `double tildes inside a link address do not open a spoiler`() {
         assertEquals(
             listOf(

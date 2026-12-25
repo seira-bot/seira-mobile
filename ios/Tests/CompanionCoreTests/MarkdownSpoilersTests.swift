@@ -45,6 +45,14 @@ final class MarkdownSpoilersTests: XCTestCase {
         )
     }
 
+    func testDoubleTildesInAPlainAddressOrPathDoNotEndASpoiler() throws {
+        for address in ["https://example.com/~~b", "/tmp/~~a/b.txt"] {
+            let source = MarkdownAutolinks.rewrite("~~see \(address) end~~")
+            XCTAssertEqual(try shown(source), "[reveal]", address)
+            XCTAssertEqual(try shown(source, revealed: true), "see \(address) end [hide]")
+        }
+    }
+
     func testEachSpoilerHasItsOwnKeyAndTheKeySurvivesItsLink() throws {
         let keys = MarkdownSpoilers.keys(in: try parsed("~~a b~~ and ~~a b~~"), scope: "2")
         XCTAssertEqual(keys, ["2:0:a b", "2:1:a b"])
