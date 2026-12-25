@@ -21,5 +21,37 @@
   },
   "accountRotation": { "enabled": true, "accepted": 1 },
   "continueAfterLimit": { "enabled": true },
-  "savedCodexResets": { "enabled": true, "keep": 1 }
+  "savedCodexResets": { "enabled": true, "keep": 1 },
+  "decider": {
+    "provider": "custom",
+    "chosen": "custom",
+    "model": "studio-decider",
+    "api": "systemone",
+    "baseUrl": "https://gateway.example.com/v1",
+    "configured": true,
+    "enabled": true,
+    "jobs": { "roomRouting": true }
+  },
+  "helpers": {
+    "own": { "jev": false, "workersAi": false, "openrouter": false },
+    "workersAiAccountId": "0123456789abcdef0123456789abcdef",
+    "extraction": { "ready": false }
+  },
+  "imageGen": {
+    "provider": "openai",
+    "configured": true,
+    "model": "gpt-image-2",
+    "primary": { "provider": "openai", "model": "gpt-image-2", "configured": true },
+    "fallback": { "provider": "custom", "model": "studio-painter", "configured": true },
+    "ready": true,
+    "maxPerTurn": 6,
+    "customUrl": "https://gateway.example.com/v1",
+    "customEdits": false,
+    "customModel": "studio-painter",
+    "openaiConfigured": false,
+    "openaiShared": true,
+    "codexSignedIn": true,
+    "codexPlan": "plus",
+    "customKeyConfigured": true
+  }
 }

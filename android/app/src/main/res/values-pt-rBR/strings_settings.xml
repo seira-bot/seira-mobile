@@ -131,4 +131,15 @@
     <string name="ai_settings_recovery">Recuperação automática</string>
     <string name="ai_settings_rotate">Alternar contas no limite de uso</string>
     <string name="ai_settings_load_failed">Não foi possível carregar essas configurações.</string>
+    <string name="ai_settings_provider">Provedor</string>
+    <string name="ai_settings_routing">Roteamento e extração</string>
+    <string name="ai_settings_helpers">Usar decisões rápidas e extração de dados</string>
+    <string name="ai_settings_room_routing">Quem responde nos grupos</string>
+    <string name="ai_settings_custom">Endpoint personalizado</string>
+    <string name="ai_settings_cloud_plan">Faz parte do seu plano do Cloud</string>
+    <string name="ai_settings_images">Imagens</string>
+    <string name="ai_settings_image_primary">Provedor base</string>
+    <string name="ai_settings_image_fallback">Provedor reserva</string>
+    <string name="ai_settings_image_none">Nenhum</string>
+    <string name="ai_settings_images_per_turn">Imagens por resposta</string>
 </resources>

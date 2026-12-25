@@ -131,4 +131,15 @@
     <string name="ai_settings_recovery">Recupero automatico</string>
     <string name="ai_settings_rotate">Alterna gli account al limite di utilizzo</string>
     <string name="ai_settings_load_failed">Impossibile caricare queste impostazioni.</string>
+    <string name="ai_settings_provider">Provider</string>
+    <string name="ai_settings_routing">Instradamento ed estrazione</string>
+    <string name="ai_settings_helpers">Usa decisioni rapide ed estrazione rapida</string>
+    <string name="ai_settings_room_routing">Chi risponde nei gruppi</string>
+    <string name="ai_settings_custom">Endpoint personalizzato</string>
+    <string name="ai_settings_cloud_plan">Incluso nel tuo piano Cloud</string>
+    <string name="ai_settings_images">Immagini</string>
+    <string name="ai_settings_image_primary">Provider principale</string>
+    <string name="ai_settings_image_fallback">Provider di riserva</string>
+    <string name="ai_settings_image_none">Nessuno</string>
+    <string name="ai_settings_images_per_turn">Immagini per risposta</string>
 </resources>

@@ -131,4 +131,15 @@
     <string name="ai_settings_recovery">Automatyczne odzyskiwanie</string>
     <string name="ai_settings_rotate">Zmieniaj konta po osiągnięciu limitu użycia</string>
     <string name="ai_settings_load_failed">Nie udało się wczytać tych ustawień.</string>
+    <string name="ai_settings_provider">Dostawca</string>
+    <string name="ai_settings_routing">Kierowanie i wyodrębnianie</string>
+    <string name="ai_settings_helpers">Używaj szybkich decyzji i odczytywania</string>
+    <string name="ai_settings_room_routing">Kto odpowiada w pokojach</string>
+    <string name="ai_settings_custom">Własny punkt końcowy</string>
+    <string name="ai_settings_cloud_plan">Wliczone w twój plan Chmury</string>
+    <string name="ai_settings_images">Obrazy</string>
+    <string name="ai_settings_image_primary">Główny dostawca</string>
+    <string name="ai_settings_image_fallback">Zapasowy dostawca</string>
+    <string name="ai_settings_image_none">Brak</string>
+    <string name="ai_settings_images_per_turn">Obrazy na odpowiedź</string>
 </resources>

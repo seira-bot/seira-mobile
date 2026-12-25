@@ -131,4 +131,15 @@
     <string name="ai_settings_recovery">Tự động khôi phục</string>
     <string name="ai_settings_rotate">Luân phiên tài khoản khi đạt giới hạn sử dụng</string>
     <string name="ai_settings_load_failed">Không thể tải các cài đặt này.</string>
+    <string name="ai_settings_provider">Nhà cung cấp</string>
+    <string name="ai_settings_routing">Định tuyến và trích xuất</string>
+    <string name="ai_settings_helpers">Dùng quyết định và trích xuất nhanh</string>
+    <string name="ai_settings_room_routing">Ai trả lời trong phòng</string>
+    <string name="ai_settings_custom">Điểm cuối tùy chỉnh</string>
+    <string name="ai_settings_cloud_plan">Đã bao gồm trong gói Cloud của bạn</string>
+    <string name="ai_settings_images">Hình ảnh</string>
+    <string name="ai_settings_image_primary">Nhà cung cấp chính</string>
+    <string name="ai_settings_image_fallback">Nhà cung cấp dự phòng</string>
+    <string name="ai_settings_image_none">Không có</string>
+    <string name="ai_settings_images_per_turn">Số hình ảnh mỗi câu trả lời</string>
 </resources>

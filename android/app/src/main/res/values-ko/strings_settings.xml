@@ -131,4 +131,15 @@
     <string name="ai_settings_recovery">자동 복구</string>
     <string name="ai_settings_rotate">사용량 한도에서 계정 전환</string>
     <string name="ai_settings_load_failed">이 설정을 불러오지 못했습니다.</string>
+    <string name="ai_settings_provider">제공자</string>
+    <string name="ai_settings_routing">라우팅 및 추출</string>
+    <string name="ai_settings_helpers">빠른 판단과 추출 사용</string>
+    <string name="ai_settings_room_routing">대화방에서 누가 답할지</string>
+    <string name="ai_settings_custom">사용자 지정 엔드포인트</string>
+    <string name="ai_settings_cloud_plan">클라우드 요금제에 포함</string>
+    <string name="ai_settings_images">이미지</string>
+    <string name="ai_settings_image_primary">기본 제공자</string>
+    <string name="ai_settings_image_fallback">예비 제공자</string>
+    <string name="ai_settings_image_none">없음</string>
+    <string name="ai_settings_images_per_turn">답장당 이미지 수</string>
 </resources>

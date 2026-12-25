@@ -131,4 +131,15 @@
     <string name="ai_settings_recovery">Автоматичне відновлення</string>
     <string name="ai_settings_rotate">Змінювати акаунти в разі досягнення ліміту</string>
     <string name="ai_settings_load_failed">Не вдалося завантажити ці налаштування.</string>
+    <string name="ai_settings_provider">Провайдер</string>
+    <string name="ai_settings_routing">Маршрутизація та видобування</string>
+    <string name="ai_settings_helpers">Використовувати швидкі рішення та видобування</string>
+    <string name="ai_settings_room_routing">Хто відповідає в кімнатах</string>
+    <string name="ai_settings_custom">Власна кінцева точка</string>
+    <string name="ai_settings_cloud_plan">Входить у ваш план Cloud</string>
+    <string name="ai_settings_images">Зображення</string>
+    <string name="ai_settings_image_primary">Основний провайдер</string>
+    <string name="ai_settings_image_fallback">Запасний провайдер</string>
+    <string name="ai_settings_image_none">Немає</string>
+    <string name="ai_settings_images_per_turn">Зображень в одній відповіді</string>
 </resources>

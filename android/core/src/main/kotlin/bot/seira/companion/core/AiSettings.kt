@@ -18,13 +18,35 @@ data class AiChoice(val name: String?, val model: String?)
 
 enum class AiPoolMode(val wire: String) { EVEN("even"), TURNS("turns"), IN_ORDER("inOrder") }
 
+/** The services behind the helper models and image making. A null [product] has a name in the language of the app. */
+enum class AiService(internal val wire: String?, val product: String?) {
+    JEV("jev", "TypeSafe Jev"),
+    WORKERS_AI("workersai", "Cloudflare Workers AI"),
+    OPENROUTER("openrouter", "OpenRouter"),
+    GEMINI("gemini", "Gemini"),
+    OPENAI("openai", "OpenAI"),
+    CODEX("codex", "Codex"),
+    XAI("xai", "Grok (xAI)"),
+    ELEVENLABS("elevenlabs", "ElevenLabs"),
+    CUSTOM("custom", null),
+    CLOUD_PLAN(null, null),
+
+    /** The computer sent an id that this app does not know. */
+    OTHER(null, null),
+}
+
+enum class AiHelperState { NOT_SET_UP, ON, OFF }
+
+/** A null [service] means that the person set none. A null [model] has no text that is safe to show. */
+data class AiImageChoice(val service: AiService?, val model: String?)
+
 /**
  * What the phone shows of the desktop's AI page. Null means that the computer did not send the value,
  * or sent a shape that this app does not know: its row stays hidden.
  *
  * Security invariant: `GET /api/instances` and `GET /api/config` can hold a part of a key, an email, a
- * base URL, a sign-in link and a path. [of] copies only the named fields, and every text goes through
- * [AiSettingsText], so none of those can reach this type.
+ * base URL, an account id, a sign-in link and a path. [of] copies only the named fields, and every text
+ * goes through [AiSettingsText], so none of those can reach this type.
  */
 data class AiSettings(
     val providers: List<AiProvider> = emptyList(),
@@ -39,6 +61,15 @@ data class AiSettings(
     /** In the order that they are tried. Null while [recovery] is not on. */
     val backups: List<AiChoice>? = null,
     val accountRotation: Boolean? = null,
+    val helpers: AiHelperState? = null,
+    /** The service that decides now. Null while [helpers] is not set up. */
+    val helperService: AiService? = null,
+    /** As it takes effect: false while [helpers] is not on. */
+    val roomRouting: Boolean? = null,
+    val imagesReady: Boolean? = null,
+    val imagePrimary: AiImageChoice? = null,
+    val imageFallback: AiImageChoice? = null,
+    val imagesPerTurn: Int? = null,
 ) {
     val isEmpty: Boolean get() = this == AiSettings()
 
@@ -59,10 +90,13 @@ data class AiSettings(
             // The desktop shows saved resets only where Codex is in its list.
             val savedOn = saved["enabled"].flag
                 .takeIf { listed == null || listed.any { it["driverKind"].text == "codex" } }
-            // The desktop from the Mac App Store has no backup model and no account rotation.
+            // The desktop from the Mac App Store has none of the settings from the backup model on.
             val store = config["macAppStore"].flag == true
             val recovery = config["automaticRecovery"].takeUnless { store }
             val recoveryOn = recovery["enabled"].flag
+            val decider = config["decider"].takeUnless { store }
+            val helpers = helpers(decider)
+            val images = config["imageGen"].takeUnless { store }
             return AiSettings(
                 providers = providers(listed.orEmpty(), turnedOff),
                 pool = poolOn,
@@ -79,7 +113,45 @@ data class AiSettings(
                     null
                 },
                 accountRotation = rotation(config["accountRotation"].takeUnless { store }),
+                helpers = helpers,
+                helperService = helperService(decider),
+                roomRouting = roomRouting(decider["jobs"]["roomRouting"].flag, helpers),
+                imagesReady = images["ready"].flag,
+                imagePrimary = imageChoice(images["primary"]),
+                imageFallback = images["fallback"].let { fallback ->
+                    if (fallback is JsonNull) AiImageChoice(null, null) else imageChoice(fallback)
+                },
+                imagesPerTurn = images["maxPerTurn"].whole(1..100),
             )
+        }
+
+        private fun helpers(decider: JsonElement?): AiHelperState? {
+            val configured = decider["configured"].flag ?: return null
+            if (!configured) return AiHelperState.NOT_SET_UP
+            return decider["enabled"].flag?.let { if (it) AiHelperState.ON else AiHelperState.OFF }
+        }
+
+        /** Without a key the computer sends a default that nobody picked, so the service shows only once it is set up. */
+        private fun helperService(decider: JsonElement?): AiService? {
+            if (decider["configured"].flag != true) return null
+            val included = decider["included"].present
+            if (included != null && included.flag == null) return null
+            // The Cloud plan decides through a provider that the person has no account with.
+            return if (included.flag == true) AiService.CLOUD_PLAN else service(decider["provider"])
+        }
+
+        private fun roomRouting(chosen: Boolean?, helpers: AiHelperState?): Boolean? = when {
+            chosen != true -> chosen
+            else -> helpers?.let { it == AiHelperState.ON }
+        }
+
+        /** A custom model can name a private server, and so can that of a service that this app does not know. */
+        private fun imageChoice(choice: JsonElement?): AiImageChoice? = service(choice["provider"])?.let { service ->
+            AiImageChoice(service, AiSettingsText.safe(choice["model"].text).takeIf { service.product != null })
+        }
+
+        private fun service(id: JsonElement?): AiService? = id.text?.let { wire ->
+            AiService.entries.firstOrNull { it.wire == wire } ?: AiService.OTHER
         }
 
         /** The desktop's order: the AIs that are ready or take a sign-in, the other ones, then those turned off. */
@@ -133,7 +205,7 @@ data class AiSettings(
 
         private fun kept(keep: JsonElement?): Int? {
             val value = keep.present ?: return 0
-            return value.number?.takeIf { it in 0.0..100.0 && it % 1.0 == 0.0 }?.toInt()
+            return value.whole(0..100)
         }
 
         /** As on the desktop, it is on only after the person agreed to the warning. Another version of it is unknown here. */
@@ -171,6 +243,9 @@ data class AiSettings(
 
         private val JsonElement?.number: Double?
             get() = (this as? JsonPrimitive)?.takeUnless { it.isString }?.doubleOrNull
+
+        private fun JsonElement?.whole(range: IntRange): Int? =
+            number?.takeIf { it >= range.first && it <= range.last && it % 1.0 == 0.0 }?.toInt()
     }
 }
 

@@ -131,4 +131,15 @@
     <string name="ai_settings_recovery">Otomatik kurtarma</string>
     <string name="ai_settings_rotate">Kullanım sınırında hesapları değiştir</string>
     <string name="ai_settings_load_failed">Bu ayarlar yüklenemedi.</string>
+    <string name="ai_settings_provider">Sağlayıcı</string>
+    <string name="ai_settings_routing">Yönlendirme ve çıkarma</string>
+    <string name="ai_settings_helpers">Hızlı karar ve çıkarmayı kullan</string>
+    <string name="ai_settings_room_routing">Odalarda kimin cevap vereceği</string>
+    <string name="ai_settings_custom">Özel uç nokta</string>
+    <string name="ai_settings_cloud_plan">Cloud planınıza dahildir</string>
+    <string name="ai_settings_images">Görseller</string>
+    <string name="ai_settings_image_primary">Ana sağlayıcı</string>
+    <string name="ai_settings_image_fallback">Yedek sağlayıcı</string>
+    <string name="ai_settings_image_none">Yok</string>
+    <string name="ai_settings_images_per_turn">Yanıt başına görsel</string>
 </resources>

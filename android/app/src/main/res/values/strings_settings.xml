@@ -131,4 +131,15 @@
     <string name="ai_settings_recovery">Automatic recovery</string>
     <string name="ai_settings_rotate">Rotate accounts at the usage limit</string>
     <string name="ai_settings_load_failed">These settings could not be loaded.</string>
+    <string name="ai_settings_provider">Provider</string>
+    <string name="ai_settings_routing">Routing and extraction</string>
+    <string name="ai_settings_helpers">Use fast decisions and extraction</string>
+    <string name="ai_settings_room_routing">Who answers in rooms</string>
+    <string name="ai_settings_custom">Custom endpoint</string>
+    <string name="ai_settings_cloud_plan">Included with your Cloud plan</string>
+    <string name="ai_settings_images">Images</string>
+    <string name="ai_settings_image_primary">Base provider</string>
+    <string name="ai_settings_image_fallback">Backup provider</string>
+    <string name="ai_settings_image_none">None</string>
+    <string name="ai_settings_images_per_turn">Images per reply</string>
 </resources>

@@ -30,12 +30,56 @@ public enum AiPoolMode: String, Hashable, Sendable {
     case even, turns, inOrder
 }
 
+/// The services behind the helper models and image making. A nil `product` has a name in the language of the app.
+public enum AiService: String, Hashable, Sendable {
+    case jev, workersai, openrouter, gemini, openai, codex, xai, elevenlabs, custom
+    case cloudPlan
+    /// The computer sent an id that this app does not know.
+    case other
+
+    /// `cloudPlan` and `other` are not ids of the computer.
+    init(id: String) {
+        let known = AiService(rawValue: id)
+        self = known == .cloudPlan ? .other : known ?? .other
+    }
+
+    public var product: String? {
+        switch self {
+        case .jev: return "TypeSafe Jev"
+        case .workersai: return "Cloudflare Workers AI"
+        case .openrouter: return "OpenRouter"
+        case .gemini: return "Gemini"
+        case .openai: return "OpenAI"
+        case .codex: return "Codex"
+        case .xai: return "Grok (xAI)"
+        case .elevenlabs: return "ElevenLabs"
+        case .custom, .cloudPlan, .other: return nil
+        }
+    }
+}
+
+public enum AiHelperState: Hashable, Sendable {
+    case notSetUp, on, off
+}
+
+/// A nil `service` means that the person set none. A nil `model` has no text that is safe to show.
+public struct AiImageChoice: Hashable, Sendable {
+    public let service: AiService?
+    public let model: String?
+
+    public init(service: AiService?, model: String?) {
+        self.service = service
+        self.model = model
+    }
+}
+
 /// What the phone shows of the desktop's AI page. Nil means that the computer did not send the value,
 /// or sent a shape that this app does not know: its row stays hidden.
 ///
 /// Security invariant: `GET /api/instances` and `GET /api/config` can hold a part of a key, an email, a
-/// base URL, a sign-in link and a path. `AiConfigAnswer` and `AiInstancesAnswer` decode only the named
-/// fields, and every text goes through `AiSettingsText`, so none of those can reach this type.
+/// base URL, an account id, a sign-in link and a path. `AiConfigAnswer` and `AiInstancesAnswer` decode
+/// only the named fields, and every text goes through `AiSettingsText`, so none of those can reach this
+/// type.
 public struct AiSettings: Hashable, Sendable {
     public var providers: [AiProvider] = []
     public var pool: Bool?
@@ -49,6 +93,15 @@ public struct AiSettings: Hashable, Sendable {
     /// In the order that they are tried. Nil while `recovery` is not on.
     public var backups: [AiChoice]?
     public var accountRotation: Bool?
+    public var helpers: AiHelperState?
+    /// The service that decides now. Nil while `helpers` is not set up.
+    public var helperService: AiService?
+    /// As it takes effect: false while `helpers` is not on.
+    public var roomRouting: Bool?
+    public var imagesReady: Bool?
+    public var imagePrimary: AiImageChoice?
+    public var imageFallback: AiImageChoice?
+    public var imagesPerTurn: Int?
 
     public init() {}
 
@@ -81,11 +134,18 @@ public struct AiSettings: Hashable, Sendable {
             savedResets = config.savedResets
             if savedResets == true { savedResetsKept = config.savedResetsKept }
         }
-        // The desktop from the Mac App Store has no backup model and no account rotation.
+        // The desktop from the Mac App Store has none of the settings from the backup model on.
         if !config.macAppStore {
             recovery = config.recovery
             if recovery == true { backups = choices(config.backups) }
             accountRotation = config.accountRotation
+            helpers = config.helpers
+            helperService = config.helperService
+            roomRouting = config.roomRouting
+            imagesReady = config.imagesReady
+            imagePrimary = config.imagePrimary
+            imageFallback = config.imageFallback
+            imagesPerTurn = config.imagesPerTurn
         }
     }
 
@@ -123,6 +183,12 @@ private extension KeyedDecodingContainer {
     func sends(_ key: Key) -> Bool {
         guard contains(key) else { return false }
         return (try? decodeNil(forKey: key)) != true
+    }
+
+    func whole(_ key: Key, in range: ClosedRange<Double>) -> Int? {
+        guard let number = lenient(Double.self, key), range.contains(number), number == number.rounded()
+        else { return nil }
+        return Int(number)
     }
 
     func object<Nested: CodingKey>(_ key: Key, _ keys: Nested.Type) -> KeyedDecodingContainer<Nested>? {
@@ -163,10 +229,18 @@ struct AiConfigAnswer: Decodable {
     let recovery: Bool?
     let backups: [Selection]?
     let accountRotation: Bool?
+    let helpers: AiHelperState?
+    let helperService: AiService?
+    let roomRouting: Bool?
+    let imagesReady: Bool?
+    let imagePrimary: AiImageChoice?
+    let imageFallback: AiImageChoice?
+    let imagesPerTurn: Int?
 
     private enum CodingKeys: String, CodingKey {
         case macAppStore, aiPool, continueAfterLimit, savedCodexResets
         case automaticRecovery, automaticRecoveryLaterBackups, accountRotation
+        case decider, imageGen
     }
 
     private enum PoolKeys: String, CodingKey { case enabled, mode, members }
@@ -174,6 +248,10 @@ struct AiConfigAnswer: Decodable {
     private enum ResetKeys: String, CodingKey { case enabled, keep }
     private enum RecoveryKeys: String, CodingKey { case enabled, backup }
     private enum RotationKeys: String, CodingKey { case enabled, accepted }
+    private enum DeciderKeys: String, CodingKey { case configured, enabled, provider, included, jobs }
+    private enum JobKeys: String, CodingKey { case roomRouting }
+    private enum ImageKeys: String, CodingKey { case ready, primary, fallback, maxPerTurn }
+    private enum ImageChoiceKeys: String, CodingKey { case provider, model }
 
     /// The version of the desktop's rotation warning that this app knows.
     private static let rotationWarning = 1.0
@@ -192,13 +270,53 @@ struct AiConfigAnswer: Decodable {
         recovery = values.object(.automaticRecovery, RecoveryKeys.self)?.lenient(Bool.self, .enabled)
         backups = Self.backups(values)
         accountRotation = values.object(.accountRotation, RotationKeys.self).flatMap(Self.rotation)
+        let decider = values.object(.decider, DeciderKeys.self)
+        let helpers = decider.flatMap(Self.helpers)
+        self.helpers = helpers
+        helperService = decider.flatMap(Self.helperService)
+        let routing = decider?.object(.jobs, JobKeys.self)?.lenient(Bool.self, .roomRouting)
+        roomRouting = routing == true ? helpers.map { $0 == .on } : routing
+        let images = values.object(.imageGen, ImageKeys.self)
+        imagesReady = images?.lenient(Bool.self, .ready)
+        imagePrimary = images.flatMap { Self.imageChoice($0, .primary) }
+        imageFallback = images.flatMap(Self.imageFallback)
+        imagesPerTurn = images?.whole(.maxPerTurn, in: 1...100)
+    }
+
+    private static func helpers(_ decider: KeyedDecodingContainer<DeciderKeys>) -> AiHelperState? {
+        guard let configured = decider.lenient(Bool.self, .configured) else { return nil }
+        guard configured else { return .notSetUp }
+        return decider.lenient(Bool.self, .enabled).map { $0 ? .on : .off }
+    }
+
+    /// Without a key the computer sends a default that nobody picked, so the service shows only once it is set up.
+    private static func helperService(_ decider: KeyedDecodingContainer<DeciderKeys>) -> AiService? {
+        guard decider.lenient(Bool.self, .configured) == true else { return nil }
+        let included = decider.lenient(Bool.self, .included)
+        if included == nil, decider.sends(.included) { return nil }
+        // The Cloud plan decides through a provider that the person has no account with.
+        return included == true ? .cloudPlan : decider.text(.provider).map(AiService.init(id:))
+    }
+
+    private static func imageFallback(_ images: KeyedDecodingContainer<ImageKeys>) -> AiImageChoice? {
+        guard images.contains(.fallback) else { return nil }
+        guard images.sends(.fallback) else { return AiImageChoice(service: nil, model: nil) }
+        return imageChoice(images, .fallback)
+    }
+
+    /// A custom model can name a private server, and so can that of a service that this app does not know.
+    private static func imageChoice(
+        _ images: KeyedDecodingContainer<ImageKeys>, _ key: ImageKeys
+    ) -> AiImageChoice? {
+        guard let choice = images.object(key, ImageChoiceKeys.self), let id = choice.text(.provider) else { return nil }
+        let service = AiService(id: id)
+        let model = service.product == nil ? nil : AiSettingsText.safe(choice.text(.model))
+        return AiImageChoice(service: service, model: model)
     }
 
     private static func kept(_ resets: KeyedDecodingContainer<ResetKeys>) -> Int? {
         guard resets.sends(.keep) else { return 0 }
-        guard let number = resets.lenient(Double.self, .keep), (0...100).contains(number), number == number.rounded()
-        else { return nil }
-        return Int(number)
+        return resets.whole(.keep, in: 0...100)
     }
 
     private static func backups(_ values: KeyedDecodingContainer<CodingKeys>) -> [Selection]? {
