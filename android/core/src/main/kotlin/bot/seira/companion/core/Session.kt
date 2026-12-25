@@ -2,6 +2,7 @@ package bot.seira.companion.core
 
 import java.net.URI
 import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -208,7 +209,17 @@ class Session(
     /** Pairing may be opened while the current computer stays live. */
     val pairingRequested: StateFlow<Boolean> = _pairingRequested.asStateFlow()
 
+    /** The ids of the pairings that have a pin. A removed pairing keeps its id here, for work that still holds a client. */
+    private val pinnedPairings = ConcurrentHashMap.newKeySet<String>()
+
+    @Volatile
     private var registry = ConnectionRegistry()
+        set(value) {
+            value.connections.forEach {
+                if (it.needsEncryptedSession) pinnedPairings.add(it.id) else pinnedPairings.remove(it.id)
+            }
+            field = value
+        }
     @Volatile
     private var client: CompanionClient? = null
 
@@ -225,13 +236,14 @@ class Session(
      * Every client of this session is made here.
      *
      * Security invariant: a pairing with a pinned key gets a client that lives inside the encrypted session, and none
-     * of its requests has another way out.
+     * of its requests has another way out. A client that was made before the pairing got its key ends at that moment,
+     * whoever still holds it.
      */
     private fun clientOf(connection: Connection, token: String): CompanionClient =
         if (connection.needsEncryptedSession) {
             E2eTransport(connection, token, opener = linkFn).client
         } else {
-            clientFactory(connection, token)
+            clientFactory(connection, token).also { plain -> plain.endWhen { connection.id in pinnedPairings } }
         }
 
     private var token: String? = null
@@ -1406,11 +1418,11 @@ class Session(
     /** Update only the active record; never overwrite the other saved computers. */
     private suspend fun persistActiveConnectionLocked(updated: Connection) {
         val stored = updated.keepingTransportPin(registry.connection(updated.id))
-        val plain = client?.takeIf { it.transport == null && stored.needsEncryptedSession }
+        val getsPin = client?.transport == null && client != null && stored.needsEncryptedSession
         registry = registry.upsert(stored, makeActive = false)
         _connections.value = registry.connections
-        if (plain != null) {
-            moveToEncryptedSessionLocked(plain, stored)
+        if (getsPin) {
+            moveToEncryptedSessionLocked(stored)
             // The computer refuses the plain route from the first encrypted session on, so a phone that lost the pin
             // here could not learn it again.
             withContext(NonCancellable) { connectionStore.saveRegistry(registry) }
@@ -1980,11 +1992,10 @@ class Session(
     }
 
     /**
-     * Security invariant: a pairing shows its pin only together with a client that lives in the encrypted session, and
-     * [plain] starts no request after that. Nothing here suspends, so no failure or cancellation can come between.
+     * Security invariant: a pairing shows its pin only together with a client that lives in the encrypted session.
+     * Nothing here suspends, so no failure or cancellation can come between.
      */
-    private fun moveToEncryptedSessionLocked(plain: CompanionClient, pinned: Connection) {
-        plain.stop()
+    private fun moveToEncryptedSessionLocked(pinned: Connection) {
         synchronized(runtimeLock) {
             client = token?.let { clientOf(pinned, it) }
             _connection.value = pinned

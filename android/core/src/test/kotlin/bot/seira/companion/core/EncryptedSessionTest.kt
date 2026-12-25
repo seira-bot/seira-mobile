@@ -4,6 +4,7 @@ import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
@@ -32,6 +33,10 @@ import kotlinx.serialization.json.buildJsonObject
 import okhttp3.Call
 import okhttp3.EventListener
 import okhttp3.OkHttpClient
+import okhttp3.mockwebserver.Dispatcher
+import okhttp3.mockwebserver.MockResponse
+import okhttp3.mockwebserver.MockWebServer
+import okhttp3.mockwebserver.RecordedRequest
 
 private const val TOKEN = "synthetic-device-token"
 private const val OTHER_TOKEN = "synthetic-other-token"
@@ -320,7 +325,7 @@ class EncryptedSessionTest {
         val session = session(saved = saved)
         session.connect()
         withTimeout(TestWaits.ASYNC_MS) { entered.await() }
-        session.markRead()
+        withTimeout(TestWaits.ASYNC_MS) { session.markRead() }
         assertEquals(1, marksInside(computer))
 
         session.disconnect()
@@ -349,6 +354,66 @@ class EncryptedSessionTest {
         }
         assertEquals(listOf(false, true), used.map { it.transport != null })
         assertEquals(1, marksInside(computer))
+        assertEquals(emptyList(), plainAfterThePin(computer))
+    }
+
+    @Test
+    fun workThatHoldsAnOlderPlainClientMovesIntoTheSessionToo() = runBlocking<Unit> {
+        val computer = computer().also { it.answers["POST $MARK_READ"] = "{}" }
+        computer.answers["GET /api/health"] = """{"app":"${DesktopWireIds.SERVER_APP_IDS.first()}"}"""
+        val gone = computer().also { it.server.shutdown() }
+        tokens.held["c1"] = TOKEN
+        val unpinned = pairing(computer, pin = null).copy(endpoints = listOf(computer.endpoint, gone.endpoint))
+        val session = session(saved = Saved(registry(unpinned)))
+        session.awaitRestored()
+        val used = mutableListOf<CompanionClient>()
+        session.withShareClient("c1") { client ->
+            used += client
+            if (used.size == 1) {
+                session.connect()
+                eventually { session.connection.value?.transportPublicKey != null }
+            }
+            client.markBotRead("b1")
+        }
+        assertTrue(computer.plain.any { it.path == "/api/health" }, "the route choice replaced the first client")
+        assertEquals(listOf(false, true), used.map { it.transport != null })
+        assertEquals(1, marksInside(computer))
+        assertEquals(emptyList(), plainAfterThePin(computer))
+    }
+
+    @Test
+    fun aShareToAnotherComputerFollowsTheKeyOfThatComputer() = runBlocking<Unit> {
+        val first = computer()
+        val second = computer(token = OTHER_TOKEN).also { it.answers["POST $MARK_READ"] = "{}" }
+        val session = session(pairing(first), pairing(second, id = "c2", pin = null))
+        session.connectLive()
+        assertFailsWith<APIError.Transport> {
+            session.withPairedShareClient("c2") { client ->
+                client.markBotRead("b1")
+                session.activateComputer("c2")
+                eventually { session.connection.value?.let { it.id == "c2" && it.needsEncryptedSession } == true }
+                client.markBotRead("b1")
+            }
+        }
+        assertEquals(1, second.plain.count { it.path == MARK_READ }, "only the request before the key")
+        session.withPairedShareClient("c2") { it.markBotRead("b1") }
+        assertEquals(1, marksInside(second))
+    }
+
+    @Test
+    fun aRemovedPairingDoesNotGoBackToThePlainRoute() = runBlocking<Unit> {
+        val computer = computer().also { it.answers["POST $MARK_READ"] = "{}" }
+        tokens.held["c1"] = TOKEN
+        val session = session(saved = Saved(registry(pairing(computer, pin = null))))
+        session.awaitRestored()
+        assertFailsWith<APIError.Transport> {
+            session.withShareClient("c1") { client ->
+                session.connect()
+                eventually { session.connection.value?.transportPublicKey != null }
+                session.signOutAndAwait()
+                client.markBotRead("b1")
+            }
+        }
         assertEquals(emptyList(), plainAfterThePin(computer))
     }
 
@@ -485,11 +550,45 @@ class EncryptedSessionTest {
         assertFailsWith<APIError.BadUrl> { client.events(null).first() }
         assertNull(client.browserLive())
 
-        val plain = CompanionClient(pairing(computer, pin = null), TOKEN, http)
-        plain.stop()
-        assertFailsWith<APIError.Transport> { plain.fleet() }
-        assertFailsWith<APIError.Transport> { plain.events(null).first() }
         assertEquals(emptyList(), dialed.toList())
+    }
+
+    @Test
+    fun aClientThatEndedSendsNothingOfAnyKind() = runBlocking<Unit> {
+        val computer = computer()
+        val client = CompanionClient(pairing(computer, pin = null), TOKEN, http)
+        val browser = assertNotNull(client.browserLive())
+        client.endWhen { true }
+        for (request in listOf<suspend () -> Unit>(
+            { client.fleet() },
+            { client.events(null).first() },
+            { client.uploadFile(ByteArray(1), "a.txt", "text/plain") },
+            { client.downloadFile("t1", "m1", "/files/b.txt") },
+            { browser.live("b1").first() },
+            { browser.action("b1", "viewer-1", buildJsonObject { }) },
+        )) {
+            assertEquals("Lost the connection.", assertFailsWith<APIError.Transport> { request() }.message)
+        }
+        assertEquals(0, computer.server.requestCount)
+    }
+
+    @Test
+    fun aClientThatEndsDuringARequestDoesNotFollowItsRedirect() = runBlocking<Unit> {
+        val hasEnded = AtomicBoolean(false)
+        val server = MockWebServer()
+        server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse {
+                hasEnded.set(true)
+                return MockResponse().setResponseCode(307).setHeader("Location", "/moved")
+            }
+        }
+        server.use {
+            it.start()
+            val client = CompanionClient(Connection(name = "Computer", host = "127.0.0.1", port = it.port), TOKEN, http)
+            client.endWhen(hasEnded::get)
+            assertFailsWith<APIError.Transport> { client.fleet() }
+            assertEquals(1, it.requestCount)
+        }
     }
 
     @Test

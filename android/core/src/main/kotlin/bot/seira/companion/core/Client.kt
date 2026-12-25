@@ -41,6 +41,7 @@ import okhttp3.Dns
 import okhttp3.Headers
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import okhttp3.Interceptor
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -273,14 +274,23 @@ class CompanionClient internal constructor(
     private val endpoint = origin
         ?: if (token != null && connection.needsEncryptedSession) null else connection.httpEndpoint(baseClient.dns)
 
-    @Volatile private var isStopped = false
+    @Volatile private var hasEnded: () -> Boolean = { false }
 
-    /** Security invariant: when a pairing gets its pin, the client that used the plain route starts no other request. */
-    internal fun stop() {
-        isStopped = true
+    /** From the moment [condition] holds, no request of this client leaves the phone. It is asked on any thread. */
+    internal fun endWhen(condition: () -> Boolean) {
+        hasEnded = condition
     }
 
-    private val actionClient = baseClient.newBuilder()
+    /**
+     * Security invariant: every HTTP client below is built from this one, so [endWhen] covers each request. The network
+     * interceptor asks again for each redirect and retry, right before the headers are written.
+     */
+    private val guardedClient = Interceptor { chain ->
+        if (hasEnded()) throw IOException("Lost the connection.")
+        chain.proceed(chain.request())
+    }.let { baseClient.newBuilder().addInterceptor(it).addNetworkInterceptor(it).build() }
+
+    private val actionClient = guardedClient.newBuilder()
         .followRedirects(baseClient.followRedirects && !connection.pairedWithServer)
         .followSslRedirects(baseClient.followSslRedirects && !connection.pairedWithServer)
         .dns(endpoint?.dns ?: baseClient.dns)
@@ -307,7 +317,7 @@ class CompanionClient internal constructor(
      * steady transfer; iOS uses an idle `timeoutInterval` that resets on bytes.
      * Connect/read/write idle limits, no overall call deadline.
      */
-    private val uploadClient = baseClient.newBuilder()
+    private val uploadClient = guardedClient.newBuilder()
         .followRedirects(baseClient.followRedirects && !connection.pairedWithServer)
         .followSslRedirects(baseClient.followSslRedirects && !connection.pairedWithServer)
         .dns(endpoint?.dns ?: baseClient.dns)
@@ -317,7 +327,7 @@ class CompanionClient internal constructor(
         .writeTimeout(ACTION_TIMEOUT_SECONDS, TimeUnit.SECONDS)
         .build()
 
-    private val streamingClient = baseClient.newBuilder()
+    private val streamingClient = guardedClient.newBuilder()
         .followRedirects(baseClient.followRedirects && !connection.pairedWithServer)
         .followSslRedirects(baseClient.followSslRedirects && !connection.pairedWithServer)
         .dns(endpoint?.dns ?: baseClient.dns)
@@ -327,7 +337,7 @@ class CompanionClient internal constructor(
         .writeTimeout(ACTION_TIMEOUT_SECONDS, TimeUnit.SECONDS)
         .build()
 
-    private val avatarGenerationClient = baseClient.newBuilder()
+    private val avatarGenerationClient = guardedClient.newBuilder()
         .followRedirects(baseClient.followRedirects && !connection.pairedWithServer)
         .followSslRedirects(baseClient.followSslRedirects && !connection.pairedWithServer)
         .dns(endpoint?.dns ?: baseClient.dns)
@@ -342,7 +352,7 @@ class CompanionClient internal constructor(
      * 20 s), behind a sidecar that allows 30 s for headers. The action client
      * gives up at 20 s, which would abandon a call the Mac is still creating.
      */
-    private val liveSessionClient = baseClient.newBuilder()
+    private val liveSessionClient = guardedClient.newBuilder()
         .followRedirects(baseClient.followRedirects && !connection.pairedWithServer)
         .followSslRedirects(baseClient.followSslRedirects && !connection.pairedWithServer)
         .dns(endpoint?.dns ?: baseClient.dns)
@@ -359,7 +369,7 @@ class CompanionClient internal constructor(
         .build()
 
     /** The computer waits 90 s for its credential store and the sidecar 105 s, so the phone waits longer than both. */
-    private val credentialClient = baseClient.newBuilder()
+    private val credentialClient = guardedClient.newBuilder()
         .followRedirects(baseClient.followRedirects && !connection.pairedWithServer)
         .followSslRedirects(baseClient.followSslRedirects && !connection.pairedWithServer)
         .dns(endpoint?.dns ?: baseClient.dns)
@@ -373,7 +383,7 @@ class CompanionClient internal constructor(
      * Claude Code's own updater can take minutes on the computer, so this
      * route gets its own deadline instead of the twenty-second action one.
      */
-    private val claudeUpdateClient = baseClient.newBuilder()
+    private val claudeUpdateClient = guardedClient.newBuilder()
         .followRedirects(baseClient.followRedirects && !connection.pairedWithServer)
         .followSslRedirects(baseClient.followSslRedirects && !connection.pairedWithServer)
         .dns(endpoint?.dns ?: baseClient.dns)
@@ -1903,9 +1913,9 @@ class CompanionClient internal constructor(
             .header("Accept", "text/event-stream")
             .build()
         val stream = eventStream(request, streamingClient)
+        val route = transport ?: return stream
         return flow {
-            if (isStopped) throw APIError.Transport("Lost the connection.")
-            transport?.let { openSession(it) }
+            openSession(route)
             emitAll(stream)
         }
     }
@@ -2005,7 +2015,6 @@ class CompanionClient internal constructor(
     }
 
     internal suspend fun ensureServerIdentity() {
-        if (isStopped) throw APIError.Transport("Lost the connection.")
         transport?.let { route ->
             // Dispatchers.IO keeps the limit on the wall clock, not on a test scheduler.
             withContext(Dispatchers.IO) {
