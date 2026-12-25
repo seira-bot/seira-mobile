@@ -742,12 +742,20 @@ public struct CompanionClient: Sendable {
 
     var streamingSession: URLSession { origin?.streaming ?? Self.streaming }
 
+    /// The session for the request of `viewerSocketRequest`.
+    public var viewerSession: URLSession { origin?.streaming ?? .shared }
+
+    /// Whether nobody between the phone and the computer can read a credential.
+    public var protectsCredentials: Bool {
+        origin != nil || connection.activeEndpoint?.protectsCredentials == true
+    }
+
     /// Security invariant: a redirect would leave the encrypted session and take the headers of the request with it.
     var mayFollowRedirects: Bool { origin == nil }
 
     private func authorize(_ request: inout URLRequest) {
         if let token { request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }
-        if let origin { request.setValue(origin.loopback.secret, forHTTPHeaderField: E2eOrigin.header) }
+        if let loopback = origin?.loopback { request.setValue(loopback.secret, forHTTPHeaderField: E2eOrigin.header) }
     }
 
     // MARK: - Requests

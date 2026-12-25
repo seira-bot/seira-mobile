@@ -722,6 +722,225 @@ final class E2eLinkTests: XCTestCase {
         XCTAssertEqual(result, .rejected(.verificationFailed))
         withExtendedLifetime(link) {}
     }
+
+    // MARK: - The route of a pairing
+
+    @MainActor
+    private func route(_ connection: Connection) -> EncryptedRoute {
+        EncryptedRoute(connection: connection, token: token, app: "test 1.0")
+    }
+
+    @MainActor
+    private func routeError(_ route: EncryptedRoute) async -> Error? {
+        do {
+            _ = try await route.open()
+            return nil
+        } catch {
+            return error
+        }
+    }
+
+    @MainActor
+    private func ended(_ route: EncryptedRoute) async {
+        for _ in 0..<100 where (try? route.client.makeRequest("GET", "/api/health")) != nil {
+            try? await Task.sleep(nanoseconds: 100_000_000)
+        }
+        XCTAssertThrowsError(try route.client.makeRequest("GET", "/api/health"))
+    }
+
+    func testOnlyAPairingWithAPinNeedsTheSession() throws {
+        let direct = try XCTUnwrap(CompanionEndpoint.direct(host: "127.0.0.1", port: 1, kind: .lan, priority: 0))
+        XCTAssertTrue(connection([direct]).needsEncryptedSession)
+        XCTAssertFalse(connection([direct], pinned: false).needsEncryptedSession)
+        var server = connection([direct])
+        server.serverEnvironmentId = "env"
+        XCTAssertFalse(server.needsEncryptedSession)
+    }
+
+    @MainActor
+    func testARouteSendsNothingBeforeItsSession() async throws {
+        let computer = try await self.computer()
+        let route = self.route(connection([try computer.endpoint()]))
+        XCTAssertThrowsError(try route.client.makeRequest("GET", "/api/health")) { error in
+            XCTAssertEqual(error as? E2eLinkError, .closed)
+        }
+        XCTAssertThrowsError(try route.client.events(since: nil))
+        XCTAssertNil(route.endpoint)
+        XCTAssertTrue(route.client.protectsCredentials)
+        XCTAssertTrue(computer.offered.isEmpty)
+    }
+
+    @MainActor
+    func testEverythingOfARouteRunsInOneSession() async throws {
+        let computer = try await self.computer()
+        let endpoint = try computer.endpoint()
+        let route = self.route(connection([endpoint]))
+        let client = try await route.open()
+        XCTAssertEqual(route.endpoint, endpoint)
+
+        try await client.send(try client.makeRequest("POST", "/api/bots/bot/read", body: [:]))
+        _ = try? await client.events(since: nil).first { _ in true }
+        _ = try? await BrowserLiveClient(client: route.client).live(botId: "bot").first { _ in true }
+        let again = try await route.open()
+        try await again.send(try again.makeRequest("GET", "/api/health"))
+
+        XCTAssertEqual(computer.offered.count, 1)
+        XCTAssertEqual(computer.heads.count, 4)
+        XCTAssertTrue(computer.heads.allSatisfy { $0.contains("Authorization: Bearer \(token)") })
+        XCTAssertFalse(computer.outerHeaders.contains { $0.contains(token) })
+        let port = try XCTUnwrap(client.makeRequest("GET", "/api/health").url?.port)
+        XCTAssertNotEqual(port, endpoint.port)
+        route.close()
+    }
+
+    @MainActor
+    func testALostSessionComesBackOnTheNextOpen() async throws {
+        let first = try await self.computer()
+        var pairing = connection([try first.endpoint()])
+        let route = self.route(pairing)
+        _ = try await route.open()
+        first.closeOutside(4002)
+        await ended(route)
+        guard case .retry = route.failure(after: URLError(.networkConnectionLost), isOffline: false) else {
+            return XCTFail("a lost session must be tried again")
+        }
+
+        let second = try await self.computer()
+        pairing.endpoints = [try second.endpoint()]
+        route.update(pairing)
+        let client = try await route.open()
+        try await client.send(try client.makeRequest("GET", "/api/health"))
+        XCTAssertEqual(second.heads.count, 1)
+        route.close()
+    }
+
+    @MainActor
+    func testAComputerThatIsNotThePinnedOneIsNeverDialedAgain() async throws {
+        let forger = try await self.computer(message2: { message in
+            var forged = message
+            forged[forged.endIndex - 1] ^= 1
+            return forged
+        })
+        var pairing = connection([try forger.endpoint()])
+        let route = self.route(pairing)
+        let error = await routeError(route)
+        XCTAssertTrue(error is ComputerNotVerifiedError)
+        XCTAssertEqual(route.failure(after: ComputerNotVerifiedError(), isOffline: false), .notVerified)
+        XCTAssertTrue(forger.received.isEmpty)
+
+        let honest = try await self.computer()
+        pairing.endpoints = [try honest.endpoint()]
+        route.update(pairing)
+        let second = await routeError(route)
+        XCTAssertTrue(second is ComputerNotVerifiedError)
+        XCTAssertTrue(honest.offered.isEmpty)
+    }
+
+    @MainActor
+    func testAnUpdateCannotChangeThePin() async throws {
+        let computer = try await self.computer()
+        let elsewhere = try await self.computer()
+        let route = self.route(connection([try computer.endpoint()]))
+        var changed = connection([try elsewhere.endpoint()])
+        changed.transportPublicKey = PhoneSecretCrypto.encodeBase64URL(
+            P256.KeyAgreement.PrivateKey().publicKey.x963Representation
+        )
+        route.update(changed)
+        _ = try await route.open()
+        XCTAssertEqual(computer.offered.count, 1)
+        XCTAssertTrue(elsewhere.offered.isEmpty)
+        route.close()
+    }
+
+    @MainActor
+    func testARemovalInsideTheSessionExplainsTheBrokenStream() async throws {
+        let computer = try await self.computer()
+        let route = self.route(connection([try computer.endpoint()]))
+        _ = try await route.open()
+        computer.goAway(Yamux.GoAway.removed)
+        await ended(route)
+        XCTAssertEqual(route.failure(after: URLError(.networkConnectionLost), isOffline: true), .removed)
+    }
+
+    @MainActor
+    func testASessionThatOpensAfterTheRouteClosedIsNotUsed() async throws {
+        let computer = try await self.computer()
+        let late = Kept<E2eLink?>(nil)
+        let closing = Kept<EncryptedRoute?>(nil)
+        let route = EncryptedRoute(connection: connection([try computer.endpoint()]), token: token) { connection, token in
+            let link = try await E2eLink.open(connection: connection, token: token, app: "test 1.0")
+            late.value = link
+            await closing.value?.close()
+            return link
+        }
+        closing.value = route
+        let error = await routeError(route)
+        closing.value = nil
+        XCTAssertTrue(error is CancellationError)
+        XCTAssertEqual(late.value?.isOpen, false)
+        XCTAssertThrowsError(try route.client.makeRequest("GET", "/api/health"))
+    }
+
+    @MainActor
+    func testARetiredRouteLetsTheLastRequestFinishAndTakesNoOther() async throws {
+        let computer = try await self.computer()
+        let route = self.route(connection([try computer.endpoint()]))
+        let last = try await route.open()
+        route.retire()
+        XCTAssertThrowsError(try route.client.makeRequest("GET", "/api/health"))
+        let error = await routeError(route)
+        XCTAssertTrue(error is CancellationError)
+        try await last.send(try last.makeRequest("POST", "/api/bots/bot/read", body: [:]))
+        XCTAssertEqual(computer.heads.count, 1)
+        await fulfillment(of: [computer.closed], timeout: 15)
+        XCTAssertThrowsError(try last.makeRequest("GET", "/api/health"))
+    }
+
+    @MainActor
+    func testARequestWaitsForTheSessionThatIsOpening() async throws {
+        let computer = try await self.computer()
+        let route = self.route(connection([try computer.endpoint()]))
+        async let ready = route.ready()
+        _ = try await route.open()
+        let client = await ready
+        try await client.send(try client.makeRequest("GET", "/api/health"))
+        XCTAssertEqual(computer.heads.count, 1)
+        route.close()
+
+        let without = await route.ready(within: 0)
+        XCTAssertThrowsError(try without.makeRequest("GET", "/api/health"))
+    }
+
+    @MainActor
+    func testEachFailureHasItsLine() throws {
+        let hosted = try XCTUnwrap(
+            CompanionEndpoint(url: "https://computer.example.com", kind: .hosted, priority: 0)
+        )
+        let route = self.route(connection([hosted]))
+        func line(_ error: Error, isOffline: Bool = false) -> EncryptedRouteFailure {
+            route.failure(after: error, isOffline: isOffline)
+        }
+        XCTAssertEqual(
+            line(APIError.status(code: 426, message: nil)),
+            .retry(message: "Update the Seira app to connect to this computer.", waitSeconds: 0)
+        )
+        XCTAssertEqual(
+            line(E2eLinkError.noDirectRoute), .retry(message: "Can't reach your computer. Trying again…", waitSeconds: 0)
+        )
+        XCTAssertEqual(line(RelayError(.unreachable), isOffline: true), .retry(message: "You're offline.", waitSeconds: 0))
+        let busy = "Seira Relay is busy. Trying again…"
+        XCTAssertEqual(
+            line(RelayError(.busy, retryInMilliseconds: 30_000)), .retry(message: busy, waitSeconds: 30)
+        )
+        XCTAssertEqual(line(RelayError(.busy, retryInMilliseconds: .max)), .retry(message: busy, waitSeconds: 60))
+        XCTAssertEqual(line(RelayError(.busy, retryInMilliseconds: -1)), .retry(message: busy, waitSeconds: 0))
+
+        let home = self.route(try away([relay1], localOnly: true))
+        XCTAssertEqual(
+            home.failure(after: E2eLinkError.timedOut, isOffline: false),
+            .retry(message: "This phone is set to Wi-Fi and Tailscale only.", waitSeconds: 0)
+        )
+    }
 }
 
 /// A value that the queue of a fake computer and a test share.

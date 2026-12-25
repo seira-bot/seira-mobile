@@ -116,6 +116,10 @@ final class Session: ObservableObject {
     private var client: CompanionClient? {
         didSet { reportGeneration &+= 1 }
     }
+    /// Set while the active pairing pins the key of its computer; `client` is then always one of its clients.
+    private var encrypted: EncryptedRoute?
+    /// The session may have died while the app was in the background, so the next connect opens a new one.
+    private var encryptedMayBeStale = false
     @Published private(set) var reportGeneration = 0
     private let bugReportMutations = BugReportMutations()
 
@@ -259,7 +263,7 @@ final class Session: ObservableObject {
 
     /// The exact route the current client will use for a credential write.
     var phoneCredentialTransportIsProtected: Bool {
-        client?.connection.activeEndpoint?.protectsCredentials == true
+        client?.protectsCredentials == true
     }
 
     private struct AttachmentDraftKey: Hashable {
@@ -944,10 +948,7 @@ final class Session: ObservableObject {
             [route] + stored.orderedEndpoints.filter { $0.url != route.url }
         } ?? stored.orderedEndpoints
         self.rotation = CandidateRotation(endpoints: liveRoutes)
-        self.client = CompanionClient(
-            connection: winner.map(stored.dialing) ?? stored,
-            token: token
-        )
+        self.client = makeClient(for: stored, dialing: winner, token: token)
         self.state = CompanionState()
         // A fresh pairing settles any restore that was still waiting on the
         // keychain — the token is in hand, so there is nothing left to retry.
@@ -964,6 +965,7 @@ final class Session: ObservableObject {
         #if DEBUG
         if ProcessInfo.processInfo.arguments.contains("-browser-preview") { return BrowserPreview.client }
         #endif
+        if let encrypted { return BrowserLiveClient(client: encrypted.client) }
         guard let route = client?.connection ?? connection, let token else { return nil }
         return BrowserLiveClient(connection: route, token: token)
     }
@@ -1149,8 +1151,7 @@ final class Session: ObservableObject {
         guard wasActive else { return }
 
         connection = nil
-        client = nil
-        token = nil
+        dropClient()
         rotation = CandidateRotation(hosts: [])
         state = CompanionState()
         resetAvatarCache()
@@ -1204,8 +1205,7 @@ final class Session: ObservableObject {
         )
         pairingRequested = false
         connection = nil
-        client = nil
-        token = nil
+        dropClient()
         rotation = CandidateRotation(hosts: [])
         state = CompanionState()
         resetAvatarCache()
@@ -1223,10 +1223,38 @@ final class Session: ObservableObject {
         // walking is credential-safe: protected routes stay protected, while
         // a legacy/local route is only tried when it was the exact saved route.
         rotation = CandidateRotation(endpoints: saved.orderedEndpoints)
-        let first = rotation.currentEndpoint.map(saved.dialing) ?? saved
-        client = CompanionClient(connection: first, token: stored)
+        client = makeClient(for: saved, dialing: rotation.currentEndpoint, token: stored)
         status = .connecting
         showSavedCopy()
+    }
+
+    /// Every client of a pairing is made here, except when a plain route moves to another address.
+    ///
+    /// Security invariant: a pairing with a pinned key never gets a plain client.
+    private func makeClient(
+        for connection: Connection, dialing endpoint: CompanionEndpoint?, token: String
+    ) -> CompanionClient {
+        encrypted?.retire()
+        encrypted = nil
+        encryptedMayBeStale = false
+        guard Self.encrypts(connection) else {
+            return CompanionClient(connection: endpoint.map(connection.dialing) ?? connection, token: token)
+        }
+        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
+        let route = EncryptedRoute(connection: connection, token: token, app: String("ios \(version)".prefix(40)))
+        encrypted = route
+        return route.client
+    }
+
+    private static func encrypts(_ connection: Connection) -> Bool {
+        EncryptedTransport.isOn && connection.needsEncryptedSession
+    }
+
+    private func dropClient() {
+        encrypted?.retire()
+        encrypted = nil
+        client = nil
+        token = nil
     }
 
     // MARK: - Saved copy
@@ -1348,8 +1376,7 @@ final class Session: ObservableObject {
         endLinger()
         pendingNotification = nil
         screenWatchers = 0
-        client = nil
-        token = nil
+        dropClient()
         state = CompanionState()
         resetAvatarCache()
         resetAttachmentCache()
@@ -1364,6 +1391,7 @@ final class Session: ObservableObject {
     private func persistActiveConnection(_ updated: Connection) {
         registry.upsert(updated, makeActive: false)
         connection = updated
+        encrypted?.update(updated)
         connections = registry.connections
         persistRegistry()
     }
@@ -1395,6 +1423,10 @@ final class Session: ObservableObject {
             return
         }
         reconnectDelay = 0
+        if encryptedMayBeStale {
+            encryptedMayBeStale = false
+            encrypted?.close()
+        }
         streamGeneration += 1
         let generation = streamGeneration
         streamTask = Task { [weak self] in
@@ -1458,6 +1490,7 @@ final class Session: ObservableObject {
     func disconnect() {
         saveCopyNow()
         archiveAccess = nil
+        encryptedMayBeStale = true
         resetCredentialEntry()
         streamTask?.cancel()
         streamTask = nil
@@ -1510,6 +1543,7 @@ final class Session: ObservableObject {
     private func run() async {
         while !Task.isCancelled {
             guard let client else { return }
+            var relayWait: UInt64 = 0
             archiveAccess = nil
             status = .connecting
             // A server connection first checks it is still the same server.
@@ -1611,14 +1645,28 @@ final class Session: ObservableObject {
                 // phone. A retry cannot fix that, and a network error must
                 // not cover the unpaired screen (CI, 2026-11-28).
                 if status == .unauthorized { return }
-                status = .offline(failureMessage(for: error))
+                if let encrypted {
+                    switch encrypted.failure(after: error, isOffline: pathWatcher.isOffline) {
+                    case .notVerified:
+                        refuseComputer()
+                        return
+                    case .removed:
+                        status = .unauthorized
+                        return
+                    case let .retry(message, waitSeconds):
+                        relayWait = waitSeconds
+                        status = .offline(message)
+                    }
+                } else {
+                    status = .offline(failureMessage(for: error))
+                }
             }
 
             if Task.isCancelled { return }
             // 1s, 2s, 4s… to 15s. A phone that woke on a network which is
             // not the laptop's should not hammer it.
             reconnectDelay = reconnectDelay == 0 ? 1 : min(reconnectDelay * 2, 15)
-            try? await Task.sleep(nanoseconds: reconnectDelay * 1_000_000_000)
+            try? await Task.sleep(nanoseconds: max(reconnectDelay, relayWait) * 1_000_000_000)
             if status == .unauthorized { return }
         }
     }
@@ -1810,6 +1858,12 @@ final class Session: ObservableObject {
     /// Probe every stored route together and dial the first in priority order
     /// that answers. Throws `PairingRouteError` when none does.
     private func routedClient(current: CompanionClient) async throws -> CompanionClient {
+        if let encrypted {
+            let next = try await encrypted.open()
+            guard !Task.isCancelled, self.encrypted === encrypted else { throw CancellationError() }
+            client = next
+            return next
+        }
         guard rotation.count > 1, let connection, let token else { return current }
         let routes = connection.automaticEndpoints
         let selection = await CompanionClient.firstAnsweringRoute(among: routes, of: connection)
@@ -1833,13 +1887,14 @@ final class Session: ObservableObject {
     /// for the stream to notice.
     func networkPathChanged() {
         guard client != nil, streamTask != nil else { return }
+        encrypted?.close()
         restartStream()
     }
 
     /// Persist the route that carried a live stream. Legacy host lists promote
     /// it for the next launch; typed lists keep their explicit policy order.
     private func rememberWorkingRoute() {
-        guard let winner = rotation.currentEndpoint, var updated = connection,
+        guard let winner = encrypted == nil ? rotation.currentEndpoint : encrypted?.endpoint, var updated = connection,
               updated.activeEndpoint?.url != winner.url else { return }
         updated.promote(winner)
         persistActiveConnection(updated)
@@ -1870,6 +1925,11 @@ final class Session: ObservableObject {
                 }
                 updated.reconcile(metadata)
                 self.persistActiveConnection(updated)
+                if self.encrypted == nil, Self.encrypts(updated), let token = self.token {
+                    self.client = self.makeClient(for: updated, dialing: nil, token: token)
+                    self.restartStream()
+                    return
+                }
 
                 // Keep the currently live route first until this stream ends.
                 // CandidateRotation applies the same no-downgrade policy used
@@ -1913,7 +1973,7 @@ final class Session: ObservableObject {
         persistActiveConnection(updated)
         rotation = CandidateRotation(endpoints: updated.orderedEndpoints)
         if let token {
-            client = CompanionClient(connection: updated.dialing(endpoint), token: token)
+            client = makeClient(for: updated, dialing: endpoint, token: token)
         }
         // Dial the new address now rather than on the next backoff tick —
         // someone who just typed an address is watching the banner.
@@ -2372,7 +2432,7 @@ final class Session: ObservableObject {
               let target = secret.target,
               let requestKey = secret.requestKey
         else { throw PhoneSecretError.unavailable }
-        guard client.connection.activeEndpoint?.protectsCredentials == true else {
+        guard client.protectsCredentials else {
             throw PhoneSecretError.insecureTransport
         }
 
@@ -2495,7 +2555,7 @@ final class Session: ObservableObject {
               let publicKey = connection.secretPublicKey,
               (try? PhoneSecretCrypto.publicKeyId(publicKey)) == prepared.envelope.keyId
         else { throw PhoneSecretError.unavailable }
-        guard client.connection.activeEndpoint?.protectsCredentials == true else {
+        guard client.protectsCredentials else {
             throw PhoneSecretError.insecureTransport
         }
 
@@ -2885,7 +2945,8 @@ final class Session: ObservableObject {
     private func withClient<T>(_ client: CompanionClient, call: (CompanionClient) async throws -> T) async throws -> T {
         let servesThisComputer = self.client?.connection.id == client.connection.id
         let binding = bindRuntime()
-        let client = servesThisComputer ? self.client ?? client : client
+        var client = servesThisComputer ? self.client ?? client : client
+        if servesThisComputer, let encrypted { client = await encrypted.ready() }
         do {
             return try await call(client)
         } catch let error as APIError where error.isUnauthorized {
@@ -4520,8 +4581,9 @@ final class Session: ObservableObject {
     }
 
     private func perform(quietly: Bool = false, _ body: (CompanionClient) async throws -> Void) async {
-        guard let client else { return }
+        guard var client else { return }
         let binding = bindRuntime()
+        if let encrypted { client = await encrypted.ready() }
         do {
             try await body(client)
         } catch let error as APIError where error.isUnauthorized {

@@ -10,7 +10,7 @@ public struct PhoneRemovedError: LocalizedError, Equatable, Sendable {
 }
 
 /// Why an encrypted session did not start or did not last. Another attempt can work.
-public enum E2eLinkError: Error, Equatable, Sendable {
+public enum E2eLinkError: LocalizedError, Equatable, Sendable {
     case noDirectRoute
     /// The other side is not a computer that supports encrypted sessions.
     case notSupported
@@ -23,6 +23,10 @@ public enum E2eLinkError: Error, Equatable, Sendable {
     case usedUp
     /// This phone closed the session.
     case closed
+
+    public var errorDescription: String? {
+        String(localized: "Can't reach your computer. Trying again…")
+    }
 }
 
 /// What one stream reports. Every call comes on the queue of the channel.
