@@ -106,7 +106,7 @@ struct InboxTab: View {
         if BriefingRules.showsEntry(briefing.view) {
             briefingEntry
         }
-        if needs.count == 0, session.state.answered { quietCard }
+        if needs.isCaughtUp, session.state.answered { quietCard }
         if !needs.chats.isEmpty {
             DecisionDeck(decisions: needs.chats, open: open)
         }

@@ -310,12 +310,19 @@ public struct BoardState: Equatable, Sendable {
     /// The conversations that waited for the person on this phone when the read of `cards` started.
     public private(set) var askedWhenRead: Set<String> = []
     private var failedReads = 0
+    private static let failedReadLimit = 3
 
     public init() {}
 
     /// Whether the number of things that need the person can be told. A computer that keeps failing to send its Board
     /// counts as one without a Board.
-    public var isSettled: Bool { cards != nil || isUnavailable || problem == .refused || failedReads >= 3 }
+    public var isSettled: Bool { isAnswered || failedReads >= Self.failedReadLimit }
+
+    /// Whether the computer said what is on its Board, or that this phone gets none.
+    public var isAnswered: Bool { cards != nil || isUnavailable || problem == .refused }
+
+    /// Whether the last read was lost and is worth another one. A Board that keeps failing is not asked for forever.
+    public var wantsAnotherRead: Bool { problem == .failed && failedReads < Self.failedReadLimit }
 
     /// Whether the Inbox offers the Board: from the first answer on, unless the computer has none.
     public var isOffered: Bool { cards != nil || problem != nil }
@@ -375,7 +382,7 @@ public struct BoardState: Equatable, Sendable {
     /// A failed read keeps the last cards, and does not bring back a Board that the computer said it does not have.
     /// `asked` holds the conversations that waited for the person when the read started.
     public mutating func take(_ answer: BoardAnswer, asked: Set<String> = []) {
-        failedReads = answer == .failed ? min(failedReads + 1, 3) : 0
+        failedReads = answer == .failed ? min(failedReads + 1, Self.failedReadLimit) : 0
         switch answer {
         case let .view(view):
             cards = view.cards

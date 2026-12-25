@@ -51,8 +51,9 @@ notifications for Seira first. The icon changes only while the app is connected.
    the Inbox says **All caught up**, and the icon has no number.
 5. Let a bot send a reply and do not open it: the three numbers do not change.
 6. Ask for an approval in a group chat: it shows in the Inbox and in Needs you on the Board, and counts once.
-7. With 3 on the icon, close the app, block `/api/board` for a short time and open the app: the icon keeps 3. After three
-   failed reads it shows the number of chats that wait.
+7. With 3 on the icon, close the app, block `/api/board` for a short time and open the app: the icon keeps 3. Until the
+   Board is read, the Inbox tab shows the number of chats that wait, and the Inbox does not say **All caught up**. After
+   three failed reads the icon shows the number of the tab. Unblock the route and open the app again: all show 3.
 8. Change to another computer, then unpair the phone: the number of the old computer goes away both times.
 9. Computer without the Board: the Inbox has only the chats that wait for an answer, and the tab and the icon show their
    number.

@@ -9,6 +9,8 @@ public struct NeedsYou: Equatable {
     public let cards: [BoardCard]
     /// Those of `chats` that the Board has no question for, such as an approval in a group chat.
     public let chatsOffBoard: [ChatUpdate]
+    /// Whether nothing needs the person for certain. False while a Board that was never read may hold something.
+    public let isCaughtUp: Bool
     /// The cards whose question was answered since the Board was read.
     private let answered: Set<String>
 
@@ -38,6 +40,7 @@ public struct NeedsYou: Equatable {
         self.cards = cards
         self.answered = answered
         chatsOffBoard = chats.filter { !onBoard.contains($0.chat.threadId) }
+        isCaughtUp = chats.isEmpty && cards.isEmpty && board.isAnswered
     }
 
     public func isAnswered(_ card: BoardCard) -> Bool { answered.contains(card.id) }

@@ -3922,21 +3922,22 @@ final class Session: ObservableObject {
 
     let boardModel = BoardModel()
 
-    /// Reads the Board of the computer the app serves. The Board shows a failure in place, never as an alert.
+    /// Reads the Board of the computer the app serves. The Board shows a failure in place, never as an alert. While the
+    /// stream is live, a lost read is tried again a few times.
     func refreshBoard() async {
         let asked = Set(state.asking().map(\.chat.threadId))
         await boardModel.refresh(for: accessBinding(), asked: asked, current: { accessBinding() }) {
             try await withClient { try await $0.board() }
         }
         updateBadge()
+        if status == .live, streamTask != nil, boardModel.state(for: accessBinding()).wantsAnotherRead { readBoardSoon() }
     }
 
     private var boardReadWanted = false
     private var boardReadTask: Task<Void, Never>?
     private var askingThreads: Set<String> = []
 
-    /// Reads the Board again shortly, once for everything that changed together and at most every five seconds. The
-    /// first Board of a computer is asked for again until it is settled.
+    /// Reads the Board again shortly, once for everything that changed together and at most every five seconds.
     private func readBoardSoon() {
         boardReadWanted = true
         guard boardReadTask == nil else { return }
@@ -3946,9 +3947,6 @@ final class Session: ObservableObject {
                 self.boardReadWanted = false
                 await self.refreshBoard()
                 try? await Task.sleep(nanoseconds: 4_000_000_000)
-                if self.status == .live, !self.boardModel.state(for: self.accessBinding()).isSettled {
-                    self.boardReadWanted = true
-                }
             }
             self?.boardReadTask = nil
         }

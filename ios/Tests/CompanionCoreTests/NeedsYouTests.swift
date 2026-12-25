@@ -144,6 +144,54 @@ final class NeedsYouTests: XCTestCase {
         XCTAssertTrue(board.isSettled)
     }
 
+    func testALostReadIsTriedAgainAFewTimes() throws {
+        var board = BoardState()
+        XCTAssertFalse(board.wantsAnotherRead)
+        let full = try view("board-needs-you")
+        board.take(.view(full))
+        XCTAssertFalse(board.wantsAnotherRead)
+        board.take(.failed)
+        XCTAssertTrue(board.wantsAnotherRead)
+        board.take(.failed)
+        XCTAssertTrue(board.wantsAnotherRead)
+        board.take(.failed)
+        XCTAssertFalse(board.wantsAnotherRead)
+        board.take(.failed)
+        XCTAssertFalse(board.wantsAnotherRead)
+        XCTAssertEqual(board.cards, full.cards)
+
+        board.take(.view(full))
+        XCTAssertFalse(board.wantsAnotherRead)
+        board.take(.failed)
+        XCTAssertTrue(board.wantsAnotherRead, "a read that arrives starts the count again")
+
+        board.take(.unavailable)
+        board.take(.failed)
+        XCTAssertFalse(board.wantsAnotherRead, "a computer without a Board is not asked again")
+    }
+
+    func testCaughtUpWaitsForTheBoard() throws {
+        let idle = try fleet(asking: false)
+        var board = BoardState()
+        XCTAssertFalse(needs(idle, board).isCaughtUp)
+        for _ in 0..<3 { board.take(.failed) }
+        XCTAssertTrue(board.isSettled)
+        XCTAssertFalse(needs(idle, board).isCaughtUp, "the Board was never read")
+
+        board.take(.view(BoardView(cards: [])))
+        XCTAssertTrue(needs(idle, board).isCaughtUp)
+        board.take(.failed)
+        XCTAssertTrue(needs(idle, board).isCaughtUp)
+        XCTAssertFalse(needs(try fleet(asking: true), board).isCaughtUp)
+        XCTAssertFalse(needs(idle, try self.board("board-needs-you-answered")).isCaughtUp)
+
+        for answer in [BoardAnswer.unavailable, .refused] {
+            var none = BoardState()
+            none.take(answer)
+            XCTAssertTrue(needs(idle, none).isCaughtUp)
+        }
+    }
+
     func testAFailedRunInNeedsYouIsRecognized() throws {
         func run(_ id: String) throws -> RoutineRun {
             try JSONDecoder().decode(RoutineRun.self, from: Data("""
