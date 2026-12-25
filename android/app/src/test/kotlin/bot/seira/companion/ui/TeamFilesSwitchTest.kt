@@ -7,7 +7,6 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import bot.seira.companion.core.Connection
 import bot.seira.companion.ui.teamfiles.TeamFilesScreen
-import bot.seira.companion.ui.theme.CompanionTheme
 import java.util.concurrent.CopyOnWriteArrayList
 import okhttp3.mockwebserver.Dispatcher
 import okhttp3.mockwebserver.MockResponse
