@@ -370,7 +370,7 @@ final class TodosTests: XCTestCase {
         var card = try XCTUnwrap(board("board-todo-added").cards.first)
         XCTAssertTrue(card.isFor(stamps))
         card.title = "🎉"
-        XCTAssertTrue(card.isFor(TodoDraft(title: "🎉", botId: "bot-scout")))
+        XCTAssertTrue(card.isFor(TodoDraft(title: "**🎉** ", botId: "bot-scout")))
         XCTAssertFalse(card.isFor(TodoDraft(title: "👍", botId: "bot-scout")))
         card.isTodo = false
         XCTAssertFalse(card.isFor(TodoDraft(title: "🎉", botId: "bot-scout")))

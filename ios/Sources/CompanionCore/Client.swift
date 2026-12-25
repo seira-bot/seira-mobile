@@ -891,6 +891,7 @@ public struct CompanionClient: Sendable {
     /// Sends a request that must not count as done by mistake. A failed connection keeps its `URLError`, which tells
     /// whether the request left the phone, and a redirect is a failure: following one can turn the request into a read.
     func sendOnce(_ request: URLRequest) async throws -> Data {
+        try gate?.check()
         let (data, response) = try await session.data(for: request, delegate: RejectRedirects())
         try Self.check(response, data)
         return data

@@ -144,7 +144,8 @@ final class BoardUITests: XCTestCase {
     func testAnEmptyBoardStaysVisible() {
         let app = launchInbox("empty")
         openBoard(app)
-        XCTAssertTrue(app.staticTexts["Work you hand to bots shows up here."].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Nothing here"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["board-chat.preview-scout"].exists, "the approval of the preview shows in Needs you")
         recordScreenshot("Board empty", in: app)
     }
 

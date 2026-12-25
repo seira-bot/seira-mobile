@@ -45,20 +45,14 @@ struct NewTodoSheet: View {
         .presentationDetents([.large])
         .interactiveDismissDisabled(add == .sending)
         .onAppear {
-            if case let .unclear(draft, _) = add {
-                title = draft.title
-                note = draft.note
-                chosenId = draft.botId
-                sentTo = draft.botId
-            } else {
-                titleFocused = true
-            }
+            if case let .unclear(draft, _) = add { show(draft) } else { titleFocused = true }
         }
         .onDisappear { todos.forgetAdd() }
         .onValueChange(of: session.accessBinding()) { current in
             if current != binding { dismiss() }
         }
         .onValueChange(of: add) { add in
+            if case let .unclear(draft, _) = add, title.isEmpty { show(draft) }
             if add == .added {
                 Haptics.success()
                 if let sentTo { session.lastTodoBot = sentTo }
@@ -68,6 +62,14 @@ struct NewTodoSheet: View {
                 UIAccessibility.post(notification: .announcement, argument: problem)
             }
         }
+    }
+
+    /// Shows a todo that may be on the Board already.
+    private func show(_ draft: TodoDraft) {
+        title = draft.title
+        note = draft.note
+        chosenId = draft.botId
+        sentTo = draft.botId
     }
 
     private var form: some View {

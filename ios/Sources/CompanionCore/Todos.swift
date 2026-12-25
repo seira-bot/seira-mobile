@@ -99,9 +99,10 @@ extension BoardCard {
     /// Whether this card shows `draft`. The Board leaves Markdown signs out of a title, so only letters and digits count.
     func isFor(_ draft: TodoDraft) -> Bool {
         func words(_ text: String) -> String { text.filter { $0.isLetter || $0.isNumber } }
+        func signs(_ text: String) -> String { text.filter { !$0.isWhitespace && !"*_`#>".contains($0) } }
         let wanted = words(draft.title)
         return isTodo && botId == draft.botId
-            && (wanted.isEmpty ? Todos.trimmed(title) == Todos.trimmed(draft.title) : words(title) == wanted)
+            && (wanted.isEmpty ? signs(title) == signs(draft.title) : words(title) == wanted)
     }
 }
 
