@@ -441,6 +441,11 @@ final class E2eLinkTests: XCTestCase {
         for _ in 0..<100 where link.isOpen { try await Task.sleep(nanoseconds: 100_000_000) }
         XCTAssertNotNil(link.failure)
         XCTAssertFalse(link.failure is PhoneRemovedError)
+        for code in [0, 1000, 1006, 4001, 4404, 4999] {
+            let cause = E2eChannel.cause(ofClose: code, reason: nil, throughRelay: true)
+            XCTAssertFalse(cause is PhoneRemovedError, "\(code)")
+        }
+        XCTAssertTrue(E2eChannel.cause(ofClose: 4001, reason: nil, throughRelay: false) is PhoneRemovedError)
 
         let honest = try await computer(relay: FakeRelay())
         let removed = try await openThrough(away([relay1]), [relay1: honest])
@@ -937,6 +942,21 @@ final class E2eLinkTests: XCTestCase {
         XCTAssertEqual(dials.value, 2)
     }
 
+    @MainActor
+    func testARequestDoesNotWaitAfterAFailedAttempt() async throws {
+        let direct = try XCTUnwrap(CompanionEndpoint.direct(host: "127.0.0.1", port: 1, kind: .lan, priority: 0))
+        let dials = Kept(0)
+        let route = EncryptedRoute(connection: connection([direct]), token: token) { _, _ in
+            dials.value += 1
+            throw E2eLinkError.timedOut
+        }
+        let start = Date()
+        _ = await route.ready(within: 60)
+        _ = await route.ready(within: 60)
+        XCTAssertLessThan(Date().timeIntervalSince(start), 30)
+        XCTAssertEqual(dials.value, 2)
+    }
+
     func testAChannelThatHeardNothingForLongIsNotOpen() async throws {
         let computer = try await self.computer()
         let clock = Kept(Date())
@@ -969,6 +989,9 @@ final class E2eLinkTests: XCTestCase {
         )
         XCTAssertEqual(
             line(E2eLinkError.noDirectRoute), .retry(message: "Can't reach your computer. Trying again…", waitSeconds: 0)
+        )
+        XCTAssertEqual(
+            line(CancellationError()), .retry(message: "Can't reach your computer. Trying again…", waitSeconds: 0)
         )
         XCTAssertEqual(line(RelayError(.unreachable), isOffline: true), .retry(message: "You're offline.", waitSeconds: 0))
         let busy = "Seira Relay is busy. Trying again…"

@@ -1630,7 +1630,7 @@ final class Session: ObservableObject {
             } catch {
                 // backgrounding cancels the stream on purpose; that is not a
                 // failure to report, and it must not be retried
-                if Task.isCancelled || error is CancellationError {
+                if Task.isCancelled || (encrypted == nil && error is CancellationError) {
                     log.info("stream closed by us")
                     return
                 }
@@ -2397,7 +2397,10 @@ final class Session: ObservableObject {
             guard confirmed.authorizes(current: bindRuntime(), in: state) else { return }
         }
         if rememberingPermission, card.shouldRememberPermission(for: choice), case let .bot(bot) = chat {
-            await alwaysAllow(bot: bot, card: card)
+            let confirmed = ConfirmedAnswer(
+                runtime: runtime ?? bindRuntime(), threadId: chat.threadId, requestId: requestId
+            )
+            await alwaysAllow(bot: bot, card: card, confirmed: confirmed)
         }
         await answer(
             threadId: chat.threadId,
@@ -2636,9 +2639,9 @@ final class Session: ObservableObject {
     /// "Always allow" — the grant key comes from the card, never from
     /// anything derived here, so the phone and the harness cannot disagree
     /// about what was just permitted.
-    func alwaysAllow(bot: Bot, card: OptionCard) async {
+    func alwaysAllow(bot: Bot, card: OptionCard, confirmed: ConfirmedAnswer? = nil) async {
         guard let key = card.allowKey else { return }
-        await perform { try await $0.alwaysAllow(botId: bot.id, key: key, threadId: bot.threadId) }
+        await perform(confirmed: confirmed) { try await $0.alwaysAllow(botId: bot.id, key: key, threadId: bot.threadId) }
     }
 
     /// Allow this tool for the rest of the session. Sent only when the card says the
@@ -3012,6 +3015,13 @@ final class Session: ObservableObject {
     func handBackLocalVm(for bot: Bot, leaseId: String, client: CompanionClient) async {
         let task = UIApplication.shared.beginBackgroundTask(withName: "Hand back the Local VM")
         defer { if task != .invalid { UIApplication.shared.endBackgroundTask(task) } }
+        if let encrypted, self.client?.connection.id == client.connection.id {
+            // The lease belongs to the computer, so a change of workspace during the wait does not keep it.
+            let current = await encrypted.ready()
+            try? await current.closeViewer(botId: bot.id)
+            _ = try? await current.computerControl(botId: bot.id, take: false, leaseId: leaseId)
+            return
+        }
         _ = try? await withClient(client) { try await $0.closeViewer(botId: bot.id) }
         _ = try? await withClient(client) { try await $0.computerControl(botId: bot.id, take: false, leaseId: leaseId) }
     }

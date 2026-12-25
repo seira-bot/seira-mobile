@@ -40,6 +40,7 @@ public final class EncryptedRoute {
     private var link: E2eLink?
     private var opening: Task<E2eLink, Error>?
     private var attempt = 0
+    private var failedAttempts = 0
     private var isRefused = false
     private var isRetired = false
     private var relayBackoffEnds = Date.distantPast
@@ -76,7 +77,10 @@ public final class EncryptedRoute {
         if isRetired { throw CancellationError() }
         if let link {
             if link.isOpen { return link.client }
-            if let failure = link.failure, failure is PhoneRemovedError { throw failure }
+            if let failure = link.failure, failure is PhoneRemovedError {
+                failedAttempts += 1
+                throw failure
+            }
         }
         let dial: Task<E2eLink, Error>
         if let opening {
@@ -92,7 +96,10 @@ public final class EncryptedRoute {
             opened = try await dial.value
         } catch {
             if error is ComputerNotVerifiedError { isRefused = true }
-            if mine == attempt { opening = nil }
+            if mine == attempt {
+                opening = nil
+                failedAttempts += 1
+            }
             if let wait = (error as? RelayError)?.retryInMilliseconds {
                 relayBackoffEnds = Date().addingTimeInterval(Double(Self.seconds(wait)))
             }
@@ -108,13 +115,18 @@ public final class EncryptedRoute {
         return opened.client
     }
 
-    /// Opens the session for a request that a person just made, and waits a short time for it. A failed attempt is not
-    /// reported here: the request then fails without leaving the phone.
+    /// Opens the session for a request that a person just made, and waits a short time for it. A failed attempt ends
+    /// the wait and is not reported here: the request then fails without leaving the phone.
     public func ready(within seconds: Double = 10) async -> CompanionClient {
         if link?.isOpen == true { return client }
-        if opening == nil, Date() >= relayBackoffEnds { Task { _ = try? await open() } }
         let deadline = Date().addingTimeInterval(seconds)
-        while link?.isOpen != true, !isRefused, !isRetired, !Task.isCancelled, Date() < deadline {
+        let failedBefore = failedAttempts
+        if opening == nil {
+            if deadline < relayBackoffEnds { return client }
+            if Date() >= relayBackoffEnds { Task { _ = try? await open() } }
+        }
+        while link?.isOpen != true, failedAttempts == failedBefore, !isRefused, !isRetired, !Task.isCancelled,
+              Date() < deadline {
             try? await Task.sleep(nanoseconds: 100_000_000)
         }
         return client
@@ -165,7 +177,10 @@ public final class EncryptedRoute {
         if link == nil, cause is E2eLinkError, connection.relayRoute?.localOnly == true {
             return retry(String(localized: "This phone is set to Wi-Fi and Tailscale only."))
         }
-        if cause is E2eLinkError { return retry(String(localized: "Can't reach your computer. Trying again…")) }
+        // A stream that runs on although its attempt was cancelled lost the session to a newer attempt.
+        if cause is E2eLinkError || cause is CancellationError {
+            return retry(String(localized: "Can't reach your computer. Trying again…"))
+        }
         return retry(cause.localizedDescription)
     }
 

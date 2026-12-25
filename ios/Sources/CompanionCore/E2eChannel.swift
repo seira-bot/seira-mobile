@@ -329,16 +329,15 @@ final class E2eChannel: NSObject, URLSessionWebSocketDelegate, @unchecked Sendab
 
     private func disconnected(code: Int?, reason: Data? = nil) {
         let known = code ?? task?.closeCode.rawValue ?? 0
-        let cause: Error
-        if relayHello != nil, known != 0 {
-            // Security invariant: a relay can write any close code, so none of them means "removed".
-            cause = E2eRelay.closed(code: known, reason: reason ?? task?.closeReason)
-        } else if relayHello == nil, known == Self.closeRejected {
-            cause = PhoneRemovedError()
-        } else {
-            cause = E2eLinkError.disconnected(code: known)
-        }
+        let cause = Self.cause(ofClose: known, reason: reason ?? task?.closeReason, throughRelay: relayHello != nil)
         end(code: Self.closeNormal, cause: cause)
+    }
+
+    /// Security invariant: a relay can write any close code, so none of them means "removed".
+    static func cause(ofClose code: Int, reason: Data?, throughRelay: Bool) -> Error {
+        if throughRelay, code != 0 { return E2eRelay.closed(code: code, reason: reason) }
+        if !throughRelay, code == closeRejected { return PhoneRemovedError() }
+        return E2eLinkError.disconnected(code: code)
     }
 
     /// Does what the mux asked for, in its order. Handlers can call back into the channel, which drains again.
