@@ -40,7 +40,7 @@ Use a computer and a phone that are not in daily use. Set `EncryptedTransport.is
 
 ### Widgets and the share extension
 
-Quit the app before each step, so that only the extension reaches the computer. Do the steps on Wi-Fi, and steps 14,
+Quit the app before each step except step 19, so that only the extension reaches the computer. Do the steps on Wi-Fi, and steps 14,
 15 and 17 again on mobile data with Tailscale off.
 
 14. Answer a question from the Needs You widget. The bot goes on, and the row leaves the widget.

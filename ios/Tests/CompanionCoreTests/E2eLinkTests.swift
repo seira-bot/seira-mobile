@@ -986,15 +986,17 @@ final class E2eLinkTests: XCTestCase {
 
     @MainActor
     func testAWriteOfAWidgetIsSentOnceInTheSession() async throws {
-        let first = try await self.computer(status: "503 Service Unavailable")
+        let first = try await self.computer(status: "521 Web Server Is Down")
         let second = try await self.computer()
         let pairing = connection([try first.endpoint(), try second.endpoint(priority: 1)])
         let widget = shortLived(pairing, route(pairing))
         do {
-            try await widget.perform(replay: .onlyWhenUndelivered, operation: read)
+            try await widget.perform(replay: .onlyWhenUndelivered) { client in
+                try await client.send(try client.makeRequest("POST", "/api/bots/bot/messages", body: ["text": "Hi"]))
+            }
             XCTFail("the refusal must reach the widget")
         } catch let APIError.status(code, _) {
-            XCTAssertEqual(code, 503)
+            XCTAssertEqual(code, 521)
         }
         XCTAssertEqual(first.heads.count, 1)
         XCTAssertTrue(second.offered.isEmpty)
@@ -1103,14 +1105,17 @@ final class E2eLinkTests: XCTestCase {
         let ios = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
         for folder in ["Shared", "Widgets", "ShareExtension", "AppShared"] {
-            let files = try FileManager.default.contentsOfDirectory(
+            let all = FileManager.default.enumerator(
                 at: ios.appendingPathComponent(folder), includingPropertiesForKeys: nil
-            ).filter { $0.pathExtension == "swift" }
+            )
+            let files = (all?.allObjects as? [URL] ?? []).filter { $0.pathExtension == "swift" }
             XCTAssertFalse(files.isEmpty, folder)
             for file in files {
                 let source = try String(contentsOf: file, encoding: .utf8)
-                XCTAssertFalse(source.contains("CompanionClient("), file.lastPathComponent)
-                XCTAssertFalse(source.contains("BrowserLiveClient("), file.lastPathComponent)
+                let made = source.range(
+                    of: #"(CompanionClient|BrowserLiveClient)\s*(\.init)?\s*\("#, options: .regularExpression
+                )
+                XCTAssertNil(made, file.lastPathComponent)
             }
         }
     }

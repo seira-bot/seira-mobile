@@ -541,7 +541,7 @@ final class ShareViewModel: ObservableObject {
         let value: T
         do {
             value = try await route.perform(within: deadline, requestTimeout: requestTimeout, operation)
-        } catch is E2eLinkError {
+        } catch let error where error is E2eLinkError || error is RelayError {
             throw ShareExtensionError.offline(name)
         }
         if let connection { showRoute(Self.routeLabel(for: route.endpoint?.kind), of: connection.id) }
@@ -649,6 +649,8 @@ final class ShareViewModel: ObservableObject {
     }
 
     private func shouldPreservePreparedDelivery(_ error: Error) -> Bool {
+        // Only a new connection can go on after these.
+        if error is PhoneRemovedError || error is ComputerNotVerifiedError { return false }
         guard let apiError = error as? APIError else { return true }
         switch apiError {
         case .transport: return true
