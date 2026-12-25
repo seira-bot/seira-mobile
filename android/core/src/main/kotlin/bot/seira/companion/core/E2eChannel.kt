@@ -406,7 +406,9 @@ internal class E2eChannel(
         const val CLOSE_DEADLINE = 4002
         private const val PING_SECONDS = 20L
         private const val PONG_SECONDS = 10L
-        private const val MAX_QUEUED_BYTES = 1024L * 1024
+
+        /** A ping waits behind these bytes, so a slow network must carry them well within [PONG_SECONDS]. */
+        private const val MAX_QUEUED_BYTES = 128L * 1024
         private val QUEUE_POLL_NANOS = TimeUnit.MILLISECONDS.toNanos(5)
         private const val RECORD_LIMIT = NoiseCipherState.NONCE_LIMIT - 1024
     }

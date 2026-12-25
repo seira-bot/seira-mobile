@@ -6,7 +6,10 @@ import java.net.SocketTimeoutException
 import java.net.UnknownHostException
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicLong
+import kotlin.concurrent.thread
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
@@ -33,6 +36,7 @@ import okio.ByteString.Companion.toByteString
 
 private const val TOKEN = "synthetic-device-token"
 private const val WAIT_SECONDS = 10L
+private const val SLOW_BYTES_PER_SECOND = 64.0 * 1024
 private const val DEVICE = "device-1"
 private const val OPERATION = "0123456789abcdef0123456789abcdef"
 private const val OLD = "env-old"
@@ -779,13 +783,132 @@ class E2eLinkTest {
         assertTrue(relay.plainRequests.isEmpty())
     }
 
-    private suspend fun openChannel(computer: Computer): E2eChannel {
+    /** A network of [bytesPerSecond]: a message leaves only after all the messages before it. 0 is a dead network. */
+    private class SlowNetwork(private val channel: E2eChannel) : WebSocketListener(), WebSocket {
+        @Volatile var bytesPerSecond = Double.POSITIVE_INFINITY
+
+        private val waiting = LinkedBlockingQueue<Pair<Int, () -> Unit>>()
+        private val waitingBytes = AtomicLong()
+        private lateinit var socket: WebSocket
+        private val carrier = thread(start = false, isDaemon = true) {
+            try {
+                while (true) {
+                    val (size, deliver) = waiting.take()
+                    while (bytesPerSecond == 0.0) Thread.sleep(20)
+                    Thread.sleep((size * 1000 / bytesPerSecond).toLong())
+                    deliver()
+                    waitingBytes.addAndGet(-size.toLong())
+                }
+            } catch (_: InterruptedException) {
+                // The test is over.
+            }
+        }
+
+        private fun carry(size: Int, deliver: () -> Unit): Boolean {
+            waitingBytes.addAndGet(size.toLong())
+            return waiting.add(size to deliver)
+        }
+
+        /** Returns when a writer has queued all that the channel lets it queue. */
+        fun awaitFullQueue() {
+            var before = -1L
+            while (queueSize() == 0L || queueSize() > before) {
+                before = queueSize()
+                Thread.sleep(200)
+            }
+        }
+
+        override fun send(text: String) = carry(text.length) { socket.send(text) }
+        override fun send(bytes: ByteString) = carry(bytes.size) { socket.send(bytes) }
+        override fun close(code: Int, reason: String?) = carry(0) { socket.close(code, reason) }
+        override fun queueSize() = waitingBytes.get()
+        override fun request() = socket.request()
+
+        override fun cancel() {
+            carrier.interrupt()
+            socket.cancel()
+        }
+
+        override fun onOpen(webSocket: WebSocket, response: Response) {
+            socket = webSocket
+            carrier.start()
+            channel.onOpen(this, response)
+        }
+
+        override fun onMessage(webSocket: WebSocket, bytes: ByteString) = channel.onMessage(this, bytes)
+        override fun onMessage(webSocket: WebSocket, text: String) = channel.onMessage(this, text)
+        override fun onClosing(webSocket: WebSocket, code: Int, reason: String) =
+            channel.onClosing(this, code, reason)
+
+        override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) =
+            channel.onFailure(this, t, response)
+    }
+
+    @Test
+    fun aPingDuringALargeUploadOnASlowNetworkKeepsTheSession() = runBlocking<Unit> {
+        // More than 1 MiB, and below the receive window of 2 MiB, because the fake computer consumes nothing.
+        val upload = ByteArray(1280 * 1024)
+        val computer = Computer(reply = { null })
+        lateinit var network: SlowNetwork
+        val channel = openChannel(computer) { SlowNetwork(it).also { slow -> network = slow } }
+        try {
+            network.bytesPerSecond = SLOW_BYTES_PER_SECOND
+            val stream = channel.openStream()
+            var failure: Throwable? = null
+            val writer = thread { failure = runCatching { stream.write(upload, 0, upload.size) }.exceptionOrNull() }
+            network.awaitFullQueue()
+            channel.ping()
+            // The channel waits 10 seconds for the pong.
+            Thread.sleep(11_000)
+            assertNull(channel.failure)
+            assertTrue(channel.isOpen)
+            assertTrue(writer.isAlive, "the upload ended before the deadline of the pong")
+
+            network.bytesPerSecond = Double.POSITIVE_INFINITY
+            writer.join(TimeUnit.SECONDS.toMillis(WAIT_SECONDS))
+            assertFalse(writer.isAlive)
+            assertNull(failure)
+            channel.shutdown()
+            computer.awaitClose()
+            assertEquals(1000, computer.closeCode)
+            assertEquals(upload.size, computer.received.size())
+        } finally {
+            network.cancel()
+        }
+    }
+
+    @Test
+    fun aNetworkThatDiesDuringAnUploadEndsTheSession() = runBlocking<Unit> {
+        lateinit var network: SlowNetwork
+        val channel = openChannel(Computer(reply = { null })) { SlowNetwork(it).also { slow -> network = slow } }
+        try {
+            network.bytesPerSecond = 0.0
+            val stream = channel.openStream()
+            val upload = ByteArray(1280 * 1024)
+            var failure: Throwable? = null
+            val writer = thread { failure = runCatching { stream.write(upload, 0, upload.size) }.exceptionOrNull() }
+            network.awaitFullQueue()
+            channel.ping()
+            writer.join(TimeUnit.SECONDS.toMillis(15))
+            assertFalse(writer.isAlive)
+            assertIs<IOException>(failure)
+            assertIs<SocketTimeoutException>(channel.failure)
+            assertFalse(channel.isOpen)
+        } finally {
+            network.cancel()
+        }
+    }
+
+    private suspend fun openChannel(
+        computer: Computer,
+        through: (E2eChannel) -> WebSocketListener = { it },
+    ): E2eChannel {
         val psk = E2eKeys.psk(TOKEN, E2eKeys.keyId(key.publicKey))
         val channel = E2eChannel(E2ePhoneHandshake(key.publicKey, psk, E2eRoute.DIRECT, "test 1.0"))
         val request = okhttp3.Request.Builder().url(computer.server.url("/v1/e2e"))
             .header("Sec-WebSocket-Protocol", E2eChannel.SUBPROTOCOL)
             .build()
-        OkHttpClient().newWebSocket(request, channel)
+        OkHttpClient().newWebSocket(request, through(channel))
         channel.verified.await()
         return channel
     }
