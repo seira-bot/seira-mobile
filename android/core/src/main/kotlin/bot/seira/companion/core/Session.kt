@@ -3898,6 +3898,30 @@ class Session(
         }
     }
 
+    /** What is paused, for the menu of a department; null when the computer cannot say, with no action error. */
+    suspend fun loadDepartmentPauseState(expected: AccessBinding): PauseState? =
+        departmentPause(expected) { it.departmentPauseState() }
+
+    /** Pauses or resumes one department; null when no usable answer came, with no action error. */
+    suspend fun setDepartmentPaused(name: String, paused: Boolean, expected: AccessBinding): PauseState? =
+        departmentPause(expected) { it.setDepartmentPaused(name, paused) }
+
+    private suspend fun departmentPause(expected: AccessBinding, call: suspend (CompanionClient) -> PauseState): PauseState? {
+        val activeClient = synchronized(runtimeLock) {
+            if (_connection.value?.canAdminister != true) return null
+            clientFor(expected)
+        } ?: return null
+        return try {
+            val state = call(activeClient)
+            currentCoroutineContext().ensureActive()
+            state.takeIf { synchronized(runtimeLock) { isServing(expected) } }
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            null
+        }
+    }
+
     suspend fun configStatus(): ConfigStatus? = try {
         client?.config()
     } catch (error: Throwable) {
