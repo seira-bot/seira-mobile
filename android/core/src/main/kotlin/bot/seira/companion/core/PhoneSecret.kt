@@ -233,9 +233,13 @@ val SecretRequestCardData.safeHelpUrl: String?
 val Connection.pairedForSecrets: Boolean
     get() = !pairedWithServer && !secretPublicKey.isNullOrEmpty() && !companionDeviceId.isNullOrEmpty()
 
-/** The route this connection dials keeps a credential off the local network in clear. */
+/**
+ * The route this connection dials keeps a credential off the local network in clear. A pairing that
+ * [needsEncryptedSession] has no address outside its session, so its session protects the credential on every route.
+ */
 val Connection.dialsProtectedRoute: Boolean
     get() {
+        if (needsEncryptedSession) return true
         val endpoint = activeEndpoint ?: CompanionEndpoint.direct(host, port, priority = 0) ?: return false
         return allowsEndpoint(endpoint) && endpoint.protectsCredentials
     }

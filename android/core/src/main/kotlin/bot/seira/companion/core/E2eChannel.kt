@@ -59,6 +59,8 @@ internal class E2eChannel(
     private var records = 0L
     private var pingValue = 0L
     private var awaitedPong: Long? = null
+    private var endsWhenIdle = false
+    private var wasUsed = false
 
     private val timer: ScheduledExecutorService = ScheduledThreadPoolExecutor(1) { task ->
         Thread(task, "seira-e2e-timer").apply { isDaemon = true }
@@ -77,6 +79,7 @@ internal class E2eChannel(
     val handshakeHash: ByteArray? get() = lock.withLock { session?.handshakeHash }
 
     fun openStream(): E2eStream = exchange {
+        wasUsed = true
         endCause?.let { cause -> throw SocketException(cause.message).apply { initCause(cause) } }
         if (state != State.OPEN) throw SocketException("The encrypted session is not open")
         val stream = E2eStream(mux.open())
@@ -85,10 +88,18 @@ internal class E2eChannel(
     }
 
     /** Ends the session in order. */
-    fun shutdown(): Unit = exchange {
+    fun shutdown(): Unit = exchange { leave("The encrypted session was closed") }
+
+    private fun leave(reason: String) {
         if (state == State.OPEN) mux.goAway(Yamux.GO_AWAY_NORMAL)
-        endAfterwards(CLOSE_NORMAL, SocketException("The encrypted session was closed"))
+        endAfterwards(CLOSE_NORMAL, SocketException(reason))
     }
+
+    /** From now on the session ends by itself after a ping interval without a stream. */
+    fun endWhenIdle(): Unit = lock.withLock { endsWhenIdle = true }
+
+    /** A stream is about to open: the session stays for at least one more ping interval. */
+    fun keepAwake(): Unit = lock.withLock { wasUsed = true }
 
     fun abort(code: Int, cause: IOException): Unit = exchange { endAfterwards(code, cause) }
 
@@ -207,7 +218,12 @@ internal class E2eChannel(
         if (records >= RECORD_LIMIT) endAfterwards(CLOSE_NORMAL, SocketException("The encrypted session is used up"))
     }
 
-    private fun ping(): Unit = exchange {
+    internal fun ping(): Unit = exchange {
+        if (endsWhenIdle && streams.isEmpty() && !wasUsed) {
+            leave("The encrypted session was not in use")
+            return@exchange
+        }
+        wasUsed = false
         if (state != State.OPEN || awaitedPong != null) return@exchange
         pingValue = (pingValue + 1) and 0xffff_ffffL
         val value = pingValue

@@ -36,4 +36,12 @@
     <string name="core_update_for_images">Оновіть Seira на цьому комп’ютері, перш ніж надсилати зображення.</string>
     <string name="core_cannot_send">Не вдалося надіслати це повідомлення. Спробуйте знову.</string>
     <string name="core_unreadable_response">Комп’ютер надіслав щось, що цей застосунок не зміг прочитати.</string>
+    <string name="core_session_asleep">Ваш комп’ютер спить або не в мережі.</string>
+    <string name="core_session_relay_unconfirmed">Не вдалося зв’язатися з комп’ютером через Seira Relay. Повторюємо спробу…</string>
+    <string name="core_session_relay_busy">Seira Relay перевантажений. Повторюємо спробу…</string>
+    <string name="core_session_relay_unreachable">Зараз не вдається зв’язатися з Seira Relay. Повторюємо спробу…</string>
+    <string name="core_session_local_only">Цьому телефону дозволено лише Wi-Fi і Tailscale.</string>
+    <string name="core_session_no_route">Цей телефон не має зашифрованого шляху до вашого комп’ютера. Під’єднайте його знову в тій самій мережі Wi-Fi, що й комп’ютер.</string>
+    <string name="core_session_removed">Цей телефон видалено з вашого комп’ютера. Під’єднайте його знову.</string>
+    <string name="core_session_update_app">Оновіть застосунок Seira, щоб підключитися до цього комп’ютера.</string>
 </resources>

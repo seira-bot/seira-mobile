@@ -36,4 +36,12 @@
     <string name="core_update_for_images">इमेज भेजने से पहले इस कंप्यूटर पर Seira अपडेट करें।</string>
     <string name="core_cannot_send">यह संदेश भेजा नहीं जा सका। फिर कोशिश करें।</string>
     <string name="core_unreadable_response">कंप्यूटर ने कुछ ऐसा भेजा जिसे यह ऐप पढ़ नहीं सका।</string>
+    <string name="core_session_asleep">आपका कंप्यूटर स्लीप में है या ऑफ़लाइन है।</string>
+    <string name="core_session_relay_unconfirmed">Seira Relay के ज़रिए आपके कंप्यूटर तक नहीं पहुँचा जा सका। फिर से कोशिश हो रही है…</string>
+    <string name="core_session_relay_busy">Seira Relay व्यस्त है। फिर से कोशिश हो रही है…</string>
+    <string name="core_session_relay_unreachable">अभी Seira Relay तक नहीं पहुँचा जा सकता। फिर से कोशिश हो रही है…</string>
+    <string name="core_session_local_only">यह फ़ोन केवल Wi-Fi और Tailscale के लिए सेट है।</string>
+    <string name="core_session_no_route">इस फ़ोन के पास आपके कंप्यूटर तक पहुँचने का कोई एन्क्रिप्टेड रास्ता नहीं है। कंप्यूटर वाले ही Wi-Fi पर फिर से जोड़ें।</string>
+    <string name="core_session_removed">यह फ़ोन आपके कंप्यूटर से हटा दिया गया। फिर से जोड़ें।</string>
+    <string name="core_session_update_app">इस कंप्यूटर से कनेक्ट करने के लिए Seira ऐप अपडेट करें।</string>
 </resources>

@@ -1,7 +1,6 @@
 package bot.seira.companion.core
 
 import java.io.IOException
-import java.util.concurrent.atomic.AtomicReference
 import java.util.concurrent.TimeUnit
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
@@ -204,12 +203,11 @@ class BrowserLiveTransport internal constructor(
      */
     fun live(botId: String): Flow<BrowserLiveMessage> = callbackFlow {
         val call = streamClient.newCall(request("/api/bots/$botId/browser/live").get().build())
-        val responseRef = AtomicReference<Response?>(null)
         val reader = launch(Dispatchers.IO) {
+            var response: Response? = null
             try {
                 verifyConnection()
-                val response = call.execute()
-                responseRef.set(response)
+                response = call.execute()
                 // Read the refusal rather than discard it. Throwing a bare
                 // status made every 403 read as "browser control is off",
                 // whatever the server actually said.
@@ -244,16 +242,14 @@ class BrowserLiveTransport internal constructor(
             } catch (error: IOException) {
                 close(APIError.Transport(error.message ?: "Could not reach the browser.", error))
             } finally {
-                responseRef.getAndSet(null)?.close()
+                response?.close()
             }
         }
 
         awaitClose {
-            // Cancel the socket before closing its body: close can wait on a
-            // reader blocked in SSE, delaying the screen's release cleanup.
+            // OkHttp: a call may be cancelled from any thread, but a body belongs to the thread that reads it.
             call.cancel()
             reader.cancel()
-            responseRef.getAndSet(null)?.close()
         }
     }
 
