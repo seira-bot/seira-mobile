@@ -389,6 +389,10 @@ class CompanionClient internal constructor(
 
     suspend fun health(): JsonObject = send(makeRequest("GET", "/api/health"))
 
+    /** The version of Seira on the computer, which it tells only a paired phone. An older computer sends none. */
+    suspend fun computerVersion(): String? =
+        (health()["version"] as? JsonPrimitive)?.takeIf { it.isString }?.content
+
     /** Wire support for P1-03; applying the snapshot to a live session is deliberately later. */
     suspend fun connectionMetadata(): CompanionConnectionMetadata =
         send(makeRequest("GET", "/api/companion/endpoints"))

@@ -59,4 +59,9 @@
     <string name="settings_update_checking">Перевіряємо…</string>
     <string name="settings_update_found">Завантаження оновлення</string>
     <string name="settings_update_current">Встановлено останню версію</string>
+    <string name="settings_help_center">Довідковий центр</string>
+    <string name="settings_help_whats_new">Що нового</string>
+    <string name="settings_help_about">Про Seira</string>
+    <string name="settings_about_version">Версія %1$s</string>
+    <string name="settings_about_connected_to">Підключено до %1$s · версія %2$s</string>
 </resources>

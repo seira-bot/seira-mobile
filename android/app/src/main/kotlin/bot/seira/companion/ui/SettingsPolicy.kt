@@ -18,6 +18,9 @@ object SettingsPolicy {
     const val PRIVACY_POLICY_URL = "https://seira.bot/privacy"
     const val HELP_REPORT_URL = "https://github.com/seira-bot/seira/issues"
 
+    const val HELP_CENTER_URL = "https://github.com/seira-bot/seira/tree/main/docs"
+    const val WHATS_NEW_URL = "https://github.com/seira-bot/seira/releases"
+
     /** Ideas go to GitHub Discussions, where people can vote on them. The phone only opens the page and sends nothing. */
     const val FEATURE_REQUEST_URL = "https://github.com/seira-bot/seira/discussions/categories/ideas"
 

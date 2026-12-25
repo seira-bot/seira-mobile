@@ -268,6 +268,25 @@ class ServerSessionPairingTest {
     }
 
     @Test
+    fun theSessionReadsTheVersionOfTheConnectedComputer() = runBlocking<Unit> {
+        val desktop = Connection(name = "desktop", host = "192.168.1.20", port = 8810)
+        suspend fun versionOf(saved: Connection, status: Int, body: String): String? =
+            Fixture(saved = saved) { if (it.url.encodedPath == "/api/health") status to body else null }.use { f ->
+                f.session.awaitRestored()
+                f.session.computerVersion().also {
+                    val read = f.requests.single { it.url.encodedPath == "/api/health" }
+                    assertEquals("Bearer seira_sess_fixture", read.header("Authorization"))
+                }
+            }
+        for (saved in listOf(desktop, serverSaved())) {
+            assertEquals("0.1.55", versionOf(saved, 200, """{"app":"openmausbot","version":"0.1.55"}"""))
+            assertNull(versionOf(saved, 200, """{"app":"openmausbot"}"""))
+            assertNull(versionOf(saved, 500, "{}"))
+        }
+        Fixture().use { f -> assertNull(f.session.computerVersion()) }
+    }
+
+    @Test
     fun legacyConnectionsDecodeWithoutServerFields() {
         val old = CompanionJson.decodeFromString<Connection>("""{"name":"Mac","host":"192.168.1.9","port":8810}""")
         assertFalse(old.pairedWithServer)
