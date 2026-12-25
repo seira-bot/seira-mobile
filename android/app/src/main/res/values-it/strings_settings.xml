@@ -68,4 +68,26 @@
     <string name="announcements_new">Nuovi annunci</string>
     <string name="announcements_empty">Qui non è ancora stato annunciato nulla.</string>
     <string name="announcements_load_failed">Impossibile caricare gli annunci.</string>
+    <string name="desktop_settings_title">Desktop e browser</string>
+    <string name="desktop_settings_note">Per modificare queste impostazioni, apri Impostazioni → Desktop e browser in Seira sul computer.</string>
+    <string name="desktop_settings_browser">Browser</string>
+    <string name="desktop_settings_built_in">Browser integrato</string>
+    <string name="desktop_settings_on">Attivo</string>
+    <string name="desktop_settings_off">Non attivo</string>
+    <string name="desktop_settings_installs_first">Si installa la prima volta che un bot apre un sito.</string>
+    <string name="desktop_settings_not_installed">Non ancora installato.</string>
+    <string name="desktop_settings_unavailable">Il browser non è disponibile su questo computer.</string>
+    <string name="desktop_settings_desktops">Desktop</string>
+    <string name="desktop_settings_private">Desktop privati</string>
+    <string name="desktop_settings_shared">Condiviso</string>
+    <string name="desktop_settings_per_bot">Per bot</string>
+    <string name="desktop_settings_own_servers">I tuoi server</string>
+    <string name="desktop_settings_set_up">Configurato</string>
+    <string name="desktop_settings_not_set_up">Non configurato</string>
+    <string name="desktop_settings_profiles">Profili del browser</string>
+    <string name="desktop_settings_no_profiles">Ancora nessun profilo condiviso.</string>
+    <string name="desktop_settings_automation">Automazione</string>
+    <string name="desktop_settings_saved_steps">Ripeti attività del computer senza IA</string>
+    <string name="desktop_settings_load_failed">Impossibile caricare queste impostazioni.</string>
+    <string name="desktop_settings_empty">Questo computer non invia queste impostazioni. Aggiorna Seira sul computer per vederle.</string>
 </resources>

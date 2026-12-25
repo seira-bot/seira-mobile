@@ -214,6 +214,7 @@ class NavigationTest {
             Destination.Calendar,
             Destination.ConnectedApps,
             Destination.Announcements,
+            Destination.DesktopSettings,
             Destination.ArchivedBots,
             Destination.Thread("thread:with:colons"),
             Destination.Computer("bot:with:colons"),

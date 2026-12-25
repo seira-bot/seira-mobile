@@ -68,4 +68,26 @@
     <string name="announcements_new">New announcements</string>
     <string name="announcements_empty">Nothing has been announced here yet.</string>
     <string name="announcements_load_failed">Announcements could not be loaded.</string>
+    <string name="desktop_settings_title">Desktops &amp; browser</string>
+    <string name="desktop_settings_note">To change these settings, open Settings → Desktops &amp; browser in Seira on the computer.</string>
+    <string name="desktop_settings_browser">Browser</string>
+    <string name="desktop_settings_built_in">Built-in browser</string>
+    <string name="desktop_settings_on">Turned on</string>
+    <string name="desktop_settings_off">Turned off</string>
+    <string name="desktop_settings_installs_first">Installs the first time a bot opens a website.</string>
+    <string name="desktop_settings_not_installed">Not installed yet.</string>
+    <string name="desktop_settings_unavailable">The browser is not available on this computer.</string>
+    <string name="desktop_settings_desktops">Desktops</string>
+    <string name="desktop_settings_private">Private desktops</string>
+    <string name="desktop_settings_shared">Shared</string>
+    <string name="desktop_settings_per_bot">Per bot</string>
+    <string name="desktop_settings_own_servers">Your own servers</string>
+    <string name="desktop_settings_set_up">Set up</string>
+    <string name="desktop_settings_not_set_up">Not set up</string>
+    <string name="desktop_settings_profiles">Browser profiles</string>
+    <string name="desktop_settings_no_profiles">No shared profiles yet.</string>
+    <string name="desktop_settings_automation">Automation</string>
+    <string name="desktop_settings_saved_steps">Repeat computer tasks without AI</string>
+    <string name="desktop_settings_load_failed">These settings could not be loaded.</string>
+    <string name="desktop_settings_empty">This computer does not send these settings. Update Seira on the computer to see them.</string>
 </resources>

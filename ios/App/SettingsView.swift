@@ -425,9 +425,21 @@ struct SettingsView: View {
                         }
                         .buttonStyle(SettingsRowButtonStyle())
                     }
+                    if advancedMode { desktopSettingsRow }
                 }
             }
         }
+    }
+
+    @ViewBuilder private var desktopSettingsRow: some View {
+        SettingsDivider()
+        NavigationLink {
+            DesktopSettingsView()
+        } label: {
+            SettingsLinkLabel(symbol: "display", title: "Desktops & browser")
+        }
+        .buttonStyle(SettingsRowButtonStyle())
+        .accessibilityIdentifier("desktop-settings")
     }
 
     private var advancedSection: some View {

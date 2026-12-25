@@ -68,4 +68,26 @@
     <string name="announcements_new">新公告</string>
     <string name="announcements_empty">这里还没有公告。</string>
     <string name="announcements_load_failed">无法加载公告。</string>
+    <string name="desktop_settings_title">桌面和浏览器</string>
+    <string name="desktop_settings_note">要更改这些设置，请在电脑上的 Seira 中打开“设置”→“桌面和浏览器”。</string>
+    <string name="desktop_settings_browser">浏览器</string>
+    <string name="desktop_settings_built_in">内置浏览器</string>
+    <string name="desktop_settings_on">已开启</string>
+    <string name="desktop_settings_off">已关闭</string>
+    <string name="desktop_settings_installs_first">机器人第一次打开网站时安装。</string>
+    <string name="desktop_settings_not_installed">尚未安装。</string>
+    <string name="desktop_settings_unavailable">这台电脑上无法使用浏览器。</string>
+    <string name="desktop_settings_desktops">桌面</string>
+    <string name="desktop_settings_private">私有桌面</string>
+    <string name="desktop_settings_shared">共享</string>
+    <string name="desktop_settings_per_bot">按机器人</string>
+    <string name="desktop_settings_own_servers">你自己的服务器</string>
+    <string name="desktop_settings_set_up">已设置</string>
+    <string name="desktop_settings_not_set_up">未设置</string>
+    <string name="desktop_settings_profiles">浏览器配置</string>
+    <string name="desktop_settings_no_profiles">还没有共享的配置文件。</string>
+    <string name="desktop_settings_automation">自动化</string>
+    <string name="desktop_settings_saved_steps">无需 AI 重复电脑操作</string>
+    <string name="desktop_settings_load_failed">无法加载这些设置。</string>
+    <string name="desktop_settings_empty">这台电脑不会发送这些设置。请更新电脑上的 Seira 以查看它们。</string>
 </resources>

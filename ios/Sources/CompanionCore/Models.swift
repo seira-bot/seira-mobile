@@ -1763,6 +1763,11 @@ public struct ConfigStatus: Codable, Sendable {
     public var cacheKeepWarm: JSONValue?
     /// Present only on a Team Cloud.
     public var team: ConfigTeam?
+    /// What Desktops & browser shows. Raw, so an unknown shape cannot fail the config; read them through `DesktopSettings`.
+    public var browserEngine: JSONValue?
+    public var browserProfiles: JSONValue?
+    public var localVm: JSONValue?
+    public var cloudHome: JSONValue?
 
     /// Whether synthesis is available on the paired computer. Deliberately
     /// provider-neutral: under ElevenLabs this is a key on file, while under
@@ -2432,6 +2437,10 @@ extension Message {
 /// The workspace feature switches the phone reads. A missing switch keeps the computer's default.
 public struct ConfigFeatures: Codable, Hashable, Sendable {
     public var skillAuthoring: Bool?
+    /// Raw, so an unknown shape cannot fail the config; read them through `DesktopSettings`.
+    public var browser: JSONValue?
+    public var savedSteps: JSONValue?
+    public var savedStepsHere: JSONValue?
 
     public init(skillAuthoring: Bool? = nil) {
         self.skillAuthoring = skillAuthoring
