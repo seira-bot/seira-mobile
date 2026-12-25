@@ -501,7 +501,7 @@ struct ChatListView: View {
             rosterScroll(waiting: waiting)
         case .inbox:
             InboxTab(
-                board: session.boardModel, open: { show($0) }, openGoal: { show(HomeRoute.boardGoal($0)) },
+                board: session.boardModel, todos: session.todoModel, open: { show($0) }, openGoal: { show(HomeRoute.boardGoal($0)) },
                 openBriefing: { show(HomeRoute.briefing) }
             )
         case .automations:

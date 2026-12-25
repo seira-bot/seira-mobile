@@ -427,20 +427,22 @@ public final class BoardModel: ObservableObject {
         return heldMoves
     }
 
-    /// `asked` holds the conversations that wait for the person on this phone now.
+    /// `asked` holds the conversations that wait for the person on this phone now. Returns the Board that this read got,
+    /// also when a newer read replaced it; nil when it failed or the phone left the computer.
+    @discardableResult
     public func refresh(
         for binding: AccessBinding?,
         asked: Set<String> = [],
         current: @MainActor () -> AccessBinding?,
         read: @MainActor () async throws -> BoardView
-    ) async {
+    ) async -> BoardView? {
         if bound != binding {
             bound = binding
             held = BoardState()
             heldMoves = BoardMoves()
             askedForMoves = false
         }
-        guard let binding else { return }
+        guard let binding else { return nil }
         started += 1
         let ticket = started
         let answer: BoardAnswer
@@ -449,11 +451,15 @@ public final class BoardModel: ObservableObject {
         } catch {
             answer = BoardAnswer(error: error)
         }
-        guard !Task.isCancelled, ticket > applied, bound == binding, current() == binding else { return }
-        applied = ticket
-        var next = held
-        next.take(answer, asked: asked)
-        if next != held { held = next }
+        guard !Task.isCancelled, bound == binding, current() == binding else { return nil }
+        if ticket > applied {
+            applied = ticket
+            var next = held
+            next.take(answer, asked: asked)
+            if next != held { held = next }
+        }
+        guard case let .view(view) = answer else { return nil }
+        return view
     }
 
     /// Lets the next check ask again. What the computer said before stays until then.
