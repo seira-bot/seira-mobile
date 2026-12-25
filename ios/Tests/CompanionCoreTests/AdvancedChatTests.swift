@@ -316,13 +316,24 @@ final class AdvancedChatTests: XCTestCase {
 
     // MARK: + sheet tools
 
-    func testThePlusSheetToolsFollowDesktopsOrder() {
+    func testThePlusSheetToolsKeepTheirOrder() {
         let bot = Chat.bot(bot())
         XCTAssertEqual(
             ChatAdvanced.plusTools(bot, advanced: true, learnAllowed: true, goalRunning: false).map(\.tool),
             [.goal, .teach, .approval]
         )
         XCTAssertEqual(ChatAdvanced.plusTools(bot, advanced: false, learnAllowed: true, goalRunning: false), [])
+    }
+
+    func testWorksOnComesBeforeTheApprovalLevelInADirectChatOfAdvancedModeOnly() {
+        func tools(_ chat: Chat, advanced: Bool = true) -> [PlusTool] {
+            ChatAdvanced.plusTools(
+                chat, advanced: advanced, learnAllowed: true, goalRunning: false, worksOn: true
+            ).map(\.tool)
+        }
+        XCTAssertEqual(tools(.bot(bot())), [.goal, .teach, .worksOn, .approval])
+        XCTAssertEqual(tools(.room(room())), [.goal, .teach])
+        XCTAssertEqual(tools(.bot(bot()), advanced: false), [])
     }
 
     func testTeachWaitsForTheGateAndARunningGoalGreysOutTheGoalRow() {

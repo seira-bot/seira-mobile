@@ -10,6 +10,7 @@ import bot.seira.companion.core.GoalRuns
 import bot.seira.companion.core.Message
 import bot.seira.companion.core.QueuedSend
 import bot.seira.companion.core.SteerResult
+import bot.seira.companion.core.WorksOnRow
 import bot.seira.companion.ui.ChatAction
 import bot.seira.companion.ui.ChatActionId
 import bot.seira.companion.ui.ChatActions
@@ -194,9 +195,10 @@ internal object ComposerPlus {
         advanced: Boolean = false,
         learnAllowed: Boolean = false,
         goalRunning: Boolean = false,
+        worksOn: WorksOnRow? = null,
     ): List<ChatAction> {
         val formatting = ChatAction(ChatActionId.FORMATTING, "Formatting", "Show or hide the format buttons")
-        return tools(chat, advanced, learnAllowed, goalRunning) + formatting + ChatActions.sheet(
+        return tools(chat, advanced, learnAllowed, goalRunning, worksOn) + formatting + ChatActions.sheet(
             chat = chat,
             hasPendingApproval = hasPendingApproval,
             canAddAttachment = canAddAttachment,
@@ -207,15 +209,18 @@ internal object ComposerPlus {
     }
 
     /**
-     * Desktop's `ComposerPlusMenu` order after attaching: Work until done (Finish together in a room), Teach a task,
+     * The Advanced tools in their order: Work until done (Finish together in a room), Teach a task, where the bot works,
      * then the thread's approval level. Simple mode gets none of them.
      */
-    fun tools(chat: Chat, advanced: Boolean, learnAllowed: Boolean, goalRunning: Boolean): List<ChatAction> {
+    fun tools(chat: Chat, advanced: Boolean, learnAllowed: Boolean, goalRunning: Boolean, worksOn: WorksOnRow? = null): List<ChatAction> {
         if (!advanced) return emptyList()
         val isDm = (chat as? Chat.RoomChat)?.room?.dm == true
         return buildList {
             if (!isDm) add(ChatAction(ChatActionId.GOAL, "Work until done", "Keep working until the goal is complete", enabled = !goalRunning))
             if (learnAllowed) add(ChatAction(ChatActionId.TEACH, "Teach a task", "Draft a reusable skill from this conversation"))
+            if (chat is Chat.BotChat && worksOn != null) {
+                add(ChatAction(ChatActionId.WORKS_ON, "Works on", "Where the bot works", readOnly = !worksOn.canChange))
+            }
             if (ModeChip.visible(chat)) add(ChatAction(ChatActionId.APPROVAL, "Before it acts", "The approval level for this thread"))
         }
     }

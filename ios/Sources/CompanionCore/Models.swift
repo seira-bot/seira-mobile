@@ -538,6 +538,10 @@ public struct BotTask: Codable, Hashable, Sendable {
     /// When this thread's running turn began, in epoch milliseconds. Absent on older computers
     /// and while the thread is idle.
     public var turnStartedAt: Double? = nil
+    /// The place this thread works at instead of the bot's own.
+    public var surface: String? = nil
+    /// True when the computer picked `surface` by itself.
+    public var surfaceAuto: Bool? = nil
 
     /// The time the thread list sorts and stamps by.
     public var listStamp: Double { updatedAt ?? createdAt }
