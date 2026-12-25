@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="core_route_couldnt_reach_lead">Tidak bisa menjangkau %1$s.</string>
+    <string name="core_route_tailscale_off">Tailscale mati di ponsel ini. Aktifkan, lalu coba lagi.</string>
+    <string name="core_route_tailnet_unreachable">Ponsel ini tidak bisa menjangkau “%1$s”. Buka Tailscale di ponsel ini dan masuk dengan akun yang sama seperti di komputer. Kalau DNS Pribadi menampilkan nama penyedia, setel ke Nonaktif atau Otomatis (Pengaturan → Jaringan &amp; internet).</string>
+    <string name="core_route_internet_also_failed">Alamat internet juga tidak menjawab. Pastikan komputernya menyala.</string>
+    <string name="core_route_local_network_blocked">Android memblokir aplikasi ini dari jaringan lokalmu. Izinkan akses jaringan lokal untuknya di Pengaturan ponsel, lalu coba lagi.</string>
+    <string name="core_route_secure_failed">Pastikan komputernya menyala dengan Seira terbuka, lalu coba lagi.</string>
+    <string name="core_route_tailscale_only">Ponselmu tidak bisa menjangkau %1$s lewat Tailscale. Aktifkan Tailscale di ponsel ini, masuk ke tailnet yang sama dengan komputer, lalu coba lagi.</string>
+    <string name="core_route_same_network">Ponselmu tidak bisa menjangkau %1$s di jaringan ini. Sambungkan ponsel ke Wi-Fi yang sama dengan komputer. Kalau sudah, firewall komputer mungkin memblokir Seira: di PC Windows, setel jaringannya ke Pribadi; di Linux, jalankan perintah firewall yang ditampilkan Seira di komputer. Atau buka Pengaturan → Ponsel &amp; perangkat → Pasangkan ponsel di komputer, pilih Di mana saja, lewat Seira, lalu masuk supaya ponsel bisa terhubung dari mana saja.</string>
+    <string name="core_advice_host_unresolved">“%1$s” tidak ditemukan. Kalau itu nama Tailscale, ponsel ini mungkin tidak berada di tailnet.</string>
+    <string name="core_advice_port_closed">Komputermu terjangkau, tetapi Seira tidak menjawab di port %1$d — buka Seira → Pengaturan → Ponsel &amp; perangkat.</string>
+    <string name="core_advice_no_route">Tidak ada rute ke komputermu di %1$s — jaringannya berbeda, atau ada firewall.</string>
+    <string name="core_advice_offline">Kamu sedang offline.</string>
+    <string name="core_advice_could_not_reach_host">Tidak bisa menjangkau %1$s.</string>
+    <string name="core_advice_gateway">Rute lewat %1$s sementara tidak tersedia (HTTP %2$d).</string>
+    <string name="core_advice_trying_next">Berikutnya mencoba %1$s.</string>
+    <string name="core_advice_keeps_retrying">Aplikasi terus mencoba lagi secara otomatis.</string>
+    <string name="core_lost_connection">Koneksi terputus.</string>
+    <string name="core_could_not_reach_computer">Tidak bisa menjangkau komputer.</string>
+    <string name="core_computer_offline">Komputer ini offline.</string>
+    <string name="core_unlock_to_reach">Buka kunci ponsel ini untuk menjangkau komputermu.</string>
+    <string name="core_unlock_to_switch">Buka kunci ponsel ini, lalu coba beralih komputer lagi.</string>
+    <string name="core_saved_connection_unavailable">Koneksi tersimpan ini sudah tidak tersedia di ponsel ini. Hapus, lalu pasangkan lagi.</string>
+    <string name="core_pairing_server_changed">Server berubah saat pemasangan. Pindai kode baru, lalu coba lagi.</string>
+    <string name="core_pairing_code_used">Kode pemasangan itu sudah dipakai. Mulai pemasangan lagi di komputermu dan pindai kode QR yang baru.</string>
+    <string name="core_pairing_invalid">Undangan pemasangan itu tidak valid. Mulai pemasangan lagi di komputermu.</string>
+    <string name="core_pairing_in_progress">Upaya pemasangan lain sedang berjalan.</string>
+    <string name="core_pairing_storage_unavailable">Ponsel ini tidak bisa membaca koneksi tersimpannya tadi.</string>
+    <string name="core_different_server">Alamat ini milik server lain. Pasangkan lagi untuk melanjutkan.</string>
+    <string name="core_pair_to_open_task">Pasangkan ponsel ini dengan komputermu untuk membuka tugas itu.</string>
+    <string name="core_pair_to_open_thread">Pasangkan ponsel ini dengan komputermu untuk membuka utas itu.</string>
+    <string name="core_thread_gone">Utas itu sudah tidak ada di komputermu.</string>
+    <string name="core_agent_gone">Agen itu sudah tidak ada.</string>
+    <string name="core_write_or_attach">Tulis pesan atau lampirkan file dulu.</string>
+    <string name="core_update_for_images">Perbarui Seira di komputer ini sebelum mengirim gambar.</string>
+    <string name="core_cannot_send">Tidak bisa mengirim pesan ini. Coba lagi.</string>
+    <string name="core_unreadable_response">Komputer mengirim sesuatu yang tidak bisa dibaca aplikasi ini.</string>
+    <string name="core_session_asleep">Komputermu sedang tidur atau offline.</string>
+    <string name="core_session_relay_unconfirmed">Tidak bisa menjangkau komputermu lewat Seira Relay. Mencoba lagi…</string>
+    <string name="core_session_relay_busy">Seira Relay sedang sibuk. Mencoba lagi…</string>
+    <string name="core_session_relay_unreachable">Tidak bisa menjangkau Seira Relay saat ini. Mencoba lagi…</string>
+    <string name="core_session_local_only">Ponsel ini diatur hanya untuk Wi-Fi dan Tailscale.</string>
+    <string name="core_session_no_route">Ponsel ini tidak punya jalur terenkripsi untuk menjangkau komputermu. Pasangkan lagi di Wi-Fi yang sama dengan komputer.</string>
+    <string name="core_session_removed">Ponsel ini telah dihapus dari komputermu. Pasangkan lagi.</string>
+    <string name="core_session_update_app">Perbarui aplikasi Seira untuk terhubung ke komputer ini.</string>
+</resources>

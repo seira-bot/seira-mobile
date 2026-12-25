@@ -30,6 +30,7 @@ class LocaleCatalogTest {
         "it" to setOf("one", "other"),
         "pt" to setOf("one", "other"),
         "tr" to setOf("one", "other"),
+        "in" to setOf("other"),
         "ja" to setOf("other"),
         "ko" to setOf("other"),
         "vi" to setOf("other"),
