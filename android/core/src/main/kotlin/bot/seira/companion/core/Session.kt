@@ -1527,10 +1527,19 @@ class Session(
             it.id == pairingId && it.needsEncryptedSession && !it.companionDeviceId.isNullOrEmpty()
         } == true
 
-        override suspend fun openWorkspace(pairingId: String, workspaceId: String): WorkspaceSwitchResult {
+        override suspend fun openWorkspace(
+            pairingId: String,
+            workspaceId: String,
+            now: Boolean,
+        ): WorkspaceSwitchResult {
             gate.withLock { reloadedEnvironment = null }
-            return switching(pairingId) { workspaceSwitch.start(workspaceId, it) }
+            return switching(pairingId) { workspaceSwitch.start(workspaceId, it, now) }
         }
+
+        override suspend fun cancelSwitch(pairingId: String, workspaceId: String): WorkspaceSwitchResult =
+            switching(pairingId) { workspaceSwitch.cancel(workspaceId, it) }
+
+        override fun canCancelSwitch(pairingId: String): Boolean = workspaceSwitch.canCancel && canOpen(pairingId)
 
         override suspend fun finishSwitch(pairingId: String): WorkspaceSwitchResult? =
             if (switchTarget(pairingId) != null) switching(pairingId, workspaceSwitch::finish) else null

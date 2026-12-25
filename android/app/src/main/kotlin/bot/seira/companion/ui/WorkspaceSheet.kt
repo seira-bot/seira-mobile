@@ -15,12 +15,19 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -61,6 +68,8 @@ internal object WorkspaceSheetRules {
 internal fun WorkspaceSheet(
     state: WorkspacePickerState,
     onOpen: (String) -> Unit,
+    onOpenNow: (String) -> Unit,
+    onCancel: (String) -> Unit,
     onDismiss: () -> Unit,
 ) {
     val colors = Seira.colors
@@ -72,13 +81,33 @@ internal fun WorkspaceSheet(
         tonalElevation = 0.dp,
         modifier = Modifier.testTag("workspace-sheet"),
     ) {
-        WorkspaceList(state, onOpen)
+        WorkspaceList(state, onOpen, onOpenNow, onCancel)
     }
 }
 
 @Composable
-internal fun WorkspaceList(state: WorkspacePickerState, onOpen: (String) -> Unit) {
+internal fun WorkspaceList(
+    state: WorkspacePickerState,
+    onOpen: (String) -> Unit,
+    onOpenNow: (String) -> Unit,
+    onCancel: (String) -> Unit,
+) {
     val colors = Seira.colors
+    var confirming by remember { mutableStateOf<String?>(null) }
+    val asked = state.rows.firstOrNull { it.workspace.id == confirming && state.opensNow(it) }
+    // A row that stopped waiting has no work to stop. A later wait of the same row is a new question.
+    LaunchedEffect(asked == null) { if (asked == null) confirming = null }
+    asked?.let { row ->
+        OpenNowDialog(
+            name = workspaceTitle(row.workspace),
+            enabled = !state.asking,
+            onConfirm = {
+                confirming = null
+                onOpenNow(row.workspace.id)
+            },
+            onDismiss = { confirming = null },
+        )
+    }
     LazyColumn(contentPadding = PaddingValues(bottom = 24.dp)) {
         item(key = "title") {
             Text(
@@ -109,8 +138,55 @@ internal fun WorkspaceList(state: WorkspacePickerState, onOpen: (String) -> Unit
                 isOpening = state.opening == row.workspace.id,
                 onOpen = if (state.opens(row)) ({ onOpen(row.workspace.id) }) else null,
             )
+            if (state.opensNow(row)) {
+                WorkspaceWaitActions(
+                    id = row.workspace.id,
+                    enabled = !state.asking,
+                    onOpenNow = { confirming = row.workspace.id },
+                    onCancel = if (state.cancels(row)) ({ onCancel(row.workspace.id) }) else null,
+                )
+            }
         }
     }
+}
+
+@Composable
+private fun workspaceTitle(workspace: PhoneWorkspace): String =
+    WorkspaceSheetRules.name(workspace) ?: stringResource(R.string.workspace_unnamed)
+
+/** [onCancel] is null for a switch that this phone may not cancel. */
+@Composable
+private fun WorkspaceWaitActions(id: String, enabled: Boolean, onOpenNow: () -> Unit, onCancel: (() -> Unit)?) {
+    Row(
+        modifier = Modifier.padding(start = 60.dp, end = 20.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        TextButton(enabled = enabled, onClick = onOpenNow, modifier = Modifier.testTag("workspace-open-now.$id")) {
+            Text(stringResource(R.string.workspace_open_now))
+        }
+        if (onCancel != null) {
+            TextButton(enabled = enabled, onClick = onCancel, modifier = Modifier.testTag("workspace-cancel.$id")) {
+                Text(stringResource(R.string.home2_cancel))
+            }
+        }
+    }
+}
+
+@Composable
+private fun OpenNowDialog(name: String, enabled: Boolean, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.workspace_open_now_title, name)) },
+        text = { Text(stringResource(R.string.workspace_open_now_info)) },
+        confirmButton = {
+            TextButton(enabled = enabled, onClick = onConfirm, modifier = Modifier.testTag("workspace-open-now-confirm")) {
+                Text(stringResource(R.string.workspace_open_now))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.home2_cancel)) }
+        },
+    )
 }
 
 /** [onOpen] is null for a row that a tap does not open. */
@@ -118,7 +194,7 @@ internal fun WorkspaceList(state: WorkspacePickerState, onOpen: (String) -> Unit
 private fun WorkspaceRowView(row: WorkspaceRow, isOpening: Boolean, onOpen: (() -> Unit)?) {
     val colors = Seira.colors
     val workspace = row.workspace
-    val title = WorkspaceSheetRules.name(workspace) ?: stringResource(R.string.workspace_unnamed)
+    val title = workspaceTitle(workspace)
     val subtitle = workspaceStatusText(row) ?: stringResource(R.string.workspace_status_opening).takeIf { isOpening }
     val dot = WorkspaceSheetRules.parseColor(workspace.color)?.let { Color(it) } ?: colors.control
     Row(

@@ -32,7 +32,8 @@ internal interface WorkspaceSwitchTransport {
     val pairing: String
 
     suspend fun workspaces(): List<PhoneWorkspace>?
-    suspend fun startWorkspaceSwitch(id: String): PhoneWorkspaceSwitchResponse
+    suspend fun startWorkspaceSwitch(id: String, now: Boolean): PhoneWorkspaceSwitchResponse
+    suspend fun cancelWorkspaceSwitch(operationId: String): PhoneWorkspaceSwitchResponse?
     suspend fun workspaceSwitch(operationId: String): PhoneWorkspaceSwitch?
     suspend fun prove(finished: PhoneWorkspaceSwitch, now: () -> Long): WorkspaceSwitchCompletion?
 }
@@ -45,7 +46,8 @@ private class LinkSwitchTransport(private val link: E2eLink) : WorkspaceSwitchTr
     override val pairing: String get() = link.client.connection.switchPairing
 
     override suspend fun workspaces() = link.client.workspaces()
-    override suspend fun startWorkspaceSwitch(id: String) = link.client.startWorkspaceSwitch(id)
+    override suspend fun startWorkspaceSwitch(id: String, now: Boolean) = link.client.startWorkspaceSwitch(id, now)
+    override suspend fun cancelWorkspaceSwitch(operationId: String) = link.client.cancelWorkspaceSwitch(operationId)
     override suspend fun workspaceSwitch(operationId: String) = link.client.workspaceSwitch(operationId)
     override suspend fun prove(finished: PhoneWorkspaceSwitch, now: () -> Long) = link.proveWorkspaceSwitch(finished, now)
 }
@@ -66,7 +68,10 @@ class WorkspaceSwitchFlow(private val now: () -> Long = System::currentTimeMilli
         val operationId: String,
         val workspaceId: String,
         val endsAt: Long,
-    )
+    ) {
+        @Volatile
+        var canCancel = false
+    }
 
     private val turn = Mutex()
 
@@ -76,9 +81,15 @@ class WorkspaceSwitchFlow(private val now: () -> Long = System::currentTimeMilli
     /** The workspace of an accepted switch of this phone that has no result yet. */
     val target: String? get() = attempt?.workspaceId
 
-    /** Opens [workspaceId]. An accepted switch replaces one of this phone that still waits. A request that fails throws. */
-    suspend fun start(workspaceId: String, link: E2eLink): WorkspaceSwitchResult =
-        start(workspaceId, LinkSwitchTransport(link))
+    /** Whether the computer said that it can end the switch of [target] now. */
+    val canCancel: Boolean get() = attempt?.canCancel == true
+
+    /**
+     * Opens [workspaceId]. An accepted switch replaces one of this phone that still waits. A request that fails throws.
+     * With [now], a workspace that waits opens at once and the computer stops the work it waits for.
+     */
+    suspend fun start(workspaceId: String, link: E2eLink, now: Boolean = false): WorkspaceSwitchResult =
+        start(workspaceId, LinkSwitchTransport(link), now)
 
     /**
      * Reads the switch that waits, once. Call it again later while it answers [WorkspaceSwitchResult.Waiting]. A read that
@@ -87,7 +98,21 @@ class WorkspaceSwitchFlow(private val now: () -> Long = System::currentTimeMilli
      */
     suspend fun finish(link: E2eLink): WorkspaceSwitchResult = finish(LinkSwitchTransport(link))
 
-    internal suspend fun start(workspaceId: String, transport: WorkspaceSwitchTransport): WorkspaceSwitchResult =
+    /**
+     * Cancels the switch of this phone to [workspaceId] while it waits.
+     *
+     * Security invariant: the request names the operation of that switch. Without one that the computer offers to cancel
+     * nothing is sent, so a switch of the computer or of another phone stays. The computer can answer that the switch
+     * finished first; then it counts as in [finish].
+     */
+    suspend fun cancel(workspaceId: String, link: E2eLink): WorkspaceSwitchResult =
+        cancel(workspaceId, LinkSwitchTransport(link))
+
+    internal suspend fun start(
+        workspaceId: String,
+        transport: WorkspaceSwitchTransport,
+        openNow: Boolean = false,
+    ): WorkspaceSwitchResult =
         turn.withLock {
             val listed = transport.workspaces() ?: return WorkspaceSwitchResult.NeedsPairing
             val open = listed.firstOrNull { it.current }
@@ -101,7 +126,7 @@ class WorkspaceSwitchFlow(private val now: () -> Long = System::currentTimeMilli
             if (guard.begin(transport.pairing, workspaceId, target.environmentId) is WorkspaceSwitchStart.NeedsPairing) {
                 return WorkspaceSwitchResult.NeedsPairing
             }
-            val response = transport.startWorkspaceSwitch(workspaceId)
+            val response = transport.startWorkspaceSwitch(workspaceId, openNow)
             val accepted = response.switch
             if (accepted == null ||
                 !guard.bind(transport.pairing, accepted.id, accepted.workspaceId, accepted.environmentId)
@@ -115,21 +140,40 @@ class WorkspaceSwitchFlow(private val now: () -> Long = System::currentTimeMilli
     internal suspend fun finish(transport: WorkspaceSwitchTransport): WorkspaceSwitchResult = turn.withLock {
         val waiting = attempt
             ?: return WorkspaceSwitchResult.Rejected(WorkspaceSwitchOutcome.Reason.NO_PENDING_SWITCH)
+        followUp(waiting, transport) {
+            transport.workspaceSwitch(waiting.operationId)?.let { PhoneWorkspaceSwitchResponse(switch = it) }
+        }
+    }
+
+    internal suspend fun cancel(workspaceId: String, transport: WorkspaceSwitchTransport): WorkspaceSwitchResult =
+        turn.withLock {
+            val waiting = attempt?.takeIf { it.workspaceId == workspaceId && it.canCancel }
+                ?: return WorkspaceSwitchResult.Rejected(WorkspaceSwitchOutcome.Reason.NO_PENDING_SWITCH)
+            followUp(waiting, transport) { transport.cancelWorkspaceSwitch(waiting.operationId) }
+        }
+
+    /** Asks the computer about [waiting] and takes the answer. Null means that the computer does not know the switch. */
+    private suspend fun followUp(
+        waiting: Attempt,
+        transport: WorkspaceSwitchTransport,
+        ask: suspend () -> PhoneWorkspaceSwitchResponse?,
+    ): WorkspaceSwitchResult {
         if (waiting.pairing != transport.pairing) {
             attempt = null
             return WorkspaceSwitchResult.Rejected(WorkspaceSwitchOutcome.Reason.PAIRING_CHANGED)
         }
-        val status = try {
-            transport.workspaceSwitch(waiting.operationId)
+        val answer = try {
+            ask()
         } catch (error: APIError.Status) {
             if (error.code == 403) attempt = null
             throw error
         }
+        val status = answer?.switch
         if (status == null) {
             attempt = null
             return WorkspaceSwitchResult.Ended("expired")
         }
-        settle(status, emptyList(), transport)
+        return settle(status, answer.workspaces, transport)
     }
 
     /** The attempt ends before the proof is asked for, because the computer answers that question once. */
@@ -140,6 +184,7 @@ class WorkspaceSwitchFlow(private val now: () -> Long = System::currentTimeMilli
     ): WorkspaceSwitchResult {
         val current = checkNotNull(attempt)
         val isPending = !status.isDone && !status.isEnded
+        current.canCancel = isPending && status.canCancel
         if (isPending && now() < current.endsAt) return WorkspaceSwitchResult.Waiting(workspaces)
         attempt = null
         if (isPending) return WorkspaceSwitchResult.Ended("expired")

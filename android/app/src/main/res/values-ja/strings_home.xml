@@ -40,6 +40,9 @@
     <string name="workspace_status_waiting_generic">作業が終わるのを待っています</string>
     <string name="workspace_status_unavailable">利用できません</string>
     <string name="workspace_status_opening">開いています…</string>
+    <string name="workspace_open_now">今すぐ開く</string>
+    <string name="workspace_open_now_title">%1$s を今すぐ開きますか？</string>
+    <string name="workspace_open_now_info">コンピューターで実行中の作業は停止します。</string>
     <string name="workspace_notice_not_allowed">このスマホでは他のワークスペースを開けません。コンピューターで「設定」→「スマホとデバイス」を開き、このスマホの「Can open other workspaces」をオンにしてください。</string>
     <string name="workspace_notice_gone">そのワークスペースはコンピューターにもうありません。</string>
     <string name="workspace_notice_unavailable">そのワークスペースは今は開けません。</string>

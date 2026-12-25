@@ -41,6 +41,9 @@
     <string name="workspace_status_waiting_generic">Waiting for work to finish</string>
     <string name="workspace_status_unavailable">Not available</string>
     <string name="workspace_status_opening">Opening…</string>
+    <string name="workspace_open_now">Open now</string>
+    <string name="workspace_open_now_title">Open %1$s now?</string>
+    <string name="workspace_open_now_info">Work that is running on the computer stops.</string>
     <string name="workspace_notice_not_allowed">This phone can\'t open other workspaces. On the computer, open Settings → Phone &amp; devices and turn on “Can open other workspaces” for this phone.</string>
     <string name="workspace_notice_gone">That workspace is no longer on the computer.</string>
     <string name="workspace_notice_unavailable">That workspace can\'t be opened right now.</string>

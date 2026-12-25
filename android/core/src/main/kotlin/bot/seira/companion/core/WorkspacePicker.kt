@@ -26,7 +26,7 @@ object WorkspacePicker {
     fun isWaiting(workspaces: List<PhoneWorkspace>): Boolean =
         workspaces.any { it.availability == WorkspaceAvailability.WAITING }
 
-    /** The rows of the picker. A row that waits offers nothing: a cancel must be bound to the switch that waits. */
+    /** The rows of the picker. */
     fun rows(workspaces: List<PhoneWorkspace>): List<WorkspaceRow> =
         WorkspacePolicy.normalized(workspaces).map { workspace ->
             val status = when {
@@ -65,8 +65,15 @@ interface WorkspaceSource {
     /**
      * Asks the computer to open [workspaceId]. When this returns [WorkspaceSwitchResult.Switched], the phone already
      * dropped what the old workspace showed. It throws when a request fails and when [pairingId] is not the active pairing.
+     * With [now], the computer stops the work that the workspace waits for.
      */
-    suspend fun openWorkspace(pairingId: String, workspaceId: String): WorkspaceSwitchResult
+    suspend fun openWorkspace(pairingId: String, workspaceId: String, now: Boolean = false): WorkspaceSwitchResult
+
+    /** Cancels the switch of this phone to [workspaceId] that waits, and no other switch. It answers as [openWorkspace]. */
+    suspend fun cancelSwitch(pairingId: String, workspaceId: String): WorkspaceSwitchResult
+
+    /** Whether the computer can cancel the switch of this phone that waits. */
+    fun canCancelSwitch(pairingId: String): Boolean
 
     /** Reads the switch of this phone that waits, as [openWorkspace] answers. Null when none waits. */
     suspend fun finishSwitch(pairingId: String): WorkspaceSwitchResult?
@@ -84,6 +91,8 @@ data class WorkspacePickerState(
     val canOpen: Boolean = false,
     /** The workspace that this phone asked for, until the computer opened it or ended the switch. */
     val opening: String? = null,
+    /** Whether the computer can cancel the switch to [opening]. */
+    val canCancel: Boolean = false,
     /** True until the computer answers the request itself. It can answer that the switch waits. */
     val asking: Boolean = false,
     /** How many switches of this phone finished. The sheet closes on each one. */
@@ -104,6 +113,12 @@ data class WorkspacePickerState(
     /** Whether a tap on [row] opens its workspace. */
     fun opens(row: WorkspaceRow): Boolean =
         canOpen && !asking && row.status == WorkspaceStatus.NONE && row.workspace.id != opening
+
+    /** Whether [row] waits and may open at once, which stops the work it waits for. */
+    fun opensNow(row: WorkspaceRow): Boolean = canOpen && row.status == WorkspaceStatus.WAITING
+
+    /** Whether [row] waits for a switch that this phone asked for and may cancel. */
+    fun cancels(row: WorkspaceRow): Boolean = opensNow(row) && canCancel && row.workspace.id == opening
 }
 
 /**
@@ -138,9 +153,27 @@ class WorkspacePickerModel(
         }
     }
 
-    /** Opens the workspace that the person picked. True when the phone shows it now. */
-    suspend fun open(workspaceId: String): Boolean {
+    /**
+     * Opens the workspace that the person picked. True when the phone shows it now. Pass [now] only after the person agreed
+     * that running work stops.
+     */
+    suspend fun open(workspaceId: String, now: Boolean = false): Boolean {
         if (!current || !source.canOpen(pairingId)) return false
+        return ask(workspaceId, workspaceId) { source.openWorkspace(pairingId, workspaceId, now) }
+    }
+
+    /** Cancels the switch of this phone to [workspaceId]. True when it finished first and the phone shows the workspace. */
+    suspend fun cancel(workspaceId: String): Boolean {
+        if (!current || !source.canCancelSwitch(pairingId) || source.switchTarget(pairingId) != workspaceId) return false
+        return ask(workspaceId, null) { source.cancelSwitch(pairingId, workspaceId) }
+    }
+
+    /** One request at a time. [picked] is the workspace a refusal is about, or null for a switch that waited. */
+    private suspend fun ask(
+        workspaceId: String,
+        picked: String?,
+        request: suspend () -> WorkspaceSwitchResult,
+    ): Boolean {
         if (_state.getAndUpdate { it.copy(asking = true) }.asking) return false
         _state.update { it.copy(opening = workspaceId, notice = null) }
         // The computer switches also when the person leaves the screen.
@@ -149,13 +182,13 @@ class WorkspacePickerModel(
                 // A read that was still running can have written the switch before this one.
                 _state.update { it.copy(opening = workspaceId, notice = null) }
                 try {
-                    val result = source.openWorkspace(pairingId, workspaceId)
-                    current && settle(result, workspaceId)
+                    val result = request()
+                    current && settle(result, picked)
                 } catch (error: Exception) {
                     if (current) _state.update { it.copy(notice = noticeOf(error)) }
                     false
                 } finally {
-                    _state.update { it.copy(asking = false, opening = source.switchTarget(pairingId)) }
+                    _state.update { it.copy(asking = false).following() }
                 }
             }
         }
@@ -173,8 +206,11 @@ class WorkspacePickerModel(
         }
         if (!current) return
         if (result != null) settle(result, null)
-        _state.update { it.copy(opening = source.switchTarget(pairingId)) }
+        _state.update { it.following() }
     }
+
+    private fun WorkspacePickerState.following() =
+        copy(opening = source.switchTarget(pairingId), canCancel = source.canCancelSwitch(pairingId))
 
     /** [workspaceId] is the workspace that was just asked for, or null for a switch that waited. */
     private suspend fun settle(result: WorkspaceSwitchResult, workspaceId: String?): Boolean {
