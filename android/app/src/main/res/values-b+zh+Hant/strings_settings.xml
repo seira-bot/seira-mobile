@@ -111,4 +111,24 @@
     <string name="desktop_settings_saved_steps">不使用 AI 重複電腦工作</string>
     <string name="desktop_settings_load_failed">無法載入這些設定。</string>
     <string name="desktop_settings_empty">這台電腦不會傳送這些設定。請更新電腦上的 Seira 以查看它們。</string>
+    <string name="ai_settings_title">AI</string>
+    <string name="ai_settings_providers">供應商</string>
+    <string name="ai_settings_ready">就緒</string>
+    <string name="ai_settings_needs_sign_in">需要登入</string>
+    <string name="ai_settings_not_set_up">未設定</string>
+    <string name="ai_settings_other">其他 AI</string>
+    <string name="ai_settings_pool">AI 池</string>
+    <string name="ai_settings_share">在多個 AI 之間分攤用量</string>
+    <string name="ai_settings_mode">分攤方式</string>
+    <string name="ai_settings_mode_even">平衡用量</string>
+    <string name="ai_settings_mode_turns">輪流使用</string>
+    <string name="ai_settings_mode_in_order">依序</string>
+    <string name="ai_settings_limit">達到上限時</string>
+    <string name="ai_settings_continue">額度重設後繼續工作</string>
+    <string name="ai_settings_saved_reset">機器人可以使用已儲存的重設</string>
+    <string name="ai_settings_always_keep">一律保留</string>
+    <string name="ai_settings_backup">備用模型</string>
+    <string name="ai_settings_recovery">自動恢復</string>
+    <string name="ai_settings_rotate">達到用量上限時輪換帳號</string>
+    <string name="ai_settings_load_failed">無法載入這些設定。</string>
 </resources>

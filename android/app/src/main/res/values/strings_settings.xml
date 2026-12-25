@@ -111,4 +111,24 @@
     <string name="desktop_settings_saved_steps">Repeat computer tasks without AI</string>
     <string name="desktop_settings_load_failed">These settings could not be loaded.</string>
     <string name="desktop_settings_empty">This computer does not send these settings. Update Seira on the computer to see them.</string>
+    <string name="ai_settings_title">AI</string>
+    <string name="ai_settings_providers">Providers</string>
+    <string name="ai_settings_ready">Ready</string>
+    <string name="ai_settings_needs_sign_in">Needs sign-in</string>
+    <string name="ai_settings_not_set_up">Not set up</string>
+    <string name="ai_settings_other">Other AI</string>
+    <string name="ai_settings_pool">AI pool</string>
+    <string name="ai_settings_share">Share usage across AIs</string>
+    <string name="ai_settings_mode">How to share</string>
+    <string name="ai_settings_mode_even">Balance usage</string>
+    <string name="ai_settings_mode_turns">Take turns</string>
+    <string name="ai_settings_mode_in_order">In order</string>
+    <string name="ai_settings_limit">When a limit is reached</string>
+    <string name="ai_settings_continue">Continue work after the limit resets</string>
+    <string name="ai_settings_saved_reset">Bots may use a saved reset</string>
+    <string name="ai_settings_always_keep">Always keep</string>
+    <string name="ai_settings_backup">Backup model</string>
+    <string name="ai_settings_recovery">Automatic recovery</string>
+    <string name="ai_settings_rotate">Rotate accounts at the usage limit</string>
+    <string name="ai_settings_load_failed">These settings could not be loaded.</string>
 </resources>

@@ -1,0 +1,72 @@
+{
+  "instances": [
+    {
+      "instanceId": "studio",
+      "driverKind": "openai-compat",
+      "displayName": "Studio server",
+      "access": "api",
+      "endpointUrl": "https://gateway.example.com/v1",
+      "apiKey": { "configured": true, "last4": "Zq9X" },
+      "snapshot": { "state": "unavailable", "reason": "No answer from https://gateway.example.com/v1" },
+      "models": { "default": "", "options": [] }
+    },
+    {
+      "instanceId": "claude",
+      "driverKind": "claudeAgent",
+      "displayName": "Claude",
+      "access": "subscription",
+      "cli": "/opt/tools/bin/claude",
+      "cliDefault": "claude",
+      "cliCandidates": ["/opt/tools/bin/claude"],
+      "claudeAccount": { "configDir": "/opt/tools/accounts/claude", "signInCommand": "claude /login", "isDefault": true },
+      "authentication": { "method": "paste-code", "signOut": true },
+      "snapshot": {
+        "state": "available",
+        "authenticated": true,
+        "account": { "email": "ada@example.com", "organization": "Example", "method": "login" },
+        "version": "2.1.30"
+      },
+      "models": {
+        "default": "claude-large",
+        "options": [
+          { "id": "claude-large", "label": "Claude Large" },
+          { "id": "claude-small", "label": "Claude Small" }
+        ]
+      }
+    },
+    {
+      "instanceId": "claude-second",
+      "driverKind": "claudeAgent",
+      "displayName": "ada@example.com",
+      "access": "subscription",
+      "authentication": { "method": "paste-code", "url": "https://signin.example.com/start?code=Zq9X" },
+      "snapshot": { "state": "available", "authenticated": false },
+      "models": {
+        "default": "claude-small",
+        "options": [{ "id": "claude-small", "label": "Claude Small" }]
+      }
+    },
+    {
+      "instanceId": "codex",
+      "driverKind": "codex",
+      "displayName": "Codex",
+      "access": "subscription",
+      "authentication": { "method": "device-code" },
+      "snapshot": { "state": "available", "authenticated": true, "account": { "email": "ada@example.com" } },
+      "models": {
+        "default": "codex-large",
+        "options": [{ "id": "codex-large", "label": "Codex Large" }]
+      }
+    }
+  ],
+  "hidden": [
+    {
+      "instanceId": "cursor",
+      "driverKind": "cursorAgent",
+      "displayName": "Cursor",
+      "cli": "/opt/tools/bin/cursor",
+      "snapshot": { "state": "available", "authenticated": true, "account": { "email": "ada@example.com" } },
+      "models": { "default": "", "options": [] }
+    }
+  ]
+}

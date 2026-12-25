@@ -3783,6 +3783,13 @@ final class Session: ObservableObject {
         return try? await ready(client).config()
     }
 
+    /// Nil after a failed load, or when the phone changed its computer before the answer.
+    func loadAiSettings() async -> AiSettings? {
+        guard canAdminister, let client, let binding = accessBinding() else { return nil }
+        let settings = try? await withClient(client) { try await $0.aiSettings() }
+        return isServing(binding) ? settings : nil
+    }
+
     // MARK: - Live calls
 
     /// Start a Live call on the Mac with this phone's SDP offer. Throws so

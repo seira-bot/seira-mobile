@@ -111,4 +111,24 @@
     <string name="desktop_settings_saved_steps">コンピューター操作を AI なしで繰り返す</string>
     <string name="desktop_settings_load_failed">これらの設定を読み込めませんでした。</string>
     <string name="desktop_settings_empty">このコンピューターはこれらの設定を送信しません。表示するには、コンピューターの Seira を更新してください。</string>
+    <string name="ai_settings_title">AI</string>
+    <string name="ai_settings_providers">プロバイダー</string>
+    <string name="ai_settings_ready">準備完了</string>
+    <string name="ai_settings_needs_sign_in">サインインが必要</string>
+    <string name="ai_settings_not_set_up">未設定</string>
+    <string name="ai_settings_other">その他のAI</string>
+    <string name="ai_settings_pool">AIプール</string>
+    <string name="ai_settings_share">複数のAIで利用量を分け合う</string>
+    <string name="ai_settings_mode">分け合い方</string>
+    <string name="ai_settings_mode_even">利用量を均等にする</string>
+    <string name="ai_settings_mode_turns">交代で使う</string>
+    <string name="ai_settings_mode_in_order">順番に使う</string>
+    <string name="ai_settings_limit">上限に達したとき</string>
+    <string name="ai_settings_continue">上限がリセットされたら作業を続ける</string>
+    <string name="ai_settings_saved_reset">ボットが保存済みリセットを使うことを許可</string>
+    <string name="ai_settings_always_keep">常に残す数</string>
+    <string name="ai_settings_backup">予備のモデル</string>
+    <string name="ai_settings_recovery">自動復旧</string>
+    <string name="ai_settings_rotate">使用量の上限でアカウントを切り替える</string>
+    <string name="ai_settings_load_failed">これらの設定を読み込めませんでした。</string>
 </resources>

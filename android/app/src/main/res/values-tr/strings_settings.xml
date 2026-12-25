@@ -111,4 +111,24 @@
     <string name="desktop_settings_saved_steps">Bilgisayar işlerini yapay zekâ olmadan tekrarla</string>
     <string name="desktop_settings_load_failed">Bu ayarlar yüklenemedi.</string>
     <string name="desktop_settings_empty">Bu bilgisayar bu ayarları göndermiyor. Görmek için bilgisayardaki Seira\'yı güncelle.</string>
+    <string name="ai_settings_title">AI</string>
+    <string name="ai_settings_providers">Sağlayıcılar</string>
+    <string name="ai_settings_ready">Hazır</string>
+    <string name="ai_settings_needs_sign_in">Oturum açılması gerekiyor</string>
+    <string name="ai_settings_not_set_up">Kurulmadı</string>
+    <string name="ai_settings_other">Diğer yapay zeka</string>
+    <string name="ai_settings_pool">Yapay zeka havuzu</string>
+    <string name="ai_settings_share">Kullanımı birkaç yapay zeka arasında paylaş</string>
+    <string name="ai_settings_mode">Paylaşım şekli</string>
+    <string name="ai_settings_mode_even">Kullanımı dengele</string>
+    <string name="ai_settings_mode_turns">Dönüşümlü</string>
+    <string name="ai_settings_mode_in_order">Sırayla</string>
+    <string name="ai_settings_limit">Bir sınıra ulaşıldığında</string>
+    <string name="ai_settings_continue">Sınır sıfırlanınca işe devam et</string>
+    <string name="ai_settings_saved_reset">Botlar kayıtlı bir sıfırlamayı kullanabilir</string>
+    <string name="ai_settings_always_keep">Her zaman sakla</string>
+    <string name="ai_settings_backup">Yedek model</string>
+    <string name="ai_settings_recovery">Otomatik kurtarma</string>
+    <string name="ai_settings_rotate">Kullanım sınırında hesapları değiştir</string>
+    <string name="ai_settings_load_failed">Bu ayarlar yüklenemedi.</string>
 </resources>

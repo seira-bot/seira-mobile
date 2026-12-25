@@ -111,4 +111,24 @@
     <string name="desktop_settings_saved_steps">Repetir tareas del ordenador sin IA</string>
     <string name="desktop_settings_load_failed">No se pudieron cargar estos ajustes.</string>
     <string name="desktop_settings_empty">Este ordenador no envía estos ajustes. Actualiza Seira en el ordenador para verlos.</string>
+    <string name="ai_settings_title">IA</string>
+    <string name="ai_settings_providers">Proveedores</string>
+    <string name="ai_settings_ready">Listo</string>
+    <string name="ai_settings_needs_sign_in">Requiere iniciar sesión</string>
+    <string name="ai_settings_not_set_up">Sin configurar</string>
+    <string name="ai_settings_other">Otra IA</string>
+    <string name="ai_settings_pool">Grupo de IA</string>
+    <string name="ai_settings_share">Compartir el uso entre varias IA</string>
+    <string name="ai_settings_mode">Cómo compartir</string>
+    <string name="ai_settings_mode_even">Equilibrar el uso</string>
+    <string name="ai_settings_mode_turns">Por turnos</string>
+    <string name="ai_settings_mode_in_order">En orden</string>
+    <string name="ai_settings_limit">Cuando se alcanza un límite</string>
+    <string name="ai_settings_continue">Continuar el trabajo cuando se restablezca el límite</string>
+    <string name="ai_settings_saved_reset">Los bots pueden usar un restablecimiento guardado</string>
+    <string name="ai_settings_always_keep">Conservar siempre</string>
+    <string name="ai_settings_backup">Modelo de reserva</string>
+    <string name="ai_settings_recovery">Recuperación automática</string>
+    <string name="ai_settings_rotate">Rotar cuentas al llegar al límite de uso</string>
+    <string name="ai_settings_load_failed">No se pudieron cargar estos ajustes.</string>
 </resources>

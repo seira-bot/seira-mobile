@@ -506,6 +506,13 @@ class CompanionClient internal constructor(
 
     suspend fun config(): ConfigStatus = send(makeRequest("GET", "/api/config"))
 
+    /** Both answers can hold private values, so neither leaves this function. */
+    suspend fun aiSettings(): AiSettings = coroutineScope {
+        val config = async { send<JsonObject>(makeRequest("GET", "/api/config")) }
+        val instances = async { send<JsonObject>(makeRequest("GET", "/api/instances")) }
+        AiSettings.of(config.await(), instances.await())
+    }
+
     private val draftClient by lazy {
         actionClient.newBuilder().cache(null).retryOnConnectionFailure(false)
             .followRedirects(false).followSslRedirects(false).build()

@@ -111,4 +111,24 @@
     <string name="desktop_settings_saved_steps">Ulangi tugas komputer tanpa AI</string>
     <string name="desktop_settings_load_failed">Pengaturan ini tidak bisa dimuat.</string>
     <string name="desktop_settings_empty">Komputer ini tidak mengirim pengaturan ini. Perbarui Seira di komputer untuk melihatnya.</string>
+    <string name="ai_settings_title">AI</string>
+    <string name="ai_settings_providers">Penyedia</string>
+    <string name="ai_settings_ready">Siap</string>
+    <string name="ai_settings_needs_sign_in">Perlu masuk</string>
+    <string name="ai_settings_not_set_up">Belum disiapkan</string>
+    <string name="ai_settings_other">AI lain</string>
+    <string name="ai_settings_pool">Kumpulan AI</string>
+    <string name="ai_settings_share">Bagi pemakaian ke beberapa AI</string>
+    <string name="ai_settings_mode">Cara membagi</string>
+    <string name="ai_settings_mode_even">Seimbangkan pemakaian</string>
+    <string name="ai_settings_mode_turns">Bergiliran</string>
+    <string name="ai_settings_mode_in_order">Sesuai urutan</string>
+    <string name="ai_settings_limit">Saat batas tercapai</string>
+    <string name="ai_settings_continue">Lanjutkan pekerjaan setelah batas direset</string>
+    <string name="ai_settings_saved_reset">Bot boleh memakai reset tersimpan</string>
+    <string name="ai_settings_always_keep">Selalu sisakan</string>
+    <string name="ai_settings_backup">Model cadangan</string>
+    <string name="ai_settings_recovery">Pemulihan otomatis</string>
+    <string name="ai_settings_rotate">Ganti akun saat batas pemakaian tercapai</string>
+    <string name="ai_settings_load_failed">Pengaturan ini tidak bisa dimuat.</string>
 </resources>
