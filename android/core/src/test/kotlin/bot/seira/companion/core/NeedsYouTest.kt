@@ -176,7 +176,7 @@ class NeedsYouTest {
         return session
     }
 
-    private suspend fun until(condition: () -> Boolean) = withTimeout(15_000) {
+    private suspend fun until(condition: () -> Boolean) = withTimeout(TestWaits.ASYNC_MS) {
         while (!condition()) delay(10)
     }
 
