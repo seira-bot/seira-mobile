@@ -418,6 +418,27 @@ class EncryptedSessionTest {
     }
 
     @Test
+    fun aServerPairingThatReplacesAPinnedPairingSendsItsRequests() = runBlocking<Unit> {
+        val computer = computer()
+        val environment = """{"environmentId":"env-1","label":"Server"}"""
+        computer.answers["GET /.well-known/openmausbot/environment"] = environment
+        computer.answers["POST /api/auth/pair"] =
+            """{"token":"$OTHER_TOKEN","session":{"id":"s1","label":"Phone","scopes":["client"]},"environment":$environment}"""
+        computer.answers["POST $MARK_READ"] = "{}"
+        val session = session(pairing(computer))
+        session.awaitRestored()
+        assertTrue(session.connections.value.single().needsEncryptedSession)
+
+        session.pair(assertNotNull(Connection.parse("http://127.0.0.1:${computer.server.port}")), "ABCDEFGHJKLM")
+        val server = session.connections.value.single()
+        assertEquals("c1", server.id)
+        assertEquals("env-1", server.serverEnvironmentId)
+        session.markRead()
+        val sent = computer.plain.single { it.path == MARK_READ }
+        assertEquals("Bearer $OTHER_TOKEN", sent.getHeader("Authorization"))
+    }
+
+    @Test
     fun aPinnedPairingWithSeveralRoutesIsNotProbedInPlain() = runBlocking<Unit> {
         val computer = computer()
         val gone = computer().also { it.server.shutdown() }
