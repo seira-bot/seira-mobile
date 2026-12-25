@@ -38,6 +38,12 @@ final class AnnouncementsTests: XCTestCase {
         )
     }
 
+    private func fixture(_ name: String) throws -> Data {
+        let url = Bundle.module.url(forResource: name, withExtension: "json", subdirectory: "Fixtures")
+            ?? Bundle.module.url(forResource: name, withExtension: "json")
+        return try Data(contentsOf: try XCTUnwrap(url))
+    }
+
     private func date(_ text: String) -> Date { ISO8601DateFormatter().date(from: text)! }
 
     private func facts(_ change: (inout AnnouncementFacts) -> Void = { _ in }) -> AnnouncementFacts {
