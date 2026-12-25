@@ -81,8 +81,8 @@ class ComputerSwitchPagesTest {
         compose.waitFor { session.connection.value?.id == "second" }
         val target = requireNotNull(NotificationTarget.from("chief", "chief-thread", "second"))
         compose.runOnIdle { resolution = NotificationTapCoordinator.Resolution(1, bot, target) }
+        // The chat waits for a fleet that never comes, and its spinner keeps Compose busy: no wait for idle from here on.
         compose.waitFor { navigator.current is Destination.Chat }
-        compose.waitForIdle()
 
         val opened = CompanionNavigator().apply { openFromNotification(bot) }
         assertEquals(opened.stack, navigator.stack)

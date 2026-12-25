@@ -456,6 +456,18 @@ class NavigationTest {
     }
 
     @Test
+    fun `a chat that opens after the switch stays when the switch is told again`() {
+        val navigator = CompanionNavigator(
+            listOf(Destination.Roster, Destination.BoardGoal("goal:t1")),
+            connectionId = "first",
+        )
+        navigator.showComputer("second")
+        navigator.openThread("thread-1")
+        navigator.showComputer("second")
+        assertEquals(listOf(Destination.Roster, Destination.Thread("thread-1")), navigator.stack)
+    }
+
+    @Test
     fun `a restore knows which computer the pages are of`() {
         val stack = listOf(Destination.Roster, Destination.BoardGoal("goal:t1"))
         val saved = CompanionNavigator.encodeWithBond(stack, bondGeneration = 0, connectionId = "first")
