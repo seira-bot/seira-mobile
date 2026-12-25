@@ -97,6 +97,7 @@
     <string name="chat_works_on_busy">%1$s は作業中です。終わったら作業する場所を変更できます。</string>
     <string name="chat_works_on_other_places">ほかの場所はコンピューターで変更します。</string>
     <string name="chat_works_on_whole_bot">このチャットだけでなく、ボット全体に適用されます。</string>
+    <string name="chat_works_on_keeps_place">ボットがオフのとき以外、このチャットは選ばれた作業場所のままです。</string>
     <string name="task_suggestions_title">お手伝いできるタスク:</string>
     <string name="task_suggestions_hide">非表示</string>
     <string name="task_suggestions_start">開始</string>

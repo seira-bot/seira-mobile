@@ -97,6 +97,7 @@
     <string name="chat_works_on_busy">%1$s이(가) 작업 중이에요. 끝나면 작업 위치를 바꿀 수 있어요.</string>
     <string name="chat_works_on_other_places">다른 위치는 컴퓨터에서 바꿔요.</string>
     <string name="chat_works_on_whole_bot">이 채팅만이 아니라 봇 전체에 적용돼요.</string>
+    <string name="chat_works_on_keeps_place">봇이 꺼져 있을 때를 빼면 이 채팅은 정해 둔 작업 위치를 유지해요.</string>
     <string name="task_suggestions_title">도와드릴 수 있는 작업:</string>
     <string name="task_suggestions_hide">숨기기</string>
     <string name="task_suggestions_start">시작</string>

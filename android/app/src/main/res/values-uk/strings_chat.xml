@@ -97,6 +97,7 @@
     <string name="chat_works_on_busy">%1$s працює. Місце роботи можна змінити, коли робота завершиться.</string>
     <string name="chat_works_on_other_places">Інші місця змінюються на комп\'ютері.</string>
     <string name="chat_works_on_whole_bot">Це змінює бота повністю, а не лише цей чат.</string>
+    <string name="chat_works_on_keeps_place">Цей чат зберігає вибране для нього місце, крім випадків, коли бот вимкнено.</string>
     <string name="task_suggestions_title">Завдання, з якими я можу допомогти:</string>
     <string name="task_suggestions_hide">Сховати</string>
     <string name="task_suggestions_start">Почати</string>

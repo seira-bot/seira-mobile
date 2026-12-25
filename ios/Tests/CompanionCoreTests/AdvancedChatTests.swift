@@ -316,7 +316,7 @@ final class AdvancedChatTests: XCTestCase {
 
     // MARK: + sheet tools
 
-    func testThePlusSheetToolsFollowDesktopsOrder() {
+    func testThePlusSheetToolsKeepTheirOrder() {
         let bot = Chat.bot(bot())
         XCTAssertEqual(
             ChatAdvanced.plusTools(bot, advanced: true, learnAllowed: true, goalRunning: false).map(\.tool),

@@ -25,6 +25,8 @@ public struct WorksOnRow: Equatable, Sendable {
     public var working: Bool
     /// Both are false on a phone that may only read the value.
     public var offer: WorksOnOffer
+    /// The thread is pinned to a place that no change from a phone moves, except while the bot is off.
+    public var keepsPlace = false
 }
 
 /// Where a phone that may administer can move a bot.
@@ -88,15 +90,17 @@ public enum WorksOnChoice {
             ownServerReady: ownServerReady(vpsAlias: bot.vpsAlias, configured: config?.vps?.configured),
             phoneWorksOn: config?.phoneWorksOn
         )
+        // The bot's own server is a cloud desktop: a thread pinned to another place does not move there.
+        let keepsPlace = pinned != nil && pinned != "cloud"
         return WorksOnRow(
             place: shown,
             canChange: canAdminister && config?.phoneWorksOn == true,
             working: editPending || bot.busy == true || tasks.contains { $0.busy == true },
             offer: WorksOnOffer(
                 withoutComputer: choices?.withoutComputer == true,
-                // The bot's own server is a cloud desktop: a thread pinned to another place would not move there.
-                ownServer: choices?.ownServer == true && (pinned == nil || pinned == "cloud")
-            )
+                ownServer: choices?.ownServer == true && (!keepsPlace || bot.computer == "off")
+            ),
+            keepsPlace: keepsPlace
         )
     }
 

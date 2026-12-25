@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -200,6 +202,22 @@ class WorksOnPlusSheetTest {
         compose.onNodeWithText("Scout is working. You can change where it works when it is done.").assertExists()
         compose.onNodeWithText("Work without a computer").assertIsNotEnabled()
         compose.onNodeWithText("Use your own server").assertIsNotEnabled()
+    }
+
+    @Test
+    fun aRefusalGoesAwayWhenTheBotChanges() {
+        val offer = WorksOnOffer(withoutComputer = true, ownServer = true)
+        var row by mutableStateOf(WorksOnRow(WorksOnPlace.AUTO, canChange = true, working = false, offer = offer))
+        compose.setContent {
+            CompanionTheme(darkTheme = false) {
+                WorksOnSheet("Scout", row, change = { WorksOnResult.Refused(WorksOnRefusal.Server("Not now.")) }, onDismiss = {})
+            }
+        }
+        compose.waitFor { tagged("works-on-now") > 0 }
+        compose.onNodeWithText("Work without a computer").performClick()
+        compose.waitFor { count("Not now.") > 0 }
+        compose.runOnIdle { row = row.copy(working = true) }
+        compose.waitFor { count("Not now.") == 0 }
     }
 
     @Test

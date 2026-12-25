@@ -16,6 +16,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -109,9 +110,13 @@ internal fun WorksOnSheet(
         }
     }
 
+    LaunchedEffect(row.place, row.working) { refusal = null }
+
+    // The sheet stays until the computer answered: closing it would drop the request and hide a refusal.
+    val dismissGate = remember { { value: SheetValue -> value != SheetValue.Hidden || !changing } }
     ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        onDismissRequest = { if (!changing) onDismiss() },
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true, confirmValueChange = dismissGate),
         containerColor = colors.sheet,
         shape = RoundedCornerShape(topStart = 34.dp, topEnd = 34.dp),
         tonalElevation = 0.dp,
@@ -161,6 +166,7 @@ internal fun WorksOnSheet(
             if (row.offer.withoutComputer || row.offer.ownServer) {
                 WorksOnNote(stringResource(R.string.chat_works_on_whole_bot), colors.ink2)
             }
+            if (row.canChange && row.keepsPlace) WorksOnNote(stringResource(R.string.chat_works_on_keeps_place), colors.ink2)
             WorksOnNote(stringResource(R.string.chat_works_on_other_places), colors.ink2)
         }
     }

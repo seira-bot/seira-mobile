@@ -97,6 +97,7 @@
     <string name="chat_works_on_busy">%1$s đang làm việc. Bạn có thể đổi nơi làm việc khi xong.</string>
     <string name="chat_works_on_other_places">Các nơi khác được đổi trên máy tính.</string>
     <string name="chat_works_on_whole_bot">Việc này đổi cả bot, không chỉ cuộc trò chuyện này.</string>
+    <string name="chat_works_on_keeps_place">Cuộc trò chuyện này giữ nơi đã chọn cho nó, trừ khi bot đang tắt.</string>
     <string name="task_suggestions_title">Những việc tôi có thể giúp:</string>
     <string name="task_suggestions_hide">Ẩn</string>
     <string name="task_suggestions_start">Bắt đầu</string>

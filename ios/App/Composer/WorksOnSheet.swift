@@ -87,7 +87,7 @@ struct WorksOnSheet: View {
                     .foregroundStyle(Color.seiraInk)
                     .accessibilityAddTraits(.isHeader)
                     .padding(.bottom, 8)
-                if let row = session.worksOnRow(bot: bot, threadId: threadId, config: config) {
+                if let row = shown {
                     current(row.place)
                     if row.offer.withoutComputer {
                         choice("Work without a computer", ownServer: false, disabled: row.working)
@@ -103,7 +103,13 @@ struct WorksOnSheet: View {
         }
         .background(Color.seiraApp)
         .accessibilityIdentifier("works-on-sheet")
+        // The sheet stays until the computer answered, so a refusal is seen.
+        .interactiveDismissDisabled(changing)
+        .onValueChange(of: shown?.place) { _ in refusal = nil }
+        .onValueChange(of: shown?.working) { _ in refusal = nil }
     }
+
+    private var shown: WorksOnRow? { session.worksOnRow(bot: bot, threadId: threadId, config: config) }
 
     private func current(_ place: WorksOnPlace) -> some View {
         HStack(spacing: 14) {
@@ -150,6 +156,9 @@ struct WorksOnSheet: View {
             }
             if row.offer.withoutComputer || row.offer.ownServer {
                 note(Text("This changes the bot, not only this chat."))
+            }
+            if row.canChange && row.keepsPlace {
+                note(Text("This chat keeps the place that was chosen for it, except while the bot is off."))
             }
             note(Text("Other places are changed on the computer."))
         }

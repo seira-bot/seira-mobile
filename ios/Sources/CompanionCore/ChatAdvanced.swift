@@ -109,7 +109,7 @@ public enum ChatAdvanced {
         return tools
     }
 
-    /// The Tools card of the + sheet, in desktop's `ComposerPlusMenu` order: Work until done (Finish together
+    /// The Tools card of the + sheet, in its order: Work until done (Finish together
     /// in a group), Teach a task, where the bot works, then the thread's approval level. Basic mode gets none of them.
     public static func plusTools(
         _ chat: Chat,

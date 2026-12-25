@@ -97,6 +97,7 @@
     <string name="chat_works_on_busy">%1$s pracuje. Miejsce pracy zmienisz po zakończeniu.</string>
     <string name="chat_works_on_other_places">Inne miejsca zmienisz na komputerze.</string>
     <string name="chat_works_on_whole_bot">To zmienia całego bota, nie tylko ten czat.</string>
+    <string name="chat_works_on_keeps_place">Ten czat zachowuje wybrane dla niego miejsce, chyba że bot jest wyłączony.</string>
     <string name="task_suggestions_title">Zadania, w których mogę pomóc:</string>
     <string name="task_suggestions_hide">Ukryj</string>
     <string name="task_suggestions_start">Zacznij</string>

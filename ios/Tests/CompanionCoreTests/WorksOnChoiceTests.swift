@@ -268,10 +268,15 @@ final class WorksOnRowTests: XCTestCase {
         let pinned = try row(bot("cloud", "vps", task: browser))
         XCTAssertEqual(pinned?.place, .browser)
         XCTAssertEqual(pinned?.offer, WorksOnOffer(withoutComputer: true, ownServer: false))
-        XCTAssertEqual(try row(bot("off", task: browser))?.place, .off)
+        XCTAssertEqual(pinned?.keepsPlace, true)
+        let off = try row(bot("off", task: browser))
+        XCTAssertEqual(off?.place, .off)
+        XCTAssertEqual(off?.offer, WorksOnOffer(withoutComputer: false, ownServer: true))
+        XCTAssertEqual(off?.keepsPlace, true)
         let cloud = try row(bot("local", "vps", task: #","surface":"cloud""#))
         XCTAssertEqual(cloud?.place, .ownServer)
         XCTAssertEqual(cloud?.offer, WorksOnOffer(withoutComputer: true, ownServer: false))
+        XCTAssertEqual(cloud?.keepsPlace, false)
         XCTAssertEqual(try row(bot(nil, task: #","surface":"vm","surfaceAuto":true"#))?.place, .auto)
     }
 

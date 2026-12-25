@@ -97,6 +97,7 @@
     <string name="chat_works_on_busy">%1$s 正在工作。完成後可以變更工作位置。</string>
     <string name="chat_works_on_other_places">其他位置請在電腦上變更。</string>
     <string name="chat_works_on_whole_bot">這會變更整個機器人，而不只是此聊天。</string>
+    <string name="chat_works_on_keeps_place">此聊天會保留為它選擇的位置，機器人關閉時除外。</string>
     <string name="task_suggestions_title">我可以幫忙的任務：</string>
     <string name="task_suggestions_hide">隱藏</string>
     <string name="task_suggestions_start">開始</string>

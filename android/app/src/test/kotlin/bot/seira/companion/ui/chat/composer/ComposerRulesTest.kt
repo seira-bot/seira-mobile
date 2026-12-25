@@ -282,7 +282,7 @@ class ComposerPlusTest {
         )
 
     @Test
-    fun `Advanced mode adds desktop's tools in desktop's order`() {
+    fun `Advanced mode adds its tools in their order`() {
         val tools = advanced(Chat.BotChat(bot())).map { it.id }.filter { it in setOf(ChatActionId.GOAL, ChatActionId.TEACH, ChatActionId.APPROVAL) }
         assertEquals(listOf(ChatActionId.GOAL, ChatActionId.TEACH, ChatActionId.APPROVAL), tools)
         assertEquals(

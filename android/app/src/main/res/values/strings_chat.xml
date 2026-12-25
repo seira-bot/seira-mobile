@@ -97,6 +97,7 @@
     <string name="chat_works_on_busy">%1$s is working. You can change where it works when it is done.</string>
     <string name="chat_works_on_other_places">Other places are changed on the computer.</string>
     <string name="chat_works_on_whole_bot">This changes the bot, not only this chat.</string>
+    <string name="chat_works_on_keeps_place">This chat keeps the place that was chosen for it, except while the bot is off.</string>
     <string name="task_suggestions_title">Tasks I could help with:</string>
     <string name="task_suggestions_hide">Hide</string>
     <string name="task_suggestions_start">Start</string>

@@ -209,8 +209,8 @@ internal object ComposerPlus {
     }
 
     /**
-     * Desktop's `ComposerPlusMenu` order after attaching: Work until done (Finish together in a room), Teach a task,
-     * where the bot works, then the thread's approval level. Simple mode gets none of them.
+     * The Advanced tools in their order: Work until done (Finish together in a room), Teach a task, where the bot works,
+     * then the thread's approval level. Simple mode gets none of them.
      */
     fun tools(chat: Chat, advanced: Boolean, learnAllowed: Boolean, goalRunning: Boolean, worksOn: WorksOnRow? = null): List<ChatAction> {
         if (!advanced) return emptyList()

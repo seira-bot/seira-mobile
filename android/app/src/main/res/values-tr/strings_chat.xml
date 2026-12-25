@@ -97,6 +97,7 @@
     <string name="chat_works_on_busy">%1$s çalışıyor. Bitince nerede çalıştığını değiştirebilirsin.</string>
     <string name="chat_works_on_other_places">Diğer yerler bilgisayarda değiştirilir.</string>
     <string name="chat_works_on_whole_bot">Bu yalnızca bu sohbeti değil, botun tamamını değiştirir.</string>
+    <string name="chat_works_on_keeps_place">Bot kapalı olmadığı sürece bu sohbet kendisi için seçilen yerde kalır.</string>
     <string name="task_suggestions_title">Yardım edebileceğim görevler:</string>
     <string name="task_suggestions_hide">Gizle</string>
     <string name="task_suggestions_start">Başlat</string>

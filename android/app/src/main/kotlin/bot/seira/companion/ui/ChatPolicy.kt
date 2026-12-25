@@ -202,7 +202,7 @@ enum class ChatActionId {
     PHOTOS, FILES, NEW_TASK, TASKS, WATCH_COMPUTER, SETTINGS, SHARE_MARKDOWN, SHARE_JSON, INTERRUPT,
     CAMERA, LIVE_CALL, SCHEDULE,
 
-    /** Advanced mode only, as in desktop's composer +: Work until done, Teach a task, Works on, Before <bot> acts. */
+    /** Advanced mode only: Work until done, Teach a task, Works on, Before <bot> acts. */
     GOAL, TEACH, WORKS_ON, APPROVAL,
 
     /** Opens or closes the format row in the message box. */

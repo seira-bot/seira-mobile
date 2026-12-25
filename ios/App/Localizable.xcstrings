@@ -39551,6 +39551,34 @@
           }
         }
       }
+    },
+    "This chat keeps the place that was chosen for it, except while the bot is off.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chat ini tetap memakai tempat yang dipilih untuknya, kecuali saat bot mati."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este chat mantém o lugar escolhido para ele, exceto enquanto o bot estiver desligado."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此聊天会保留为它选择的位置，机器人关闭时除外。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此聊天會保留為它選擇的位置，機器人關閉時除外。"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

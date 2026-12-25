@@ -204,10 +204,15 @@ class WorksOnRowTest {
         val pinned = row(bot("cloud", "vps", ""","surface":"browser""""))
         assertEquals(WorksOnPlace.BROWSER, pinned?.place)
         assertEquals(WorksOnOffer(withoutComputer = true, ownServer = false), pinned?.offer)
-        assertEquals(WorksOnPlace.OFF, row(bot("off", task = ""","surface":"browser""""))?.place)
+        assertEquals(true, pinned?.keepsPlace)
+        val off = row(bot("off", task = ""","surface":"browser""""))
+        assertEquals(WorksOnPlace.OFF, off?.place)
+        assertEquals(WorksOnOffer(withoutComputer = false, ownServer = true), off?.offer)
+        assertEquals(true, off?.keepsPlace)
         val cloud = row(bot("local", "vps", ""","surface":"cloud""""))
         assertEquals(WorksOnPlace.OWN_SERVER, cloud?.place)
         assertEquals(WorksOnOffer(withoutComputer = true, ownServer = false), cloud?.offer)
+        assertEquals(false, cloud?.keepsPlace)
         assertEquals(WorksOnPlace.AUTO, row(bot(null, task = ""","surface":"vm","surfaceAuto":true"""))?.place)
     }
 
