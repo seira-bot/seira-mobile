@@ -41,6 +41,9 @@ private const val READY = """{"t":"ready"}"""
 private const val RELAY_1 = "relay1.seira.bot"
 private const val RELAY_2 = "relay2.seira.bot"
 
+/** How long a relay waits for the computer before it closes with 4408. */
+private const val RELAY_OPEN_MILLIS = 10_000L
+
 /** The phone's direct and relay routes against a computer and a relay that are written from the wire spec. */
 class E2eLinkTest {
     private val key = P256.generate()
@@ -729,6 +732,36 @@ class E2eLinkTest {
         }
         val restarting = closing(4503, """{"retryInMs":0}""")
         openThrough(away(RELAY_1, RELAY_2), RELAY_1 to restarting, RELAY_2 to Computer(relay = FakeRelay()))
+    }
+
+    @Test
+    fun aRelayThatGivesUpOnTheComputerGetsASecondTry() = runBlocking<Unit> {
+        val relay = FakeRelay { socket ->
+            if (hellos.size > 1) {
+                socket.send(READY)
+            } else {
+                Thread {
+                    Thread.sleep(RELAY_OPEN_MILLIS + 500)
+                    socket.close(4408, null)
+                }.start()
+            }
+        }
+        val computer = Computer(relay = relay)
+        openThrough(away(RELAY_1), RELAY_1 to computer).client.health()
+        assertEquals(2, computer.plainRequests.size)
+    }
+
+    @Test
+    fun aRelayThatSaysNothingEndsTheTry() = runBlocking<Unit> {
+        val silent = Computer(relay = FakeRelay {})
+        val start = System.nanoTime()
+        val error = assertFailsWith<RelayException> { openThrough(away(RELAY_1), RELAY_1 to silent) }
+        val millis = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start)
+        assertEquals(RelayException.Reason.UNREACHABLE, error.reason)
+        assertTrue(millis in RELAY_OPEN_MILLIS..RELAY_OPEN_MILLIS * 2, "the try took $millis ms")
+        silent.awaitClose()
+        assertEquals(4002, silent.closeCode)
+        assertEquals(1, silent.plainRequests.size)
     }
 
     @Test
