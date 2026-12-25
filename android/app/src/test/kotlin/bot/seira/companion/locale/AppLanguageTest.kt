@@ -2,6 +2,7 @@ package bot.seira.companion.locale
 
 import android.app.LocaleManager
 import android.content.Context
+import android.content.res.Configuration
 import android.os.LocaleList
 import bot.seira.companion.R
 import bot.seira.companion.core.AppLanguages
@@ -36,6 +37,43 @@ class AppLanguageTest {
         assertEquals("Appearance", english)
         assertEquals("Darstellung", german)
         assertEquals("語言", traditional)
+    }
+
+    @Test
+    @Config(sdk = [26, 34, 35])
+    fun `Indonesian text resolves for the choice and for a phone set to Indonesian`() {
+        val settings = { base: Context -> base.getString(R.string.settings_language_title) }
+
+        assertEquals("Bahasa", settings(AppLanguage.wrap(context, "id")))
+        for (tag in listOf("id", "id-ID", "in-ID")) {
+            assertEquals("Bahasa", settings(phoneSetTo(Locale.forLanguageTag(tag))), tag)
+        }
+        assertEquals("Bahasa", settings(phoneSetTo(Locale("in", "ID"))))
+        assertEquals("Bahasa", settings(phoneSetTo(Locale.forLanguageTag("id-ID"), Locale.US)))
+        assertEquals("Language", settings(phoneSetTo(Locale.forLanguageTag("nl-NL"))))
+    }
+
+    private fun phoneSetTo(vararg locales: Locale): Context {
+        val configuration = Configuration(context.resources.configuration)
+        configuration.setLocales(LocaleList(*locales))
+        return context.createConfigurationContext(configuration)
+    }
+
+    @Test
+    fun `Indonesian is kept as a choice and can go back to the phone`() {
+        val language = AppLanguage(context)
+        language.set("id")
+        assertEquals("id", language.current())
+
+        language.set(null)
+        assertNull(language.current())
+
+        val prefs = context.getSharedPreferences("app-language-indonesian-test", Context.MODE_PRIVATE)
+        val older = AppLanguage(AppLanguage.PrefsBackend(prefs))
+        older.set("id")
+        assertEquals("id", older.current())
+        older.set(null)
+        assertNull(older.current())
     }
 
     @Test
@@ -87,6 +125,8 @@ class AppLanguageTest {
         assertEquals("zh-Hant", AppLanguages.fromStored("zh-TW"))
         assertEquals("zh-Hant", AppLanguages.fromStored("zh-Hant-HK"))
         assertEquals("pt-BR", AppLanguages.fromStored("pt-BR"))
+        assertEquals("id", AppLanguages.fromStored("id-ID"))
+        assertEquals("id", AppLanguages.fromStored("in-ID"))
         assertNull(AppLanguages.fromStored("pt-PT"))
         assertNull(AppLanguages.fromStored(null))
     }
@@ -100,6 +140,7 @@ class AppLanguageTest {
             .filter { it.matches(Regex("[a-z]{2}(-r[A-Z]{2})?|b\\+[a-z]{2}\\+[A-Za-z]+")) }
             .map { folder ->
                 when {
+                    folder == "in" -> "id"
                     folder.startsWith("b+") -> folder.removePrefix("b+").replace('+', '-')
                     "-r" in folder -> folder.replace("-r", "-")
                     else -> folder

@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="composer_tool_goal">Kerjakan sampai selesai</string>
+    <string name="composer_tool_goal_room">Selesaikan bersama</string>
+    <string name="composer_tool_teach">Ajari sebuah tugas</string>
+    <string name="composer_tool_before_acts">Sebelum %1$s bertindak</string>
+    <string name="composer_tool_goal_sub">Buat bot ini terus bekerja sampai tujuannya tercapai</string>
+    <string name="composer_tool_goal_room_sub">Buat tim terus bekerja sampai tujuannya tercapai</string>
+    <string name="composer_tool_teach_sub">Buat draf skill yang bisa dipakai ulang dari percakapan ini</string>
+    <string name="composer_format">Format</string>
+    <string name="composer_format_show">Tampilkan tombol format</string>
+    <string name="composer_format_hide">Sembunyikan tombol format</string>
+    <string name="composer_format_bold">Tebal</string>
+    <string name="composer_format_italic">Miring</string>
+    <string name="composer_format_code">Kode</string>
+    <string name="composer_format_code_block">Blok kode</string>
+    <string name="composer_format_quote">Kutipan</string>
+    <string name="composer_format_list">Daftar</string>
+    <string name="composer_format_link">Tautan</string>
+</resources>
