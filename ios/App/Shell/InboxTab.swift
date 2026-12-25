@@ -85,10 +85,9 @@ struct InboxTab: View {
             .padding(.bottom, 12)
         }
         .refreshable {
-            if showsBoard {
-                await reloadBoard(byPerson: true)
-            } else {
-                await reloadBoard(byPerson: true)
+            let onBoard = showsBoard
+            await reloadBoard(byPerson: true)
+            if !onBoard {
                 await reload()
                 await reloadDecided()
             }
