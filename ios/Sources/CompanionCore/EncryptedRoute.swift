@@ -1,8 +1,8 @@
 import Foundation
 
 public enum EncryptedTransport {
-    /// Off until the widgets and the share extension also use the encrypted session. From the first session on, the
-    /// computer refuses the token of this phone on the plain routes, so they would stop working.
+    /// Off until every request of this phone uses the encrypted session, also those of the widgets and the share
+    /// extension. From the first session on, the computer refuses the token of this phone on the plain routes.
     public static let isOn = false
 }
 
@@ -38,9 +38,11 @@ public final class EncryptedRoute {
     private let opener: Opener
     private let waiting: CompanionClient
     private var link: E2eLink?
+    private var opening: Task<E2eLink, Error>?
     private var attempt = 0
     private var isRefused = false
     private var isRetired = false
+    private var relayBackoffEnds = Date.distantPast
 
     /// `app` is a platform and version label of at most 40 characters.
     public convenience init(connection: Connection, token: String, app: String) {
@@ -65,33 +67,52 @@ public final class EncryptedRoute {
     /// The direct route of the present session, or nil when a relay carries it or there is none.
     public var endpoint: CompanionEndpoint? { link?.endpoint }
 
-    /// Returns the client of the session, and opens a new session if the last one ended.
+    /// Returns the client of the session, and opens a new session if the last one ended. Calls at the same time share
+    /// one attempt, and only `close` cancels it.
     ///
-    /// Security invariant: after `ComputerNotVerifiedError` it never dials again. Only a new pairing, or an address
-    /// that the person types, makes a new route.
+    /// Security invariant: after `ComputerNotVerifiedError` this route never dials again.
     public func open() async throws -> CompanionClient {
         if isRefused { throw ComputerNotVerifiedError() }
         if isRetired { throw CancellationError() }
-        if let link, link.isOpen { return link.client }
-        close()
+        if let link {
+            if link.isOpen { return link.client }
+            if let failure = link.failure, failure is PhoneRemovedError { throw failure }
+        }
+        let dial: Task<E2eLink, Error>
+        if let opening {
+            dial = opening
+        } else {
+            close()
+            dial = Task { [opener, connection, token] in try await opener(connection, token) }
+            opening = dial
+        }
         let mine = attempt
         let opened: E2eLink
         do {
-            opened = try await opener(connection, token)
+            opened = try await dial.value
         } catch {
             if error is ComputerNotVerifiedError { isRefused = true }
+            if mine == attempt { opening = nil }
+            if let wait = (error as? RelayError)?.retryInMilliseconds {
+                relayBackoffEnds = Date().addingTimeInterval(Double(Self.seconds(wait)))
+            }
             throw error
         }
-        guard mine == attempt, !Task.isCancelled else {
+        guard mine == attempt else {
             opened.close()
             throw CancellationError()
         }
+        opening = nil
         link = opened
+        try Task.checkCancellation()
         return opened.client
     }
 
-    /// Waits a short time for a session that is being opened, for a request that a person just made.
+    /// Opens the session for a request that a person just made, and waits a short time for it. A failed attempt is not
+    /// reported here: the request then fails without leaving the phone.
     public func ready(within seconds: Double = 10) async -> CompanionClient {
+        if link?.isOpen == true { return client }
+        if opening == nil, Date() >= relayBackoffEnds { Task { _ = try? await open() } }
         let deadline = Date().addingTimeInterval(seconds)
         while link?.isOpen != true, !isRefused, !isRetired, !Task.isCancelled, Date() < deadline {
             try? await Task.sleep(nanoseconds: 100_000_000)
@@ -102,6 +123,8 @@ public final class EncryptedRoute {
     /// Ends the session, and any attempt to open one. The next `open` dials again.
     public func close() {
         attempt += 1
+        opening?.cancel()
+        opening = nil
         link?.close()
         link = nil
     }
@@ -135,13 +158,19 @@ public final class EncryptedRoute {
         }
         if isOffline { return retry(String(localized: "You're offline.")) }
         if let relay = cause as? RelayError {
-            let milliseconds = min(max(relay.retryInMilliseconds ?? 0, 0), Self.maximumWaitSeconds * 1_000)
-            return .retry(message: relay.localizedDescription, waitSeconds: UInt64((milliseconds + 999) / 1_000))
+            return .retry(
+                message: relay.localizedDescription, waitSeconds: Self.seconds(relay.retryInMilliseconds ?? 0)
+            )
         }
         if link == nil, cause is E2eLinkError, connection.relayRoute?.localOnly == true {
             return retry(String(localized: "This phone is set to Wi-Fi and Tailscale only."))
         }
+        if cause is E2eLinkError { return retry(String(localized: "Can't reach your computer. Trying again…")) }
         return retry(cause.localizedDescription)
+    }
+
+    private static func seconds(_ milliseconds: Int64) -> UInt64 {
+        UInt64((min(max(milliseconds, 0), maximumWaitSeconds * 1_000) + 999) / 1_000)
     }
 
     private func retry(_ message: String) -> EncryptedRouteFailure {

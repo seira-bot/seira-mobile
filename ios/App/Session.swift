@@ -118,8 +118,6 @@ final class Session: ObservableObject {
     }
     /// Set while the active pairing pins the key of its computer; `client` is then always one of its clients.
     private var encrypted: EncryptedRoute?
-    /// The session may have died while the app was in the background, so the next connect opens a new one.
-    private var encryptedMayBeStale = false
     @Published private(set) var reportGeneration = 0
     private let bugReportMutations = BugReportMutations()
 
@@ -1236,7 +1234,6 @@ final class Session: ObservableObject {
     ) -> CompanionClient {
         encrypted?.retire()
         encrypted = nil
-        encryptedMayBeStale = false
         guard Self.encrypts(connection) else {
             return CompanionClient(connection: endpoint.map(connection.dialing) ?? connection, token: token)
         }
@@ -1423,10 +1420,6 @@ final class Session: ObservableObject {
             return
         }
         reconnectDelay = 0
-        if encryptedMayBeStale {
-            encryptedMayBeStale = false
-            encrypted?.close()
-        }
         streamGeneration += 1
         let generation = streamGeneration
         streamTask = Task { [weak self] in
@@ -1490,7 +1483,6 @@ final class Session: ObservableObject {
     func disconnect() {
         saveCopyNow()
         archiveAccess = nil
-        encryptedMayBeStale = true
         resetCredentialEntry()
         streamTask?.cancel()
         streamTask = nil
@@ -2584,16 +2576,14 @@ final class Session: ObservableObject {
         reviewedSha256: String? = nil,
         confirmedFor runtime: RuntimeBinding? = nil
     ) async {
-        // The request boundary: no suspension point lies between this check and the client `perform` takes, so the
-        // client that sends is the one of the runtime that was confirmed.
-        if let runtime {
-            let confirmed = ConfirmedAnswer(runtime: runtime, threadId: threadId, requestId: requestId)
-            guard confirmed.authorizes(current: bindRuntime(), in: state) else { return }
-        }
+        // The request boundary: no suspension point lies between this check and the client `perform` takes, and
+        // `perform` checks again after it waited, so the client that sends is the one of the runtime that was confirmed.
+        let confirmed = runtime.map { ConfirmedAnswer(runtime: $0, threadId: threadId, requestId: requestId) }
+        guard confirmed?.authorizes(current: bindRuntime(), in: state) != false else { return }
 #if DEBUG
         if answerListingDemo(threadId: threadId, requestId: requestId, choice: choice) { return }
 #endif
-        await perform {
+        await perform(confirmed: confirmed) {
             _ = try await $0.answer(
                 option: choice,
                 isPermission: isPermission,
@@ -2946,7 +2936,10 @@ final class Session: ObservableObject {
         let servesThisComputer = self.client?.connection.id == client.connection.id
         let binding = bindRuntime()
         var client = servesThisComputer ? self.client ?? client : client
-        if servesThisComputer, let encrypted { client = await encrypted.ready() }
+        if servesThisComputer, let encrypted {
+            client = await encrypted.ready()
+            guard isCurrent(binding) else { throw CancellationError() }
+        }
         do {
             return try await call(client)
         } catch let error as APIError where error.isUnauthorized {
@@ -3702,8 +3695,11 @@ final class Session: ObservableObject {
 
     private func endLiveCall(callId: String, using client: CompanionClient?) -> Task<LiveCallState?, Never> {
         return Task {
-            guard let client else { return nil }
-            let current = { self.client?.connection.id == client.connection.id }
+            guard var client else { return nil }
+            let connectionID = client.connection.id
+            let current = { self.client?.connection.id == connectionID }
+            // The session that started the call may be gone while its computer is still the active one.
+            if current(), let encrypted { client = await encrypted.ready() }
             do {
                 let answer = try await client.endLiveCall(callId: callId)
                 // The answer is the Mac's word that the call ended: apply it
@@ -4580,10 +4576,18 @@ final class Session: ObservableObject {
         await call { try await $0.controlComputer(botId: bot.id, action: action, leaseId: leaseId, threadId: threadId) }
     }
 
-    private func perform(quietly: Bool = false, _ body: (CompanionClient) async throws -> Void) async {
+    /// `confirmed` is checked again after the wait for an encrypted session, right before `body` runs.
+    private func perform(
+        quietly: Bool = false,
+        confirmed: ConfirmedAnswer? = nil,
+        _ body: (CompanionClient) async throws -> Void
+    ) async {
         guard var client else { return }
         let binding = bindRuntime()
-        if let encrypted { client = await encrypted.ready() }
+        if let encrypted {
+            client = await encrypted.ready()
+            guard isCurrent(binding), confirmed?.authorizes(current: bindRuntime(), in: state) != false else { return }
+        }
         do {
             try await body(client)
         } catch let error as APIError where error.isUnauthorized {

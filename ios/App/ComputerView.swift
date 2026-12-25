@@ -249,7 +249,7 @@ struct ComputerView: View {
                 return
             }
             let desktop = LocalVmDesktop(
-                request: viewer.request, password: viewer.password, session: viewer.client.viewerSession
+                request: viewer.request, password: viewer.password, client: viewer.client
             )
             desktop.start()
             control = (desktop, viewer.leaseId, viewer.client)

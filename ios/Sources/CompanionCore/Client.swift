@@ -742,8 +742,12 @@ public struct CompanionClient: Sendable {
 
     var streamingSession: URLSession { origin?.streaming ?? Self.streaming }
 
-    /// The session for the request of `viewerSocketRequest`.
-    public var viewerSession: URLSession { origin?.streaming ?? .shared }
+    /// The socket for the request of `viewerSocketRequest`, not started.
+    public func viewerSocket(_ request: URLRequest) -> URLSessionWebSocketTask {
+        let socket = (origin?.streaming ?? .shared).webSocketTask(with: request)
+        if !mayFollowRedirects { socket.delegate = RejectRedirects() }
+        return socket
+    }
 
     /// Whether nobody between the phone and the computer can read a credential.
     public var protectsCredentials: Bool {

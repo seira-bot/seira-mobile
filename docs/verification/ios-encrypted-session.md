@@ -15,7 +15,7 @@ swift test --filter E2eLinkTests
 
 The fake computer and the fake relay come from the wire spec. The tests check that a route sends nothing before its
 session, that requests and streams share one session, that a lost session comes back, and that a computer without the
-pinned key gets nothing.
+pinned key gets nothing. No test runs `Session` itself with the switch on.
 
 ## By hand
 
@@ -31,6 +31,7 @@ Use a computer and a phone that are not in daily use. Set `EncryptedTransport.is
 7. Move the phone from Wi-Fi to mobile data with Tailscale on, and back. The chats go on after a few seconds.
 8. Turn Tailscale off and stay on mobile data. The phone connects through Seira Relay, or says why it cannot.
 9. Put the app in the background for five minutes, and open it. The chats go on after a few seconds.
-10. Turn on airplane mode. The phone says that it is offline.
-11. Remove the phone on the computer. The phone asks for a new pairing.
-12. Capture the Wi-Fi traffic during step 3. No request and no `Authorization` header is readable.
+10. With the app in the background for a minute, answer an approval from the Live Activity on the lock screen.
+11. Turn on airplane mode. The phone says that it is offline.
+12. Remove the phone on the computer. The phone asks for a new pairing.
+13. Capture the Wi-Fi traffic during step 3. No request and no `Authorization` header is readable.

@@ -25,7 +25,7 @@ public enum E2eLinkError: LocalizedError, Equatable, Sendable {
     case closed
 
     public var errorDescription: String? {
-        String(localized: "Can't reach your computer. Trying again…")
+        String(localized: "Can't reach your computer.")
     }
 }
 
@@ -57,6 +57,7 @@ final class E2eChannel: NSObject, URLSessionWebSocketDelegate, @unchecked Sendab
     private static let pongSeconds = 10.0
     private static let lastSendSeconds = 2.0
     private static let closeCodeSeconds = 0.5
+    private static let silentSeconds = 35.0
     private static let maximumUnsentBytes = 1024 * 1024
     private static let recordLimit = NoiseCipherState.nonceLimit - 1024
 
@@ -85,10 +86,15 @@ final class E2eChannel: NSObject, URLSessionWebSocketDelegate, @unchecked Sendab
     private var pingValue: UInt32 = 0
     private var awaitedPong: UInt32?
     private var endWatchers: [() -> Void] = []
+    private let now: @Sendable () -> Date
+    private var lastHeard = Date.distantPast
 
-    init(handshake: E2ePhoneHandshake, relayHello: String? = nil) {
+    init(
+        handshake: E2ePhoneHandshake, relayHello: String? = nil, now: @escaping @Sendable () -> Date = { Date() }
+    ) {
         self.handshake = handshake
         self.relayHello = relayHello
+        self.now = now
         subprotocol = relayHello == nil ? Self.subprotocol : E2eRelay.subprotocol
     }
 
@@ -105,8 +111,11 @@ final class E2eChannel: NSObject, URLSessionWebSocketDelegate, @unchecked Sendab
         }
     }
 
-    /// False as soon as no new stream can open.
-    var isOpen: Bool { queue.sync { state == .open && !peerIsLeaving } }
+    /// False as soon as no new stream can open. The timers stop while iOS suspends the app, so a long silence by the
+    /// clock also counts as the end.
+    var isOpen: Bool {
+        queue.sync { state == .open && !peerIsLeaving && now().timeIntervalSince(lastHeard) < Self.silentSeconds }
+    }
 
     /// Why the session ended, or nil while it lasts.
     var failure: Error? { queue.sync { endCause } }
@@ -267,6 +276,7 @@ final class E2eChannel: NSObject, URLSessionWebSocketDelegate, @unchecked Sendab
             return
         }
         state = .open
+        lastHeard = now()
         after(Self.pingSeconds) { $0.ping() }
         ready?.resume()
         ready = nil
@@ -306,6 +316,7 @@ final class E2eChannel: NSObject, URLSessionWebSocketDelegate, @unchecked Sendab
             return
         }
         countRecord()
+        lastHeard = now()
         do {
             try mux.receive(frame)
             drain()
