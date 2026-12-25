@@ -52,8 +52,11 @@ and writes its form there too.
     parts are done and how many need you. Its parts do not show as cards. Tap it:
     the parts show as rows, those that need you first. Tap a row: its thread
     opens. Back returns to the goal, and Back again to the Board.
-11. Two parts of one goal ask you something: **Needs you** counts two.
-12. Older computer that has no goals: every hand-off shows as its own card.
+11. Open a goal and tap a `seira.run` link of another paired computer: the app switches
+    and the goal closes. A notification of another computer opens its own chat, and no
+    page of the old computer is behind it.
+12. Two parts of one goal ask you something: **Needs you** counts two.
+13. Older computer that has no goals: every hand-off shows as its own card.
 
 ## Add a todo
 

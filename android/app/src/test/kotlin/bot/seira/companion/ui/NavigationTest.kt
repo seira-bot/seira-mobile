@@ -415,6 +415,61 @@ class NavigationTest {
     }
 
     @Test
+    fun `another computer closes the pages that name something of the old one`() {
+        val named = listOf(
+            Destination.Thread("thread-1"),
+            Destination.Chat(ChatTarget.Bot("bot-1", "thread-1")),
+            Destination.Threads("bot-1"),
+            Destination.BotProfile("bot-1"),
+            Destination.Overview("bot-1"),
+            Destination.Computer("bot-1"),
+            Destination.Browser("bot-1"),
+            Destination.BoardGoal("goal:t1"),
+            Destination.Workflow("workflow-1"),
+            Destination.WorkflowRun("run-1"),
+        )
+        for (page in named) {
+            val navigator = CompanionNavigator(
+                listOf(Destination.Roster, Destination.Settings, page, Destination.Computers),
+                homeTab = HomeTab.Inbox,
+                boardOpen = true,
+                connectionId = "first",
+            )
+            navigator.showComputer("second")
+            assertEquals(listOf(Destination.Roster, Destination.Settings, Destination.Computers), navigator.stack, "$page")
+            assertEquals(HomeTab.Inbox, navigator.homeTab)
+            assertTrue(navigator.boardOpen)
+        }
+    }
+
+    @Test
+    fun `the first computer, the same one and none close nothing`() {
+        val stack = listOf(Destination.Roster, Destination.BoardGoal("goal:t1"))
+        val navigator = CompanionNavigator(stack)
+        for (id in listOf("first", "first", null, "first")) {
+            navigator.showComputer(id)
+            assertEquals(stack, navigator.stack)
+        }
+        navigator.showComputer(null)
+        navigator.showComputer("second")
+        assertEquals(listOf<Destination>(Destination.Roster), navigator.stack)
+    }
+
+    @Test
+    fun `a restore knows which computer the pages are of`() {
+        val stack = listOf(Destination.Roster, Destination.BoardGoal("goal:t1"))
+        val saved = CompanionNavigator.encodeWithBond(stack, bondGeneration = 0, connectionId = "first")
+
+        val same = requireNotNull(CompanionNavigator.restoreForGeneration(saved, 0))
+        same.showComputer("first")
+        assertEquals(stack, same.stack)
+
+        val other = requireNotNull(CompanionNavigator.restoreForGeneration(saved, 0))
+        other.showComputer("second")
+        assertEquals(listOf<Destination>(Destination.Roster), other.stack)
+    }
+
+    @Test
     fun `a department named like a saved entry is read back as a department`() {
         val saved = CompanionNavigator.encodeWithBond(
             listOf(Destination.Roster),

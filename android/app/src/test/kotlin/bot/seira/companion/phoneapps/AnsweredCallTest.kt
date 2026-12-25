@@ -140,6 +140,22 @@ class AnsweredCallTest {
     }
 
     @Test
+    fun theAnswerClosesAPageOfTheOldComputerBeforeItOpensTheChat() = runTest {
+        ready("pro")
+        navigation.showComputer("pro")
+        navigation.push(Destination.BoardGoal("goal:t1"))
+        answer()
+        assertNotNull(question.open.value).reply(true)
+        until { runCurrent(); callUi.requested.value?.botId != null }
+
+        // What the paired screen does when it sees the new computer.
+        navigation.showComputer("air")
+        assertTrue(navigation.current is Destination.Chat)
+        assertFalse(Destination.BoardGoal("goal:t1") in navigation.stack)
+        assertTrue(callUi.take(assertNotNull(callUi.requested.value), session, "chief", "chief-thread"))
+    }
+
+    @Test
     fun aSwitchDuringTheConnectionWaitStartsNothing() = runTest {
         ready("air")
         lost.value = true

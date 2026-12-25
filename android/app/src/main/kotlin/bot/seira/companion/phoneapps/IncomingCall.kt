@@ -98,6 +98,7 @@ internal suspend fun openAnsweredCall(
     val access = session.accessBinding()?.takeIf { it.runtime.connectionId == connectionId }
         ?: return AnswerResult.MISSED
     val initialNavigator = callUi.navigator.value
+    initialNavigator?.showComputer(connectionId)
     val initialDestination = initialNavigator?.current
     val ready = withTimeoutOrNull(connectWaitMs) {
         combine(
@@ -113,6 +114,7 @@ internal suspend fun openAnsweredCall(
     if (ready != true || session.status.value !is Session.Status.Live) return AnswerResult.MISSED
     val chief = session.state.value.talkChief() ?: return AnswerResult.MISSED
     val nav = callUi.navigator.value ?: return AnswerResult.MISSED
+    nav.showComputer(connectionId)
     val request = callUi.answer(chief, access, nav)
     try {
         val accepted = withTimeoutOrNull(connectWaitMs) {
