@@ -1280,6 +1280,11 @@ data class ConfigStatus(
     val macAppStore: JsonElement? = null,
     /** Present only on a Team Cloud. */
     val team: ConfigTeam? = null,
+    /** What Desktops & browser shows. Raw, so an unknown shape cannot fail the config; read them through [DesktopSettings]. */
+    val browserEngine: JsonElement? = null,
+    val browserProfiles: JsonElement? = null,
+    val localVm: JsonElement? = null,
+    val cloudHome: JsonElement? = null,
 ) {
     /**
      * "This engine can speak", not "a key is on file" — under the built-in
@@ -2172,7 +2177,13 @@ data class MessageImageAttachment(
 
 /** The workspace feature switches the phone reads. A missing switch keeps the computer's default. */
 @Serializable
-data class ConfigFeatures(val skillAuthoring: Boolean? = null)
+data class ConfigFeatures(
+    val skillAuthoring: Boolean? = null,
+    /** Raw, so an unknown shape cannot fail the config; read them through [DesktopSettings]. */
+    val browser: JsonElement? = null,
+    val savedSteps: JsonElement? = null,
+    val savedStepsHere: JsonElement? = null,
+)
 
 /** `canLearn` in desktop `Composer.tsx`: skill authoring is on and an engine in the chat can run agents. */
 object TeachGate {

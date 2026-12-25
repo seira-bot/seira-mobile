@@ -117,8 +117,8 @@ internal fun ValueWithChevron(value: String) {
     }
 }
 
-/** A value that the phone shows and only the computer changes. */
-internal data class ReadOnlySetting(val title: String, val value: String)
+/** A value that the phone shows and only the computer changes. Without a value the row is the title alone. */
+internal data class ReadOnlySetting(val title: String, val value: String? = null)
 
 /** A group of values with no control. Without a value it draws nothing. */
 @Composable
@@ -151,13 +151,15 @@ private fun ReadOnlySettingRow(setting: ReadOnlySetting) {
             color = colors.ink,
             modifier = Modifier.weight(3f),
         )
-        Text(
-            setting.value,
-            style = SeiraType.body,
-            color = colors.ink2,
-            textAlign = TextAlign.End,
-            modifier = Modifier.weight(2f),
-        )
+        if (setting.value != null) {
+            Text(
+                setting.value,
+                style = SeiraType.body,
+                color = colors.ink2,
+                textAlign = TextAlign.End,
+                modifier = Modifier.weight(2f),
+            )
+        }
     }
 }
 

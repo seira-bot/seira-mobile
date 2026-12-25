@@ -89,4 +89,26 @@
     <string name="you_and_bots_memory_auto">Otomatik (%1$s GB)</string>
     <string name="you_and_bots_memory_gb">%1$s GB</string>
     <string name="you_and_bots_threads">Paralel konular</string>
+    <string name="desktop_settings_title">Masaüstleri ve tarayıcı</string>
+    <string name="desktop_settings_note">Bu ayarları değiştirmek için bilgisayardaki Seira\'da Ayarlar → Masaüstleri ve tarayıcı bölümünü aç.</string>
+    <string name="desktop_settings_browser">Tarayıcı</string>
+    <string name="desktop_settings_built_in">Yerleşik tarayıcı</string>
+    <string name="desktop_settings_on">Açık</string>
+    <string name="desktop_settings_off">Kapalı</string>
+    <string name="desktop_settings_installs_first">Bir bot ilk kez web sitesi açtığında kurulur.</string>
+    <string name="desktop_settings_not_installed">Henüz yüklü değil.</string>
+    <string name="desktop_settings_unavailable">Tarayıcı bu bilgisayarda kullanılamıyor.</string>
+    <string name="desktop_settings_desktops">Masaüstleri</string>
+    <string name="desktop_settings_private">Özel masaüstleri</string>
+    <string name="desktop_settings_shared">Paylaşılan</string>
+    <string name="desktop_settings_per_bot">Bot başına</string>
+    <string name="desktop_settings_own_servers">Kendi sunucuların</string>
+    <string name="desktop_settings_set_up">Kuruldu</string>
+    <string name="desktop_settings_not_set_up">Kurulmadı</string>
+    <string name="desktop_settings_profiles">Tarayıcı profilleri</string>
+    <string name="desktop_settings_no_profiles">Henüz paylaşılan profil yok.</string>
+    <string name="desktop_settings_automation">Otomasyon</string>
+    <string name="desktop_settings_saved_steps">Bilgisayar işlerini yapay zekâ olmadan tekrarla</string>
+    <string name="desktop_settings_load_failed">Bu ayarlar yüklenemedi.</string>
+    <string name="desktop_settings_empty">Bu bilgisayar bu ayarları göndermiyor. Görmek için bilgisayardaki Seira\'yı güncelle.</string>
 </resources>

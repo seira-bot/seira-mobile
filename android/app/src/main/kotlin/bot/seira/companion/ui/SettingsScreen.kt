@@ -96,6 +96,7 @@ internal fun SettingsScreen(
     onOpenComputers: (() -> Unit)? = null,
     onOpenYouAndBots: (() -> Unit)? = null,
     onOpenAnnouncements: (() -> Unit)? = null,
+    onOpenDesktopSettings: (() -> Unit)? = null,
 ) {
     val environment = LocalCompanion.current
     val session = environment.session
@@ -178,6 +179,7 @@ internal fun SettingsScreen(
     }
 
     val showsYouAndBots = onOpenYouAndBots != null && connection != null && advancedMode
+    val showsDesktopSettings = onOpenDesktopSettings != null && advancedMode && connection != null
     val announcements = announcementsRow(shown = onOpenAnnouncements != null && advancedMode)
 
     val version = remember {
@@ -211,7 +213,7 @@ internal fun SettingsScreen(
             val groups = SettingsLayout.groups(
                 showsComputer = bound != null || onConnect != null,
                 paired = bound != null,
-                showsWorkspace = onOpenRoutines != null || showsAiUsage || showsYouAndBots,
+                showsWorkspace = onOpenRoutines != null || showsAiUsage || showsYouAndBots || showsDesktopSettings,
                 showsPrivacy = showsApps,
                 updatesAvailable = updatesAvailable,
                 showsPhoneApps = bound != null && environment.phoneApps != null,
@@ -456,6 +458,15 @@ internal fun SettingsScreen(
                                     title = stringResource(R.string.you_and_bots_title),
                                     icon = SeiraIcons.Users,
                                     onClick = onOpenYouAndBots,
+                                    trailing = { Chevron() },
+                                )
+                            }
+                            if (showsDesktopSettings) {
+                                if (onOpenRoutines != null || showsAiUsage || showsYouAndBots) RowDivider(50.dp)
+                                DesignRow(
+                                    title = stringResource(R.string.desktop_settings_title),
+                                    icon = SeiraIcons.Monitor,
+                                    onClick = onOpenDesktopSettings,
                                     trailing = { Chevron() },
                                 )
                             }

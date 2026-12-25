@@ -89,4 +89,26 @@
     <string name="you_and_bots_memory_auto">Авто (%1$s ГБ)</string>
     <string name="you_and_bots_memory_gb">%1$s ГБ</string>
     <string name="you_and_bots_threads">Паралельні гілки</string>
+    <string name="desktop_settings_title">Робочі столи й браузер</string>
+    <string name="desktop_settings_note">Щоб змінити ці налаштування, відкрийте «Налаштування» → «Робочі столи й браузер» у Seira на комп’ютері.</string>
+    <string name="desktop_settings_browser">Браузер</string>
+    <string name="desktop_settings_built_in">Вбудований браузер</string>
+    <string name="desktop_settings_on">Увімкнено</string>
+    <string name="desktop_settings_off">Вимкнено</string>
+    <string name="desktop_settings_installs_first">Встановлюється, коли бот уперше відкриває сайт.</string>
+    <string name="desktop_settings_not_installed">Ще не встановлено.</string>
+    <string name="desktop_settings_unavailable">Браузер недоступний на цьому комп’ютері.</string>
+    <string name="desktop_settings_desktops">Робочі столи</string>
+    <string name="desktop_settings_private">Приватні робочі столи</string>
+    <string name="desktop_settings_shared">Спільний</string>
+    <string name="desktop_settings_per_bot">На бота</string>
+    <string name="desktop_settings_own_servers">Власні сервери</string>
+    <string name="desktop_settings_set_up">Налаштовано</string>
+    <string name="desktop_settings_not_set_up">Не налаштовано</string>
+    <string name="desktop_settings_profiles">Профілі браузера</string>
+    <string name="desktop_settings_no_profiles">Спільних профілів поки немає.</string>
+    <string name="desktop_settings_automation">Автоматизація</string>
+    <string name="desktop_settings_saved_steps">Повторювати завдання на комп’ютері без ШІ</string>
+    <string name="desktop_settings_load_failed">Не вдалося завантажити ці налаштування.</string>
+    <string name="desktop_settings_empty">Цей комп’ютер не надсилає ці налаштування. Оновіть Seira на комп’ютері, щоб побачити їх.</string>
 </resources>

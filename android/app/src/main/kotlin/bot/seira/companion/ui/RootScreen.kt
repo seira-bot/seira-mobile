@@ -538,6 +538,7 @@ internal fun PairedScreen(
                     onOpenComputers = { navigator.push(Destination.Computers) },
                     onOpenYouAndBots = { navigator.push(Destination.YouAndBots) },
                     onOpenAnnouncements = { navigator.push(Destination.Announcements) },
+                    onOpenDesktopSettings = { navigator.push(Destination.DesktopSettings) },
                 )
                 Destination.Routines -> TasksRoutinesScreen(
                     onBack = navigator::pop,
@@ -554,6 +555,7 @@ internal fun PairedScreen(
                 Destination.AiUsage -> AiUsageScreen(onBack = navigator::pop)
                 Destination.YouAndBots -> YouAndBotsScreen(onBack = navigator::pop)
                 Destination.Announcements -> AnnouncementsScreen(onBack = navigator::pop)
+                Destination.DesktopSettings -> DesktopSettingsScreen(onBack = navigator::pop)
                 Destination.ArchivedBots -> ArchivedBotsScreen(onBack = navigator::pop)
                 // One branch for both shapes of chat address, so a notification's thread
                 // becoming an addressed chat re-reads the same screen instead of

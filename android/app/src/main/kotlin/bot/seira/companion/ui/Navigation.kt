@@ -50,6 +50,9 @@ sealed interface Destination {
     /** Settings → Help → Announcements, in Advanced mode. */
     data object Announcements : Destination
 
+    /** Settings → Workspace → Desktops & browser, in Advanced mode. */
+    data object DesktopSettings : Destination
+
     /** Drawer → Archived bots, in Advanced mode for an admin pairing. */
     data object ArchivedBots : Destination
 
@@ -150,6 +153,7 @@ internal val Destination.namesOneComputer: Boolean
         Destination.AiUsage,
         Destination.YouAndBots,
         Destination.Announcements,
+        Destination.DesktopSettings,
         Destination.ArchivedBots,
         Destination.Search,
         Destination.Computers,
@@ -365,6 +369,7 @@ class CompanionNavigator(
         private const val AI_USAGE = "ai-usage"
         private const val YOU_AND_BOTS = "you-and-bots"
         private const val ANNOUNCEMENTS = "announcements"
+        private const val DESKTOP_SETTINGS = "desktop-settings"
         private const val ARCHIVED_BOTS = "archived-bots"
         private const val SEARCH = "search"
         private const val BOT_THREADS = "botthreads:"
@@ -402,6 +407,7 @@ class CompanionNavigator(
                 Destination.AiUsage -> AI_USAGE
                 Destination.YouAndBots -> YOU_AND_BOTS
                 Destination.Announcements -> ANNOUNCEMENTS
+                Destination.DesktopSettings -> DESKTOP_SETTINGS
                 Destination.ArchivedBots -> ARCHIVED_BOTS
                 Destination.Search -> SEARCH
                 is Destination.Threads -> (if (it.isRoom) ROOM_THREADS else BOT_THREADS) + it.ownerId
@@ -438,6 +444,7 @@ class CompanionNavigator(
                 it == AI_USAGE -> Destination.AiUsage
                 it == YOU_AND_BOTS -> Destination.YouAndBots
                 it == ANNOUNCEMENTS -> Destination.Announcements
+                it == DESKTOP_SETTINGS -> Destination.DesktopSettings
                 it == ARCHIVED_BOTS -> Destination.ArchivedBots
                 it == SEARCH -> Destination.Search
                 it.startsWith(BOT_THREADS) -> Destination.Threads(it.removePrefix(BOT_THREADS), false)
