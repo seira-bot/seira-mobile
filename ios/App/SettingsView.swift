@@ -19,6 +19,8 @@ struct SettingsView: View {
     @AppStorage(PrefKey.liveCaptions) private var liveCaptions = true
     @AppStorage(PrefKey.advancedMode) private var advancedMode = false
     @AppStorage(PrefKey.botColorBubbles) private var botColorBubbles = false
+    @AppStorage(PrefKey.announcementsRead) private var announcementsRead = ""
+    @State private var announcements: KnownAnnouncements?
     @ObservedObject private var planUsage = PlanUsageStore.shared
     private let onConnect: (() -> Void)?
 
@@ -56,6 +58,7 @@ struct SettingsView: View {
         .toolbarBackground(.hidden, for: .navigationBar)
         .background(SwipeBackBridge())
         .task { await session.refreshNotificationAuthorization() }
+        .task(id: announcementsRequest) { await loadAnnouncements() }
         .modifier(PlanUsageRefresh(trigger: "settings"))
         .confirmationDialog(
             "Remove this connection?",
@@ -446,7 +449,7 @@ struct SettingsView: View {
         VStack(spacing: 0) {
             SettingsSectionHeader(title: "Help")
             SettingsCard {
-                ForEach(Array(HelpRow.rows(advancedMode: advancedMode).enumerated()), id: \.element) { index, row in
+                ForEach(Array(HelpRow.rows(advancedMode: advancedMode, announcements: shownAnnouncements != nil).enumerated()), id: \.element) { index, row in
                     if index > 0 { SettingsDivider() }
                     helpRow(row)
                 }
@@ -460,6 +463,17 @@ struct SettingsView: View {
             helpLink(symbol: "book", title: "Help Center", url: "https://github.com/seira-bot/seira/tree/main/docs")
         case .whatsNew:
             helpLink(symbol: "sparkles", title: "What's new", url: "https://github.com/seira-bot/seira/releases")
+        case .announcements:
+            NavigationLink {
+                AnnouncementsView()
+            } label: {
+                SettingsLinkLabel(
+                    symbol: "megaphone",
+                    title: "Announcements",
+                    dot: hasUnreadAnnouncements ? "New announcements" : nil
+                )
+            }
+            .buttonStyle(SettingsRowButtonStyle())
         case .faq:
             helpLink(symbol: "questionmark.circle", title: "Questions and answers", url: "https://seira.bot/#faq")
         case .report:
@@ -473,6 +487,49 @@ struct SettingsView: View {
                 SettingsLinkLabel(symbol: "info.circle", title: "About Seira")
             }
             .buttonStyle(SettingsRowButtonStyle())
+        }
+    }
+
+    /// The cards that a computer offered. They stay while it reconnects, so an
+    /// open Announcements page keeps the row that it came from.
+    private struct KnownAnnouncements {
+        let connectionId: String
+        /// Nil when that computer has no Announcements page.
+        let cards: [Announcement]?
+    }
+
+    private struct AnnouncementsRequest: Equatable {
+        let connectionId: String
+        let language: String
+    }
+
+    private var announcementsRequest: AnnouncementsRequest? {
+        guard advancedMode, session.status == .live, let id = session.connection?.id else { return nil }
+        return AnnouncementsRequest(connectionId: id, language: AppLanguage.resolved(language).tag)
+    }
+
+    private var shownAnnouncements: [Announcement]? {
+        announcements?.connectionId == session.connection?.id ? announcements?.cards : nil
+    }
+
+    private var hasUnreadAnnouncements: Bool {
+        guard let id = session.connection?.id, let cards = shownAnnouncements else { return false }
+        return AnnouncementRules.hasUnread(cards, readAt: AnnouncementReadMarks.mark(for: id, in: announcementsRead))
+    }
+
+    private func loadAnnouncements() async {
+        guard let request = announcementsRequest else { return }
+        let loaded = await session.loadAnnouncements(language: request.language)
+        guard !Task.isCancelled else { return }
+        switch loaded {
+        case let .cards(cards):
+            announcements = KnownAnnouncements(connectionId: request.connectionId, cards: cards)
+        case .unavailable:
+            announcements = KnownAnnouncements(connectionId: request.connectionId, cards: nil)
+        case .failed:
+            if announcements?.connectionId != request.connectionId {
+                announcements = KnownAnnouncements(connectionId: request.connectionId, cards: [])
+            }
         }
     }
 

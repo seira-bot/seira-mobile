@@ -672,6 +672,36 @@ class CompanionClient internal constructor(
     }
 
     /**
+     * The announcements for this person, newest first. Null when this computer has no such page for this phone: an
+     * older one, a branded build, or an owner who turned announcements off. [facts] needs no part that the computer
+     * itself tells.
+     */
+    suspend fun announcements(facts: AnnouncementFacts): List<Announcement>? {
+        val answer = try {
+            send<JsonObject>(makeRequest("GET", "/api/announcements"))
+        } catch (error: APIError.Status) {
+            if (error.code == 403 || error.code == 404) return null else throw error
+        }
+        if (!AnnouncementRules.isOffered(answer)) return null
+        if ((answer["cards"] as? JsonArray).isNullOrEmpty()) return emptyList()
+        val config = factOrNull { send<JsonObject>(makeRequest("GET", "/api/config")) }
+        return AnnouncementRules.cards(
+            answer,
+            facts.copy(
+                isTeam = config?.let(AnnouncementRules::isTeam),
+                providersLimited = config?.let(AnnouncementRules::providersLimited),
+                computerVersion = factOrNull { computerVersion() },
+            ),
+        )
+    }
+
+    private suspend fun <T> factOrNull(read: suspend () -> T?): T? = try {
+        read()
+    } catch (_: APIError) {
+        null
+    }
+
+    /**
      * The workspaces of the computer this phone is paired with. A computer that does not serve
      * the list, or a pairing that may not read it, answers 404 or 403: that gives null, and the
      * app shows no picker.

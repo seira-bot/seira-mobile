@@ -64,4 +64,8 @@
     <string name="settings_help_about">About Seira</string>
     <string name="settings_about_version">Version %1$s</string>
     <string name="settings_about_connected_to">Connected to %1$s · version %2$s</string>
+    <string name="announcements_title">Announcements</string>
+    <string name="announcements_new">New announcements</string>
+    <string name="announcements_empty">Nothing has been announced here yet.</string>
+    <string name="announcements_load_failed">Announcements could not be loaded.</string>
 </resources>

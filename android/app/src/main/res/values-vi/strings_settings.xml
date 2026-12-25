@@ -64,4 +64,8 @@
     <string name="settings_help_about">Giới thiệu Seira</string>
     <string name="settings_about_version">Phiên bản %1$s</string>
     <string name="settings_about_connected_to">Đã kết nối với %1$s · phiên bản %2$s</string>
+    <string name="announcements_title">Thông báo</string>
+    <string name="announcements_new">Thông báo mới</string>
+    <string name="announcements_empty">Chưa có thông báo nào ở đây.</string>
+    <string name="announcements_load_failed">Không thể tải thông báo.</string>
 </resources>

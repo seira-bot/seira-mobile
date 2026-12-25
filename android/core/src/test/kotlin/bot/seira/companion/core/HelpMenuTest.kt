@@ -6,7 +6,12 @@ import kotlin.test.assertEquals
 class HelpMenuTest {
     @Test
     fun simpleModeKeepsTheThreeRowsItAlwaysHad() {
-        assertEquals(listOf(HelpRow.FAQ, HelpRow.REPORT, HelpRow.PRIVACY), HelpRow.rows(advancedMode = false))
+        for (offered in listOf(false, true)) {
+            assertEquals(
+                listOf(HelpRow.FAQ, HelpRow.REPORT, HelpRow.PRIVACY),
+                HelpRow.rows(advancedMode = false, announcements = offered),
+            )
+        }
     }
 
     @Test
@@ -15,7 +20,18 @@ class HelpMenuTest {
             listOf(
                 HelpRow.HELP_CENTER, HelpRow.WHATS_NEW, HelpRow.FAQ, HelpRow.REPORT, HelpRow.PRIVACY, HelpRow.ABOUT,
             ),
-            HelpRow.rows(advancedMode = true),
+            HelpRow.rows(advancedMode = true, announcements = false),
+        )
+    }
+
+    @Test
+    fun announcementsComeAfterWhatsNewWhenTheComputerOffersThem() {
+        assertEquals(
+            listOf(
+                HelpRow.HELP_CENTER, HelpRow.WHATS_NEW, HelpRow.ANNOUNCEMENTS, HelpRow.FAQ, HelpRow.REPORT,
+                HelpRow.PRIVACY, HelpRow.ABOUT,
+            ),
+            HelpRow.rows(advancedMode = true, announcements = true),
         )
     }
 

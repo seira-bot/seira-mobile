@@ -64,4 +64,8 @@
     <string name="settings_help_about">Seira के बारे में</string>
     <string name="settings_about_version">संस्करण %1$s</string>
     <string name="settings_about_connected_to">%1$s से कनेक्टेड · संस्करण %2$s</string>
+    <string name="announcements_title">घोषणाएँ</string>
+    <string name="announcements_new">नई घोषणाएँ</string>
+    <string name="announcements_empty">यहाँ अभी तक कोई घोषणा नहीं हुई है।</string>
+    <string name="announcements_load_failed">घोषणाएँ लोड नहीं हो सकीं।</string>
 </resources>

@@ -94,6 +94,7 @@ internal fun SettingsScreen(
     callsEnabled: Boolean = BuildConfig.LIVE_CALLS,
     alwaysOnAvailable: Boolean = BuildConfig.ALWAYS_ON,
     onOpenComputers: (() -> Unit)? = null,
+    onOpenAnnouncements: (() -> Unit)? = null,
 ) {
     val environment = LocalCompanion.current
     val session = environment.session
@@ -174,6 +175,8 @@ internal fun SettingsScreen(
             environment.planUsage.refresh(connection?.id) { session.aiUsage() }
         }
     }
+
+    val announcements = announcementsRow(shown = onOpenAnnouncements != null && advancedMode)
 
     val version = remember {
         runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }
@@ -485,7 +488,7 @@ internal fun SettingsScreen(
                     SettingsGroup.HELP -> {
                         GroupTitle(stringResource(R.string.mobile_settings_help_section))
                         GroupCard {
-                            HelpRow.rows(advancedMode).forEachIndexed { index, row ->
+                            HelpRow.rows(advancedMode, announcements != AnnouncementsRow.HIDDEN).forEachIndexed { index, row ->
                                 if (index > 0) RowDivider(50.dp)
                                 when (row) {
                                     HelpRow.HELP_CENTER -> HelpLinkRow(
@@ -498,6 +501,16 @@ internal fun SettingsScreen(
                                         title = stringResource(R.string.settings_help_whats_new),
                                         icon = SeiraIcons.Sparkles,
                                         url = SettingsPolicy.WHATS_NEW_URL,
+                                    )
+
+                                    HelpRow.ANNOUNCEMENTS -> DesignRow(
+                                        title = stringResource(R.string.announcements_title),
+                                        icon = SeiraIcons.Bell,
+                                        onClick = onOpenAnnouncements,
+                                        trailing = {
+                                            if (announcements == AnnouncementsRow.UNREAD) UnreadAnnouncementsDot()
+                                            Chevron()
+                                        },
                                     )
 
                                     HelpRow.FAQ -> HelpLinkRow(
@@ -690,7 +703,7 @@ private fun HelpLinkRow(title: String, icon: ImageVector, url: String) {
     DesignRow(title = title, icon = icon, onClick = { openLink(context, url) }, trailing = { Chevron() })
 }
 
-private fun openLink(context: Context, url: String) {
+internal fun openLink(context: Context, url: String) {
     try {
         context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     } catch (_: ActivityNotFoundException) {

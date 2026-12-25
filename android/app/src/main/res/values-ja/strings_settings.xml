@@ -64,4 +64,8 @@
     <string name="settings_help_about">Seira について</string>
     <string name="settings_about_version">バージョン %1$s</string>
     <string name="settings_about_connected_to">%1$s に接続中 · バージョン %2$s</string>
+    <string name="announcements_title">お知らせ</string>
+    <string name="announcements_new">新しいお知らせ</string>
+    <string name="announcements_empty">お知らせはまだありません。</string>
+    <string name="announcements_load_failed">お知らせを読み込めませんでした。</string>
 </resources>

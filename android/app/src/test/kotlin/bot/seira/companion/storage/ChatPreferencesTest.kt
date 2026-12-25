@@ -51,6 +51,16 @@ class ChatPreferencesTest {
     }
 
     @Test
+    fun `each computer keeps its own announcements mark`() {
+        val name = "chat-announcements"
+        val first = store(name)
+        first.setAnnouncementsReadAt("studio", 1_000)
+        first.setAnnouncementsReadAt("laptop", 2_000)
+        assertEquals(mapOf("studio" to 1_000L, "laptop" to 2_000L), first.announcementsReadAt.value)
+        assertEquals(first.announcementsReadAt.value, store(name).announcementsReadAt.value)
+    }
+
+    @Test
     fun `the format row is closed until the person opens it and the choice survives a restart`() {
         val name = "chat-format-row"
         assertEquals(false, store(name).formatRow.value)

@@ -64,4 +64,8 @@
     <string name="settings_help_about">Seira hakkında</string>
     <string name="settings_about_version">Sürüm %1$s</string>
     <string name="settings_about_connected_to">Bağlı: %1$s · sürüm %2$s</string>
+    <string name="announcements_title">Duyurular</string>
+    <string name="announcements_new">Yeni duyurular</string>
+    <string name="announcements_empty">Burada henüz bir duyuru yok.</string>
+    <string name="announcements_load_failed">Duyurular yüklenemedi.</string>
 </resources>

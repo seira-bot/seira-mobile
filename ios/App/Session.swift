@@ -3454,6 +3454,27 @@ final class Session: ObservableObject {
         }
     }
 
+    enum AnnouncementsLoad {
+        case cards([Announcement])
+        /// This computer has no Announcements page for this phone.
+        case unavailable
+        case failed
+    }
+
+    /// The announcements for this person in `language`, a BCP-47 tag. A
+    /// failure never goes to `actionError`: the page says it in place.
+    func loadAnnouncements(language: String) async -> AnnouncementsLoad {
+        guard let client, let binding = accessBinding() else { return .failed }
+        let facts = AnnouncementFacts(now: Date(), language: language, canAdminister: canAdminister)
+        do {
+            let cards = try await withClient(client) { try await $0.announcements(facts) }
+            guard isServing(binding) else { return .failed }
+            return cards.map(AnnouncementsLoad.cards) ?? .unavailable
+        } catch {
+            return .failed
+        }
+    }
+
     /// The model's name as the catalog words it, or its id when the catalog
     /// cannot be read.
     func modelLabel(for selection: ModelSelection) async -> String {
