@@ -63,7 +63,12 @@ class WorkspaceSwitchFlow(private val now: () -> Long = System::currentTimeMilli
     private class Attempt(val guard: WorkspaceSwitchGuard, val pairing: String, val operationId: String)
 
     private val turn = Mutex()
+
+    @Volatile
     private var attempt: Attempt? = null
+
+    /** True while an accepted switch of this phone has no result yet. */
+    val isWaiting: Boolean get() = attempt != null
 
     /** Opens [workspaceId]. An accepted switch replaces one of this phone that still waits. A request that fails throws. */
     suspend fun start(workspaceId: String, link: E2eLink): WorkspaceSwitchResult =

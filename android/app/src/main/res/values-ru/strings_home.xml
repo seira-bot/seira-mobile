@@ -42,4 +42,14 @@
     <string name="workspace_status_waiting">Ждём, пока %1$s закончит</string>
     <string name="workspace_status_waiting_generic">Ждём, пока закончится работа</string>
     <string name="workspace_status_unavailable">Недоступно</string>
+    <string name="workspace_status_opening">Открывается…</string>
+    <string name="workspace_notice_not_allowed">Этот телефон не может открывать другие рабочие пространства. На компьютере откройте Настройки → Телефон и устройства и включите «Can open other workspaces» для этого телефона.</string>
+    <string name="workspace_notice_gone">Этого рабочего пространства больше нет на компьютере.</string>
+    <string name="workspace_notice_unavailable">Это рабочее пространство сейчас нельзя открыть.</string>
+    <string name="workspace_notice_not_started">Сначала один раз откройте это рабочее пространство на компьютере. После этого его можно будет открыть с этого телефона.</string>
+    <string name="workspace_notice_cancelled">Переключение отменено.</string>
+    <string name="workspace_notice_superseded">Вместо него открыто другое рабочее пространство.</string>
+    <string name="workspace_notice_ended">Рабочее пространство не открылось. Попробуйте ещё раз.</string>
+    <string name="workspace_notice_unconfirmed">Телефон не смог подтвердить, что рабочее пространство открылось.</string>
+    <string name="workspace_notice_failed">Не удалось связаться с компьютером. Попробуйте ещё раз.</string>
 </resources>

@@ -39,4 +39,14 @@
     <string name="workspace_status_waiting">正在等待%1$s完成</string>
     <string name="workspace_status_waiting_generic">正在等待工作完成</string>
     <string name="workspace_status_unavailable">不可用</string>
+    <string name="workspace_status_opening">正在打开…</string>
+    <string name="workspace_notice_not_allowed">这部手机无法打开其他工作区。请在电脑上打开“设置”→“手机和设备”，为这部手机开启“Can open other workspaces”。</string>
+    <string name="workspace_notice_gone">该工作区已不在电脑上。</string>
+    <string name="workspace_notice_unavailable">现在无法打开该工作区。</string>
+    <string name="workspace_notice_not_started">请先在电脑上打开一次此工作区。之后就可以从这部手机打开它。</string>
+    <string name="workspace_notice_cancelled">切换已取消。</string>
+    <string name="workspace_notice_superseded">改为打开了另一个工作区。</string>
+    <string name="workspace_notice_ended">工作区没有打开。请重试。</string>
+    <string name="workspace_notice_unconfirmed">手机无法确认工作区是否已打开。</string>
+    <string name="workspace_notice_failed">无法连接到电脑。请重试。</string>
 </resources>

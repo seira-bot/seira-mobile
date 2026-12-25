@@ -160,8 +160,8 @@ internal fun ChatsScreen(
             workspacePicker.refresh()
         }
     }
-    LaunchedEffect(workspaces.visible) {
-        if (!workspaces.visible) showingWorkspaces = false
+    LaunchedEffect(workspaces.showsSheet) {
+        if (!workspaces.showsSheet) showingWorkspaces = false
     }
 
     val saved = state.savedCopy
@@ -521,8 +521,15 @@ internal fun ChatsScreen(
         )
     }
 
-    if (showingWorkspaces && workspaces.visible) {
-        WorkspaceSheet(state = workspaces, onDismiss = { showingWorkspaces = false })
+    if (showingWorkspaces && workspaces.showsSheet) {
+        WorkspaceSheet(
+            state = workspaces,
+            onOpen = { id -> scope.launch { if (workspacePicker.open(id)) showingWorkspaces = false } },
+            onDismiss = {
+                showingWorkspaces = false
+                workspacePicker.dismissNotice()
+            },
+        )
     }
 
     changingLookId?.let { id ->

@@ -168,7 +168,7 @@ fun RosterScreen(
     var showingComputers by remember { mutableStateOf(false) }
     var showingWorkspaces by remember { mutableStateOf(false) }
     val workspaceUnnamed = stringResource(R.string.workspace_unnamed)
-    // One read-only model per pairing: a new computer starts from an empty list, and an answer that arrives for the old
+    // One model per pairing: a new computer starts from an empty list, and an answer that arrives for the old
     // one is dropped by the model itself.
     val workspacePicker = remember(session, connection?.id) {
         WorkspacePickerModel(connection?.id.orEmpty(), session.workspaceSource) { session.connection.value?.id }
@@ -199,8 +199,8 @@ fun RosterScreen(
             workspacePicker.refresh()
         }
     }
-    LaunchedEffect(workspaces.visible) {
-        if (!workspaces.visible) showingWorkspaces = false
+    LaunchedEffect(workspaces.showsSheet) {
+        if (!workspaces.showsSheet) showingWorkspaces = false
     }
 
     // Local filtering is always on; the computer is only asked past two
@@ -724,10 +724,14 @@ fun RosterScreen(
         }
     }
 
-    if (showingWorkspaces && workspaces.visible) {
+    if (showingWorkspaces && workspaces.showsSheet) {
         WorkspaceSheet(
             state = workspaces,
-            onDismiss = { showingWorkspaces = false },
+            onOpen = { id -> scope.launch { if (workspacePicker.open(id)) showingWorkspaces = false } },
+            onDismiss = {
+                showingWorkspaces = false
+                workspacePicker.dismissNotice()
+            },
         )
     }
 

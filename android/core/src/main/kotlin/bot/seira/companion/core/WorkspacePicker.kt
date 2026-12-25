@@ -1,14 +1,20 @@
 package bot.seira.companion.core
 
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.getAndUpdate
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 /** The line under the name of a picker row. */
 enum class WorkspaceStatus { NONE, OPEN, WAITING, UNAVAILABLE }
 
-/** One row of the picker. The picker is read-only: a row shows the state of a workspace and offers no action. */
+/** One row of the picker. [WorkspacePickerState.opens] says whether a tap on it opens the workspace. */
 data class WorkspaceRow(
     val workspace: PhoneWorkspace,
     val status: WorkspaceStatus,
@@ -20,11 +26,7 @@ object WorkspacePicker {
     fun isWaiting(workspaces: List<PhoneWorkspace>): Boolean =
         workspaces.any { it.availability == WorkspaceAvailability.WAITING }
 
-    /**
-     * The rows of the picker. No row switches or cancels anything: a switch needs the guarded flow of the phone session
-     * and an authenticated transport (seira#540, seira#546), and a cancel needs an explicit cancel bound to the pending
-     * operation. Until then the picker only shows what the computer lists.
-     */
+    /** The rows of the picker. A row that waits offers nothing: a cancel must be bound to the switch that waits. */
     fun rows(workspaces: List<PhoneWorkspace>): List<WorkspaceRow> =
         WorkspacePolicy.normalized(workspaces).map { workspace ->
             val status = when {
@@ -53,24 +55,55 @@ interface WorkspaceSource {
      * nothing. [environmentId] is the identity of the new workspace, or null when the list does not say.
      */
     suspend fun workspaceChanged(pairingId: String, environmentId: String?)
+
+    /**
+     * Whether this phone may ask for a switch. Security invariant: only for a pairing with a pinned key, whose traffic
+     * goes through the encrypted session.
+     */
+    fun canOpen(pairingId: String): Boolean
+
+    /**
+     * Asks the computer to open [workspaceId]. When this returns [WorkspaceSwitchResult.Switched], the phone already
+     * dropped what the old workspace showed. It throws when a request fails and when [pairingId] is not the active pairing.
+     */
+    suspend fun openWorkspace(pairingId: String, workspaceId: String): WorkspaceSwitchResult
+
+    /** Reads the switch of this phone that waits, as [openWorkspace] answers. Null when none waits. */
+    suspend fun finishSwitch(pairingId: String): WorkspaceSwitchResult?
 }
+
+/** Why a workspace that the person picked did not open. */
+enum class WorkspaceNotice { NOT_ALLOWED, GONE, UNAVAILABLE, NOT_STARTED_YET, CANCELLED, SUPERSEDED, ENDED, UNCONFIRMED, FAILED }
 
 data class WorkspacePickerState(
     val workspaces: List<PhoneWorkspace> = emptyList(),
+    /** Whether this pairing may open a workspace. Without it the picker is read-only. */
+    val canOpen: Boolean = false,
+    /** The workspace that the computer was just asked for. */
+    val opening: String? = null,
+    /** True while a switch of this phone has no result yet. */
+    val switchWaits: Boolean = false,
+    val notice: WorkspaceNotice? = null,
 ) {
     /** One entry, or none, gets no picker. */
     val visible: Boolean get() = WorkspacePolicy.showsPicker(workspaces)
     val rows: List<WorkspaceRow> get() = WorkspacePicker.rows(workspaces)
     val current: PhoneWorkspace? get() = WorkspacePolicy.normalized(workspaces).firstOrNull { it.current }
 
+    /** A notice stays readable when the list has nothing to pick any more. */
+    val showsSheet: Boolean get() = visible || notice != null
+
     /** True while a switch waits, so the sheet reads the list again until it ends. */
-    val polling: Boolean get() = visible && WorkspacePicker.isWaiting(workspaces)
+    val polling: Boolean get() = switchWaits || (visible && WorkspacePicker.isWaiting(workspaces))
+
+    /** Whether a tap on [row] opens its workspace. */
+    fun opens(row: WorkspaceRow): Boolean = canOpen && opening == null && row.status == WorkspaceStatus.NONE
 }
 
 /**
- * The read-only state of the workspace picker for one pairing. A model never outlives its pairing: the screen makes a new
- * one when the pairing changes, and a model that is still alive drops every answer that arrives after its pairing is no
- * longer the active one ([activePairing]). It has no action: it never asks the computer to switch, open or cancel.
+ * The state of the workspace picker for one pairing. A model never outlives its pairing: the screen makes a new one when
+ * the pairing changes, and a model that is still alive drops every answer that arrives after its pairing is no longer the
+ * active one ([activePairing]).
  */
 class WorkspacePickerModel(
     private val pairingId: String,
@@ -80,11 +113,121 @@ class WorkspacePickerModel(
     private val _state = MutableStateFlow(WorkspacePickerState())
     val state: StateFlow<WorkspacePickerState> = _state.asStateFlow()
 
+    /** A list that was read before a switch must not be taken as the news after it. */
+    private val turn = Mutex()
+
     private val current: Boolean get() = activePairing() == pairingId
 
-    /** Reads the list. A read that fails keeps the last list of this pairing; an answer for another pairing is dropped. */
+    /**
+     * Reads the switch that waits, then the list. A read that fails keeps the last list of this pairing; an answer for
+     * another pairing is dropped.
+     */
     suspend fun refresh() {
+        turn.withLock {
+            if (!current) return
+            _state.update { it.copy(canOpen = source.canOpen(pairingId)) }
+            // The reload after a switch restarts the caller. The result must still reach the state.
+            withContext(NonCancellable) { finishWaiting() }
+            read()
+        }
+    }
+
+    /** Opens the workspace that the person picked. True when the phone shows it now. */
+    suspend fun open(workspaceId: String): Boolean {
+        if (!current || !source.canOpen(pairingId)) return false
+        if (_state.getAndUpdate { it.copy(opening = it.opening ?: workspaceId) }.opening != null) return false
+        _state.update { it.copy(notice = null) }
+        // The computer switches also when the person leaves the screen.
+        return withContext(NonCancellable) {
+            turn.withLock {
+                try {
+                    val result = source.openWorkspace(pairingId, workspaceId)
+                    current && settle(result, workspaceId)
+                } catch (error: Exception) {
+                    if (current) _state.update { it.copy(notice = noticeOf(error)) }
+                    false
+                } finally {
+                    _state.update { it.copy(opening = null) }
+                }
+            }
+        }
+    }
+
+    fun dismissNotice() = _state.update { it.copy(notice = null) }
+
+    private suspend fun finishWaiting() {
+        val result = try {
+            source.finishSwitch(pairingId)
+        } catch (_: Exception) {
+            return
+        }
         if (!current) return
+        if (result == null) _state.update { it.copy(switchWaits = false) } else settle(result, null)
+    }
+
+    /** [workspaceId] is the workspace that was just asked for, or null for a switch that waited. */
+    private suspend fun settle(result: WorkspaceSwitchResult, workspaceId: String?): Boolean {
+        _state.update { it.copy(switchWaits = result is WorkspaceSwitchResult.Waiting) }
+        when (result) {
+            is WorkspaceSwitchResult.Switched -> {
+                show(result.environmentId)
+                return true
+            }
+            is WorkspaceSwitchResult.Waiting -> if (result.workspaces.isNotEmpty()) adopt(result.workspaces)
+            is WorkspaceSwitchResult.Ended -> notice(
+                when (result.state) {
+                    "cancelled" -> WorkspaceNotice.CANCELLED
+                    "superseded" -> WorkspaceNotice.SUPERSEDED
+                    else -> WorkspaceNotice.ENDED
+                },
+            )
+            WorkspaceSwitchResult.NeedsPairing -> notice(refusal(workspaceId, WorkspaceNotice.NOT_STARTED_YET))
+            is WorkspaceSwitchResult.Rejected -> when (result.reason) {
+                WorkspaceSwitchOutcome.Reason.NO_PENDING_SWITCH, WorkspaceSwitchOutcome.Reason.PAIRING_CHANGED -> Unit
+                WorkspaceSwitchOutcome.Reason.WRONG_WORKSPACE ->
+                    if (workspaceId == null) notice(WorkspaceNotice.UNCONFIRMED)
+                    else notice(refusal(workspaceId, WorkspaceNotice.UNAVAILABLE))
+                else -> notice(WorkspaceNotice.UNCONFIRMED)
+            }
+        }
+        return false
+    }
+
+    /** The session already reloaded for this workspace, so the next list must not count as a change. */
+    private fun show(environmentId: String) = _state.update { state ->
+        state.copy(
+            notice = null,
+            workspaces = state.workspaces.map {
+                val isOpen = it.environmentId == environmentId
+                if (isOpen) it.copy(current = true, state = "ready", waitingFor = null) else it.copy(current = false)
+            },
+        )
+    }
+
+    /** Why the computer would not open [workspaceId], by its newest list. Null when it is open already. */
+    private suspend fun refusal(workspaceId: String?, otherwise: WorkspaceNotice): WorkspaceNotice? {
+        read()
+        val listed = _state.value.workspaces
+        val target = listed.firstOrNull { it.id == workspaceId }
+        return when {
+            // A computer that does not let this phone open workspaces lists only the open one, or none.
+            target == null && listed.size <= 1 -> WorkspaceNotice.NOT_ALLOWED
+            target == null -> WorkspaceNotice.GONE
+            target.current -> null
+            else -> otherwise
+        }
+    }
+
+    private fun notice(notice: WorkspaceNotice?) = _state.update { it.copy(notice = notice) }
+
+    private fun noticeOf(error: Exception): WorkspaceNotice = when ((error as? APIError.Status)?.code) {
+        403 -> WorkspaceNotice.NOT_ALLOWED
+        404 -> WorkspaceNotice.GONE
+        409 -> WorkspaceNotice.UNAVAILABLE
+        else -> WorkspaceNotice.FAILED
+    }
+
+    private suspend fun read() {
         val list = try {
             source.workspaces(pairingId)
         } catch (cancellation: CancellationException) {
@@ -100,7 +243,7 @@ class WorkspacePickerModel(
         val normalized = WorkspacePolicy.normalized(list)
         val before = WorkspacePicker.currentId(_state.value.workspaces)
         val after = WorkspacePicker.currentId(normalized)
-        _state.value = WorkspacePickerState(normalized)
+        _state.update { it.copy(workspaces = normalized) }
         if (before != null && after != null && before != after && current) {
             source.workspaceChanged(pairingId, normalized.firstOrNull { it.current }?.environmentId)
         }

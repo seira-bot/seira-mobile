@@ -42,4 +42,14 @@
     <string name="workspace_status_waiting">Очікуємо, поки %1$s завершить</string>
     <string name="workspace_status_waiting_generic">Очікуємо завершення роботи</string>
     <string name="workspace_status_unavailable">Недоступно</string>
+    <string name="workspace_status_opening">Відкривається…</string>
+    <string name="workspace_notice_not_allowed">Цей телефон не може відкривати інші робочі простори. На комп\'ютері відкрийте Налаштування → Телефон і пристрої та ввімкніть «Can open other workspaces» для цього телефону.</string>
+    <string name="workspace_notice_gone">Цього робочого простору більше немає на комп\'ютері.</string>
+    <string name="workspace_notice_unavailable">Цей робочий простір зараз не можна відкрити.</string>
+    <string name="workspace_notice_not_started">Спочатку один раз відкрийте цей робочий простір на комп\'ютері. Після цього його можна буде відкрити з цього телефону.</string>
+    <string name="workspace_notice_cancelled">Перемикання скасовано.</string>
+    <string name="workspace_notice_superseded">Натомість відкрито інший робочий простір.</string>
+    <string name="workspace_notice_ended">Робочий простір не відкрився. Спробуйте ще раз.</string>
+    <string name="workspace_notice_unconfirmed">Телефон не зміг підтвердити, що робочий простір відкрився.</string>
+    <string name="workspace_notice_failed">Не вдалося зв\'язатися з комп\'ютером. Спробуйте ще раз.</string>
 </resources>
