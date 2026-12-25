@@ -4,7 +4,10 @@ import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import bot.seira.companion.R
+import bot.seira.companion.core.APIError
+import bot.seira.companion.core.ComputerNotVerifiedException
 import bot.seira.companion.core.ConnectionAdvice
+import bot.seira.companion.core.PhoneRemovedException
 import bot.seira.companion.core.Session
 
 /** One sentence of translated copy: a string resource and the values for its format arguments. */
@@ -40,6 +43,15 @@ private val exactCoreCopy: Map<String, Int> = mapOf(
     "Update Seira on this computer before sending images." to R.string.core_update_for_images,
     "Couldn't send this message. Try again." to R.string.core_cannot_send,
     "The computer sent something this app couldn't read." to R.string.core_unreadable_response,
+    "Your computer is asleep or offline." to R.string.core_session_asleep,
+    "Couldn't reach your computer through Seira Relay. Trying again…" to R.string.core_session_relay_unconfirmed,
+    "Seira Relay is busy. Trying again…" to R.string.core_session_relay_busy,
+    "Can't reach Seira Relay right now. Trying again…" to R.string.core_session_relay_unreachable,
+    Session.LOCAL_ONLY_MESSAGE to R.string.core_session_local_only,
+    Session.NO_ENCRYPTED_ROUTE_MESSAGE to R.string.core_session_no_route,
+    PhoneRemovedException.MESSAGE to R.string.core_session_removed,
+    ComputerNotVerifiedException.MESSAGE to R.string.mobile_computer_not_verified,
+    APIError.UPDATE_APP_MESSAGE to R.string.core_session_update_app,
 )
 
 private val patternCoreCopy: List<Pair<Regex, (MatchResult) -> CopyPart>> = listOf(

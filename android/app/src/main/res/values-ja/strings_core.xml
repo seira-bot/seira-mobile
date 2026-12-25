@@ -36,4 +36,12 @@
     <string name="core_update_for_images">画像を送信する前に、このコンピューターの Seira をアップデートしてください。</string>
     <string name="core_cannot_send">このメッセージを送信できませんでした。もう一度お試しください。</string>
     <string name="core_unreadable_response">コンピューターから、このアプリが読み取れないデータが届きました。</string>
+    <string name="core_session_asleep">コンピューターがスリープ中かオフラインです。</string>
+    <string name="core_session_relay_unconfirmed">Seira Relay 経由でコンピューターに接続できませんでした。再試行しています…</string>
+    <string name="core_session_relay_busy">Seira Relay が混み合っています。再試行しています…</string>
+    <string name="core_session_relay_unreachable">現在 Seira Relay に接続できません。再試行しています…</string>
+    <string name="core_session_local_only">このスマホは Wi-Fi と Tailscale のみを使う設定です。</string>
+    <string name="core_session_no_route">このスマホからコンピューターへの暗号化された経路がありません。コンピューターと同じ Wi-Fi で、もう一度ペアリングしてください。</string>
+    <string name="core_session_removed">このスマホはコンピューターから削除されました。もう一度ペアリングしてください。</string>
+    <string name="core_session_update_app">このコンピューターに接続するには、Seira アプリを更新してください。</string>
 </resources>

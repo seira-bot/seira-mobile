@@ -95,6 +95,12 @@ class Session(
     private val pushStore: PushRegistrationStore = InMemoryPushRegistrationStore(),
     /** The saved copies of this phone, or null for a session that keeps none. */
     private val savedCopies: SavedCopyStore? = null,
+    /** The platform and version of this app, which the computer learns inside the encrypted session. */
+    private val appLabel: String = "android",
+    /** Test seam: opens the encrypted session of a pairing with a pinned key. */
+    private val linkFn: suspend (Connection, String) -> E2eLink = { connection, token ->
+        E2eLink.open(connection, token, appLabel.take(MAX_APP_LABEL), httpClient)
+    },
 ) {
     sealed interface Status {
         data object Unpaired : Status
@@ -213,6 +219,20 @@ class Session(
      * reach every route the companion has.
      */
     fun browserLive(): BrowserLiveTransport? = client?.browserLive()
+
+    /**
+     * Every client of this session is made here.
+     *
+     * Security invariant: a pairing with a pinned key gets a client that lives inside the encrypted session, and none
+     * of its requests has another way out.
+     */
+    private fun clientOf(connection: Connection, token: String): CompanionClient =
+        if (connection.needsEncryptedSession) {
+            E2eTransport(connection, token, opener = linkFn).client
+        } else {
+            clientFactory(connection, token)
+        }
+
     private var token: String? = null
     private var rotation = CandidateRotation(emptyList())
     private var streamJob: Job? = null
@@ -432,7 +452,10 @@ class Session(
     @OptIn(kotlinx.coroutines.FlowPreview::class)
     private val networkWatch = scope.launch {
         networkMonitor.changes.debounce(NETWORK_CHANGE_DEBOUNCE_MILLIS).collect {
-            gate.withLock { restartStreamLocked() }
+            gate.withLock {
+                client?.transport?.hangUp()
+                restartStreamLocked()
+            }
         }
     }
 
@@ -576,7 +599,7 @@ class Session(
         // The route that just redeemed leads this session; later launches return to the
         // desktop's security-prioritized typed order.
         rotation = CandidateRotation(liveRoutes(stored, winner))
-        val pairedClient = clientFactory(stored, pairedToken)
+        val pairedClient = clientOf(stored, pairedToken)
         synchronized(runtimeLock) {
             retireRuntimeLocked()
             _connection.value = stored
@@ -894,7 +917,9 @@ class Session(
         val leavingToken = leaving?.takeIf { it.pairedWithServer }?.let { server ->
             token?.takeIf { _connection.value?.id == server.id } ?: storedTokenOrNull(server.id)
         }
+        val transport = client?.transport
         stopActiveRuntimeLocked()
+        transport?.close()
         if (id != null) savedCopies?.remove(id)
         if (leaving != null && leavingToken != null) revokeServerSession(leaving, leavingToken)
         if (id != null) tokenStore.remove(id)
@@ -969,7 +994,9 @@ class Session(
                 val wasActive = registry.activeConnectionId == id
                 val leaving = registry.connection(id)
                 val leavingToken = leaving?.takeIf { it.pairedWithServer }?.let { storedTokenOrNull(it.id) }
+                val transport = if (wasActive) client?.transport else null
                 if (wasActive) stopActiveRuntimeLocked()
+                transport?.close()
                 savedCopies?.remove(id)
                 forgetPreparedCredentials { it.connectionId == id }
                 if (leaving != null && leavingToken != null) revokeServerSession(leaving, leavingToken)
@@ -1002,7 +1029,7 @@ class Session(
         if (!connection.pairedWithServer) return
         scope.launch {
             try {
-                withTimeoutOrNull(REVOKE_TIMEOUT_MILLIS) { clientFactory(connection, token).logout() }
+                withTimeoutOrNull(REVOKE_TIMEOUT_MILLIS) { clientOf(connection, token).logout() }
             } catch (cancellation: CancellationException) {
                 throw cancellation
             } catch (_: Exception) {
@@ -1024,6 +1051,7 @@ class Session(
         screenWatchers = 0
         token = null
         rotation = CandidateRotation(emptyList())
+        client?.transport?.retire()
         synchronized(runtimeLock) {
             retireRuntimeLocked()
             client = null
@@ -1097,7 +1125,7 @@ class Session(
             saved == null -> null
             _connection.value?.id == id -> client
             else -> try {
-                (tokenStore.read(id) as? TokenStore.ReadResult.Found)?.let { clientFactory(saved, it.token) }
+                (tokenStore.read(id) as? TokenStore.ReadResult.Found)?.let { clientOf(saved, it.token) }
             } catch (cancellation: CancellationException) {
                 throw cancellation
             } catch (_: Exception) {
@@ -1106,6 +1134,7 @@ class Session(
         }
         pushStore.forget(id)
         if (caller == null) return
+        val ownTransport = caller.transport?.takeIf { caller !== client }
         // Dispatchers.IO keeps the deadline on the wall clock, not on a test scheduler.
         withContext(Dispatchers.IO) {
             withTimeoutOrNull(PUSH_UNREGISTER_TIMEOUT_MILLIS) {
@@ -1118,6 +1147,7 @@ class Session(
                 }
             }
         }
+        ownTransport?.close()
     }
 
     /** Called when the app comes to the front, and once at launch. */
@@ -1134,6 +1164,7 @@ class Session(
                     if (routeChoiceFn != null && _status.value is Status.Offline) restartStreamLocked()
                     return@withLock
                 }
+                client?.transport?.allowRetry()
                 reconnectDelaySeconds = 0
                 streamGeneration += 1
                 val generation = streamGeneration
@@ -1171,6 +1202,8 @@ class Session(
     private suspend fun chooseReachableRoute(generation: Int) {
         val choose = routeChoiceFn ?: return
         val connection = _connection.value ?: return
+        // The probes are plain requests. The encrypted session finds its own route.
+        if (connection.needsEncryptedSession) return
         if (connection.orderedEndpoints.size < 2) return
         val choice = try {
             choose(connection)
@@ -1191,7 +1224,7 @@ class Session(
             if (current.id != connection.id) return
             val activeToken = token ?: return
             rotation = CandidateRotation(liveRoutes(current, winner))
-            client = clientFactory(current.dialing(winner), activeToken)
+            client = clientOf(current.dialing(winner), activeToken)
             if (current.activeEndpoint?.url != winner.url) persistActiveConnectionLocked(current.promoting(winner))
         }
     }
@@ -1298,8 +1331,8 @@ class Session(
         rotation = CandidateRotation(
             if (saved.pairedWithServer) liveRoutes(saved, saved.activeEndpoint) else saved.orderedEndpoints,
         )
-        val first = rotation.currentEndpoint?.let(saved::dialing) ?: saved
-        val configuredClient = clientFactory(first, storedToken)
+        val first = rotation.currentEndpoint?.takeUnless { saved.needsEncryptedSession }?.let(saved::dialing) ?: saved
+        val configuredClient = clientOf(first, storedToken)
         synchronized(runtimeLock) { client = configuredClient }
         _status.value = Status.Connecting
         // Before the pairing reads as ready, so the first screen already has the saved list.
@@ -1375,6 +1408,7 @@ class Session(
         registry = registry.upsert(stored, makeActive = false)
         _connections.value = registry.connections
         _connection.value = stored
+        client?.transport?.follow(stored)
         connectionStore.saveRegistry(registry)
     }
 
@@ -1404,6 +1438,10 @@ class Session(
                 restoreLocked()
             }
             if (client == null) return@withLock
+            client?.transport?.let { transport ->
+                transport.allowRetry()
+                if (_status.value !is Status.Live) transport.hangUp()
+            }
             streamJob?.cancel()
             streamJob = null
             reconnectDelaySeconds = 0
@@ -1521,7 +1559,7 @@ class Session(
             streamGeneration += 1
             _archiveAccess.value = null
             if (_status.value is Status.Live) {
-                _status.value = Status.Offline("Lost the connection.")
+                _status.value = Status.Offline(LOST_CONNECTION_MESSAGE)
             }
         }
         stopCredentialSends { true }
@@ -1646,7 +1684,7 @@ class Session(
                 // strand the phone even when another advertised route can reach the computer.
                 if (!receivedHello) throw MissingStreamHelloException()
                 emptyResumes = if (framesAfterHello == 0) emptyResumes + 1 else 0
-                _status.value = Status.Offline("Lost the connection.")
+                _status.value = Status.Offline(LOST_CONNECTION_MESSAGE)
             } catch (error: Throwable) {
                 if (!currentCoroutineContext().isActive || error is kotlinx.coroutines.CancellationException) {
                     return
@@ -1660,6 +1698,20 @@ class Session(
                 // retry cannot fix that, and a network error must not cover the
                 // unpaired screen.
                 if (_status.value == Status.Unauthorized) return
+                if (causes(error).any { it is ComputerNotVerifiedException }) {
+                    synchronized(runtimeLock) {
+                        if (generation != streamGeneration) return
+                        _status.notVerified.value = true
+                        _status.value = Status.Unauthorized
+                    }
+                    return
+                }
+                if (causes(error).any { it is PhoneRemovedException }) {
+                    synchronized(runtimeLock) {
+                        if (generation == streamGeneration) _status.value = Status.Unauthorized
+                    }
+                    return
+                }
                 val message = failureMessage(error)
                 _status.value = Status.Offline(_routeAdvice.value?.text ?: message)
             } finally {
@@ -1741,6 +1793,7 @@ class Session(
      * A 401 never reaches here: the unauthorized path returns before this is called.
      */
     private suspend fun failureMessage(error: Throwable): String {
+        client?.transport?.let { return sessionFailureMessage(it, error) }
         val moved = gate.withLock { advanceRouteLocked(error) }
             ?: return error.message?.takeIf { it.isNotBlank() } ?: "Could not reach the computer."
         ConnectionAdvice.gatewayStatus(error)?.let { status ->
@@ -1752,6 +1805,35 @@ class Session(
                 ?: ConnectionAdvice.message(failure, moved.failedAddress, moved.failedPort, moved.next)
         } else {
             ConnectionAdvice.message(failure, moved.failedAddress, moved.failedPort, moved.next)
+        }
+    }
+
+    private fun causes(error: Throwable): Sequence<Throwable> = generateSequence(error) { it.cause }
+
+    /** Why no encrypted session carries the stream. The session walks its routes itself, so the dial does not move. */
+    private fun sessionFailureMessage(transport: E2eTransport, error: Throwable): String {
+        val routes = causes(error).filterIsInstance<DirectRoutesException>().firstOrNull()
+        val relay = causes(error).filterIsInstance<RelayException>().firstOrNull()
+        val pairing = transport.pairing
+        val isOffline = (routes != null || relay != null) && networkMonitor.online() == false
+        val isLocalOnly = pairing.relayRoute?.localOnly == true
+        _routeAdvice.value = routes?.takeUnless { isOffline || isLocalOnly }
+            ?.let { ConnectionAdvice.tailscaleAdvice(it.failures, networkMonitor.vpnActive()) }
+        return when {
+            isOffline -> PHONE_OFFLINE_MESSAGE
+            relay != null -> relay.reason.message
+            routes != null && isLocalOnly -> LOCAL_ONLY_MESSAGE
+            routes != null && routes.failures.isEmpty() -> NO_ENCRYPTED_ROUTE_MESSAGE
+            routes != null -> {
+                val failed = pairing.orderedEndpoints.firstOrNull { it.url in routes.failures }
+                ConnectionAdvice.message(
+                    ConnectionAdvice.classify(routes.failures[failed?.url] ?: routes),
+                    failed?.displayAddress ?: pairing.host,
+                    failed?.port ?: pairing.port,
+                )
+            }
+            error is APIError.Status -> error.message ?: LOST_CONNECTION_MESSAGE
+            else -> LOST_CONNECTION_MESSAGE
         }
     }
 
@@ -1772,6 +1854,7 @@ class Session(
      */
     private fun advanceRouteLocked(error: Throwable): RouteMove? {
         val connection = _connection.value ?: return null
+        if (client?.transport != null) return null
         val failed = rotation.currentEndpoint
             ?: connection.activeEndpoint
             ?: CompanionEndpoint.direct(connection.host, connection.port, priority = 10_000)
@@ -1779,7 +1862,7 @@ class Session(
         val candidate = rotation.advanceEndpoint(error)
         val activeToken = token
         if (candidate != null && activeToken != null) {
-            client = clientFactory(connection.dialing(candidate), activeToken)
+            client = clientOf(connection.dialing(candidate), activeToken)
             next = candidate.displayAddress
         }
         return RouteMove(
@@ -1817,7 +1900,8 @@ class Session(
      * function holding the mutex.
      */
     private suspend fun promoteWorkingRoute() = gate.withLock {
-        val winner = rotation.currentEndpoint ?: return@withLock
+        val transport = client?.transport
+        val winner = (if (transport != null) transport.endpoint else rotation.currentEndpoint) ?: return@withLock
         val updated = _connection.value ?: return@withLock
         if (updated.activeEndpoint?.url == winner.url) return@withLock
         val promoted = updated.promoting(winner)
@@ -1863,6 +1947,7 @@ class Session(
                     // would reorder a walk that no longer belongs to this client.
                     if (current.id != connectionId) return@withLock
                     if (client?.connection?.baseUrl != source.connection.baseUrl) return@withLock
+                    if (client?.transport !== source.transport) return@withLock
                     if (current.refusesTransportKey(metadata.transportPublicKey)) {
                         refuseComputerLocked()
                         return@withLock
@@ -1870,6 +1955,7 @@ class Session(
                     val updated = current.reconciling(metadata)
                     persistActiveConnectionLocked(updated)
                     rotation = CandidateRotation(liveRoutes(updated, workingEndpoint))
+                    if (source.transport == null) moveToEncryptedSessionLocked()
                 }
             } catch (cancellation: CancellationException) {
                 throw cancellation
@@ -1877,6 +1963,15 @@ class Session(
                 return@launch
             }
         }
+    }
+
+    /** Security invariant: from the moment a pairing has its pin, nothing of it uses the plain route any more. */
+    private fun moveToEncryptedSessionLocked() {
+        val pinned = _connection.value?.takeIf { it.needsEncryptedSession } ?: return
+        val activeToken = token ?: return
+        client?.stop()
+        client = clientOf(pinned, activeToken)
+        restartStreamLocked()
     }
 
     /**
@@ -1908,7 +2003,8 @@ class Session(
                 rotation = CandidateRotation(liveRoutes(updated, endpoint))
                 val activeToken = token
                 if (activeToken != null) {
-                    client = clientFactory(updated, activeToken)
+                    client?.transport?.close()
+                    client = clientOf(_connection.value ?: updated, activeToken)
                 }
                 restartStreamLocked()
             }
@@ -1928,7 +2024,8 @@ class Session(
             rotation = CandidateRotation(liveRoutes(updated, endpoint))
             val activeToken = token
             if (activeToken != null) {
-                client = clientFactory(updated, activeToken)
+                client?.transport?.close()
+                client = clientOf(_connection.value ?: updated, activeToken)
             }
             restartStreamLocked()
         }
@@ -2295,6 +2392,14 @@ class Session(
                 "This saved connection is no longer available on this phone. Remove it and pair again.",
             )
         }
+        if (saved.needsEncryptedSession) {
+            val candidate = clientOf(saved, pairedToken)
+            try {
+                return action(candidate)
+            } finally {
+                candidate.transport?.close()
+            }
+        }
         val endpoints = saved.automaticEndpoints
         if (endpoints.isEmpty()) {
             throw APIError.Transport(
@@ -2303,7 +2408,7 @@ class Session(
         }
         var lastError: Throwable? = null
         for (endpoint in endpoints) {
-            val candidate = clientFactory(saved.dialing(endpoint), pairedToken)
+            val candidate = clientOf(saved.dialing(endpoint), pairedToken)
             try {
                 return action(candidate)
             } catch (error: CancellationException) {
@@ -4530,6 +4635,12 @@ class Session(
         const val THREAD_GONE_MESSAGE = "That thread is no longer on your computer."
         private const val CALL_COMPUTER_CHANGED = "The computer changed while the call was starting."
         const val OFFLINE_MESSAGE = "This computer is offline."
+        const val LOST_CONNECTION_MESSAGE = "Lost the connection."
+        const val PHONE_OFFLINE_MESSAGE = "You're offline."
+        const val LOCAL_ONLY_MESSAGE = "This phone is set to Wi-Fi and Tailscale only."
+        const val NO_ENCRYPTED_ROUTE_MESSAGE =
+            "This phone has no encrypted way to reach your computer. Pair again on the same Wi-Fi as the computer."
+        private const val MAX_APP_LABEL = 40
         const val RELOAD_MEMORY_MESSAGE = "Reload this memory and try again."
         const val QUEUED_STEER_UNSUPPORTED_MESSAGE =
             "This computer is too old to send a queued message into a running turn. Update Seira on it."

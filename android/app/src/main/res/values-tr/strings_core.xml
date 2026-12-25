@@ -36,4 +36,12 @@
     <string name="core_update_for_images">Görsel göndermeden önce bu bilgisayarda Seira\'yı güncelleyin.</string>
     <string name="core_cannot_send">Bu mesaj gönderilemedi. Tekrar deneyin.</string>
     <string name="core_unreadable_response">Bilgisayar, bu uygulamanın okuyamadığı bir şey gönderdi.</string>
+    <string name="core_session_asleep">Bilgisayarınız uykuda veya çevrimdışı.</string>
+    <string name="core_session_relay_unconfirmed">Seira Relay üzerinden bilgisayarınıza ulaşılamadı. Yeniden deneniyor…</string>
+    <string name="core_session_relay_busy">Seira Relay meşgul. Yeniden deneniyor…</string>
+    <string name="core_session_relay_unreachable">Şu anda Seira Relay\'e ulaşılamıyor. Yeniden deneniyor…</string>
+    <string name="core_session_local_only">Bu telefon yalnızca Wi-Fi ve Tailscale kullanacak şekilde ayarlı.</string>
+    <string name="core_session_no_route">Bu telefonun bilgisayarınıza ulaşacak şifreli bir yolu yok. Bilgisayarla aynı Wi-Fi ağında yeniden eşleyin.</string>
+    <string name="core_session_removed">Bu telefon bilgisayarınızdan kaldırıldı. Yeniden eşleyin.</string>
+    <string name="core_session_update_app">Bu bilgisayara bağlanmak için Seira uygulamasını güncelleyin.</string>
 </resources>

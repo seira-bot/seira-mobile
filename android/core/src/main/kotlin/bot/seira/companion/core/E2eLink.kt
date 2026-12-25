@@ -2,11 +2,16 @@ package bot.seira.companion.core
 
 import java.io.Closeable
 import java.io.IOException
+import java.net.InetSocketAddress
 import java.net.Proxy
+import java.net.Socket
 import java.net.SocketTimeoutException
 import java.util.concurrent.TimeUnit
+import kotlin.concurrent.thread
 import kotlin.random.Random
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -19,6 +24,15 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 
 /**
+ * No direct route of the pairing opened a session, and no relay may be tried. [failures] says why, by the URL of the
+ * route. It is empty when the pairing has no direct route at all.
+ */
+class DirectRoutesException(val failures: Map<String, IOException>) : IOException(
+    failures.values.lastOrNull()?.message ?: "This pairing has no direct route to your computer",
+    failures.values.lastOrNull(),
+)
+
+/**
  * A verified, encrypted session with the computer, direct or through a relay, and the [client] that lives inside it.
  *
  * Security invariant: [client] exists only after the computer proved that it holds the key pinned in the pairing.
@@ -27,7 +41,7 @@ import okhttp3.Request
  * The session does not come back by itself. When [isOpen] is false, requests fail and the owner opens a new link.
  */
 class E2eLink private constructor(
-    private val channel: E2eChannel,
+    internal val channel: E2eChannel,
     private val carrier: OkHttpClient,
     /** The direct route that carries the session, or null when a relay carries it. */
     val endpoint: CompanionEndpoint?,
@@ -75,6 +89,7 @@ class E2eLink private constructor(
         private const val RELAY_CONNECT_SECONDS = 10L
         private const val HANDSHAKE_SECONDS = 10L
         private const val MAX_RESTART_WAIT_MILLIS = 15_000L
+        private const val IDLE_CONNECTION_SECONDS = 30L
 
         /**
          * Tries the direct routes of [connection] in their order, then its relays unless the computer allows this
@@ -83,7 +98,8 @@ class E2eLink private constructor(
          * [ComputerNotVerifiedException] is a hard stop: no other route is tried, and the caller must not fall back
          * to a plain one. A pairing without a pinned key is refused in the same way. [PhoneRemovedException] means
          * that a computer refused this phone on a direct route and no other route opened. [RelayException] says why
-         * the relays failed, after the direct routes failed too.
+         * the relays failed, after the direct routes failed too. [DirectRoutesException] means that the direct routes
+         * failed and that no relay may be tried.
          *
          * [app] is a platform and version label of at most 40 characters.
          */
@@ -113,6 +129,24 @@ class E2eLink private constructor(
             }
         }
 
+        /** An HTTP client whose sockets are streams of the session that [channel] names, and the address to use there. */
+        internal data class Carrier(val http: OkHttpClient, val origin: ConnectionEndpoint)
+
+        internal fun carrier(pin: String?, channel: () -> E2eChannel): Carrier {
+            // A pin that is no key opens no session, so its name only has to be one that never resolves.
+            val name = pin?.let(PhoneSecretCrypto::canonicalBase64Url)?.takeIf(E2eKeys::isPublicKey)
+                ?.let { key -> "h-" + E2eKeys.keyId(key).joinToString("") { "%02x".format(it) } } ?: "none"
+            val host = "$name.e2e.invalid"
+            val dns = E2eDns(host)
+            val http = OkHttpClient.Builder()
+                .socketFactory(E2eSocketFactory(channel))
+                .dns(dns)
+                .proxy(Proxy.NO_PROXY)
+                .connectionPool(ConnectionPool(5, IDLE_CONNECTION_SECONDS, TimeUnit.SECONDS))
+                .build()
+            return Carrier(http, ConnectionEndpoint(HttpUrl.Builder().scheme("http").host(host).build(), dns))
+        }
+
         private fun relayUrl(relay: String): HttpUrl =
             HttpUrl.Builder().scheme("https").host(relay).encodedPath(E2eRelay.PATH).build()
 
@@ -130,32 +164,70 @@ class E2eLink private constructor(
                 ?: throw ComputerNotVerifiedException()
             val keyId = E2eKeys.keyId(pin)
             val psk = E2eKeys.psk(token, keyId)
-            var failure: IOException? = null
-            for (endpoint in connection.orderedEndpoints) {
-                if (endpoint.kind == CompanionEndpointKind.HOSTED || !connection.allowsEndpoint(endpoint)) continue
-                val route = connection.dialing(endpoint).httpEndpoint(Dns.SYSTEM) ?: continue
+            val direct = connection.orderedEndpoints
+                .filter { it.kind != CompanionEndpointKind.HOSTED && connection.allowsEndpoint(it) }
+                .mapNotNull { endpoint ->
+                    connection.dialing(endpoint).httpEndpoint(Dns.SYSTEM)?.let { endpoint to it }
+                }
+            // Away from home each dead route costs its whole limit, so with several of them they are tried together.
+            val answers = if (direct.size > 1) direct.map { (_, route) -> answering(route) } else emptyList()
+            val failures = linkedMapOf<String, IOException>()
+            for ((index, target) in direct.withIndex()) {
+                val (endpoint, route) = target
                 val channel = E2eChannel(E2ePhoneHandshake(pin, psk, E2eRoute.DIRECT, app))
                 try {
+                    answers.getOrNull(index)?.let { answer ->
+                        withTimeoutOrNull(TimeUnit.SECONDS.toMillis(CONNECT_SECONDS)) { answer.await() }
+                            ?: throw SocketTimeoutException("The computer did not answer on this route")
+                    }
                     val url = route.baseUrl.newBuilder().encodedPath(PATH).build()
                     dial(channel, url, route.dns, dialer, CONNECT_SECONDS)
                 } catch (error: ComputerNotVerifiedException) {
                     throw error
                 } catch (error: IOException) {
-                    if (failure !is PhoneRemovedException) failure = error
+                    failures[endpoint.url] = error
                     continue
                 }
                 return link(channel, connection, token, endpoint, pin)
             }
+            val removed = failures.values.firstOrNull { it is PhoneRemovedException }
             val relayRoute = connection.relayRoute?.takeIf { it.isValid && !it.localOnly }
-                ?: throw failure ?: IOException("This pairing has no direct route to your computer")
+                ?: throw removed ?: DirectRoutesException(failures)
             try {
                 val channel = dialRelays(relayRoute, E2eRelay.hello(relayRoute, token), dialer, relayUrl) {
                     E2ePhoneHandshake(pin, psk, E2eRoute.RELAY, app)
                 }
                 return link(channel, connection, token, endpoint = null, pin)
             } catch (error: RelayException) {
-                throw failure as? PhoneRemovedException ?: error
+                throw removed ?: error
             }
+        }
+
+        /** Completes when a direct route accepts a connection, and fails when it does not. Nothing is sent. */
+        private fun answering(route: ConnectionEndpoint): Deferred<Unit> {
+            val result = CompletableDeferred<Unit>()
+            // A blocked connect cannot be cancelled, so nobody waits for this thread.
+            thread(isDaemon = true, name = "seira-e2e-connect") {
+                var failure = IOException("The computer did not answer on this route")
+                try {
+                    for (address in route.dns.lookup(route.baseUrl.host)) {
+                        try {
+                            val limit = TimeUnit.SECONDS.toMillis(CONNECT_SECONDS).toInt()
+                            Socket().use { it.connect(InetSocketAddress(address, route.baseUrl.port), limit) }
+                            result.complete(Unit)
+                            return@thread
+                        } catch (error: IOException) {
+                            failure = error
+                        }
+                    }
+                } catch (error: IOException) {
+                    failure = error
+                } catch (error: RuntimeException) {
+                    failure = IOException(error)
+                }
+                result.completeExceptionally(failure)
+            }
+            return result
         }
 
         /** The computer is offline only when every relay said so. */
@@ -254,23 +326,15 @@ class E2eLink private constructor(
             endpoint: CompanionEndpoint?,
             pin: ByteArray,
         ): E2eLink {
-            val host = "h-" + E2eKeys.keyId(pin).joinToString("") { "%02x".format(it) } + ".e2e.invalid"
-            val dns = E2eDns(host)
-            val carrier = OkHttpClient.Builder()
-                .socketFactory(E2eSocketFactory(channel))
-                .dns(dns)
-                .proxy(Proxy.NO_PROXY)
-                .connectionPool(ConnectionPool())
-                .build()
-            val origin = ConnectionEndpoint(HttpUrl.Builder().scheme("http").host(host).build(), dns)
+            val (http, origin) = carrier(connection.transportPublicKey) { channel }
             val dialed = endpoint?.let { connection.dialing(it) } ?: connection
             // The computer answers a proof request once, so a request that is sent again loses its answer.
-            val once = carrier.newBuilder().retryOnConnectionFailure(false).build()
+            val once = http.newBuilder().retryOnConnectionFailure(false).build()
             return E2eLink(
                 channel,
-                carrier,
+                http,
                 endpoint,
-                client = CompanionClient(dialed, token, carrier, origin),
+                client = CompanionClient(dialed, token, http, origin),
                 withoutBearer = CompanionClient(dialed, token = null, once, origin),
                 transportPublicKey = pin,
             )

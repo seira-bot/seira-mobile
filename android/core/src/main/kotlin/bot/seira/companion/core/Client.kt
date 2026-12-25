@@ -12,11 +12,16 @@ import java.util.concurrent.TimeUnit
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
@@ -258,11 +263,22 @@ class CompanionClient internal constructor(
     baseClient: OkHttpClient,
     /** Replaces the address of [connection], for requests that travel inside an end-to-end encrypted session. */
     private val origin: ConnectionEndpoint?,
+    /** Opens the encrypted session that carries the requests, for a client that outlives one session. */
+    internal val transport: E2eTransport? = null,
 ) {
     constructor(connection: Connection, token: String?, baseClient: OkHttpClient = OkHttpClient()) :
         this(connection, token, baseClient, origin = null)
 
-    private val endpoint = origin ?: connection.httpEndpoint(baseClient.dns)
+    /** Security invariant: the bearer of a pairing with a pinned key has no address outside the encrypted session. */
+    private val endpoint = origin
+        ?: if (token != null && connection.needsEncryptedSession) null else connection.httpEndpoint(baseClient.dns)
+
+    @Volatile private var isStopped = false
+
+    /** Security invariant: when a pairing gets its pin, the client that used the plain route starts no other request. */
+    internal fun stop() {
+        isStopped = true
+    }
 
     private val actionClient = baseClient.newBuilder()
         .followRedirects(baseClient.followRedirects && !connection.pairedWithServer)
@@ -1886,7 +1902,22 @@ class CompanionClient internal constructor(
         val request = makeRequest("GET", "/api/events", query).newBuilder()
             .header("Accept", "text/event-stream")
             .build()
-        return eventStream(request, streamingClient)
+        val stream = eventStream(request, streamingClient)
+        val route = transport ?: return stream
+        return flow {
+            openSession(route)
+            emitAll(stream)
+        }
+    }
+
+    private suspend fun openSession(route: E2eTransport) {
+        try {
+            route.open()
+        } catch (error: PhoneRemovedException) {
+            throw APIError.Status(401, error.message)
+        } catch (error: IOException) {
+            throw APIError.Transport(error.message ?: "Could not reach the computer.", error)
+        }
     }
 
     private fun makeRequest(
@@ -1974,6 +2005,13 @@ class CompanionClient internal constructor(
     }
 
     internal suspend fun ensureServerIdentity() {
+        if (isStopped) throw APIError.Transport("Lost the connection.")
+        transport?.let { route ->
+            // Dispatchers.IO keeps the limit on the wall clock, not on a test scheduler.
+            withContext(Dispatchers.IO) {
+                withTimeoutOrNull(ACTION_TIMEOUT_SECONDS * 1_000) { openSession(route) }
+            } ?: throw APIError.Transport("timeout", SocketTimeoutException("timeout"))
+        }
         if (token != null && connection.serverEnvironmentId != null &&
             environment().environmentId != connection.serverEnvironmentId
         ) {
@@ -2019,6 +2057,7 @@ class CompanionClient internal constructor(
 
     private fun check(response: RawResponse) {
         if (response.code in 200..299) return
+        if (response.code == 426) throw APIError.Status(response.code)
         val text = response.data.toString(Charsets.UTF_8)
         val message = runCatching { CompanionJson.decodeFromString<APIErrorBody>(text).displayMessage }.getOrNull()
             ?: runCatching {

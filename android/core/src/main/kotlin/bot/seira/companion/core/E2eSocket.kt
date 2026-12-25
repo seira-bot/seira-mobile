@@ -16,7 +16,9 @@ import okhttp3.Dns
  * Gives an HTTP client sockets that are streams of one encrypted session. No port is opened on the phone, so no other
  * app can reach the session, and no address leads around it.
  */
-internal class E2eSocketFactory(private val channel: E2eChannel) : SocketFactory() {
+internal class E2eSocketFactory(private val channel: () -> E2eChannel) : SocketFactory() {
+    constructor(channel: E2eChannel) : this({ channel })
+
     override fun createSocket(): Socket = E2eSocket(channel)
 
     override fun createSocket(host: String, port: Int): Socket =
@@ -42,7 +44,7 @@ internal class E2eDns(private val host: String) : Dns {
     }
 }
 
-private class E2eSocket(private val tunnel: E2eChannel) : Socket() {
+private class E2eSocket(private val tunnel: () -> E2eChannel) : Socket() {
     @Volatile private var stream: E2eChannel.E2eStream? = null
     @Volatile private var remote: InetSocketAddress? = null
     @Volatile private var closed = false
@@ -57,7 +59,7 @@ private class E2eSocket(private val tunnel: E2eChannel) : Socket() {
         require(endpoint is InetSocketAddress) { "Unsupported address type" }
         if (closed) throw SocketException("Socket closed")
         if (stream != null) throw SocketException("Already connected")
-        stream = tunnel.openStream()
+        stream = tunnel().openStream()
         remote = endpoint
     }
 
