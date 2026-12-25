@@ -2,17 +2,23 @@ import CryptoKit
 import Foundation
 import Network
 
-/// How a `CompanionClient` reaches the computer through the loopback listener of a session.
+/// How a `CompanionClient` reaches the computer through the loopback listener of a session. Without a listener there is
+/// no session yet, and no request can leave.
 struct E2eOrigin: Sendable {
     static let header = "X-SEIRA-Loopback"
 
-    let loopback: E2eLoopback
+    let loopback: E2eLoopback?
     let port: UInt16
     /// For event streams: the tuning of the shared one, but never through a proxy.
     let streaming: URLSession
 
+    static func withoutSession(streaming: URLSession) -> E2eOrigin {
+        E2eOrigin(loopback: nil, port: 0, streaming: streaming)
+    }
+
     /// Security invariant: no address without a session, so that nothing goes to a port that is not ours any more.
     func url() throws -> URL {
+        guard let loopback else { throw E2eLinkError.closed }
         guard loopback.isUsable else { throw loopback.failure ?? E2eLinkError.closed }
         guard let url = URL(string: "http://127.0.0.1:\(port)") else { throw APIError.badURL }
         return url

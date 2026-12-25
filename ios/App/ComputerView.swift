@@ -248,7 +248,9 @@ struct ComputerView: View {
                 await session.handBackDetached(bot: current, leaseId: viewer.leaseId, client: viewer.client)
                 return
             }
-            let desktop = LocalVmDesktop(request: viewer.request, password: viewer.password)
+            let desktop = LocalVmDesktop(
+                request: viewer.request, password: viewer.password, client: viewer.client
+            )
             desktop.start()
             control = (desktop, viewer.leaseId, viewer.client)
         } catch is CancellationError {
