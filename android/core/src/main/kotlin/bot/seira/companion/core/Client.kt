@@ -628,7 +628,10 @@ class CompanionClient internal constructor(
         makeRequest("GET", "/api/tts/voices"),
     ).voices
 
-    suspend fun routines(): RoutinesResponse = send(makeRequest("GET", "/api/routines"))
+    /** [since] (epoch milliseconds) leaves out older runs, but never an unseen problem run. An older computer sends every run. */
+    suspend fun routines(since: Long? = null): RoutinesResponse = send(
+        makeRequest("GET", "/api/routines", query = since?.let { listOf("since" to it.toString()) }.orEmpty()),
+    )
 
     suspend fun engineLimits(refresh: Boolean = false): EngineLimitsReport? = try {
         send(
@@ -1275,6 +1278,10 @@ class CompanionClient internal constructor(
     suspend fun runRoutine(id: String): RoutineRun = send<RoutineRunResponse>(
         makeRequest("POST", "/api/routines/${segment(id)}/run"),
     ).run
+
+    suspend fun markRunSeen(id: String) {
+        sendUnit(makeRequest("POST", "/api/routine-runs/${segment(id)}/seen"))
+    }
 
     suspend fun logout() {
         sendUnit(makeRequest("POST", "/api/auth/logout"))
