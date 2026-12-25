@@ -143,6 +143,83 @@ class DepartmentPauseTest {
     }
 
     @Test
+    fun anOlderReadDoesNotReplaceANewerOne() = runTest {
+        val late = CompletableDeferred<PauseState?>()
+        var reads = 0
+        val slow = DepartmentPause(
+            load = { if (reads++ == 0) late.await() else PauseState(departments = listOf("Sales")) },
+            change = { _, _ -> null },
+            botIdsOf = { emptyList() },
+        )
+        launch(UnconfinedTestDispatcher(testScheduler)) { slow.open("Sales") }
+        slow.open("Sales")
+        late.complete(null)
+        testScheduler.advanceUntilIdle()
+        assertEquals(DepartmentPauseView("Sales", paused = true), slow.view.value)
+    }
+
+    @Test
+    fun aReadThatStartedDuringAPauseDoesNotUndoItOnScreen() = runTest {
+        val late = CompletableDeferred<PauseState?>()
+        val gate = CompletableDeferred<PauseState?>()
+        var reads = 0
+        val slow = DepartmentPause({ if (reads++ == 1) late.await() else PauseState() }, { _, _ -> gate.await() }, { emptyList() })
+        slow.open("Sales")
+        launch(UnconfinedTestDispatcher(testScheduler)) { slow.set("Sales", true) }
+        launch(UnconfinedTestDispatcher(testScheduler)) { slow.open("Support") }
+        gate.complete(PauseState(departments = listOf("Sales", "Support")))
+        testScheduler.advanceUntilIdle()
+        late.complete(PauseState())
+        testScheduler.advanceUntilIdle()
+        assertEquals(DepartmentPauseView("Support", paused = true), slow.view.value)
+    }
+
+    @Test
+    fun aWarningThatNobodySawWaitsForTheMenu() = runTest {
+        control.open("Sales")
+        control.close()
+        answer = { name, _ -> PauseState(departments = listOf(name), mayStillRun = 1).also { stored = it } }
+        control.set("Sales", true)
+
+        control.open("Support")
+        assertNull(view.note)
+        control.close()
+        control.open("Sales")
+        assertEquals(DepartmentPauseView("Sales", paused = true, note = DepartmentPauseNote.MayStillRun), view)
+        control.close()
+        control.open("Sales")
+        assertNull(view.note)
+
+        control.close()
+        control.set("Sales", true)
+        stored = PauseState()
+        control.open("Sales")
+        assertEquals(DepartmentPauseView("Sales", paused = false), view)
+    }
+
+    @Test
+    fun aConfirmedPauseIsSentToTheEndWhenTheScreenGoesAway() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        var finished = false
+        val slow = DepartmentPause(
+            load = { PauseState() },
+            change = { name, _ ->
+                gate.await()
+                finished = true
+                PauseState(departments = listOf(name))
+            },
+            botIdsOf = { emptyList() },
+        )
+        slow.open("Sales")
+        val screen = launch(UnconfinedTestDispatcher(testScheduler)) { slow.set("Sales", true) }
+        screen.cancel()
+        gate.complete(Unit)
+        screen.join()
+        assertTrue(finished)
+        assertEquals(false, slow.view.value.busy)
+    }
+
+    @Test
     fun aReadThatStartedBeforeAPauseDoesNotUndoItOnScreen() = runTest {
         val late = CompletableDeferred<PauseState?>()
         var reads = 0

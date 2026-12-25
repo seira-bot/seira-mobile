@@ -40,6 +40,7 @@ import bot.seira.companion.core.Chat
 import bot.seira.companion.core.ChatSummary
 import bot.seira.companion.core.ChatTarget
 import bot.seira.companion.core.DepartmentPause
+import bot.seira.companion.core.DepartmentPauseNote
 import bot.seira.companion.core.DepartmentRules
 import bot.seira.companion.core.FoldRules
 import bot.seira.companion.core.HomeDot
@@ -548,9 +549,11 @@ internal fun ChatsScreen(
     val setDepartmentPaused: (String, Boolean) -> Unit = { name, paused ->
         scope.launch {
             departmentPause.set(name, paused)
-            if (departmentPause.view.value.note?.failed == false) haptics.play(HapticCue.SUCCESS)
+            val note = departmentPause.view.value.note
+            if (note != null && !note.failed && note != DepartmentPauseNote.MayStillRun) haptics.play(HapticCue.SUCCESS)
         }
     }
+    LaunchedEffect(departmentPause, menuFor) { if (menuFor == null) departmentPause.close() }
     menuFor?.let { department ->
         DepartmentMenuSheet(
             department = department,
@@ -577,7 +580,8 @@ internal fun ChatsScreen(
                 }
             } else null,
             onDismiss = { menuFor = null },
-            pause = pauseView.takeIf { canPauseDepartment && it.department == department },
+            pause = pauseView.takeIf { it.department == department }
+                ?.let { if (canPauseDepartment) it else it.copy(paused = null, busy = true) },
             onPause = { pausingDepartment = department },
             onResume = { setDepartmentPaused(department, false) },
             onPauseAgain = { setDepartmentPaused(department, true) },

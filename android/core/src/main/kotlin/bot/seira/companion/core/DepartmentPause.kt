@@ -1,8 +1,10 @@
 package bot.seira.companion.core
 
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.withContext
 
 /** What the department menu says after a pause or a resume. */
 sealed interface DepartmentPauseNote {
@@ -51,29 +53,47 @@ class DepartmentPause(
     private val _view = MutableStateFlow(DepartmentPauseView())
     val view: StateFlow<DepartmentPauseView> = _view.asStateFlow()
 
-    private var changes = 0
+    /** Grows with every read and every answer, so that an older read cannot replace what came after it. */
+    private var version = 0
+    private var shown: String? = null
+
+    /** What the person has not seen yet, because the menu closed before the answer came. */
+    private val unseen = mutableMapOf<String, DepartmentPauseNote>()
 
     /** Reads the state for the menu of [department]. */
     suspend fun open(department: String) {
+        shown = department
         val current = _view.value
         if (current.busy && current.department == department) return
-        _view.value = DepartmentPauseView(department, busy = current.busy)
-        val seen = changes
+        val missed = unseen.remove(department)?.takeIf { it.failed || it == DepartmentPauseNote.MayStillRun }
+        _view.value = DepartmentPauseView(department, busy = current.busy, note = missed)
+        val mine = ++version
         val state = load()
-        if (seen == changes) show(state)
+        if (mine != version) return
+        show(state)
+        if (_view.value.paused == false && missed == DepartmentPauseNote.MayStillRun) {
+            _view.value = _view.value.copy(note = null)
+        }
     }
 
+    /** The menu is closed. An answer that comes now is kept for the next time it opens. */
+    fun close() {
+        shown = null
+    }
+
+    /** A confirmed request runs to its end, also when the screen goes away. */
     suspend fun set(department: String, paused: Boolean) {
         if (_view.value.busy) return
         _view.value = _view.value.copy(busy = true, note = null)
         try {
-            changes++
-            val answer = change(department, paused)
-            val state = answer ?: load()
-            changes++
-            show(state)
-            if (_view.value.department == department) {
-                _view.value = _view.value.copy(note = noteFor(department, paused, state, answered = answer != null))
+            withContext(NonCancellable) {
+                val answer = change(department, paused)
+                val state = answer ?: load()
+                version++
+                show(state)
+                val note = noteFor(department, paused, state, answered = answer != null)
+                if (_view.value.department == department) _view.value = _view.value.copy(note = note)
+                if (shown != department) unseen[department] = note
             }
         } finally {
             _view.value = _view.value.copy(busy = false)
