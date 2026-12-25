@@ -670,8 +670,8 @@ class CompanionClient internal constructor(
     )
 
     /**
-     * Starts a switch and keeps the operation the computer answers with. The identity check of [perform] runs first,
-     * so the request goes only to the server this phone pinned.
+     * Starts a switch and keeps the operation the computer answers with. Only a pairing with a server gets the identity
+     * check of [perform]. [WorkspaceSwitchFlow] calls this inside an [E2eLink], which names the computer by its key.
      */
     suspend fun startWorkspaceSwitch(id: String): PhoneWorkspaceSwitchResponse {
         val answer = send<PhoneWorkspaceSwitchResponse>(
