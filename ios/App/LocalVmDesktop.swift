@@ -39,7 +39,13 @@ final class LocalVmDesktop: ObservableObject {
 
     func start() {
         guard socket == nil else { return }
-        let socket = client.viewerSocket(request)
+        let socket: URLSessionWebSocketTask
+        do {
+            socket = try client.viewerSocket(request)
+        } catch {
+            fail(error)
+            return
+        }
         // A Local VM framebuffer arrives as one multi-megabyte update.
         socket.maximumMessageSize = 64 << 20
         self.socket = socket

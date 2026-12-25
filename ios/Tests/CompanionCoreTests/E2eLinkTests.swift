@@ -1030,9 +1030,7 @@ final class E2eLinkTests: XCTestCase {
         } catch {
             XCTAssertEqual(error as? E2eLinkError, .closed)
         }
-        let socket = client.viewerSocket(request)
-        socket.resume()
-        XCTAssertNotEqual(socket.state, .running)
+        XCTAssertThrowsError(try client.viewerSocket(request))
         XCTAssertEqual(outside.connections, 0)
         XCTAssertThrowsError(
             try connection([endpoint]).plainClient(dialing: nil, token: token, gate: PlainRouteGate(), isOn: true)

@@ -124,6 +124,20 @@ final class SessionEncryptedTransportTests: XCTestCase {
         XCTAssertFalse(computer.outerHeaders.contains { $0.contains(token) })
     }
 
+    func testThePinEndsThePlainClientsOfThePairing() async throws {
+        let pinned = try pairing(await computer())
+        var before = pinned
+        before.transportPublicKey = nil
+        let session = try launch(before)
+        let plain = try XCTUnwrap(session.startRuntimeForTesting(connection: before, token: token))
+        XCTAssertNoThrow(try plain.makeRequest("GET", "/api/health"))
+
+        session.startRuntimeForTesting(connection: pinned, token: token)
+        XCTAssertThrowsError(try plain.makeRequest("GET", "/api/health"))
+        let late = try XCTUnwrap(session.startRuntimeForTesting(connection: before, token: token))
+        XCTAssertThrowsError(try late.makeRequest("GET", "/api/health"))
+    }
+
     func testARefusedComputerStaysRefusedAfterARelaunch() async throws {
         let forger = try await computer(forged: true)
         let first = try launch(pairing(forger))

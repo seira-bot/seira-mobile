@@ -777,10 +777,10 @@ public struct CompanionClient: Sendable {
     var streamingSession: URLSession { origin?.streaming ?? Self.streaming }
 
     /// The socket for the request of `viewerSocketRequest`, not started.
-    public func viewerSocket(_ request: URLRequest) -> URLSessionWebSocketTask {
+    public func viewerSocket(_ request: URLRequest) throws -> URLSessionWebSocketTask {
+        try gate?.check()
         let socket = (origin?.streaming ?? .shared).webSocketTask(with: request)
         if !mayFollowRedirects { socket.delegate = RejectRedirects() }
-        if gate?.isClosed == true { socket.cancel() }
         return socket
     }
 

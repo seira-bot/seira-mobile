@@ -61,9 +61,11 @@ Quit the app before each step except step 19, so that only the extension reaches
 
 ### Refusals, the first pin and the Mac
 
-22. Give the saved pairing the address of another computer that also runs Seira. The phone says that it could not verify
-    the computer. Quit and open the app, and change to another computer and back. The phone says the same each time, and
-    the other computer gets no new connection. Pair again: the chats load.
+22. Give the saved pairing the address of a test program that accepts the session and answers with a wrong message 2,
+    as the forged computer in `SessionEncryptedTransportTests` does. Another computer that runs Seira is not enough:
+    it refuses the phone before that message. The phone says that it could not verify the computer. Quit and open the
+    app, and change to another computer and back. The phone says the same each time, and the test program gets no new
+    connection. Pair again: the chats load.
 23. Pair with a released build, then install the local build and open the app, the live browser and a chat at once.
     Capture the Wi-Fi traffic: after the first encrypted session, no request leaves outside it.
 24. Use a phone that has only the hosted route to its computer, without Seira Relay. The app and the share sheet say to

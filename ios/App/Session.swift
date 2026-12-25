@@ -948,6 +948,7 @@ final class Session: ObservableObject {
         // The old runtime could still save until here.
         savedCopies.remove(stored.id)
         refusedComputers.remove(id: stored.id)
+        plainGates.removeValue(forKey: stored.id)?.close()
         pairingInvite = CompanionPairingInvitePolicy.nextInvite(
             current: pairingInvite,
             after: .pairingSucceeded
@@ -1159,6 +1160,7 @@ final class Session: ObservableObject {
         preparedPhoneCredentials = preparedPhoneCredentials.filter { $0.value.connectionID != id }
         Keychain.remove(id)
         refusedComputers.remove(id: id)
+        plainGates[id] = nil
         registry.remove(id: id)
         persistRegistry()
         connections = registry.connections
@@ -1252,7 +1254,10 @@ final class Session: ObservableObject {
         encrypted?.retire()
         encrypted = nil
         if let plain = try? plainClient(for: connection, dialing: endpoint, token: token) { return plain }
-        plainGates.removeValue(forKey: connection.id)?.close()
+        // The closed gate stays, so a copy of the pairing from before the pin gets no open one.
+        let gate = plainGates[connection.id] ?? PlainRouteGate()
+        gate.close()
+        plainGates[connection.id] = gate
         let route = EncryptedRoute(
             connection: connection, token: token, app: EncryptedRoute.appLabel, refusals: refusedComputers
         )
@@ -1379,10 +1384,12 @@ final class Session: ObservableObject {
     }
 
     /// Test seam. Serve `saved` with its real routes, as a launch with this saved pairing does, with no Keychain.
-    func startRuntimeForTesting(connection saved: Connection, token: String) {
+    @discardableResult
+    func startRuntimeForTesting(connection saved: Connection, token: String) -> CompanionClient? {
         restorePending = false
         configureActiveConnection(saved, token: token)
         connect()
+        return client
     }
 
     /// Test seam. Read the fleet as the stream does after a hello it could not resume.
