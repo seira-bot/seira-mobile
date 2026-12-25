@@ -39697,7 +39697,7 @@
         "id": {
           "stringUnit": {
             "state": "translated",
-            "value": "Kamu dan bot kamu"
+            "value": "Kamu dan bot-mu"
           }
         },
         "pt-BR": {
@@ -39809,7 +39809,7 @@
         "id": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nama kamu"
+            "value": "Namamu"
           }
         },
         "pt-BR": {
@@ -39893,7 +39893,7 @@
         "id": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bawaan penyedia"
+            "value": "Default penyedia"
           }
         },
         "pt-BR": {
@@ -40229,7 +40229,7 @@
         "id": {
           "stringUnit": {
             "state": "translated",
-            "value": "Thread paralel"
+            "value": "Utas paralel"
           }
         },
         "pt-BR": {
