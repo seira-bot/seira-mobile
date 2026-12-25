@@ -40,6 +40,9 @@
     <string name="workspace_status_waiting_generic">正在等待工作完成</string>
     <string name="workspace_status_unavailable">無法使用</string>
     <string name="workspace_status_opening">正在開啟…</string>
+    <string name="workspace_open_now">立即開啟</string>
+    <string name="workspace_open_now_title">立即開啟 %1$s？</string>
+    <string name="workspace_open_now_info">電腦上正在進行的工作會停止。</string>
     <string name="workspace_notice_not_allowed">這支手機無法開啟其他工作區。請在電腦上開啟「設定」→「手機和裝置」，為這支手機開啟「Can open other workspaces」。</string>
     <string name="workspace_notice_gone">該工作區已不在電腦上。</string>
     <string name="workspace_notice_unavailable">現在無法開啟該工作區。</string>

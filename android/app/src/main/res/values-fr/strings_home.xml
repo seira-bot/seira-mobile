@@ -41,6 +41,9 @@
     <string name="workspace_status_waiting_generic">En attente de la fin du travail</string>
     <string name="workspace_status_unavailable">Indisponible</string>
     <string name="workspace_status_opening">Ouverture…</string>
+    <string name="workspace_open_now">Ouvrir maintenant</string>
+    <string name="workspace_open_now_title">Ouvrir %1$s maintenant ?</string>
+    <string name="workspace_open_now_info">Le travail en cours sur l\'ordinateur s\'arrête.</string>
     <string name="workspace_notice_not_allowed">Ce téléphone ne peut pas ouvrir d\'autres espaces de travail. Sur l\'ordinateur, ouvrez Paramètres → Téléphone et appareils et activez « Can open other workspaces » pour ce téléphone.</string>
     <string name="workspace_notice_gone">Cet espace de travail n\'est plus sur l\'ordinateur.</string>
     <string name="workspace_notice_unavailable">Cet espace de travail ne peut pas être ouvert pour le moment.</string>

@@ -731,6 +731,8 @@ fun RosterScreen(
         WorkspaceSheet(
             state = workspaces,
             onOpen = { id -> scope.launch { workspacePicker.open(id) } },
+            onOpenNow = { id -> scope.launch { workspacePicker.open(id, now = true) } },
+            onCancel = { id -> scope.launch { workspacePicker.cancel(id) } },
             onDismiss = {
                 showingWorkspaces = false
                 workspacePicker.dismissNotice()

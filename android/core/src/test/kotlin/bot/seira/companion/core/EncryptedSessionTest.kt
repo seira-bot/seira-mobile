@@ -791,7 +791,7 @@ class EncryptedSessionTest {
         transport.close()
     }
 
-    /** The workspaces of [computer]. The switch that a phone starts ends when [isDone] says so. */
+    /** The workspaces of [computer]. The switch that a phone starts waits until [isDone] or [isCancelled] says so. */
     private class Workspaces(private val computer: FakeComputer, private val key: E2eKeyPair) {
         @Volatile var isDone = true
         @Volatile var isStarted = false
@@ -806,17 +806,30 @@ class EncryptedSessionTest {
             isStarted = false
         }
 
+        /** The phone cancelled its switch. */
+        @Volatile var isCancelled = false
+
         private val isOpen get() = isStarted && isDone
+        private val isWaiting get() = isStarted && !isDone && !isCancelled
         private val list get() = """[{"id":"home","environmentId":"env-home","current":${!isOpen}},""" +
-            """{"id":"work","environmentId":"env-work","current":$isOpen}]"""
+            """{"id":"work","environmentId":"env-work","current":$isOpen,""" +
+            """"state":"${if (isWaiting) "waiting" else "ready"}"}]"""
+        private val state get() = if (isCancelled) "cancelled" else if (isDone) "done" else "pending"
         private val switch get() =
-            """{"id":"$OPERATION","workspaceId":"work","environmentId":"env-work","state":"${if (isDone) "done" else "pending"}"}"""
+            """{"id":"$OPERATION","workspaceId":"work","environmentId":"env-work","state":"$state"""" +
+                (if (isWaiting) ""","canCancel":true}""" else "}")
 
         fun answer(request: FakeComputer.Seen): Pair<Int, String>? = when ("${request.method} ${request.path}") {
             "GET /api/bots" -> 200 to """{"bots":[${bot(if (isOpen) "work-bot" else "home-bot")}],"groups":[]}"""
-            "GET $ROUTE" -> 200 to """{"workspaces":$list}"""
+            "GET $ROUTE" -> 200 to
+                if (isAllowed) """{"workspaces":$list}""" else """{"workspaces":[{"id":"home","current":true}]}"""
+            "POST $ROUTE/switch/$OPERATION/cancel" -> {
+                isCancelled = isWaiting
+                200 to """{"workspaces":$list,"switch":$switch}"""
+            }
             "POST $ROUTE/switch" -> {
                 isStarted = true
+                if (request.body.decodeToString() == """{"id":"work","now":true}""") isDone = true
                 onStart()
                 200 to """{"workspaces":$list,"switch":$switch}"""
             }
@@ -895,6 +908,30 @@ class EncryptedSessionTest {
         assertFalse(next.state.value.polling)
         eventually { session.botIds() == listOf("work-bot") }
         next.refresh()
+        assertEquals(1, session.workspaceEpoch.value)
+        assertNothingOutside(computer)
+    }
+
+    @Test
+    fun openNowAndCancelGoThroughTheEncryptedSession() = runBlocking<Unit> {
+        val key = P256.generate()
+        val computer = computer(pinned = key)
+        val workspaces = Workspaces(computer, key).also { it.isDone = false }
+        computer.reply = workspaces::answer
+        val session = session(pairing(computer))
+        session.connectLive()
+        val picker = picker(session)
+        picker.refresh()
+        assertFalse(picker.open("work"))
+        assertTrue(picker.state.value.canCancel)
+        assertFalse(picker.cancel("work"))
+        assertEquals(WorkspaceNotice.CANCELLED, picker.state.value.notice)
+        assertEquals(0, session.workspaceEpoch.value)
+
+        workspaces.isCancelled = false
+        assertFalse(picker.open("work"))
+        assertTrue(picker.open("work", now = true))
+        assertEquals("work", picker.state.value.current?.id)
         assertEquals(1, session.workspaceEpoch.value)
         assertNothingOutside(computer)
     }

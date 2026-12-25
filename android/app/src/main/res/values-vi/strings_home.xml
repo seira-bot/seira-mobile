@@ -40,6 +40,9 @@
     <string name="workspace_status_waiting_generic">Đang chờ công việc hoàn tất</string>
     <string name="workspace_status_unavailable">Không khả dụng</string>
     <string name="workspace_status_opening">Đang mở…</string>
+    <string name="workspace_open_now">Mở ngay</string>
+    <string name="workspace_open_now_title">Mở %1$s ngay?</string>
+    <string name="workspace_open_now_info">Công việc đang chạy trên máy tính sẽ dừng lại.</string>
     <string name="workspace_notice_not_allowed">Điện thoại này không thể mở không gian làm việc khác. Trên máy tính, mở Cài đặt → Điện thoại và thiết bị rồi bật “Can open other workspaces” cho điện thoại này.</string>
     <string name="workspace_notice_gone">Không gian làm việc đó không còn trên máy tính.</string>
     <string name="workspace_notice_unavailable">Hiện không thể mở không gian làm việc đó.</string>

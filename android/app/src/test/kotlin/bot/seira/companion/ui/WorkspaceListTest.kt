@@ -1,8 +1,12 @@
 package bot.seira.companion.ui
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -26,6 +30,8 @@ class WorkspaceListTest {
     @get:Rule val compose = createComposeRule()
 
     private val opened = mutableListOf<String>()
+    private val hurried = mutableListOf<String>()
+    private val cancelled = mutableListOf<String>()
     private val state = WorkspacePickerState(
         workspaces = listOf(
             PhoneWorkspace(id = "home", name = "Home", current = true),
@@ -37,7 +43,7 @@ class WorkspaceListTest {
     )
 
     private fun show(state: WorkspacePickerState) = compose.setContent {
-        CompanionTheme(darkTheme = false) { WorkspaceList(state, onOpen = { opened += it }) }
+        CompanionTheme(darkTheme = false) { WorkspaceList(state, { opened += it }, { hurried += it }, { cancelled += it }) }
     }
 
     private fun row(id: String) = compose.onNodeWithTag("workspace-row.$id")
@@ -65,6 +71,37 @@ class WorkspaceListTest {
         show(state.copy(opening = "trading"))
         compose.onNodeWithText(text(R.string.workspace_status_opening), useUnmergedTree = true).assertIsDisplayed()
         row("trading").assertHasNoClickAction()
+    }
+
+    @Test
+    fun openNowAsksFirstBecauseRunningWorkStops() {
+        show(state)
+        compose.onNodeWithTag("workspace-open-now.trading").assertDoesNotExist()
+        compose.onNodeWithTag("workspace-open-now.studio").performClick()
+        compose.onNodeWithText(text(R.string.workspace_open_now_info)).assertIsDisplayed()
+        compose.runOnIdle { assertEquals(emptyList(), hurried) }
+        compose.onNodeWithTag("workspace-open-now-confirm").performClick()
+        compose.onNodeWithTag("workspace-open-now-confirm").assertDoesNotExist()
+        compose.runOnIdle { assertEquals(listOf("studio"), hurried) }
+    }
+
+    @Test
+    fun cancelShowsOnlyForTheSwitchOfThisPhone() {
+        var shown by mutableStateOf(state.copy(canCancel = true))
+        compose.setContent {
+            CompanionTheme(darkTheme = false) {
+                WorkspaceList(shown, { opened += it }, { hurried += it }, { cancelled += it })
+            }
+        }
+        compose.onNodeWithTag("workspace-cancel.studio").assertDoesNotExist()
+        shown = shown.copy(opening = "studio")
+        compose.onNodeWithTag("workspace-cancel.studio").performClick()
+        compose.runOnIdle { assertEquals(listOf("studio"), cancelled) }
+        shown = shown.copy(asking = true)
+        compose.onNodeWithTag("workspace-cancel.studio").assertIsNotEnabled()
+        shown = shown.copy(canOpen = false, asking = false)
+        compose.onNodeWithTag("workspace-cancel.studio").assertDoesNotExist()
+        compose.onNodeWithTag("workspace-open-now.studio").assertDoesNotExist()
     }
 
     @Test
