@@ -61,21 +61,23 @@ struct QuickTaskSendIntent: AppIntent {
             return .result()
         }
         let threadId = context.snapshot.prompts?.first { $0.botId == bot }?.threadId
+        let computer = await ShortLivedComputer(
+            connection: context.connection, token: context.token,
+            refusals: SeiraSharedConnectionStore.refusedComputers
+        )
         do {
             // A send is consumed on first delivery, so it replays onto another route only
             // when the failure proves the request never left the phone.
-            _ = try await WidgetRouteRequest.perform(
-                connection: context.connection,
-                token: context.token,
-                replay: .onlyWhenUndelivered
-            ) { client in
+            _ = try await computer.perform(replay: .onlyWhenUndelivered) { client in
                 try await client.send(text: message, toBot: bot)
             }
         } catch {
             WidgetActionOutcome.record(.couldNotSend, threadId: threadId)
+            await computer.close()
             return .result()
         }
         WidgetActionOutcome.record(.sent, threadId: threadId)
+        await computer.close()
         return .result()
     }
 }
@@ -102,20 +104,24 @@ struct RoutineRunNowIntent: AppIntent {
             return .result()
         }
         let threadId = context.snapshot.routines?.first { $0.id == id }?.threadId
+        let computer = await ShortLivedComputer(
+            connection: context.connection, token: context.token,
+            refusals: SeiraSharedConnectionStore.refusedComputers
+        )
         do {
-            _ = try await WidgetRouteRequest.perform(
-                connection: context.connection,
-                token: context.token,
-                replay: .onlyWhenUndelivered
-            ) { client in
+            _ = try await computer.perform(replay: .onlyWhenUndelivered) { client in
                 try await client.runRoutine(id: id)
             }
         } catch {
             WidgetActionOutcome.record(.couldNotSend, threadId: threadId)
+            await computer.close()
             return .result()
         }
         WidgetActionOutcome.record(.started, threadId: threadId)
-        await WidgetSnapshotRefresh.refresh(connection: context.connection, token: context.token, store: context.store)
+        await WidgetSnapshotRefresh.refresh(
+            from: computer, connectionID: context.connection.id, store: context.store
+        )
+        await computer.close()
         return .result()
     }
 }

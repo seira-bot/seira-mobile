@@ -42,11 +42,15 @@ import bot.seira.companion.ui.theme.SeiraIcons
 
 private const val BADGE_CAP = 99
 
-/** The floating pill with the three home tabs. [inboxCount] is the number of things that need the person. */
+/**
+ * The floating pill with the three home tabs. [inboxCount] is the number of things that need the person.
+ * [automationsNeedYou] puts a dot on Automations.
+ */
 @Composable
 internal fun HomeBottomBar(
     selected: HomeTab,
     inboxCount: Int,
+    automationsNeedYou: Boolean,
     onSelect: (HomeTab) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -90,8 +94,9 @@ internal fun HomeBottomBar(
             selected = selected,
             icon = SeiraIcons.Clock,
             label = stringResource(R.string.shell_tab_automations),
-            description = null,
+            description = if (automationsNeedYou) stringResource(R.string.shell_automations_attention) else null,
             badge = 0,
+            dot = automationsNeedYou,
             onSelect = onSelect,
         )
     }
@@ -106,6 +111,7 @@ private fun RowScope.BarItem(
     description: String?,
     badge: Int,
     onSelect: (HomeTab) -> Unit,
+    dot: Boolean = false,
 ) {
     val colors = Seira.colors
     val on = tab == selected
@@ -133,6 +139,16 @@ private fun RowScope.BarItem(
                 CountBadge(
                     count = badge,
                     modifier = Modifier.align(Alignment.TopEnd).offset(x = 10.dp, y = (-6).dp),
+                )
+            }
+            if (dot) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .offset(x = 4.dp, y = (-2).dp)
+                        .size(8.dp)
+                        .background(colors.danger, CircleShape)
+                        .testTag("home-tab-${tab.name.lowercase()}-dot"),
                 )
             }
         }

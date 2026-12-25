@@ -137,6 +137,7 @@ internal fun RoutineListPane(
             scope.launch {
                 refreshing = true
                 reload()
+                session.lookAtAutomations()
                 refreshing = false
             }
         },

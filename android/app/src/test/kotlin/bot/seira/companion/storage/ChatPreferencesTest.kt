@@ -232,6 +232,15 @@ class ChatPreferencesTest {
         assertEquals("bot:vision", store(name).lastShareDestination("air"))
         assertEquals("channel:team", store(name).lastShareDestination("pro"))
     }
+
+    @Test
+    fun `last todo bot is remembered per computer`() {
+        val name = "chat-todo-bot"
+        store(name).setLastTodoBot("air", "scout")
+        assertEquals("scout", store(name).lastTodoBot("air"))
+        assertEquals(null, store(name).lastTodoBot("pro"))
+    }
+
     @Test
     fun `last bot thread survives relaunch and is isolated per computer and bot`() {
         val name = "chat-last-thread"

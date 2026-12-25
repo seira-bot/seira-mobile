@@ -39,6 +39,7 @@ import bot.seira.companion.BuildConfig
 import bot.seira.companion.R
 import bot.seira.companion.core.Session
 import bot.seira.companion.core.needsYou
+import bot.seira.companion.core.ofBots
 import bot.seira.companion.ui.ArchivedBots
 import bot.seira.companion.ui.CompanionNavigator
 import bot.seira.companion.ui.Destination
@@ -104,6 +105,8 @@ internal fun HomeShell(navigator: CompanionNavigator, callsEnabled: Boolean = Bu
     val waiting = remember(state) { state.waitingCount() }
     val board by session.board.collectAsState()
     val needsYou = remember(state, board) { state.needsYou(board).count }
+    val problemRuns by session.unseenProblemRuns.collectAsState()
+    val automationsNeedYou = remember(state.bots, problemRuns) { problemRuns.ofBots(state.bots).isNotEmpty() }
     val departments = remember(state.bots, state.rooms, state.declaredSections, advanced) {
         state.listed(advanced).sidebarSections.map { DrawerDepartment(it.name, it.chiefs.size + it.bots.size) }
     }
@@ -228,6 +231,7 @@ internal fun HomeShell(navigator: CompanionNavigator, callsEnabled: Boolean = Bu
                 HomeBottomBar(
                     selected = navigator.homeTab,
                     inboxCount = needsYou,
+                    automationsNeedYou = automationsNeedYou,
                     onSelect = { navigator.selectTab(it) },
                 )
             }

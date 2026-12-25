@@ -132,6 +132,100 @@ class WorksOnChoiceTest {
     }
 }
 
+class WorksOnRowTest {
+    private val accepts = CompanionJson.decodeFromString<ConfigStatus>("""{"phoneWorksOn":true,"vps":{"configured":true}}""")
+
+    private fun bot(computer: String?, backend: String? = null, task: String = "") = CompanionJson.decodeFromString<Bot>(
+        """{"id":"bot-1","threadId":"t1","name":"Scout","title":"","description":"",
+            "notifications":true,"color":"#3366ff","unread":false,"createdAt":1.0,
+            "modelSelection":{"instanceId":"codex","model":"gpt-5"},
+            ${computer?.let { "\"computer\":\"$it\"," }.orEmpty()}${backend?.let { "\"cloudBackend\":\"$it\"," }.orEmpty()}
+            "tasks":[{"threadId":"t1","title":"One","createdAt":1.0$task},{"threadId":"t2","title":"Two","createdAt":1.0}]}""",
+    )
+
+    private fun row(bot: Bot, admin: Boolean = true, editPending: Boolean = false, config: ConfigStatus? = accepts) =
+        WorksOnChoice.row(bot, "t1", admin, editPending, config)
+
+    @Test
+    fun theRowShowsEveryPlace() {
+        val expected = mapOf(
+            null to WorksOnPlace.AUTO, "cloud" to WorksOnPlace.CLOUD_DESKTOP, "vm" to WorksOnPlace.PRIVATE_DESKTOP,
+            "local" to WorksOnPlace.THIS_COMPUTER, "browser" to WorksOnPlace.BROWSER, "off" to WorksOnPlace.OFF,
+        )
+        for (backend in listOf(null, "box", "vps")) {
+            for ((computer, place) in expected) {
+                val shown = if (computer == "cloud" && backend == "vps") WorksOnPlace.OWN_SERVER else place
+                assertEquals(shown, row(bot(computer, backend))?.place, "$computer $backend")
+            }
+        }
+    }
+
+    @Test
+    fun aPlaceThisBuildDoesNotKnowHasNoRow() {
+        assertNull(row(bot("hologram")))
+    }
+
+    @Test
+    fun aPhoneThatMayNotChangeItReadsTheValueOnly() {
+        val none = WorksOnOffer(withoutComputer = false, ownServer = false)
+        val old = CompanionJson.decodeFromString<ConfigStatus>("""{"vps":{"configured":true}}""")
+        val refuses = CompanionJson.decodeFromString<ConfigStatus>("""{"phoneWorksOn":false,"vps":{"configured":true}}""")
+        val readOnly = listOf(
+            row(bot("cloud"), admin = false), row(bot("cloud"), config = null),
+            row(bot("cloud"), config = old), row(bot("cloud"), config = refuses),
+        )
+        readOnly.forEach { assertEquals(WorksOnRow(WorksOnPlace.CLOUD_DESKTOP, canChange = false, working = false, offer = none), it) }
+    }
+
+    @Test
+    fun theChoicesAreTheTwoThatAPhoneMaySet() {
+        assertEquals(WorksOnOffer(withoutComputer = true, ownServer = true), row(bot("vm"))?.offer)
+        assertEquals(WorksOnOffer(withoutComputer = true, ownServer = false), row(bot("cloud", "vps"))?.offer)
+        assertEquals(WorksOnOffer(withoutComputer = false, ownServer = true), row(bot("off"))?.offer)
+        val noServer = CompanionJson.decodeFromString<ConfigStatus>("""{"phoneWorksOn":true}""")
+        val off = row(bot("off"), config = noServer)
+        assertEquals(WorksOnOffer(withoutComputer = false, ownServer = false), off?.offer)
+        assertEquals(true, off?.canChange)
+    }
+
+    @Test
+    fun aWorkingBotKeepsItsChoicesInViewAndOff() {
+        val offer = WorksOnOffer(withoutComputer = true, ownServer = true)
+        val busy = WorksOnRow(WorksOnPlace.AUTO, canChange = true, working = true, offer = offer)
+        assertEquals(busy, row(bot(null).copy(busy = true)))
+        assertEquals(busy, row(bot(null), editPending = true))
+        val otherThread = bot(null).let { bot -> bot.copy(tasks = bot.tasks?.map { it.copy(busy = it.threadId == "t2") }) }
+        assertEquals(busy, row(otherThread))
+        assertEquals(busy.copy(working = false), row(bot(null)))
+    }
+
+    @Test
+    fun aPlacePinnedToTheThreadWinsUntilTheBotIsOff() {
+        val pinned = row(bot("cloud", "vps", ""","surface":"browser""""))
+        assertEquals(WorksOnPlace.BROWSER, pinned?.place)
+        assertEquals(WorksOnOffer(withoutComputer = true, ownServer = false), pinned?.offer)
+        assertEquals(true, pinned?.keepsPlace)
+        val off = row(bot("off", task = ""","surface":"browser""""))
+        assertEquals(WorksOnPlace.OFF, off?.place)
+        assertEquals(WorksOnOffer(withoutComputer = false, ownServer = true), off?.offer)
+        assertEquals(true, off?.keepsPlace)
+        val cloud = row(bot("local", "vps", ""","surface":"cloud""""))
+        assertEquals(WorksOnPlace.OWN_SERVER, cloud?.place)
+        assertEquals(WorksOnOffer(withoutComputer = true, ownServer = false), cloud?.offer)
+        assertEquals(false, cloud?.keepsPlace)
+        assertEquals(WorksOnPlace.AUTO, row(bot(null, task = ""","surface":"vm","surfaceAuto":true"""))?.place)
+    }
+
+    @Test
+    fun theRowFollowsTheBotOfTheAnswer() {
+        val before = CompanionState().apply(Frame.Bot(bot("cloud")))
+        assertEquals(WorksOnPlace.CLOUD_DESKTOP, row(before.bot("bot-1")!!)?.place)
+        val after = before.apply(Frame.Bot(bot("off")))
+        assertEquals(WorksOnPlace.OFF, row(after.bot("bot-1")!!)?.place)
+        assertEquals(WorksOnPlace.OWN_SERVER, row(after.apply(Frame.Bot(bot("cloud", "vps"))).bot("bot-1")!!)?.place)
+    }
+}
+
 class WorksOnClientTest {
     private lateinit var server: MockWebServer
     private lateinit var client: CompanionClient

@@ -39,6 +39,7 @@ internal class BoardActions(private val session: Session, private val scope: Cor
     suspend fun reload() {
         session.loadBoard()
         session.checkBoardMoves()
+        session.checkTodos()
     }
 
     fun retry() {

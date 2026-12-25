@@ -499,6 +499,80 @@ class E2eLinkTest {
         }
     }
 
+    /** A computer that moves to the workspace "work" when the switch is done, as [state] says. */
+    private fun switching(state: () -> String, signer: E2eKeyPair = key) = Computer(reply = { request ->
+        val operation = """{"id":"$OPERATION","workspaceId":"work","environmentId":"$NEW","state":"${state()}"}"""
+        val isOpen = state() == "done"
+        val list = """[{"id":"local","environmentId":"$OLD","current":${!isOpen}},""" +
+            """{"id":"work","environmentId":"$NEW","current":$isOpen}]"""
+        when (request.head.substringBefore(" HTTP/")) {
+            "GET /api/phones/self/workspaces" -> ok("""{"workspaces":$list}""")
+            "POST /api/phones/self/workspaces/switch" -> ok("""{"workspaces":$list,"switch":$operation}""")
+            "GET /api/phones/self/workspaces/switch/$OPERATION" -> ok("""{"switch":$operation}""")
+            "POST /api/phones/self/workspaces/switch/$OPERATION/proof" -> proof(request, signer)
+            else -> null
+        }
+    })
+
+    @Test
+    fun aPhoneFinishesASwitchAndKeepsItsLink() = runBlocking<Unit> {
+        var state = "pending"
+        val computer = switching({ state })
+        val link = open(connection(computer.endpoint))
+        val flow = WorkspaceSwitchFlow()
+        assertIs<WorkspaceSwitchResult.Waiting>(flow.start("work", link))
+        state = "done"
+        assertEquals(WorkspaceSwitchResult.Switched(NEW), flow.finish(link))
+        assertTrue(link.isOpen)
+        assertEquals(NEW, link.client.workspaces()?.single { it.current }?.environmentId)
+        assertEquals(1, computer.plainRequests.size)
+    }
+
+    @Test
+    fun aSwitchThatWaitsFinishesOnANewLinkOfTheSamePairingOnly() = runBlocking<Unit> {
+        var state = "pending"
+        val computer = switching({ state })
+        val pairing = connection(computer.endpoint)
+        val flow = WorkspaceSwitchFlow()
+        val first = open(pairing)
+        flow.start("work", first)
+        first.close()
+        assertFailsWith<APIError> { flow.finish(first) }
+        state = "done"
+        val again = switching({ state })
+        val moved = pairing.copy(port = again.endpoint.port, endpoints = listOf(again.endpoint))
+        val second = open(moved)
+        assertEquals(WorkspaceSwitchResult.Switched(NEW), flow.finish(second))
+
+        state = "pending"
+        flow.start("work", second)
+        val rePaired = connection(switching({ state }).endpoint).copy(id = pairing.id, companionDeviceId = "device-2")
+        assertEquals(
+            WorkspaceSwitchResult.Rejected(WorkspaceSwitchOutcome.Reason.PAIRING_CHANGED),
+            flow.finish(open(rePaired)),
+        )
+    }
+
+    @Test
+    fun aServerAtTheSameAddressWithoutThePinnedKeyGetsNoSwitchAndNoBearer() = runBlocking<Unit> {
+        val stranger = P256.generate()
+        val server = Computer(transport = stranger, psks = listOf(E2eKeys.psk(TOKEN, E2eKeys.keyId(key.publicKey))))
+        assertFailsWith<PhoneRemovedException> { open(connection(server.endpoint)) }
+        assertTrue(server.heads.isEmpty())
+        assertFalse(TOKEN in server.plainRequests.single().headers.toString())
+
+        var state = "pending"
+        val copier = switching({ state }, signer = stranger)
+        val link = open(connection(copier.endpoint))
+        val flow = WorkspaceSwitchFlow()
+        flow.start("work", link)
+        state = "done"
+        assertEquals(
+            WorkspaceSwitchResult.Rejected(WorkspaceSwitchOutcome.Reason.VERIFICATION_FAILED),
+            flow.finish(link),
+        )
+    }
+
     // Through a relay
 
     private val hostId = ByteArray(E2eKeys.HOST_ID_BYTES) { it.toByte() }

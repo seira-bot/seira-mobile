@@ -12,11 +12,16 @@ import java.util.concurrent.TimeUnit
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
@@ -36,6 +41,7 @@ import okhttp3.Dns
 import okhttp3.Headers
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import okhttp3.Interceptor
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -258,13 +264,33 @@ class CompanionClient internal constructor(
     baseClient: OkHttpClient,
     /** Replaces the address of [connection], for requests that travel inside an end-to-end encrypted session. */
     private val origin: ConnectionEndpoint?,
+    /** Opens the encrypted session that carries the requests, for a client that outlives one session. */
+    internal val transport: E2eTransport? = null,
 ) {
     constructor(connection: Connection, token: String?, baseClient: OkHttpClient = OkHttpClient()) :
         this(connection, token, baseClient, origin = null)
 
-    private val endpoint = origin ?: connection.httpEndpoint(baseClient.dns)
+    /** Security invariant: the bearer of a pairing with a pinned key has no address outside the encrypted session. */
+    private val endpoint = origin
+        ?: if (token != null && connection.needsEncryptedSession) null else connection.httpEndpoint(baseClient.dns)
 
-    private val actionClient = baseClient.newBuilder()
+    @Volatile private var hasEnded: () -> Boolean = { false }
+
+    /** From the moment [condition] holds, no request of this client leaves the phone. It is asked on any thread. */
+    internal fun endWhen(condition: () -> Boolean) {
+        hasEnded = condition
+    }
+
+    /**
+     * Security invariant: every HTTP client below is built from this one, so [endWhen] covers each request. The network
+     * interceptor asks again for each redirect and retry, right before the headers are written.
+     */
+    private val guardedClient = Interceptor { chain ->
+        if (hasEnded()) throw IOException("Lost the connection.")
+        chain.proceed(chain.request())
+    }.let { baseClient.newBuilder().addInterceptor(it).addNetworkInterceptor(it).build() }
+
+    private val actionClient = guardedClient.newBuilder()
         .followRedirects(baseClient.followRedirects && !connection.pairedWithServer)
         .followSslRedirects(baseClient.followSslRedirects && !connection.pairedWithServer)
         .dns(endpoint?.dns ?: baseClient.dns)
@@ -291,7 +317,7 @@ class CompanionClient internal constructor(
      * steady transfer; iOS uses an idle `timeoutInterval` that resets on bytes.
      * Connect/read/write idle limits, no overall call deadline.
      */
-    private val uploadClient = baseClient.newBuilder()
+    private val uploadClient = guardedClient.newBuilder()
         .followRedirects(baseClient.followRedirects && !connection.pairedWithServer)
         .followSslRedirects(baseClient.followSslRedirects && !connection.pairedWithServer)
         .dns(endpoint?.dns ?: baseClient.dns)
@@ -301,7 +327,7 @@ class CompanionClient internal constructor(
         .writeTimeout(ACTION_TIMEOUT_SECONDS, TimeUnit.SECONDS)
         .build()
 
-    private val streamingClient = baseClient.newBuilder()
+    private val streamingClient = guardedClient.newBuilder()
         .followRedirects(baseClient.followRedirects && !connection.pairedWithServer)
         .followSslRedirects(baseClient.followSslRedirects && !connection.pairedWithServer)
         .dns(endpoint?.dns ?: baseClient.dns)
@@ -311,7 +337,7 @@ class CompanionClient internal constructor(
         .writeTimeout(ACTION_TIMEOUT_SECONDS, TimeUnit.SECONDS)
         .build()
 
-    private val avatarGenerationClient = baseClient.newBuilder()
+    private val avatarGenerationClient = guardedClient.newBuilder()
         .followRedirects(baseClient.followRedirects && !connection.pairedWithServer)
         .followSslRedirects(baseClient.followSslRedirects && !connection.pairedWithServer)
         .dns(endpoint?.dns ?: baseClient.dns)
@@ -326,7 +352,7 @@ class CompanionClient internal constructor(
      * 20 s), behind a sidecar that allows 30 s for headers. The action client
      * gives up at 20 s, which would abandon a call the Mac is still creating.
      */
-    private val liveSessionClient = baseClient.newBuilder()
+    private val liveSessionClient = guardedClient.newBuilder()
         .followRedirects(baseClient.followRedirects && !connection.pairedWithServer)
         .followSslRedirects(baseClient.followSslRedirects && !connection.pairedWithServer)
         .dns(endpoint?.dns ?: baseClient.dns)
@@ -343,7 +369,7 @@ class CompanionClient internal constructor(
         .build()
 
     /** The computer waits 90 s for its credential store and the sidecar 105 s, so the phone waits longer than both. */
-    private val credentialClient = baseClient.newBuilder()
+    private val credentialClient = guardedClient.newBuilder()
         .followRedirects(baseClient.followRedirects && !connection.pairedWithServer)
         .followSslRedirects(baseClient.followSslRedirects && !connection.pairedWithServer)
         .dns(endpoint?.dns ?: baseClient.dns)
@@ -357,7 +383,7 @@ class CompanionClient internal constructor(
      * Claude Code's own updater can take minutes on the computer, so this
      * route gets its own deadline instead of the twenty-second action one.
      */
-    private val claudeUpdateClient = baseClient.newBuilder()
+    private val claudeUpdateClient = guardedClient.newBuilder()
         .followRedirects(baseClient.followRedirects && !connection.pairedWithServer)
         .followSslRedirects(baseClient.followSslRedirects && !connection.pairedWithServer)
         .dns(endpoint?.dns ?: baseClient.dns)
@@ -516,12 +542,7 @@ class CompanionClient internal constructor(
         val request = raw.newBuilder().header("Cache-Control", "no-store")
         raw.body?.let { bytes ->
             // Never replay consent after a transport failure or a Retry-After response.
-            request.post(object : RequestBody() {
-                override fun contentType() = bytes.contentType()
-                override fun contentLength() = bytes.contentLength()
-                override fun writeTo(sink: okio.BufferedSink) = bytes.writeTo(sink)
-                override fun isOneShot() = true
-            })
+            request.post(oneShot(bytes))
         }
         kotlin.check(current())
         ensureServerIdentity()
@@ -633,7 +654,10 @@ class CompanionClient internal constructor(
         makeRequest("GET", "/api/tts/voices"),
     ).voices
 
-    suspend fun routines(): RoutinesResponse = send(makeRequest("GET", "/api/routines"))
+    /** [since] (epoch milliseconds) leaves out older runs, but never an unseen problem run. An older computer sends every run. */
+    suspend fun routines(since: Long? = null): RoutinesResponse = send(
+        makeRequest("GET", "/api/routines", query = since?.let { listOf("since" to it.toString()) }.orEmpty()),
+    )
 
     suspend fun engineLimits(refresh: Boolean = false): EngineLimitsReport? = try {
         send(
@@ -670,8 +694,8 @@ class CompanionClient internal constructor(
     )
 
     /**
-     * Starts a switch and keeps the operation the computer answers with. The identity check of [perform] runs first,
-     * so the request goes only to the server this phone pinned.
+     * Starts a switch and keeps the operation the computer answers with. Only a pairing with a server gets the identity
+     * check of [perform]. [WorkspaceSwitchFlow] calls this inside an [E2eLink], which names the computer by its key.
      */
     suspend fun startWorkspaceSwitch(id: String): PhoneWorkspaceSwitchResponse {
         val answer = send<PhoneWorkspaceSwitchResponse>(
@@ -785,6 +809,20 @@ class CompanionClient internal constructor(
 
     /** Asks for a move of no card. A computer with the route answers 400 and changes nothing. */
     suspend fun askBoardMoveRoute() = sendUnit(makeRequest("POST", "/api/board/move", body = buildJsonObject {}))
+
+    /** The server has no retry key: the same request sent twice adds two todos. */
+    suspend fun addTodo(draft: TodoDraft) {
+        val todo = buildJsonObject {
+            put("title", draft.title)
+            if (draft.note.isNotEmpty()) put("note", draft.note)
+            put("botId", draft.botId)
+        }
+        val request = makeRequest("POST", "/api/todos", body = buildJsonObject { put("todos", JsonArray(listOf(todo))) })
+        sendUnit(request.newBuilder().post(oneShot(requireNotNull(request.body))).build())
+    }
+
+    /** Asks to add no todo. A computer with the route answers 400 and adds nothing. */
+    suspend fun askTodoRoute() = sendUnit(makeRequest("POST", "/api/todos", body = buildJsonObject {}))
 
     suspend fun publishedApps(): PublishedAppsList = send(makeRequest("GET", "/api/published-apps"))
 
@@ -1275,6 +1313,10 @@ class CompanionClient internal constructor(
         makeRequest("POST", "/api/routines/${segment(id)}/run"),
     ).run
 
+    suspend fun markRunSeen(id: String) {
+        sendUnit(makeRequest("POST", "/api/routine-runs/${segment(id)}/seen"))
+    }
+
     suspend fun logout() {
         sendUnit(makeRequest("POST", "/api/auth/logout"))
     }
@@ -1282,6 +1324,26 @@ class CompanionClient internal constructor(
     suspend fun deleteRoutine(id: String) {
         sendUnit(makeRequest("DELETE", "/api/routines/${segment(id)}"))
     }
+
+    /**
+     * What is paused, as far as this person may see it. Through the companion a phone reaches this route and not
+     * `/api/paused`. An older computer answers 404.
+     */
+    suspend fun departmentPauseState(): PauseState =
+        send(makeRequest("GET", DEPARTMENT_PAUSE_PATH).newBuilder().header(PAIRED_DEVICE_HEADER, "1").build())
+
+    /** Pauses or resumes one department. A pause also stops the work that its bots do now. */
+    suspend fun setDepartmentPaused(name: String, paused: Boolean): PauseState =
+        send(
+            makeRequest(
+                "POST",
+                DEPARTMENT_PAUSE_PATH,
+                body = buildJsonObject {
+                    put("name", name)
+                    put("paused", paused)
+                },
+            ).newBuilder().header(PAIRED_DEVICE_HEADER, "1").build(),
+        )
 
     suspend fun createRoom(name: String?, memberIds: List<String>): Room {
         val body = buildJsonObject {
@@ -1469,12 +1531,7 @@ class CompanionClient internal constructor(
         else jsonBody("threadId" to threadId, "leafId" to leafId)
         val base = makeRequest("POST", "/api/bots/${safeRouteId(botId)}/$action", body = body)
         val bytes = requireNotNull(base.body)
-        val request = base.newBuilder().post(object : RequestBody() {
-            override fun contentType() = bytes.contentType()
-            override fun contentLength() = bytes.contentLength()
-            override fun writeTo(sink: okio.BufferedSink) = bytes.writeTo(sink)
-            override fun isOneShot() = true
-        }).build()
+        val request = base.newBuilder().post(oneShot(bytes)).build()
         ensureServerIdentity()
         if (!current()) throw APIError.Transport("The conversation changed.")
         val response = performUnchecked(request, contextClient)
@@ -1883,7 +1940,22 @@ class CompanionClient internal constructor(
         val request = makeRequest("GET", "/api/events", query).newBuilder()
             .header("Accept", "text/event-stream")
             .build()
-        return eventStream(request, streamingClient)
+        val stream = eventStream(request, streamingClient)
+        val route = transport ?: return stream
+        return flow {
+            openSession(route)
+            emitAll(stream)
+        }
+    }
+
+    private suspend fun openSession(route: E2eTransport) {
+        try {
+            route.open()
+        } catch (error: PhoneRemovedException) {
+            throw APIError.Status(401, error.message)
+        } catch (error: IOException) {
+            throw APIError.Transport(error.message ?: "Could not reach the computer.", error)
+        }
     }
 
     private fun makeRequest(
@@ -1911,6 +1983,14 @@ class CompanionClient internal constructor(
             .method(method, requestBody)
             .apply { token?.let { header("Authorization", "Bearer $it") } }
             .build()
+    }
+
+    /** OkHttp sends such a body once: it does not repeat the request when a connection drops or on a 408 or 503. */
+    private fun oneShot(body: RequestBody) = object : RequestBody() {
+        override fun contentType() = body.contentType()
+        override fun contentLength() = body.contentLength()
+        override fun writeTo(sink: okio.BufferedSink) = body.writeTo(sink)
+        override fun isOneShot() = true
     }
 
     private suspend inline fun <reified T> send(
@@ -1963,6 +2043,12 @@ class CompanionClient internal constructor(
     }
 
     internal suspend fun ensureServerIdentity() {
+        transport?.let { route ->
+            // Dispatchers.IO keeps the limit on the wall clock, not on a test scheduler.
+            withContext(Dispatchers.IO) {
+                withTimeoutOrNull(ACTION_TIMEOUT_SECONDS * 1_000) { openSession(route) }
+            } ?: throw APIError.Transport("timeout", SocketTimeoutException("timeout"))
+        }
         if (token != null && connection.serverEnvironmentId != null &&
             environment().environmentId != connection.serverEnvironmentId
         ) {
@@ -2008,6 +2094,7 @@ class CompanionClient internal constructor(
 
     private fun check(response: RawResponse) {
         if (response.code in 200..299) return
+        if (response.code == 426) throw APIError.Status(response.code)
         val text = response.data.toString(Charsets.UTF_8)
         val message = runCatching { CompanionJson.decodeFromString<APIErrorBody>(text).displayMessage }.getOrNull()
             ?: runCatching {
@@ -2070,6 +2157,7 @@ class CompanionClient internal constructor(
 
         /** The server narrows a request that carries it to what a paired phone may change. */
         private const val PAIRED_DEVICE_HEADER = "x-seira-companion"
+        private const val DEPARTMENT_PAUSE_PATH = "/api/sidebar-sections/paused"
         private val EMPTY_BODY: RequestBody = ByteArray(0).toRequestBody(null)
         private const val HEX_DIGITS = "0123456789ABCDEF"
 

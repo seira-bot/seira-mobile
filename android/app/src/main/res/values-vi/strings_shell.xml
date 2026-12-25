@@ -5,6 +5,7 @@
     <string name="shell_menu">Menu</string>
     <string name="shell_tab_inbox">Hộp thư đến</string>
     <string name="shell_tab_automations">Tự động hóa</string>
+    <string name="shell_automations_attention">Tự động hóa, có một mục tự động hóa cần chú ý</string>
     <plurals name="shell_updates_waiting">
         <item quantity="other">%1$d mục đang chờ bạn</item>
     </plurals>

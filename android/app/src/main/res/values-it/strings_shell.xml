@@ -5,6 +5,7 @@
     <string name="shell_menu">Menu</string>
     <string name="shell_tab_inbox">Posta in arrivo</string>
     <string name="shell_tab_automations">Automazioni</string>
+    <string name="shell_automations_attention">Automazioni, un’automazione richiede attenzione</string>
     <plurals name="shell_updates_waiting">
         <item quantity="one">%1$d ti aspetta</item>
         <item quantity="other">%1$d ti aspettano</item>

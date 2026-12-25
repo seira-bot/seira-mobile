@@ -33,6 +33,7 @@ struct ChatListView: View {
     @State private var renamingDepartment: HomeDepartmentTarget?
     @State private var confirmingDepartmentDeletion: DepartmentDeletion?
     @State private var pendingDepartmentDeletions = PendingDepartmentDeletions()
+    @StateObject private var departmentPause = DepartmentPauseModel()
     @State private var showingWorkspaces = false
     @State private var showingNewBot = false
     @State private var showingNewRoutine = false
@@ -162,15 +163,18 @@ struct ChatListView: View {
 
     private func homeRail(updates: [ChatUpdate]) -> some View {
         NeedsYouCount(board: session.boardModel, updates: updates) { count in
-            HomeRail(
-                tab: $tab,
-                inboxCount: count,
-                updates: updates,
-                openUpdates: { Haptics.selection(); showingUpdates = true },
-                openSearch: { Haptics.selection(); show(HomeRoute.search) },
-                route: { show($0) },
-                new: startNew
-            )
+            AutomationsNeedYou(problems: session.automationProblems) { needYou in
+                HomeRail(
+                    tab: $tab,
+                    inboxCount: count,
+                    automationsNeedYou: needYou,
+                    updates: updates,
+                    openUpdates: { Haptics.selection(); showingUpdates = true },
+                    openSearch: { Haptics.selection(); show(HomeRoute.search) },
+                    route: { show($0) },
+                    new: startNew
+                )
+            }
         }
     }
 
@@ -406,6 +410,7 @@ struct ChatListView: View {
         .frame(maxWidth: CompanionLayout.rosterWidth, maxHeight: .infinity, alignment: .top)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .modifier(HomeLiveCallDisclosure(bot: $disclosingLiveCall, start: startLiveCall))
+        .modifier(DepartmentPauseDialogs(model: departmentPause, covered: !path.isEmpty))
         .modifier(PlanUsageSupport(trigger: "home", showingSheet: $showingPlanUsage))
     }
 
@@ -476,11 +481,14 @@ struct ChatListView: View {
                 .transition(.move(edge: .bottom).combined(with: .opacity))
             }
             NeedsYouCount(board: session.boardModel, updates: updates) { count in
-                HomeTabBar(
-                    tab: $tab,
-                    inboxCount: count,
-                    openSearch: { Haptics.selection(); show(HomeRoute.search) }
-                )
+                AutomationsNeedYou(problems: session.automationProblems) { needYou in
+                    HomeTabBar(
+                        tab: $tab,
+                        inboxCount: count,
+                        automationsNeedYou: needYou,
+                        openSearch: { Haptics.selection(); show(HomeRoute.search) }
+                    )
+                }
             }
         }
         .seiraAnimation(SeiraMotion.base, value: updates.isEmpty)
@@ -493,7 +501,7 @@ struct ChatListView: View {
             rosterScroll(waiting: waiting)
         case .inbox:
             InboxTab(
-                board: session.boardModel, open: { show($0) }, openGoal: { show(HomeRoute.boardGoal($0)) },
+                board: session.boardModel, todos: session.todoModel, open: { show($0) }, openGoal: { show(HomeRoute.boardGoal($0)) },
                 openBriefing: { show(HomeRoute.briefing) }
             )
         case .automations:
@@ -725,6 +733,7 @@ struct ChatListView: View {
                     rename: session.canAdminister && session.pairedWithServer && session.status == .live
                         ? { Haptics.selection(); renamingDepartment = target }
                         : nil,
+                    pause: departmentPause.row(name, session: session),
                     delete: departmentDeleteAction(name, access: deleteAccess)
                 )
                 if advancedMode {

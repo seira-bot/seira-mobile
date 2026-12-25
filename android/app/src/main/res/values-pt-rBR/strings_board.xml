@@ -38,4 +38,14 @@
     <string name="board_redo_title">Fazer este trabalho de novo?</string>
     <string name="board_redo_text">O resultado é apagado e o bot faz o trabalho de novo.</string>
     <string name="board_redo_confirm">Fazer de novo</string>
+    <string name="board_todo_add">Adicionar um item a fazer</string>
+    <string name="board_todo_title_hint">O que o bot deve fazer?</string>
+    <string name="board_todo_note">Nota (opcional)</string>
+    <string name="board_todo_adding">Adicionando o item a fazer</string>
+    <string name="board_todo_failed">Não foi possível adicionar este item a fazer.</string>
+    <string name="board_todo_failed_reason">Não foi possível adicionar este item a fazer: %1$s</string>
+    <string name="board_todo_no_route">Este computador ainda não pode receber itens a fazer de um telefone. Atualize o Seira nele.</string>
+    <string name="board_todo_not_added">O computador não respondeu, e o item a fazer não está no quadro. Tente de novo.</string>
+    <string name="board_todo_unclear">O computador não respondeu. O item a fazer pode já estar no quadro, então confira o quadro primeiro.</string>
+    <string name="board_todo_check">Conferir o quadro</string>
 </resources>

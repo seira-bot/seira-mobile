@@ -28,6 +28,7 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -49,8 +50,10 @@ import bot.seira.companion.core.BriefingView
 import bot.seira.companion.core.Routine
 import bot.seira.companion.core.RoutineRun
 import bot.seira.companion.core.Session
+import bot.seira.companion.core.Todos
 import bot.seira.companion.core.needsYou
 import bot.seira.companion.ui.ApprovalAnswers
+import bot.seira.companion.ui.ChromeButton
 import bot.seira.companion.ui.CompanionNavigator
 import bot.seira.companion.ui.Destination
 import bot.seira.companion.ui.LocalCompanion
@@ -61,6 +64,7 @@ import bot.seira.companion.ui.home.inbox.DecisionDeck
 import bot.seira.companion.ui.home.inbox.InboxDecisions
 import bot.seira.companion.ui.home.inbox.InboxNews
 import bot.seira.companion.ui.home.inbox.KeepBoardCurrent
+import bot.seira.companion.ui.home.inbox.NewTodoSheet
 import bot.seira.companion.ui.home.inbox.NewsItem
 import bot.seira.companion.ui.home.inbox.TitleSegment
 import bot.seira.companion.ui.home.inbox.boardItems
@@ -68,6 +72,7 @@ import bot.seira.companion.ui.home.inbox.rememberBoardActions
 import bot.seira.companion.ui.localizedMobileCopy
 import bot.seira.companion.ui.localizedUpdateLine
 import bot.seira.companion.ui.theme.Seira
+import bot.seira.companion.ui.theme.SeiraIcons
 import bot.seira.companion.ui.updates
 import kotlinx.coroutines.launch
 
@@ -101,6 +106,9 @@ internal fun InboxTab(navigator: CompanionNavigator) {
     val status by session.status.collectAsState()
     val runtime by session.runtimeEpoch.collectAsState()
     val onBoard = navigator.boardOpen && board.isOffered
+    val todosOffered by session.todosOffered.collectAsState()
+    val hasTodoBot = remember(state.bots) { Todos.bots(state.bots).isNotEmpty() }
+    var addingTodo by rememberSaveable(runtime) { mutableStateOf(false) }
     val boardActions = rememberBoardActions(session)
     KeepBoardCurrent(session, boardActions, open = onBoard)
 
@@ -124,6 +132,14 @@ internal fun InboxTab(navigator: CompanionNavigator) {
     val now = remember(news, board) { System.currentTimeMillis() }
 
     boardActions.RedoDialog()
+    if (addingTodo) {
+        NewTodoSheet(
+            onDismiss = {
+                addingTodo = false
+                session.forgetTodoAdd()
+            },
+        )
+    }
 
     PullToRefreshBox(
         isRefreshing = refreshing,
@@ -148,19 +164,32 @@ internal fun InboxTab(navigator: CompanionNavigator) {
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             item(key = "title") {
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                    TitleSegment(
-                        label = stringResource(R.string.shell_tab_inbox),
-                        selected = !onBoard,
-                        onClick = { navigator.showBoard(false) }.takeIf { board.isOffered },
-                        tag = "inbox-title",
-                    )
-                    if (board.isOffered) {
+                Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Row(modifier = Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                         TitleSegment(
-                            label = stringResource(R.string.board_title),
-                            selected = onBoard,
-                            onClick = { navigator.showBoard(true) },
-                            tag = "inbox-segment-board",
+                            label = stringResource(R.string.shell_tab_inbox),
+                            selected = !onBoard,
+                            onClick = { navigator.showBoard(false) }.takeIf { board.isOffered },
+                            tag = "inbox-title",
+                        )
+                        if (board.isOffered) {
+                            TitleSegment(
+                                label = stringResource(R.string.board_title),
+                                selected = onBoard,
+                                onClick = { navigator.showBoard(true) },
+                                tag = "inbox-segment-board",
+                            )
+                        }
+                    }
+                    if (onBoard && todosOffered && hasTodoBot) {
+                        ChromeButton(
+                            icon = SeiraIcons.Plus,
+                            contentDescription = stringResource(R.string.board_todo_add),
+                            onClick = {
+                                session.forgetTodoAdd()
+                                addingTodo = true
+                            },
+                            modifier = Modifier.testTag("board-todo-add"),
                         )
                     }
                 }

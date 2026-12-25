@@ -38,4 +38,14 @@
     <string name="board_redo_title">Diese Arbeit noch einmal machen?</string>
     <string name="board_redo_text">Das Ergebnis wird gelöscht, und der Bot macht die Arbeit noch einmal.</string>
     <string name="board_redo_confirm">Noch einmal machen</string>
+    <string name="board_todo_add">Aufgabe hinzufügen</string>
+    <string name="board_todo_title_hint">Was soll der Bot tun?</string>
+    <string name="board_todo_note">Notiz (optional)</string>
+    <string name="board_todo_adding">Aufgabe wird hinzugefügt</string>
+    <string name="board_todo_failed">Diese Aufgabe konnte nicht hinzugefügt werden.</string>
+    <string name="board_todo_failed_reason">Diese Aufgabe konnte nicht hinzugefügt werden: %1$s</string>
+    <string name="board_todo_no_route">Dieser Computer kann noch keine Aufgaben von einem Telefon annehmen. Aktualisiere Seira darauf.</string>
+    <string name="board_todo_not_added">Der Computer hat nicht geantwortet, und die Aufgabe ist nicht auf dem Board. Versuche es noch einmal.</string>
+    <string name="board_todo_unclear">Der Computer hat nicht geantwortet. Die Aufgabe ist vielleicht schon auf dem Board. Sieh zuerst auf dem Board nach.</string>
+    <string name="board_todo_check">Board prüfen</string>
 </resources>

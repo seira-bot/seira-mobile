@@ -5,6 +5,7 @@
     <string name="shell_menu">メニュー</string>
     <string name="shell_tab_inbox">受信箱</string>
     <string name="shell_tab_automations">自動化</string>
+    <string name="shell_automations_attention">自動化、確認が必要な自動化があります</string>
     <plurals name="shell_updates_waiting">
         <item quantity="other">%1$d 件があなたを待っています</item>
     </plurals>

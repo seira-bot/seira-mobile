@@ -2,12 +2,14 @@ package bot.seira.companion.core
 
 import java.net.URI
 import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
@@ -93,10 +95,14 @@ class Session(
     private val routeChoiceFn: (suspend (Connection) -> RouteChoice)? = null,
     /** What each computer accepted for push. Durable in the app, so a restart does not register again. */
     private val pushStore: PushRegistrationStore = InMemoryPushRegistrationStore(),
-    /** The clock and the proof of a switch the phone starts. */
-    private val workspaceSwitch: WorkspaceSwitchSeams = WorkspaceSwitchSeams(),
     /** The saved copies of this phone, or null for a session that keeps none. */
     private val savedCopies: SavedCopyStore? = null,
+    /** The platform and version of this app, which the computer learns inside the encrypted session. */
+    private val appLabel: String = "android",
+    /** Test seam: opens the encrypted session of a pairing with a pinned key. */
+    private val linkFn: suspend (Connection, String) -> E2eLink = { connection, token ->
+        E2eLink.open(connection, token, appLabel.take(MAX_APP_LABEL), httpClient)
+    },
 ) {
     sealed interface Status {
         data object Unpaired : Status
@@ -203,13 +209,19 @@ class Session(
     /** Pairing may be opened while the current computer stays live. */
     val pairingRequested: StateFlow<Boolean> = _pairingRequested.asStateFlow()
 
+    /** The ids of the pairings that have a pin. A removed pairing keeps its id here, for work that still holds a client. */
+    private val pinnedPairings = ConcurrentHashMap.newKeySet<String>()
+
+    @Volatile
     private var registry = ConnectionRegistry()
+        set(value) {
+            value.connections.forEach {
+                if (it.needsEncryptedSession) pinnedPairings.add(it.id) else pinnedPairings.remove(it.id)
+            }
+            field = value
+        }
     @Volatile
     private var client: CompanionClient? = null
-
-    /** The one switch this phone started and has not finished. Used once, whatever its result. */
-    private class SwitchAttempt(val guard: WorkspaceSwitchGuard, val connectionId: String, val switch: PhoneWorkspaceSwitch)
-    private var switchAttempt: SwitchAttempt? = null
 
     /**
      * A browser-live transport on the route the session is already using.
@@ -219,6 +231,21 @@ class Session(
      * reach every route the companion has.
      */
     fun browserLive(): BrowserLiveTransport? = client?.browserLive()
+
+    /**
+     * Every client of this session is made here.
+     *
+     * Security invariant: a pairing with a pinned key gets a client that lives inside the encrypted session, and none
+     * of its requests has another way out. A client that was made before the pairing got its key ends at that moment,
+     * whoever still holds it.
+     */
+    private fun clientOf(connection: Connection, token: String): CompanionClient =
+        if (connection.needsEncryptedSession) {
+            E2eTransport(connection, token, opener = linkFn).client
+        } else {
+            clientFactory(connection, token).also { plain -> plain.endWhen { connection.id in pinnedPairings } }
+        }
+
     private var token: String? = null
     private var rotation = CandidateRotation(emptyList())
     private var streamJob: Job? = null
@@ -253,6 +280,16 @@ class Session(
     /** Counts the live frames after which the Board can hold other work that needs the person. */
     val needsYouSignals: StateFlow<Int> = _needsYouSignals.asStateFlow()
 
+    private val automationProblems = AutomationProblems()
+
+    /** The failed and missed runs that nobody has looked at. A change of runtime starts them over. */
+    val unseenProblemRuns: StateFlow<List<UnseenProblemRun>> = automationProblems.unseen
+
+    private val _automationSignals = MutableStateFlow(0)
+
+    /** Counts the live frames after which an automation or one of its runs can have changed. */
+    val automationSignals: StateFlow<Int> = _automationSignals.asStateFlow()
+
     /** Numbers the Board reads, so an older read that ends late does not replace a newer one. Guarded by [runtimeLock]. */
     private var boardReads = 0
     private var boardCommitted = 0
@@ -273,6 +310,19 @@ class Session(
 
     /** The runtime [checkBoardMoves] already asked. Guarded by [runtimeLock]. */
     private var boardMovesAskedFor: RuntimeBinding? = null
+
+    private val _todosOffered = MutableStateFlow(false)
+
+    /** True once the active computer said that this phone may add todos. */
+    val todosOffered: StateFlow<Boolean> = _todosOffered.asStateFlow()
+
+    /** The runtime [checkTodos] already asked. Guarded by [runtimeLock]. */
+    private var todosAskedFor: RuntimeBinding? = null
+
+    private val _todoAdd = MutableStateFlow<TodoAdd>(TodoAdd.Idle)
+
+    /** The todo on its way to the active computer. A change of runtime starts it over. */
+    val todoAdd: StateFlow<TodoAdd> = _todoAdd.asStateFlow()
 
     private val _burstRouteMissing = MutableStateFlow(false)
 
@@ -340,8 +390,12 @@ class Session(
         _duplicateAccess.value = null
         _board.value = BoardState()
         _workflows.value = WorkflowsState()
+        automationProblems.reset()
         boardMovesAskedFor = null
         _boardMovesOffered.value = false
+        todosAskedFor = null
+        _todosOffered.value = false
+        _todoAdd.value = TodoAdd.Idle
         forgetBurstRouteLocked()
         _runtimeEpoch.value += 1
     }
@@ -418,7 +472,10 @@ class Session(
     @OptIn(kotlinx.coroutines.FlowPreview::class)
     private val networkWatch = scope.launch {
         networkMonitor.changes.debounce(NETWORK_CHANGE_DEBOUNCE_MILLIS).collect {
-            gate.withLock { restartStreamLocked() }
+            gate.withLock {
+                client?.transport?.hangUp()
+                restartStreamLocked()
+            }
         }
     }
 
@@ -562,7 +619,7 @@ class Session(
         // The route that just redeemed leads this session; later launches return to the
         // desktop's security-prioritized typed order.
         rotation = CandidateRotation(liveRoutes(stored, winner))
-        val pairedClient = clientFactory(stored, pairedToken)
+        val pairedClient = clientOf(stored, pairedToken)
         synchronized(runtimeLock) {
             retireRuntimeLocked()
             _connection.value = stored
@@ -880,7 +937,9 @@ class Session(
         val leavingToken = leaving?.takeIf { it.pairedWithServer }?.let { server ->
             token?.takeIf { _connection.value?.id == server.id } ?: storedTokenOrNull(server.id)
         }
+        val transport = client?.transport
         stopActiveRuntimeLocked()
+        transport?.close()
         if (id != null) savedCopies?.remove(id)
         if (leaving != null && leavingToken != null) revokeServerSession(leaving, leavingToken)
         if (id != null) tokenStore.remove(id)
@@ -955,7 +1014,9 @@ class Session(
                 val wasActive = registry.activeConnectionId == id
                 val leaving = registry.connection(id)
                 val leavingToken = leaving?.takeIf { it.pairedWithServer }?.let { storedTokenOrNull(it.id) }
+                val transport = if (wasActive) client?.transport else null
                 if (wasActive) stopActiveRuntimeLocked()
+                transport?.close()
                 savedCopies?.remove(id)
                 forgetPreparedCredentials { it.connectionId == id }
                 if (leaving != null && leavingToken != null) revokeServerSession(leaving, leavingToken)
@@ -988,7 +1049,7 @@ class Session(
         if (!connection.pairedWithServer) return
         scope.launch {
             try {
-                withTimeoutOrNull(REVOKE_TIMEOUT_MILLIS) { clientFactory(connection, token).logout() }
+                withTimeoutOrNull(REVOKE_TIMEOUT_MILLIS) { clientOf(connection, token).logout() }
             } catch (cancellation: CancellationException) {
                 throw cancellation
             } catch (_: Exception) {
@@ -1010,6 +1071,7 @@ class Session(
         screenWatchers = 0
         token = null
         rotation = CandidateRotation(emptyList())
+        client?.transport?.retire()
         synchronized(runtimeLock) {
             retireRuntimeLocked()
             client = null
@@ -1083,7 +1145,7 @@ class Session(
             saved == null -> null
             _connection.value?.id == id -> client
             else -> try {
-                (tokenStore.read(id) as? TokenStore.ReadResult.Found)?.let { clientFactory(saved, it.token) }
+                (tokenStore.read(id) as? TokenStore.ReadResult.Found)?.let { clientOf(registry.connection(id) ?: saved, it.token) }
             } catch (cancellation: CancellationException) {
                 throw cancellation
             } catch (_: Exception) {
@@ -1092,6 +1154,7 @@ class Session(
         }
         pushStore.forget(id)
         if (caller == null) return
+        val ownTransport = caller.transport?.takeIf { caller !== client }
         // Dispatchers.IO keeps the deadline on the wall clock, not on a test scheduler.
         withContext(Dispatchers.IO) {
             withTimeoutOrNull(PUSH_UNREGISTER_TIMEOUT_MILLIS) {
@@ -1104,6 +1167,7 @@ class Session(
                 }
             }
         }
+        ownTransport?.close()
     }
 
     /** Called when the app comes to the front, and once at launch. */
@@ -1120,6 +1184,7 @@ class Session(
                     if (routeChoiceFn != null && _status.value is Status.Offline) restartStreamLocked()
                     return@withLock
                 }
+                client?.transport?.allowRetry()
                 reconnectDelaySeconds = 0
                 streamGeneration += 1
                 val generation = streamGeneration
@@ -1157,6 +1222,8 @@ class Session(
     private suspend fun chooseReachableRoute(generation: Int) {
         val choose = routeChoiceFn ?: return
         val connection = _connection.value ?: return
+        // The probes are plain requests. The encrypted session finds its own route.
+        if (connection.needsEncryptedSession) return
         if (connection.orderedEndpoints.size < 2) return
         val choice = try {
             choose(connection)
@@ -1177,7 +1244,7 @@ class Session(
             if (current.id != connection.id) return
             val activeToken = token ?: return
             rotation = CandidateRotation(liveRoutes(current, winner))
-            client = clientFactory(current.dialing(winner), activeToken)
+            client = clientOf(current.dialing(winner), activeToken)
             if (current.activeEndpoint?.url != winner.url) persistActiveConnectionLocked(current.promoting(winner))
         }
     }
@@ -1284,8 +1351,8 @@ class Session(
         rotation = CandidateRotation(
             if (saved.pairedWithServer) liveRoutes(saved, saved.activeEndpoint) else saved.orderedEndpoints,
         )
-        val first = rotation.currentEndpoint?.let(saved::dialing) ?: saved
-        val configuredClient = clientFactory(first, storedToken)
+        val first = rotation.currentEndpoint?.takeUnless { saved.needsEncryptedSession }?.let(saved::dialing) ?: saved
+        val configuredClient = clientOf(first, storedToken)
         synchronized(runtimeLock) { client = configuredClient }
         _status.value = Status.Connecting
         // Before the pairing reads as ready, so the first screen already has the saved list.
@@ -1358,9 +1425,18 @@ class Session(
     /** Update only the active record; never overwrite the other saved computers. */
     private suspend fun persistActiveConnectionLocked(updated: Connection) {
         val stored = updated.keepingTransportPin(registry.connection(updated.id))
+        val getsPin = client?.transport == null && client != null && stored.needsEncryptedSession
         registry = registry.upsert(stored, makeActive = false)
         _connections.value = registry.connections
+        if (getsPin) {
+            moveToEncryptedSessionLocked(stored)
+            // The computer refuses the plain route from the first encrypted session on, so a phone that lost the pin
+            // here could not learn it again.
+            withContext(NonCancellable) { connectionStore.saveRegistry(registry) }
+            return
+        }
         _connection.value = stored
+        client?.transport?.follow(stored)
         connectionStore.saveRegistry(registry)
     }
 
@@ -1391,6 +1467,10 @@ class Session(
                 restoreLocked()
             }
             if (client == null) return@withLock
+            client?.transport?.let { transport ->
+                transport.allowRetry()
+                if (_status.value !is Status.Live) transport.hangUp()
+            }
             streamJob?.cancel()
             streamJob = null
             reconnectDelaySeconds = 0
@@ -1509,7 +1589,7 @@ class Session(
             _archiveAccess.value = null
             _duplicateAccess.value = null
             if (_status.value is Status.Live) {
-                _status.value = Status.Offline("Lost the connection.")
+                _status.value = Status.Offline(LOST_CONNECTION_MESSAGE)
             }
         }
         stopCredentialSends { true }
@@ -1527,7 +1607,13 @@ class Session(
                 if (generation != streamGeneration) return
                 _archiveAccess.value = null
                 _duplicateAccess.value = null
-                client ?: return
+                val current = client ?: return
+                // Security invariant: a pinned pairing never streams outside the encrypted session.
+                if (_connection.value?.needsEncryptedSession == true && current.transport == null) {
+                    _status.value = Status.Offline(LOST_CONNECTION_MESSAGE)
+                    return
+                }
+                current
             }
             _status.value = Status.Connecting
             val streamScope = CoroutineScope(currentCoroutineContext())
@@ -1575,6 +1661,7 @@ class Session(
                                 if (!hello.resumed) {
                                     forgetBurstRouteLocked()
                                     boardMovesAskedFor = null
+                                    todosAskedFor = null
                                 }
                                 _status.value = Status.Live
                                 val directAdmin = _connection.value?.let { it.pairedWithServer && it.canAdminister } == true
@@ -1621,6 +1708,7 @@ class Session(
                                 recovery.observe(it.frame)
                                 if (it.frame is Frame.Config) _reportContext.update { generation -> generation + 1 }
                                 if (it.frame.changesNeedsYou) _needsYouSignals.update { signals -> signals + 1 }
+                                if (it.frame.changesAutomations) _automationSignals.update { signals -> signals + 1 }
                             }
                             _state.update { state -> batch.fold(state) { next, frame -> next.apply(frame).advance(frame.seq) } }
                             // A notification carries the number, so the number comes first.
@@ -1635,7 +1723,7 @@ class Session(
                 // strand the phone even when another advertised route can reach the computer.
                 if (!receivedHello) throw MissingStreamHelloException()
                 emptyResumes = if (framesAfterHello == 0) emptyResumes + 1 else 0
-                _status.value = Status.Offline("Lost the connection.")
+                _status.value = Status.Offline(LOST_CONNECTION_MESSAGE)
             } catch (error: Throwable) {
                 if (!currentCoroutineContext().isActive || error is kotlinx.coroutines.CancellationException) {
                     return
@@ -1649,6 +1737,20 @@ class Session(
                 // retry cannot fix that, and a network error must not cover the
                 // unpaired screen.
                 if (_status.value == Status.Unauthorized) return
+                if (causes(error).any { it is ComputerNotVerifiedException }) {
+                    synchronized(runtimeLock) {
+                        if (generation != streamGeneration) return
+                        _status.notVerified.value = true
+                        _status.value = Status.Unauthorized
+                    }
+                    return
+                }
+                if (causes(error).any { it is PhoneRemovedException }) {
+                    synchronized(runtimeLock) {
+                        if (generation == streamGeneration) _status.value = Status.Unauthorized
+                    }
+                    return
+                }
                 val message = failureMessage(error)
                 _status.value = Status.Offline(_routeAdvice.value?.text ?: message)
             } finally {
@@ -1733,6 +1835,7 @@ class Session(
      * A 401 never reaches here: the unauthorized path returns before this is called.
      */
     private suspend fun failureMessage(error: Throwable): String {
+        client?.transport?.let { return sessionFailureMessage(it, error) }
         val moved = gate.withLock { advanceRouteLocked(error) }
             ?: return error.message?.takeIf { it.isNotBlank() } ?: "Could not reach the computer."
         ConnectionAdvice.gatewayStatus(error)?.let { status ->
@@ -1744,6 +1847,35 @@ class Session(
                 ?: ConnectionAdvice.message(failure, moved.failedAddress, moved.failedPort, moved.next)
         } else {
             ConnectionAdvice.message(failure, moved.failedAddress, moved.failedPort, moved.next)
+        }
+    }
+
+    private fun causes(error: Throwable): Sequence<Throwable> = generateSequence(error) { it.cause }
+
+    /** Why no encrypted session carries the stream. The session walks its routes itself, so the dial does not move. */
+    private fun sessionFailureMessage(transport: E2eTransport, error: Throwable): String {
+        val routes = causes(error).filterIsInstance<DirectRoutesException>().firstOrNull()
+        val relay = causes(error).filterIsInstance<RelayException>().firstOrNull()
+        val pairing = transport.pairing
+        val isOffline = (routes != null || relay != null) && networkMonitor.online() == false
+        val isLocalOnly = pairing.relayRoute?.localOnly == true
+        _routeAdvice.value = routes?.takeUnless { isOffline || isLocalOnly }
+            ?.let { ConnectionAdvice.tailscaleAdvice(it.failures, networkMonitor.vpnActive()) }
+        return when {
+            isOffline -> PHONE_OFFLINE_MESSAGE
+            relay != null -> relay.reason.message
+            routes != null && isLocalOnly -> LOCAL_ONLY_MESSAGE
+            routes != null && routes.failures.isEmpty() -> NO_ENCRYPTED_ROUTE_MESSAGE
+            routes != null -> {
+                val failed = pairing.orderedEndpoints.firstOrNull { it.url in routes.failures }
+                ConnectionAdvice.message(
+                    ConnectionAdvice.classify(routes.failures[failed?.url] ?: routes),
+                    failed?.displayAddress ?: pairing.host,
+                    failed?.port ?: pairing.port,
+                )
+            }
+            error is APIError.Status -> error.message ?: LOST_CONNECTION_MESSAGE
+            else -> LOST_CONNECTION_MESSAGE
         }
     }
 
@@ -1764,6 +1896,7 @@ class Session(
      */
     private fun advanceRouteLocked(error: Throwable): RouteMove? {
         val connection = _connection.value ?: return null
+        if (client?.transport != null) return null
         val failed = rotation.currentEndpoint
             ?: connection.activeEndpoint
             ?: CompanionEndpoint.direct(connection.host, connection.port, priority = 10_000)
@@ -1771,7 +1904,7 @@ class Session(
         val candidate = rotation.advanceEndpoint(error)
         val activeToken = token
         if (candidate != null && activeToken != null) {
-            client = clientFactory(connection.dialing(candidate), activeToken)
+            client = clientOf(connection.dialing(candidate), activeToken)
             next = candidate.displayAddress
         }
         return RouteMove(
@@ -1809,7 +1942,8 @@ class Session(
      * function holding the mutex.
      */
     private suspend fun promoteWorkingRoute() = gate.withLock {
-        val winner = rotation.currentEndpoint ?: return@withLock
+        val transport = client?.transport
+        val winner = (if (transport != null) transport.endpoint else rotation.currentEndpoint) ?: return@withLock
         val updated = _connection.value ?: return@withLock
         if (updated.activeEndpoint?.url == winner.url) return@withLock
         val promoted = updated.promoting(winner)
@@ -1855,6 +1989,7 @@ class Session(
                     // would reorder a walk that no longer belongs to this client.
                     if (current.id != connectionId) return@withLock
                     if (client?.connection?.baseUrl != source.connection.baseUrl) return@withLock
+                    if (client?.transport !== source.transport) return@withLock
                     if (current.refusesTransportKey(metadata.transportPublicKey)) {
                         refuseComputerLocked()
                         return@withLock
@@ -1869,6 +2004,18 @@ class Session(
                 return@launch
             }
         }
+    }
+
+    /**
+     * Security invariant: a pairing shows its pin only together with a client that lives in the encrypted session.
+     * Nothing here suspends, so no failure or cancellation can come between.
+     */
+    private fun moveToEncryptedSessionLocked(pinned: Connection) {
+        synchronized(runtimeLock) {
+            client = token?.let { clientOf(pinned, it) }
+            _connection.value = pinned
+        }
+        restartStreamLocked()
     }
 
     /**
@@ -1895,15 +2042,7 @@ class Session(
             ?: return false
         val updated = current.resettingRoutePolicy(endpoint)
         scope.launch {
-            gate.withLock {
-                persistActiveConnectionLocked(updated)
-                rotation = CandidateRotation(liveRoutes(updated, endpoint))
-                val activeToken = token
-                if (activeToken != null) {
-                    client = clientFactory(updated, activeToken)
-                }
-                restartStreamLocked()
-            }
+            gate.withLock { changeAddressLocked(updated, endpoint) }
         }
         return true
     }
@@ -1915,117 +2054,19 @@ class Session(
             ?: CompanionEndpoint.direct(parsed.host, parsed.port, priority = 0)
             ?: return false
         val updated = current.resettingRoutePolicy(endpoint)
-        gate.withLock {
-            persistActiveConnectionLocked(updated)
-            rotation = CandidateRotation(liveRoutes(updated, endpoint))
-            val activeToken = token
-            if (activeToken != null) {
-                client = clientFactory(updated, activeToken)
-            }
-            restartStreamLocked()
-        }
+        gate.withLock { changeAddressLocked(updated, endpoint) }
         return true
     }
 
-    // MARK: - Workspace switch
-
-    /**
-     * Opens [workspaceId] on the computer and moves the pin only as the guard allows.
-     *
-     * The path is inert until the app gives the session a proof of the paired computer's key
-     * ([WorkspaceSwitchSeams.proof]). Without it the first line returns [WorkspaceSwitchResult.Inactive] and no request
-     * leaves the phone. This slice is plumbing: it does not guarantee that a bearer reaches the pinned computer. The
-     * identity read before a request is only a check at one moment, not authentication of the peer; that needs the
-     * proof of seira#540 and seira#546. A pairing with no pin has no trust anchor: nothing starts and the person pairs
-     * again. The target identity is read from the authenticated list before anything starts.
-     */
-    suspend fun switchWorkspace(workspaceId: String): WorkspaceSwitchResult {
-        if (workspaceSwitch.proof == null) return WorkspaceSwitchResult.Inactive
-        val active = client ?: return WorkspaceSwitchResult.NeedsPairing
-        val current = _connection.value ?: return WorkspaceSwitchResult.NeedsPairing
-        val pin = current.serverEnvironmentId ?: return WorkspaceSwitchResult.NeedsPairing
-        switchAttempt = null
-        val listed = active.workspaces() ?: return WorkspaceSwitchResult.NeedsPairing
-        val guard = WorkspaceSwitchGuard(pin, workspaceSwitch.now)
-        val target = listed.firstOrNull { it.id == workspaceId }?.environmentId
-        if (guard.begin(current.id, workspaceId, target) is WorkspaceSwitchStart.NeedsPairing) {
-            return WorkspaceSwitchResult.NeedsPairing
+    private suspend fun changeAddressLocked(updated: Connection, endpoint: CompanionEndpoint) {
+        persistActiveConnectionLocked(updated)
+        rotation = CandidateRotation(liveRoutes(updated, endpoint))
+        val activeToken = token
+        if (activeToken != null) {
+            client?.transport?.close()
+            client = clientOf(_connection.value ?: updated, activeToken)
         }
-        try {
-            val response = active.startWorkspaceSwitch(workspaceId)
-            val accepted = response.switch
-            if (accepted == null || !guard.bind(current.id, accepted.id, accepted.workspaceId, accepted.environmentId)) {
-                guard.cancel()
-                return WorkspaceSwitchResult.Rejected(WorkspaceSwitchOutcome.Reason.WRONG_OPERATION)
-            }
-            val attempt = SwitchAttempt(guard, current.id, accepted)
-            return when {
-                accepted.isEnded -> { guard.cancel(); WorkspaceSwitchResult.Ended(accepted.state) }
-                accepted.isDone -> finishSwitch(active, attempt)
-                else -> {
-                    switchAttempt = attempt
-                    WorkspaceSwitchResult.Waiting(response.workspaces)
-                }
-            }
-        } catch (error: Throwable) {
-            guard.cancel()
-            throw error
-        }
-    }
-
-    /** Reads the switch that waits once. Call it again later while it answers [WorkspaceSwitchResult.Waiting]. */
-    suspend fun finishWorkspaceSwitch(): WorkspaceSwitchResult {
-        if (workspaceSwitch.proof == null) return WorkspaceSwitchResult.Inactive
-        val active = client ?: return WorkspaceSwitchResult.NeedsPairing
-        val attempt = switchAttempt ?: return WorkspaceSwitchResult.Rejected(WorkspaceSwitchOutcome.Reason.NO_PENDING_SWITCH)
-        // A pairing change ends the pending switch before any status request leaves the phone.
-        if (_connection.value?.id != attempt.connectionId) {
-            switchAttempt = null
-            attempt.guard.cancel()
-            return WorkspaceSwitchResult.Rejected(WorkspaceSwitchOutcome.Reason.PAIRING_CHANGED)
-        }
-        val status = try {
-            active.workspaceSwitch(attempt.switch.id)
-        } catch (error: CancellationException) {
-            throw error
-        } catch (_: Exception) {
-            // A failed read, including a client that refuses an address that shows another identity, ends the switch.
-            switchAttempt = null
-            attempt.guard.cancel()
-            return WorkspaceSwitchResult.Rejected(WorkspaceSwitchOutcome.Reason.VERIFICATION_FAILED)
-        }
-        return when {
-            status == null -> { switchAttempt = null; attempt.guard.cancel(); WorkspaceSwitchResult.Ended("expired") }
-            status.isEnded -> { switchAttempt = null; attempt.guard.cancel(); WorkspaceSwitchResult.Ended(status.state) }
-            status.isDone -> finishSwitch(active, SwitchAttempt(attempt.guard, attempt.connectionId, status))
-            else -> WorkspaceSwitchResult.Waiting(emptyList())
-        }
-    }
-
-    private suspend fun finishSwitch(active: CompanionClient, attempt: SwitchAttempt): WorkspaceSwitchResult {
-        switchAttempt = null
-        val proof = workspaceSwitch.proof ?: return WorkspaceSwitchResult.Inactive
-        val completion = try {
-            proof(active, attempt.switch)
-        } catch (error: CancellationException) {
-            throw error
-        } catch (_: Exception) {
-            null
-        }
-        return gate.withLock {
-            val current = _connection.value
-            val pairing = if (current?.id == attempt.connectionId) attempt.connectionId else "changed"
-            when (val outcome = attempt.guard.complete(pairing, completion)) {
-                is WorkspaceSwitchOutcome.Rejected -> WorkspaceSwitchResult.Rejected(outcome.reason)
-                is WorkspaceSwitchOutcome.Repinned -> {
-                    val updated = checkNotNull(current).copy(serverEnvironmentId = outcome.environmentId)
-                    persistActiveConnectionLocked(updated)
-                    token?.let { client = clientFactory(updated, it) }
-                    restartStreamLocked()
-                    WorkspaceSwitchResult.Switched(outcome.environmentId)
-                }
-            }
-        }
+        restartStreamLocked()
     }
 
     // MARK: - Actions
@@ -2373,8 +2414,9 @@ class Session(
         if (_connection.value?.id == connectionId) {
             return withShareClient(connectionId, action)
         }
-        val saved = registry.connection(connectionId)
-            ?: throw APIError.Transport("This saved connection is no longer available on this phone. Remove it and pair again.")
+        if (registry.connection(connectionId) == null) {
+            throw APIError.Transport("This saved connection is no longer available on this phone. Remove it and pair again.")
+        }
         val pairedToken = when (val stored = tokenStore.read(connectionId)) {
             is TokenStore.ReadResult.Found -> stored.token
             is TokenStore.ReadResult.Unavailable -> throw APIError.Transport(
@@ -2388,6 +2430,17 @@ class Session(
                 "This saved connection is no longer available on this phone. Remove it and pair again.",
             )
         }
+        // Read after the token: the pairing can learn its pin while the store answers.
+        val saved = registry.connection(connectionId)
+            ?: throw APIError.Transport("This saved connection is no longer available on this phone. Remove it and pair again.")
+        if (saved.needsEncryptedSession) {
+            val candidate = clientOf(saved, pairedToken)
+            try {
+                return action(candidate)
+            } finally {
+                candidate.transport?.close()
+            }
+        }
         val endpoints = saved.automaticEndpoints
         if (endpoints.isEmpty()) {
             throw APIError.Transport(
@@ -2396,7 +2449,8 @@ class Session(
         }
         var lastError: Throwable? = null
         for (endpoint in endpoints) {
-            val candidate = clientFactory(saved.dialing(endpoint), pairedToken)
+            if (registry.connection(connectionId)?.needsEncryptedSession == true) break
+            val candidate = clientOf(saved.dialing(endpoint), pairedToken)
             try {
                 return action(candidate)
             } catch (error: CancellationException) {
@@ -3564,8 +3618,10 @@ class Session(
     suspend fun moveToDepartment(botId: String, name: String): Boolean =
         assignSection(name, listOf(botId), reportsError = false) != null
 
-    suspend fun setWorksOn(bot: Bot, ownServer: Boolean): WorksOnResult {
+    /** With [expected], the runtime the screen was opened for, nothing is sent once the phone serves another one. */
+    suspend fun setWorksOn(bot: Bot, ownServer: Boolean, expected: RuntimeBinding? = null): WorksOnResult {
         val (activeClient, binding) = bound() ?: return WorksOnResult.Refused(WorksOnRefusal.Failed)
+        if (expected != null && expected != binding) return WorksOnResult.Refused(WorksOnRefusal.Failed)
         return try {
             val updated = activeClient.setWorksOn(bot.id, ownServer)
             currentCoroutineContext().ensureActive()
@@ -3888,6 +3944,30 @@ class Session(
         }
     }
 
+    /** What is paused, for the menu of a department; null when the computer cannot say, with no action error. */
+    suspend fun loadDepartmentPauseState(expected: AccessBinding): PauseState? =
+        departmentPause(expected) { it.departmentPauseState() }
+
+    /** Pauses or resumes one department; null when no usable answer came, with no action error. */
+    suspend fun setDepartmentPaused(name: String, paused: Boolean, expected: AccessBinding): PauseState? =
+        departmentPause(expected) { it.setDepartmentPaused(name, paused) }
+
+    private suspend fun departmentPause(expected: AccessBinding, call: suspend (CompanionClient) -> PauseState): PauseState? {
+        val activeClient = synchronized(runtimeLock) {
+            if (_connection.value?.canAdminister != true) return null
+            clientFor(expected)
+        } ?: return null
+        return try {
+            val state = call(activeClient)
+            currentCoroutineContext().ensureActive()
+            state.takeIf { synchronized(runtimeLock) { isServing(expected) } }
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            null
+        }
+    }
+
     suspend fun configStatus(): ConfigStatus? = try {
         client?.config()
     } catch (error: Throwable) {
@@ -4107,7 +4187,7 @@ class Session(
     suspend fun loadRoutines(): RoutinesResponse {
         val (activeClient, binding) = bound() ?: return RoutinesResponse(emptyList(), emptyList())
         return try {
-            activeClient.routines()
+            readAutomations(binding) { activeClient.routines() }
         } catch (error: Throwable) {
             if (error is kotlinx.coroutines.CancellationException) throw error
             binding.reportError(error.message)
@@ -4115,9 +4195,48 @@ class Session(
         }
     }
 
+    private suspend fun readAutomations(binding: RuntimeBinding, read: suspend () -> RoutinesResponse): RoutinesResponse {
+        val number = automationProblems.startRead()
+        val answer = read()
+        synchronized(runtimeLock) { if (binding.isCurrentLocked()) automationProblems.finishRead(number, answer) }
+        return answer
+    }
+
+    /** Reads [unseenProblemRuns] again, with no action error. False when the computer did not give them. */
+    suspend fun refreshAutomations(): Boolean {
+        val (activeClient, binding) = bound() ?: return false
+        return try {
+            readAutomations(binding) { activeClient.routines(since = System.currentTimeMillis()) }
+            true
+        } catch (error: Throwable) {
+            if (error is CancellationException) throw error
+            if (error is APIError && error.isUnauthorized) binding.markUnauthorized()
+            false
+        }
+    }
+
+    /** The person looks at Automations: reads the runs again and marks each unseen problem run as seen. A failure is silent. */
+    suspend fun lookAtAutomations() {
+        refreshAutomations()
+        val (activeClient, binding) = bound() ?: return
+        automationProblems.markSeen(_state.value.bots) { id ->
+            try {
+                activeClient.markRunSeen(id)
+            } catch (error: APIError) {
+                if (error.isUnauthorized) binding.markUnauthorized()
+                throw error
+            }
+        }
+    }
+
     /** Reads the Board into [board]. A failure shows there, with no action error. */
     suspend fun loadBoard() {
-        val (activeClient, binding) = bound() ?: return
+        readBoard()
+    }
+
+    /** What this read got, also when a newer read replaced it. Null when the phone left the computer. */
+    private suspend fun readBoard(): BoardAnswer? {
+        val (activeClient, binding) = bound() ?: return null
         val read = synchronized(runtimeLock) { ++boardReads }
         val waiting = waitingThreads()
         val answer = try {
@@ -4129,11 +4248,13 @@ class Session(
         }
         currentCoroutineContext().ensureActive()
         synchronized(runtimeLock) {
-            if (!binding.isCurrentLocked() || read < boardCommitted) return
+            if (!binding.isCurrentLocked()) return null
+            if (read < boardCommitted) return answer
             boardCommitted = read
             _board.update { it.after(answer, waiting + waitingThreads()) }
         }
         refreshBadge()
+        return answer
     }
 
     private fun waitingThreads(): Set<String> = _state.value.waitingChats().mapTo(HashSet()) { it.threadId }
@@ -4208,6 +4329,102 @@ class Session(
         }
         if (outcome !is BoardMoveOutcome.Failed) loadBoard()
         return outcome
+    }
+
+    /** Asks once per runtime whether this phone may add todos. A check that got no clear answer is asked again. */
+    suspend fun checkTodos() {
+        val (activeClient, binding) = synchronized(runtimeLock) {
+            val current = bound() ?: return
+            if (_board.value.cards == null || todosAskedFor == current.binding) return
+            todosAskedFor = current.binding
+            current
+        }
+        var offered: Boolean? = null
+        try {
+            activeClient.askTodoRoute()
+        } catch (error: APIError) {
+            if (error.isUnauthorized) binding.markUnauthorized()
+            if (error is APIError.Status) {
+                // 403 without the words of a missing route is a person who may not add todos on this computer.
+                if (error.lacksRoute || error.code == 403) offered = false
+                if (error.code == 400) offered = true
+            }
+        } finally {
+            synchronized(runtimeLock) {
+                val answer = offered
+                if (answer == null) {
+                    if (todosAskedFor == binding) todosAskedFor = null
+                } else if (binding.isCurrentLocked()) {
+                    _todosOffered.value = answer
+                }
+            }
+        }
+    }
+
+    /**
+     * Adds one todo and reads the Board again; [todoAdd] tells how it ends. It runs in the scope of the session, so
+     * a screen that is drawn again does not lose the answer. A call while one is on its way does nothing.
+     */
+    fun addTodo(draft: TodoDraft) {
+        val sent = draft.trimmed()
+        val (activeClient, binding) = synchronized(runtimeLock) {
+            if (!_todoAdd.value.canSend) return
+            val current = bound()
+            _todoAdd.value = if (current == null) TodoAdd.Refused(OFFLINE_MESSAGE) else TodoAdd.Sending
+            current
+        } ?: return
+        val known = _board.value.todoIds()
+        scope.launch {
+            val answer = try {
+                activeClient.addTodo(sent)
+                TodoAdd.Added
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Throwable) {
+                if (error is APIError && error.isUnauthorized) binding.markUnauthorized()
+                TodoAdd.of(error)
+            }
+            if (answer == TodoAdd.NoRoute) {
+                synchronized(runtimeLock) { if (binding.isCurrentLocked()) _todosOffered.value = false }
+            }
+            if (answer == null) {
+                settleTodo(binding, sent, known)
+            } else {
+                binding.finishTodo(answer)
+                if (answer == TodoAdd.Added) loadBoard()
+            }
+        }
+    }
+
+    /** Looks on the Board for the todo whose answer was lost. */
+    fun checkLostTodo() {
+        val (lost, binding) = synchronized(runtimeLock) {
+            val lost = _todoAdd.value as? TodoAdd.Unclear ?: return
+            val current = bound() ?: return
+            _todoAdd.value = TodoAdd.Sending
+            lost to current.binding
+        }
+        scope.launch { settleTodo(binding, lost.draft, lost.known) }
+    }
+
+    /** Forgets how the last todo ended. One that is on its way stays. */
+    fun forgetTodoAdd() = synchronized(runtimeLock) {
+        if (_todoAdd.value != TodoAdd.Sending) _todoAdd.value = TodoAdd.Idle
+    }
+
+    private suspend fun settleTodo(binding: RuntimeBinding, sent: TodoDraft, known: Set<String>) {
+        val read = readBoard() as? BoardAnswer.View
+        binding.finishTodo(
+            when {
+                read == null -> TodoAdd.Unclear(sent, known)
+                read.view.cards.any { it.id !in known && it.isFor(sent) } -> TodoAdd.Added
+                else -> TodoAdd.NotAdded
+            },
+        )
+    }
+
+    private fun RuntimeBinding.finishTodo(result: TodoAdd) = synchronized(runtimeLock) {
+        if (isCurrentLocked()) _todoAdd.value = result
     }
 
     /** Reads the list of workflows. Automations shows a failure in place, with no action error. */
@@ -4515,6 +4732,12 @@ class Session(
         const val THREAD_GONE_MESSAGE = "That thread is no longer on your computer."
         private const val CALL_COMPUTER_CHANGED = "The computer changed while the call was starting."
         const val OFFLINE_MESSAGE = "This computer is offline."
+        const val LOST_CONNECTION_MESSAGE = "Lost the connection."
+        const val PHONE_OFFLINE_MESSAGE = "You're offline."
+        const val LOCAL_ONLY_MESSAGE = "This phone is set to Wi-Fi and Tailscale only."
+        const val NO_ENCRYPTED_ROUTE_MESSAGE =
+            "This phone has no encrypted way to reach your computer. Pair again on the same Wi-Fi as the computer."
+        private const val MAX_APP_LABEL = 40
         const val RELOAD_MEMORY_MESSAGE = "Reload this memory and try again."
         const val QUEUED_STEER_UNSUPPORTED_MESSAGE =
             "This computer is too old to send a queued message into a running turn. Update Seira on it."

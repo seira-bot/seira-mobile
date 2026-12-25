@@ -538,6 +538,10 @@ public struct BotTask: Codable, Hashable, Sendable {
     /// When this thread's running turn began, in epoch milliseconds. Absent on older computers
     /// and while the thread is idle.
     public var turnStartedAt: Double? = nil
+    /// The place this thread works at instead of the bot's own.
+    public var surface: String? = nil
+    /// True when the computer picked `surface` by itself.
+    public var surfaceAuto: Bool? = nil
 
     /// The time the thread list sorts and stamps by.
     public var listStamp: Double { updatedAt ?? createdAt }
@@ -689,6 +693,8 @@ public struct Bot: Codable, Hashable, Identifiable, Sendable {
     /// Desktop sidebar section. Missing or blank means the built-in Bots area.
     public var section: String?
     public var chiefOfStaff: Bool?
+    /// What the person may do with the bot: none, view, chat or edit. Only a server with team access sends it.
+    public var yourAccess: String?
     /// Set on the workspace's built-in bot, which is hidden from the sidebar instead of archived.
     public var defaultBot: JSONValue?
     /// The person took the built-in bot off the sidebar. It keeps working.

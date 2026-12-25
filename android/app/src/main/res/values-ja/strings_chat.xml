@@ -87,6 +87,17 @@
     <string name="chat_works_on_now_own_server">自分のサーバーで作業するようになりました。</string>
     <string name="chat_works_on_failed">このボットの作業場所を変更できませんでした。もう一度お試しください。</string>
     <string name="chat_works_on_forbidden">コンピューターで変更してください。</string>
+    <string name="chat_works_on_title">作業先</string>
+    <string name="chat_works_on_place_auto">自動</string>
+    <string name="chat_works_on_place_own_server">自分のサーバー</string>
+    <string name="chat_works_on_place_private_desktop">専用デスクトップ</string>
+    <string name="chat_works_on_place_browser">ブラウザー</string>
+    <string name="chat_works_on_place_off">オフ</string>
+    <string name="chat_works_on_where">%1$s が作業する場所</string>
+    <string name="chat_works_on_busy">%1$s は作業中です。終わったら作業する場所を変更できます。</string>
+    <string name="chat_works_on_other_places">ほかの場所はコンピューターで変更します。</string>
+    <string name="chat_works_on_whole_bot">このチャットだけでなく、ボット全体に適用されます。</string>
+    <string name="chat_works_on_keeps_place">ボットがオフのとき以外、このチャットは選ばれた作業場所のままです。</string>
     <string name="task_suggestions_title">お手伝いできるタスク:</string>
     <string name="task_suggestions_hide">非表示</string>
     <string name="task_suggestions_start">開始</string>

@@ -697,6 +697,26 @@ private struct InstanceCapabilityResponse: Decodable {
     let instances: [Entry]
 }
 
+/// Lets the plain clients of one pairing send, until the pairing pins the key of its computer.
+///
+/// Security invariant: after `close` no client with this gate starts a request, whoever still holds the client.
+public final class PlainRouteGate: @unchecked Sendable {
+    private let lock = NSLock()
+    private var closed = false
+
+    public init() {}
+
+    var isClosed: Bool { lock.withLock { closed } }
+
+    public func close() {
+        lock.withLock { closed = true }
+    }
+
+    func check() throws {
+        if isClosed { throw E2eLinkError.closed }
+    }
+}
+
 public struct CompanionClient: Sendable {
     public static let maximumImageUploadBytes = AttachmentPolicy.maximumImageBytes
     public static let maximumFileUploadBytes = AttachmentPolicy.maximumFileBytes
@@ -707,15 +727,18 @@ public struct CompanionClient: Sendable {
     private let session: URLSession
     private let requestTimeout: TimeInterval
     private let origin: E2eOrigin?
+    private let gate: PlainRouteGate?
 
     public init(
         connection: Connection,
         token: String?,
         session: URLSession = .shared,
-        requestTimeout: TimeInterval = 20
+        requestTimeout: TimeInterval = 20,
+        gate: PlainRouteGate? = nil
     ) {
         self.init(
-            connection: connection, token: token, session: session, requestTimeout: requestTimeout, origin: nil
+            connection: connection, token: token, session: session, requestTimeout: requestTimeout, origin: nil,
+            gate: gate
         )
     }
 
@@ -725,16 +748,27 @@ public struct CompanionClient: Sendable {
         token: String?,
         session: URLSession,
         requestTimeout: TimeInterval = 20,
-        origin: E2eOrigin?
+        origin: E2eOrigin?,
+        gate: PlainRouteGate? = nil
     ) {
         self.connection = connection
         self.token = token
         self.session = session
         self.requestTimeout = min(max(requestTimeout, 1), 150)
         self.origin = origin
+        self.gate = gate
+    }
+
+    /// The same client with another limit for each request.
+    func limited(to requestTimeout: TimeInterval) -> CompanionClient {
+        CompanionClient(
+            connection: connection, token: token, session: session, requestTimeout: requestTimeout, origin: origin,
+            gate: gate
+        )
     }
 
     private func baseURL() throws -> URL {
+        try gate?.check()
         if let origin { return try origin.url() }
         guard let url = connection.baseURL else { throw APIError.badURL }
         return url
@@ -742,12 +776,25 @@ public struct CompanionClient: Sendable {
 
     var streamingSession: URLSession { origin?.streaming ?? Self.streaming }
 
+    /// The socket for the request of `viewerSocketRequest`, not started.
+    public func viewerSocket(_ request: URLRequest) throws -> URLSessionWebSocketTask {
+        try gate?.check()
+        let socket = (origin?.streaming ?? .shared).webSocketTask(with: request)
+        if !mayFollowRedirects { socket.delegate = RejectRedirects() }
+        return socket
+    }
+
+    /// Whether nobody between the phone and the computer can read a credential.
+    public var protectsCredentials: Bool {
+        origin != nil || connection.activeEndpoint?.protectsCredentials == true
+    }
+
     /// Security invariant: a redirect would leave the encrypted session and take the headers of the request with it.
     var mayFollowRedirects: Bool { origin == nil }
 
     private func authorize(_ request: inout URLRequest) {
         if let token { request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }
-        if let origin { request.setValue(origin.loopback.secret, forHTTPHeaderField: E2eOrigin.header) }
+        if let loopback = origin?.loopback { request.setValue(loopback.secret, forHTTPHeaderField: E2eOrigin.header) }
     }
 
     // MARK: - Requests
@@ -841,6 +888,15 @@ public struct CompanionClient: Sendable {
         try Self.check(response, data)
     }
 
+    /// Sends a request that must not count as done by mistake. A failed connection keeps its `URLError`, which tells
+    /// whether the request left the phone, and a redirect is a failure: following one can turn the request into a read.
+    func sendOnce(_ request: URLRequest) async throws -> Data {
+        try gate?.check()
+        let (data, response) = try await session.data(for: request, delegate: RejectRedirects())
+        try Self.check(response, data)
+        return data
+    }
+
     /// A send that succeeded is a send that succeeded: the harness's own
     /// message for it arrives on the event stream, so the receipt here is
     /// best-effort state. A body this build cannot read means "not queued"
@@ -852,6 +908,7 @@ public struct CompanionClient: Sendable {
     }
 
     func perform(_ request: URLRequest, followRedirects: Bool = true) async throws -> (Data, URLResponse) {
+        try gate?.check()
         do {
             if followRedirects && mayFollowRedirects { return try await session.data(for: request) }
             return try await session.data(for: request, delegate: RejectRedirects())
@@ -1521,8 +1578,10 @@ public struct CompanionClient: Sendable {
         )
     }
 
-    public func routines() async throws -> (routines: [Routine], runs: [RoutineRun]) {
-        let response = try await send(try makeRequest("GET", "/api/routines"), as: RoutinesResponse.self)
+    /// `since` leaves out older runs, but never an unseen problem run. An older computer sends every run.
+    public func routines(since: Date? = nil) async throws -> (routines: [Routine], runs: [RoutineRun]) {
+        let query = since.map { [URLQueryItem(name: "since", value: String(Int64($0.timeIntervalSince1970 * 1_000)))] } ?? []
+        let response = try await send(try makeRequest("GET", "/api/routines", query: query), as: RoutinesResponse.self)
         return (response.routines, response.runs)
     }
 
@@ -1847,6 +1906,11 @@ public struct CompanionClient: Sendable {
         try await send(try makeRequest("POST", "/api/routines/\(id)/run"), as: RoutineRunResponse.self).run
     }
 
+    public func markRunSeen(id: String) async throws {
+        guard Self.validRouteID(id) else { throw APIError.badURL }
+        try await send(try makeRequest("POST", "/api/routine-runs/\(id)/seen"))
+    }
+
     public func deleteRoutine(id: String) async throws {
         try await send(try makeRequest("DELETE", "/api/routines/\(id)"))
     }
@@ -1914,6 +1978,21 @@ public struct CompanionClient: Sendable {
         )
         request.setValue("1", forHTTPHeaderField: "x-seira-companion")
         return try await send(request, as: SectionListResponse.self).sections
+    }
+
+    /// What is paused, as far as this phone may see it. A computer without the route answers 404.
+    public func departmentPauseState() async throws -> PauseState {
+        var request = try makeRequest("GET", "/api/sidebar-sections/paused")
+        request.setValue("1", forHTTPHeaderField: "x-seira-companion")
+        return try await send(request, as: PauseState.self)
+    }
+
+    /// Pauses or resumes one department in one request. Pausing stops the work that runs; the paired-device
+    /// header keeps the computer's access checks on.
+    public func setDepartmentPaused(name: String, paused: Bool) async throws -> DepartmentPauseAnswer {
+        var request = try makeRequest("POST", "/api/sidebar-sections/paused", body: ["name": name, "paused": paused])
+        request.setValue("1", forHTTPHeaderField: "x-seira-companion")
+        return try await send(request, as: DepartmentPauseAnswer.self)
     }
 
     @discardableResult
@@ -2592,12 +2671,6 @@ public struct CompanionClient: Sendable {
             session: streamingSession ?? self.streamingSession,
             followRedirects: mayFollowRedirects
         )
-    }
-}
-
-extension CompanionClient: WorkspaceSwitchTransport {
-    public func environmentId() async throws -> String {
-        try await environment().environmentId
     }
 }
 

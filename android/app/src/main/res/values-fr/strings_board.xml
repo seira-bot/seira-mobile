@@ -38,4 +38,14 @@
     <string name="board_redo_title">Refaire ce travail ?</string>
     <string name="board_redo_text">Le résultat est effacé et le bot refait le travail.</string>
     <string name="board_redo_confirm">Refaire</string>
+    <string name="board_todo_add">Ajouter une tâche</string>
+    <string name="board_todo_title_hint">Que doit faire le bot ?</string>
+    <string name="board_todo_note">Note (facultatif)</string>
+    <string name="board_todo_adding">Ajout de la tâche</string>
+    <string name="board_todo_failed">Impossible d’ajouter cette tâche.</string>
+    <string name="board_todo_failed_reason">Impossible d’ajouter cette tâche : %1$s</string>
+    <string name="board_todo_no_route">Cet ordinateur ne peut pas encore recevoir de tâche depuis un téléphone. Mettez Seira à jour dessus.</string>
+    <string name="board_todo_not_added">L’ordinateur n’a pas répondu et la tâche n’est pas sur le tableau. Réessayez.</string>
+    <string name="board_todo_unclear">L’ordinateur n’a pas répondu. La tâche est peut-être déjà sur le tableau : vérifiez d’abord le tableau.</string>
+    <string name="board_todo_check">Vérifier le tableau</string>
 </resources>

@@ -38,4 +38,14 @@
     <string name="board_redo_title">यह काम फिर से करें?</string>
     <string name="board_redo_text">नतीजा मिटा दिया जाएगा और बॉट यह काम फिर से करेगा।</string>
     <string name="board_redo_confirm">फिर से करें</string>
+    <string name="board_todo_add">काम जोड़ें</string>
+    <string name="board_todo_title_hint">बॉट को क्या करना है?</string>
+    <string name="board_todo_note">नोट (वैकल्पिक)</string>
+    <string name="board_todo_adding">काम जोड़ा जा रहा है</string>
+    <string name="board_todo_failed">यह काम नहीं जोड़ा जा सका।</string>
+    <string name="board_todo_failed_reason">यह काम नहीं जोड़ा जा सका: %1$s</string>
+    <string name="board_todo_no_route">यह कंप्यूटर अभी फ़ोन से काम नहीं ले सकता। इस पर Seira अपडेट करें।</string>
+    <string name="board_todo_not_added">कंप्यूटर ने जवाब नहीं दिया और काम बोर्ड पर नहीं है। फिर से कोशिश करें।</string>
+    <string name="board_todo_unclear">कंप्यूटर ने जवाब नहीं दिया। हो सकता है कि काम पहले से बोर्ड पर हो, इसलिए पहले बोर्ड देखें।</string>
+    <string name="board_todo_check">बोर्ड देखें</string>
 </resources>

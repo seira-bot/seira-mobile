@@ -176,6 +176,9 @@ struct ChatView: View {
     @State private var showingApprovalMode = false
     /// The runtime the + sheet's approval row was tapped on. The sheet is shown for it and for no other.
     @State private var approvalRuntime: RuntimeBinding?
+    @State private var worksOnConfig: ConfigStatus?
+    /// The runtime the + sheet's Works on row was tapped on.
+    @State private var worksOnRuntime: RuntimeBinding?
     @State private var copiedNotice = false
     @State private var showingPhotoPicker = false
     @State private var showingFileImporter = false
@@ -481,6 +484,10 @@ struct ChatView: View {
         .task(id: threadId) { await enterThread() }
         .task(id: threadId) { await session.keepOpen(threadId) }
         .modifier(PlanUsageSupport(trigger: threadId, showingSheet: $showingPlanUsage))
+        .modifier(WorksOnSupport(
+            bot: advancedMode ? currentBot : nil, threadId: threadId, plusOpen: showingPlus,
+            config: $worksOnConfig, shownRuntime: $worksOnRuntime
+        ))
         .task(id: teachGateKey) { await refreshTeachGate() }
         .onValueChange(of: selectedThreadWasRemoved) { removed in
             if removed { dismiss() }
@@ -1563,8 +1570,13 @@ struct ChatView: View {
     private var toolActions: [AddToChatAction] {
         ChatAdvanced.plusTools(
             current, advanced: advancedMode, learnAllowed: learnAllowed,
-            goalRunning: GoalChip.text(messages) != nil
+            goalRunning: GoalChip.text(messages) != nil, worksOn: worksOnRow != nil
         ).map { toolAction($0) } + [formattingAction]
+    }
+
+    private var worksOnRow: WorksOnRow? {
+        guard advancedMode, let bot = currentBot else { return nil }
+        return session.worksOnRow(bot: bot, threadId: threadId, config: worksOnConfig)
     }
 
     private var formattingAction: AddToChatAction {
@@ -1594,6 +1606,12 @@ struct ChatView: View {
                 id: "tool-teach", systemImage: "graduationcap", title: "Teach a task",
                 subtitle: "Draft a reusable skill from this conversation"
             ) { useTool(.teach) }
+        case .worksOn:
+            let shown = worksOnRow
+            return AddToChatAction(
+                id: "tool-works-on", systemImage: "laptopcomputer", title: "Works on",
+                subtitle: shown?.place.title ?? "Auto", readOnly: shown?.canChange != true
+            ) { openWorksOn() }
         case .approval:
             let mode = currentBot.flatMap { session.approvalMode(bot: $0, threadId: threadId) } ?? .ask
             return AddToChatAction(
@@ -1601,6 +1619,12 @@ struct ChatView: View {
                 subtitle: mode.title
             ) { openApprovalMode() }
         }
+    }
+
+    private func openWorksOn() {
+        dictation.stop()
+        composerFocused = false
+        worksOnRuntime = session.currentRuntimeBinding()
     }
 
     private func openApprovalMode() {

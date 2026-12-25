@@ -65,6 +65,9 @@ struct WidgetAnswerIntent: AppIntent {
             return .result(dialog: "Open Seira to answer.")
         }
 
+        let computer = await ShortLivedComputer(
+            connection: connection, token: token, refusals: SeiraSharedConnectionStore.refusedComputers
+        )
         do {
             // reviewedSha256 stays nil on purpose: that field is the
             // skill-request review receipt, and a widget may never answer
@@ -72,11 +75,7 @@ struct WidgetAnswerIntent: AppIntent {
             // An answer is consumed on first delivery, so it replays onto
             // another route only when the failure proves the request never
             // left the phone; anything ambiguous could have landed.
-            let outcome = try await WidgetRouteRequest.perform(
-                connection: connection,
-                token: token,
-                replay: .onlyWhenUndelivered
-            ) { client in
+            let outcome = try await computer.perform(replay: .onlyWhenUndelivered) { client in
                 try await client.answer(
                     option: choice,
                     isPermission: card.isPermission,
@@ -102,9 +101,11 @@ struct WidgetAnswerIntent: AppIntent {
                 try? store.write(snapshot.removingRow(answeredInThread: threadId))
             }
             WidgetCenter.shared.reloadAllTimelines()
-            await WidgetSnapshotRefresh.refresh(connection: connection, token: token, store: store)
+            await WidgetSnapshotRefresh.refresh(from: computer, connectionID: connection.id, store: store)
+            await computer.close()
             return .result(dialog: dialog)
         } catch {
+            await computer.close()
             return .result(dialog: "Open Seira to answer.")
         }
     }

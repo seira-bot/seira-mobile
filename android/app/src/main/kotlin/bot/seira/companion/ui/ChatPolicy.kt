@@ -202,8 +202,8 @@ enum class ChatActionId {
     PHOTOS, FILES, NEW_TASK, TASKS, WATCH_COMPUTER, SETTINGS, SHARE_MARKDOWN, SHARE_JSON, INTERRUPT,
     CAMERA, LIVE_CALL, SCHEDULE,
 
-    /** Advanced mode only, as in desktop's composer +: Work until done, Teach a task, Before <bot> acts. */
-    GOAL, TEACH, APPROVAL,
+    /** Advanced mode only: Work until done, Teach a task, Works on, Before <bot> acts. */
+    GOAL, TEACH, WORKS_ON, APPROVAL,
 
     /** Opens or closes the format row in the message box. */
     FORMATTING,
@@ -216,6 +216,8 @@ data class ChatAction(
     val subtitle: String,
     val destructive: Boolean = false,
     val enabled: Boolean = true,
+    /** The row tells a value that this phone cannot change. It is no button and is not greyed out. */
+    val readOnly: Boolean = false,
 )
 
 object ChatActions {

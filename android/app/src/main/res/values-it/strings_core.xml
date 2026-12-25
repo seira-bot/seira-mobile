@@ -36,4 +36,12 @@
     <string name="core_update_for_images">Aggiorna Seira su questo computer prima di inviare immagini.</string>
     <string name="core_cannot_send">Impossibile inviare il messaggio. Riprova.</string>
     <string name="core_unreadable_response">Il computer ha inviato qualcosa che questa app non è riuscita a leggere.</string>
+    <string name="core_session_asleep">Il tuo computer è in sospensione o offline.</string>
+    <string name="core_session_relay_unconfirmed">Impossibile raggiungere il tuo computer tramite Seira Relay. Nuovo tentativo…</string>
+    <string name="core_session_relay_busy">Seira Relay è occupato. Nuovo tentativo…</string>
+    <string name="core_session_relay_unreachable">Impossibile raggiungere Seira Relay al momento. Nuovo tentativo…</string>
+    <string name="core_session_local_only">Questo telefono può usare solo Wi-Fi e Tailscale.</string>
+    <string name="core_session_no_route">Questo telefono non ha un percorso crittografato per raggiungere il tuo computer. Collegalo di nuovo sulla stessa rete Wi-Fi del computer.</string>
+    <string name="core_session_removed">Questo telefono è stato rimosso dal tuo computer. Collegalo di nuovo.</string>
+    <string name="core_session_update_app">Aggiorna l’app Seira per connetterti a questo computer.</string>
 </resources>

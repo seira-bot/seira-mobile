@@ -40,4 +40,14 @@
     <string name="board_redo_title">Виконати цю роботу ще раз?</string>
     <string name="board_redo_text">Результат буде видалено, і бот виконає роботу ще раз.</string>
     <string name="board_redo_confirm">Виконати ще раз</string>
+    <string name="board_todo_add">Додати завдання</string>
+    <string name="board_todo_title_hint">Що має зробити бот?</string>
+    <string name="board_todo_note">Нотатка (необов’язково)</string>
+    <string name="board_todo_adding">Додаємо завдання</string>
+    <string name="board_todo_failed">Не вдалося додати це завдання.</string>
+    <string name="board_todo_failed_reason">Не вдалося додати це завдання: %1$s</string>
+    <string name="board_todo_no_route">Цей комп’ютер ще не приймає завдання з телефону. Оновіть на ньому Seira.</string>
+    <string name="board_todo_not_added">Комп’ютер не відповів, і завдання немає на дошці. Спробуйте ще раз.</string>
+    <string name="board_todo_unclear">Комп’ютер не відповів. Можливо, завдання вже на дошці, тому спершу перевірте дошку.</string>
+    <string name="board_todo_check">Перевірити дошку</string>
 </resources>

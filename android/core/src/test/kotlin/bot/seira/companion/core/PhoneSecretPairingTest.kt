@@ -85,5 +85,9 @@ class PhoneSecretPairingTest {
         val routed = lan.copy(host = tailnet.host, activeEndpoint = tailnet, endpoints = listOf(tailnet))
             .establishingRoutePolicyFromInvite()
         assertTrue(routed.dialsProtectedRoute)
+
+        val pinned = lan.copy(transportPublicKey = P256.generate().publicKey.base64Url())
+        assertTrue(pinned.dialsProtectedRoute, "the encrypted session protects it on the local network")
+        assertFalse(pinned.copy(serverEnvironmentId = "env").dialsProtectedRoute)
     }
 }

@@ -141,6 +141,8 @@ import bot.seira.companion.ui.chat.composer.ComposerPlus
 import bot.seira.companion.ui.chat.composer.GoalChip
 import bot.seira.companion.ui.chat.composer.ModeChip
 import bot.seira.companion.ui.chat.composer.QueuedSteering
+import bot.seira.companion.ui.chat.composer.WorksOnSheet
+import bot.seira.companion.ui.chat.composer.rememberWorksOnRow
 import bot.seira.companion.core.approvalModeIn
 import bot.seira.companion.ui.chat.WorkFold
 import bot.seira.companion.ui.usage.PlanUsageRules
@@ -340,6 +342,7 @@ private fun LoadedChat(
     var showingPlus by remember(threadId) { mutableStateOf(false) }
     var showingMode by remember(threadId) { mutableStateOf(false) }
     var modeShownFor by remember(threadId) { mutableStateOf<Session.RuntimeBinding?>(null) }
+    var worksOnShownFor by remember(threadId) { mutableStateOf<Session.RuntimeBinding?>(null) }
     val advanced by environment.chatPreferences.advancedMode.collectAsState()
     val formatRow by environment.chatPreferences.formatRow.collectAsState()
     var renaming by remember(threadId) { mutableStateOf<RenameDraft?>(null) }
@@ -874,6 +877,7 @@ private fun LoadedChat(
         if (!advanced) return@LaunchedEffect
         learnAllowed = TeachGate.allows(session.configStatus(), session.modelInstances(), teachEngines)
     }
+    val worksOn = rememberWorksOnRow(session, bot?.takeIf { advanced }, threadId, sheetOpen = showingPlus)
     val composerTools = remember(chat, advanced, learnAllowed, goalRunning, contextMeter) {
         ChatAdvanced.tools(chat, advanced, learnAllowed = learnAllowed, goalRunning = goalRunning, context = contextMeter)
     }
@@ -960,7 +964,9 @@ private fun LoadedChat(
             ChatActionId.SHARE_JSON -> share(scope, environment, threadId, ShareFormat.JSON)
             ChatActionId.INTERRUPT -> if (bot != null) scope.launch { session.interrupt(bot) }
             // The composer tools act on the field, so the sheet below handles them.
-            ChatActionId.GOAL, ChatActionId.TEACH, ChatActionId.APPROVAL, ChatActionId.FORMATTING -> Unit
+            ChatActionId.GOAL, ChatActionId.TEACH, ChatActionId.WORKS_ON, ChatActionId.APPROVAL,
+            ChatActionId.FORMATTING,
+            -> Unit
         }
         Unit
     }
@@ -1579,7 +1585,7 @@ private fun LoadedChat(
         ChatPlusSheet(
             open = showingPlus,
             chat = chat,
-            actions = remember(chat, pendingApproval, canAddAttachment, hasCamera, advanced, learnAllowed, goalRunning) {
+            actions = remember(chat, pendingApproval, canAddAttachment, hasCamera, advanced, learnAllowed, goalRunning, worksOn) {
                 ComposerPlus.actions(
                     chat,
                     hasPendingApproval = pendingApproval,
@@ -1589,9 +1595,11 @@ private fun LoadedChat(
                     advanced = advanced,
                     learnAllowed = learnAllowed,
                     goalRunning = goalRunning,
+                    worksOn = worksOn,
                 )
             },
             approvalMode = bot?.approvalModeIn(threadId),
+            worksOn = worksOn,
             formatOpen = formatRow,
             onDismiss = { showingPlus = false },
             onAction = {
@@ -1599,6 +1607,11 @@ private fun LoadedChat(
                 when (it) {
                     ChatActionId.GOAL -> insertCommand(ComposerCommands.GOAL)
                     ChatActionId.TEACH -> insertCommand(ComposerCommands.LEARN)
+                    ChatActionId.WORKS_ON -> {
+                        dictation.stop()
+                        focusManager.clearFocus()
+                        worksOnShownFor = session.runtimeBinding()
+                    }
                     ChatActionId.APPROVAL -> {
                         dictation.stop()
                         focusManager.clearFocus()
@@ -1666,6 +1679,19 @@ private fun LoadedChat(
                     showingMode = false
                     modeShownFor = null
                 },
+            )
+        }
+    }
+
+    worksOnShownFor?.let { runtime ->
+        val sameRuntime = callEpoch == runtime.epoch && connection?.id == runtime.connectionId
+        LaunchedEffect(sameRuntime) { if (!sameRuntime) worksOnShownFor = null }
+        if (sameRuntime && bot != null && worksOn != null) {
+            WorksOnSheet(
+                name = bot.name,
+                row = worksOn,
+                change = { ownServer -> session.setWorksOn(bot, ownServer, expected = runtime) },
+                onDismiss = { worksOnShownFor = null },
             )
         }
     }

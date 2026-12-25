@@ -37,4 +37,14 @@
     <string name="board_redo_title">この作業をもう一度行いますか？</string>
     <string name="board_redo_text">結果は消去され、ボットが作業をもう一度行います。</string>
     <string name="board_redo_confirm">もう一度行う</string>
+    <string name="board_todo_add">タスクを追加</string>
+    <string name="board_todo_title_hint">ボットに何をしてもらいますか?</string>
+    <string name="board_todo_note">メモ（任意）</string>
+    <string name="board_todo_adding">タスクを追加しています</string>
+    <string name="board_todo_failed">このタスクを追加できませんでした。</string>
+    <string name="board_todo_failed_reason">このタスクを追加できませんでした: %1$s</string>
+    <string name="board_todo_no_route">このコンピューターはまだスマートフォンからタスクを受け取れません。このコンピューターで Seira を更新してください。</string>
+    <string name="board_todo_not_added">コンピューターから応答がなく、タスクはボードにありません。もう一度お試しください。</string>
+    <string name="board_todo_unclear">コンピューターから応答がありませんでした。タスクはすでにボードにあるかもしれないので、先にボードを確認してください。</string>
+    <string name="board_todo_check">ボードを確認</string>
 </resources>

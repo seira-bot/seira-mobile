@@ -5,6 +5,7 @@
     <string name="shell_menu">메뉴</string>
     <string name="shell_tab_inbox">받은 편지함</string>
     <string name="shell_tab_automations">자동화</string>
+    <string name="shell_automations_attention">자동화, 확인이 필요한 자동화가 있습니다</string>
     <plurals name="shell_updates_waiting">
         <item quantity="other">%1$d건이 기다리고 있습니다</item>
     </plurals>

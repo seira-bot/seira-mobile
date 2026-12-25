@@ -9,6 +9,9 @@ import bot.seira.companion.core.GoalRunCard
 import bot.seira.companion.core.Message
 import bot.seira.companion.core.QueuedSend
 import bot.seira.companion.core.SteerResult
+import bot.seira.companion.core.WorksOnOffer
+import bot.seira.companion.core.WorksOnPlace
+import bot.seira.companion.core.WorksOnRow
 import bot.seira.companion.ui.ChatActionId
 import bot.seira.companion.ui.bot
 import bot.seira.companion.ui.room
@@ -272,20 +275,45 @@ class ComposerPlusTest {
         assertTrue(titles.none { it.contains("until done", ignoreCase = true) })
     }
 
-    private fun advanced(chat: Chat, learnAllowed: Boolean = true, goalRunning: Boolean = false) =
+    private fun advanced(chat: Chat, learnAllowed: Boolean = true, goalRunning: Boolean = false, worksOn: WorksOnRow? = null) =
         ComposerPlus.actions(
             chat, hasPendingApproval = false, canAddAttachment = true, hasCamera = false, offersSchedule = false,
-            advanced = true, learnAllowed = learnAllowed, goalRunning = goalRunning,
+            advanced = true, learnAllowed = learnAllowed, goalRunning = goalRunning, worksOn = worksOn,
         )
 
     @Test
-    fun `Advanced mode adds desktop's tools in desktop's order`() {
+    fun `Advanced mode adds its tools in their order`() {
         val tools = advanced(Chat.BotChat(bot())).map { it.id }.filter { it in setOf(ChatActionId.GOAL, ChatActionId.TEACH, ChatActionId.APPROVAL) }
         assertEquals(listOf(ChatActionId.GOAL, ChatActionId.TEACH, ChatActionId.APPROVAL), tools)
         assertEquals(
             tools + ChatActionId.FORMATTING,
             bot.seira.companion.ui.ChatSheetLayout.tools(advanced(Chat.BotChat(bot()))).map { it.id },
         )
+    }
+
+    private fun worksOn(canChange: Boolean) =
+        WorksOnRow(WorksOnPlace.AUTO, canChange, working = false, offer = WorksOnOffer(canChange, canChange))
+
+    @Test
+    fun `Works on comes before the approval level, in a direct chat only`() {
+        val actions = advanced(Chat.BotChat(bot()), worksOn = worksOn(canChange = true))
+        assertEquals(
+            listOf(ChatActionId.GOAL, ChatActionId.TEACH, ChatActionId.WORKS_ON, ChatActionId.APPROVAL, ChatActionId.FORMATTING),
+            bot.seira.companion.ui.ChatSheetLayout.tools(actions).map { it.id },
+        )
+        assertTrue(advanced(Chat.RoomChat(room()), worksOn = worksOn(canChange = true)).none { it.id == ChatActionId.WORKS_ON })
+        assertTrue(advanced(Chat.BotChat(bot())).none { it.id == ChatActionId.WORKS_ON })
+        assertTrue(
+            ComposerPlus.tools(
+                Chat.BotChat(bot()), advanced = false, learnAllowed = true, goalRunning = false, worksOn = worksOn(canChange = true),
+            ).isEmpty(),
+        )
+    }
+
+    @Test
+    fun `Works on is read-only on a phone that may not change it`() {
+        assertTrue(advanced(Chat.BotChat(bot()), worksOn = worksOn(canChange = false)).first { it.id == ChatActionId.WORKS_ON }.readOnly)
+        assertFalse(advanced(Chat.BotChat(bot()), worksOn = worksOn(canChange = true)).first { it.id == ChatActionId.WORKS_ON }.readOnly)
     }
 
     @Test

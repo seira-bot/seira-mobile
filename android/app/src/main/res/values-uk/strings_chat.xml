@@ -87,6 +87,17 @@
     <string name="chat_works_on_now_own_server">Тепер працює на вашому сервері.</string>
     <string name="chat_works_on_failed">Не вдалося змінити, де працює цей бот. Спробуйте ще раз.</string>
     <string name="chat_works_on_forbidden">Змініть це на комп\'ютері.</string>
+    <string name="chat_works_on_title">Працює на</string>
+    <string name="chat_works_on_place_auto">Авто</string>
+    <string name="chat_works_on_place_own_server">Ваш сервер</string>
+    <string name="chat_works_on_place_private_desktop">Приватний робочий стіл</string>
+    <string name="chat_works_on_place_browser">Браузер</string>
+    <string name="chat_works_on_place_off">Вимк.</string>
+    <string name="chat_works_on_where">Де працює %1$s</string>
+    <string name="chat_works_on_busy">%1$s працює. Місце роботи можна змінити, коли робота завершиться.</string>
+    <string name="chat_works_on_other_places">Інші місця змінюються на комп\'ютері.</string>
+    <string name="chat_works_on_whole_bot">Це змінює бота повністю, а не лише цей чат.</string>
+    <string name="chat_works_on_keeps_place">Цей чат зберігає вибране для нього місце, крім випадків, коли бот вимкнено.</string>
     <string name="task_suggestions_title">Завдання, з якими я можу допомогти:</string>
     <string name="task_suggestions_hide">Сховати</string>
     <string name="task_suggestions_start">Почати</string>

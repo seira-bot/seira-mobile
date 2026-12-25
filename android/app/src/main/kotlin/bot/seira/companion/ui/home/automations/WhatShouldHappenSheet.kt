@@ -126,27 +126,14 @@ internal fun WhatShouldHappenSheet(
                         modifier = Modifier.fillMaxWidth().testTag("what-should-happen-prompt"),
                     )
                     if (chosen != null) {
-                        val rowDescription = stringResource(R.string.auto2_who_row, chosen.name)
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = 56.dp)
-                                .clickable(role = Role.Button) {
-                                    haptics.play(HapticCue.SELECT)
-                                    picking = true
-                                }
-                                .semantics(mergeDescendants = true) { contentDescription = rowDescription }
-                                .testTag("what-should-happen-bot"),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            IdentityAvatar(bot = chosen, size = 36.dp, animated = false)
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(chosen.name, style = SeiraType.bodyMedium, color = colors.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Text(stringResource(R.string.auto2_who_sub), style = SeiraType.callout, color = colors.ink3)
-                            }
-                            Icon(SeiraIcons.ChevronRight, contentDescription = null, tint = colors.ink3, modifier = Modifier.size(20.dp))
-                        }
+                        ChosenBotRow(
+                            bot = chosen,
+                            onClick = {
+                                haptics.play(HapticCue.SELECT)
+                                picking = true
+                            },
+                            modifier = Modifier.testTag("what-should-happen-bot"),
+                        )
                     }
                     Row(
                         modifier = Modifier
@@ -191,9 +178,32 @@ internal fun WhatShouldHappenSheet(
     }
 }
 
+/** The bot that does the work. A tap opens [BotChoice]. */
+@Composable
+internal fun ChosenBotRow(bot: Bot, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
+    val colors = Seira.colors
+    val description = stringResource(R.string.auto2_who_row, bot.name)
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .heightIn(min = 56.dp)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .semantics(mergeDescendants = true) { contentDescription = description },
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        IdentityAvatar(bot = bot, size = 36.dp, animated = false)
+        Column(modifier = Modifier.weight(1f)) {
+            Text(bot.name, style = SeiraType.bodyMedium, color = colors.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(stringResource(R.string.auto2_who_sub), style = SeiraType.callout, color = colors.ink3)
+        }
+        Icon(SeiraIcons.ChevronRight, contentDescription = null, tint = colors.ink3, modifier = Modifier.size(20.dp))
+    }
+}
+
 /** The bot list: name and role, a check on the current one. */
 @Composable
-private fun BotChoice(bots: List<Bot>, selectedId: String?, onPick: (Bot) -> Unit) {
+internal fun BotChoice(bots: List<Bot>, selectedId: String?, onPick: (Bot) -> Unit) {
     val colors = Seira.colors
     Column(
         modifier = Modifier

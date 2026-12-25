@@ -10,6 +10,8 @@ struct AddToChatAction: Identifiable {
     var disabled = false
     var disabledReason: LocalizedStringKey? = nil
     var icon3D: String? = nil
+    /// The row tells a value that this phone cannot change. It is no button and is not greyed out.
+    var readOnly = false
     let run: () -> Void
 }
 
@@ -28,7 +30,7 @@ struct AddToChatTile: Identifiable {
 /// bottom. A tap on the scrim, the close button or a swipe down puts it away.
 struct AddToChatSheet: View {
     let tiles: [AddToChatTile]
-    /// Advanced mode's composer tools: Work until done, Teach a task, Before it acts.
+    /// Advanced mode's composer tools: Work until done, Teach a task, Works on, Before it acts.
     /// Then Formatting, in every mode.
     let tools: [AddToChatAction]
     let featured: [AddToChatAction]
@@ -211,28 +213,42 @@ private struct SheetRow: View {
         }
     }
 
+    private var label: some View {
+        HStack(spacing: 14) {
+            rowIcon
+            VStack(alignment: .leading, spacing: 1) {
+                Text(action.title)
+                    .font(.seira(15, .medium))
+                    .foregroundStyle(ink)
+                Text(action.disabled ? (action.disabledReason ?? action.subtitle) : action.subtitle)
+                    .font(.seira(12, .regular, relativeTo: .caption))
+                    .foregroundStyle(Color.seiraInk3)
+                    .lineLimit(2)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 14)
+        .frame(minHeight: 56)
+        .contentShape(Rectangle())
+    }
+
     var body: some View {
+        if action.readOnly {
+            label
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("chat-add.\(action.id)")
+        } else {
+            button
+        }
+    }
+
+    private var button: some View {
         Button {
             taps += 1
             onClose()
             action.run()
         } label: {
-            HStack(spacing: 14) {
-                rowIcon
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(action.title)
-                        .font(.seira(15, .medium))
-                        .foregroundStyle(ink)
-                    Text(action.disabled ? (action.disabledReason ?? action.subtitle) : action.subtitle)
-                        .font(.seira(12, .regular, relativeTo: .caption))
-                        .foregroundStyle(Color.seiraInk3)
-                        .lineLimit(2)
-                }
-                Spacer(minLength: 0)
-            }
-            .padding(.horizontal, 14)
-            .frame(minHeight: 56)
-            .contentShape(Rectangle())
+            label
         }
         .buttonStyle(.plain)
         .disabled(action.disabled)
