@@ -642,6 +642,86 @@ final class E2eLinkTests: XCTestCase {
             withExtendedLifetime(link) {}
         }
     }
+
+    /// A computer that moves to the workspace "work" when the switch is done. `states` has the state of the switch for
+    /// each request in turn, and a request whose body has a nonce gets the proof.
+    private func switching(
+        _ states: [String], signer: P256.KeyAgreement.PrivateKey? = nil
+    ) async throws -> FakeComputer {
+        let prove = proof(signer: signer)
+        let left = Kept(states)
+        return try await computer(reply: { body, handshakeHash in
+            if (try? JSONDecoder().decode([String: String].self, from: body))?["nonce"] != nil {
+                return prove(body, handshakeHash)
+            }
+            let state = left.value.first ?? "done"
+            left.value = Array(left.value.dropFirst())
+            let isOpen = state == "done"
+            // One answer that serves the list, the start and the status of a switch.
+            return Data("""
+            {"workspaces":[{"id":"local","environmentId":"\(oldEnvironment)","current":\(!isOpen)},\
+            {"id":"work","environmentId":"\(newEnvironment)","current":\(isOpen)}],\
+            "switch":{"id":"\(operation)","workspaceId":"work","environmentId":"\(newEnvironment)","state":"\(state)"}}
+            """.utf8)
+        })
+    }
+
+    @MainActor
+    func testAPhoneFinishesASwitchAndKeepsItsLink() async throws {
+        let computer = try await switching(["pending", "pending", "done"])
+        let link = try await open(try computer.endpoint())
+        let flow = WorkspaceSwitchFlow()
+        let started = try await flow.start(workspaceId: "work", link: link)
+        guard case .waiting = started else { return XCTFail("got \(started)") }
+        let result = try await flow.finish(link: link)
+        XCTAssertEqual(result, .switched(environmentId: newEnvironment))
+        XCTAssertTrue(link.isOpen)
+        let listed = try await link.client.workspaces()
+        XCTAssertEqual(listed?.first { $0.current }?.environmentId, newEnvironment)
+        XCTAssertEqual(computer.offered.count, 1)
+        withExtendedLifetime(link) {}
+    }
+
+    @MainActor
+    func testASwitchThatWaitsFinishesOnANewLinkOfTheSamePairingOnly() async throws {
+        let first = try await switching(["pending", "pending"])
+        let pairing = connection([try first.endpoint()])
+        let flow = WorkspaceSwitchFlow()
+        let lost = try await E2eLink.open(connection: pairing, token: token, app: "test 1.0")
+        _ = try await flow.start(workspaceId: "work", link: lost)
+        lost.close()
+        do {
+            let result = try await flow.finish(link: lost)
+            XCTFail("got \(result)")
+        } catch {}
+
+        let second = try await switching(["done", "pending", "pending"])
+        var moved = pairing
+        moved.endpoints = [try second.endpoint()]
+        let link = try await E2eLink.open(connection: moved, token: token, app: "test 1.0")
+        let result = try await flow.finish(link: link)
+        XCTAssertEqual(result, .switched(environmentId: newEnvironment))
+
+        _ = try await flow.start(workspaceId: "work", link: link)
+        moved.companionDeviceId = "device-2"
+        moved.endpoints = [try await switching([]).endpoint()]
+        let other = try await E2eLink.open(connection: moved, token: token, app: "test 1.0")
+        let refused = try await flow.finish(link: other)
+        XCTAssertEqual(refused, .rejected(.pairingChanged))
+        withExtendedLifetime((link, other)) {}
+    }
+
+    @MainActor
+    func testAServerThatCopiesTheAnswersWithoutThePinnedKeyGetsNoSwitch() async throws {
+        let stranger = P256.KeyAgreement.PrivateKey()
+        let computer = try await switching(["pending", "pending", "done"], signer: stranger)
+        let link = try await open(try computer.endpoint())
+        let flow = WorkspaceSwitchFlow()
+        _ = try await flow.start(workspaceId: "work", link: link)
+        let result = try await flow.finish(link: link)
+        XCTAssertEqual(result, .rejected(.verificationFailed))
+        withExtendedLifetime(link) {}
+    }
 }
 
 /// A value that the queue of a fake computer and a test share.

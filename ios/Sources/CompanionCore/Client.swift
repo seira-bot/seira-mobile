@@ -2587,12 +2587,6 @@ public struct CompanionClient: Sendable {
     }
 }
 
-extension CompanionClient: WorkspaceSwitchTransport {
-    public func environmentId() async throws -> String {
-        try await environment().environmentId
-    }
-}
-
 /// Answers every redirect with "do not follow", so the 3xx response itself
 /// comes back and `CompanionClient.check` turns it into an error.
 final class RejectRedirects: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
