@@ -417,11 +417,16 @@ internal fun PairedScreen(
     val connection by session.connection.collectAsState()
     val canAdminister = connection?.canAdminister == true
 
+    // A page of the old computer closes after a switch. The effects that open a page say the computer first themselves,
+    // so this one never closes what a tap just opened.
+    LaunchedEffect(connection?.id) { navigator.showComputer(connection?.id) }
+
     // Session already resolved the exact task; the coordinator records the
     // stack and consumes in one commit — keyed on generation so a superseded
     // tap cannot run against a newer pending target.
     LaunchedEffect(resolution?.generation) {
         val held = resolution ?: return@LaunchedEffect
+        navigator.showComputer(session.connection.value?.id)
         onCommit(held, navigator)
     }
 

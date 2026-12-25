@@ -126,6 +126,39 @@ sealed interface Destination {
     data class Thread(val threadId: String) : Conversation
 }
 
+/** Whether this page is addressed by an id of one computer, which means nothing on another one. */
+internal val Destination.namesOneComputer: Boolean
+    get() = when (this) {
+        is Destination.Conversation,
+        is Destination.Threads,
+        is Destination.BotProfile,
+        is Destination.Overview,
+        is Destination.Computer,
+        is Destination.Browser,
+        is Destination.BoardGoal,
+        is Destination.Workflow,
+        is Destination.WorkflowRun,
+        -> true
+        Destination.Roster,
+        Destination.Settings,
+        Destination.Routines,
+        Destination.Calendar,
+        Destination.ConnectedApps,
+        Destination.AiUsage,
+        Destination.Announcements,
+        Destination.ArchivedBots,
+        Destination.Search,
+        Destination.Computers,
+        Destination.Briefing,
+        Destination.Walkie,
+        Destination.Templates,
+        Destination.TeamMap,
+        Destination.TeamMemory,
+        Destination.PublishedApps,
+        Destination.TeamFiles,
+        -> false
+    }
+
 /** Names of the tabs of [Destination.BotProfile]. */
 object BotProfileTabs {
     const val ACTIVITY = "activity"
@@ -144,7 +177,12 @@ class CompanionNavigator(
     homeTab: HomeTab = HomeTab.Chats,
     sectionFilter: String? = null,
     boardOpen: Boolean = false,
+    connectionId: String? = null,
 ) {
+    /** The pairing whose pages are on the stack, or null before the first one is known. */
+    var connectionId: String? = connectionId
+        private set
+
     var stack: List<Destination> by mutableStateOf(initial.ifEmpty { listOf(Destination.Roster) })
         private set
 
@@ -266,6 +304,18 @@ class CompanionNavigator(
         boardOpen = false
     }
 
+    /**
+     * The pages that follow are of the computer [id]. When the stack held another one, the pages that name something of
+     * that computer close, and the rest stays. Call it before a page of [id] opens: a later call for the same computer
+     * closes nothing.
+     */
+    fun showComputer(id: String?) {
+        if (id == null || id == connectionId) return
+        val switched = connectionId != null
+        connectionId = id
+        if (switched) stack = stack.filterNot { it.namesOneComputer }.ifEmpty { listOf(Destination.Roster) }
+    }
+
     /** The morning notification lands on the deck, with the roster behind it. */
     fun openBriefing() {
         stack = listOf(Destination.Roster, Destination.Briefing)
@@ -329,6 +379,7 @@ class CompanionNavigator(
         private const val SECTION = "section:"
         private const val BOARD_OPEN = "board-open"
         private const val BOARD_GOAL = "boardgoal:"
+        private const val CONNECTION = "connection:"
         private const val THREAD = "thread:"
         private const val COMPUTER = "computer:"
         private const val BROWSER = "browser:"
@@ -441,7 +492,7 @@ class CompanionNavigator(
          * [rememberSaveable] runs its init and the next bond starts on roster.
          */
         fun saver(bondGeneration: Int): Saver<CompanionNavigator, List<String>> = Saver(
-            save = { encodeWithBond(it.stack, bondGeneration, it.homeTab, it.sectionFilter, it.boardOpen) },
+            save = { encodeWithBond(it.stack, bondGeneration, it.homeTab, it.sectionFilter, it.boardOpen, it.connectionId) },
             restore = { restoreForGeneration(it, bondGeneration) },
         )
 
@@ -460,7 +511,8 @@ class CompanionNavigator(
                 ?.let { name -> HomeTab.entries.firstOrNull { it.name == name } }
                 ?: HomeTab.Chats
             val section = rest.firstOrNull { it.startsWith(SECTION) }?.removePrefix(SECTION)
-            return CompanionNavigator(decode(rest), tab, section, boardOpen = BOARD_OPEN in rest)
+            val connection = rest.firstOrNull { it.startsWith(CONNECTION) }?.removePrefix(CONNECTION)
+            return CompanionNavigator(decode(rest), tab, section, boardOpen = BOARD_OPEN in rest, connectionId = connection)
         }
 
         /**
@@ -473,9 +525,10 @@ class CompanionNavigator(
             homeTab: HomeTab = HomeTab.Chats,
             sectionFilter: String? = null,
             boardOpen: Boolean = false,
+            connectionId: String? = null,
         ): List<String> =
             listOf(BOND_MARKER + bondGeneration, TAB + homeTab.name) +
-                listOfNotNull(sectionFilter?.let { SECTION + it }, BOARD_OPEN.takeIf { boardOpen }) +
+                listOfNotNull(sectionFilter?.let { SECTION + it }, BOARD_OPEN.takeIf { boardOpen }, connectionId?.let { CONNECTION + it }) +
                 encode(stack)
     }
 }
