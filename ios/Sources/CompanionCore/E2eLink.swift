@@ -12,6 +12,9 @@ public final class E2eLink: Sendable {
     static let path = "/v1/e2e"
 
     private static let maximumRestartWaitMilliseconds: Int64 = 15_000
+    /// For all direct routes together when a relay can follow. It leaves the relay more than half of the time that a
+    /// widget action or a share has.
+    static let directSeconds = 8.0
 
     /// The direct route that carries the session, or nil when a relay carries it.
     public let endpoint: CompanionEndpoint?
@@ -74,7 +77,7 @@ public final class E2eLink: Sendable {
     }
 
     /// Tries the direct routes of `connection` in their order, then its relays unless the computer allows this phone on
-    /// direct routes only. A hosted route is never one of them.
+    /// direct routes only. A hosted route is never one of them. Before a relay, the direct routes share a time limit.
     ///
     /// `ComputerNotVerifiedError` is a hard stop: no other route is tried, and the caller must not fall back to a plain
     /// one. A pairing without a pinned key is refused in the same way. `PhoneRemovedError` means that a computer
@@ -88,7 +91,8 @@ public final class E2eLink: Sendable {
 
     /// `relayURL` is the address of a relay by its name, which only tests change.
     static func open(
-        connection: Connection, token: String, app: String, relayURL: @Sendable (String) -> URL?
+        connection: Connection, token: String, app: String, directSeconds: Double = E2eLink.directSeconds,
+        relayURL: @Sendable (String) -> URL?
     ) async throws -> E2eLink {
         guard !connection.pairedWithServer,
               let pin = connection.transportPublicKey.flatMap(PhoneSecretCrypto.canonicalBase64URL),
@@ -96,13 +100,18 @@ public final class E2eLink: Sendable {
         else { throw ComputerNotVerifiedError() }
         let psk = try E2eKeys.psk(credential: token, keyId: E2eKeys.keyId(transportPublicKey: pin))
         var failure: Error?
-        for endpoint in connection.orderedEndpoints where endpoint.kind != .hosted {
+        let relayRoute = connection.relayRoute.flatMap { $0.isValid && !$0.localOnly ? $0 : nil }
+        let directRoutes = connection.orderedEndpoints.filter { $0.kind != .hosted }
+        let directEnd = ProcessInfo.processInfo.systemUptime + directSeconds
+        for (index, endpoint) in directRoutes.enumerated() {
             guard let url = webSocketURL(endpoint) else { continue }
+            let left = max(directEnd - ProcessInfo.processInfo.systemUptime, 0)
+            let limit: Double? = relayRoute == nil ? nil : left / Double(directRoutes.count - index)
             let channel = E2eChannel(
                 handshake: try E2ePhoneHandshake(transportPublicKey: pin, psk: psk, route: .direct, app: app)
             )
             do {
-                try await channel.connect(to: url)
+                try await channel.connect(to: url, within: limit)
             } catch let error where error is ComputerNotVerifiedError || error is CancellationError {
                 throw error
             } catch {
@@ -111,9 +120,7 @@ public final class E2eLink: Sendable {
             }
             return try await link(channel, connection: connection, token: token, endpoint: endpoint, pin: pin)
         }
-        guard let route = connection.relayRoute, route.isValid, !route.localOnly else {
-            throw failure ?? E2eLinkError.noDirectRoute
-        }
+        guard let route = relayRoute else { throw failure ?? E2eLinkError.noDirectRoute }
         let channel: E2eChannel
         do {
             let hello = try E2eRelay.hello(route: route, credential: token)

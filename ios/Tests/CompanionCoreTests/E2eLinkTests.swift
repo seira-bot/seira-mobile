@@ -957,6 +957,123 @@ final class E2eLinkTests: XCTestCase {
         XCTAssertEqual(dials.value, 2)
     }
 
+    // MARK: - After a refusal, and before the pin
+
+    private func refusals() throws -> RefusedComputers {
+        let suite = "refusals-\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        addTeardownBlock { UserDefaults.standard.removePersistentDomain(forName: suite) }
+        return RefusedComputers(defaults: defaults)
+    }
+
+    @MainActor
+    func testARefusedPairingIsNotDialedAfterARelaunchUntilANewPairing() async throws {
+        let forger = try await self.computer(message2: Self.withLastByteChanged)
+        let honest = try await self.computer()
+        let refusals = try self.refusals()
+        func launched(_ pairing: Connection) -> EncryptedRoute {
+            EncryptedRoute(connection: pairing, token: token, app: "test 1.0", refusals: refusals)
+        }
+        var pairing = connection([try forger.endpoint()])
+        let first = await routeError(launched(pairing))
+        XCTAssertTrue(first is ComputerNotVerifiedError)
+
+        pairing.endpoints = [try honest.endpoint()]
+        let relaunched = launched(pairing)
+        let second = await routeError(relaunched)
+        XCTAssertTrue(second is ComputerNotVerifiedError)
+        _ = await relaunched.ready()
+        XCTAssertTrue(honest.offered.isEmpty)
+
+        var pairedAgain = pairing
+        pairedAgain.companionDeviceId = "device-2"
+        let fresh = launched(pairedAgain)
+        _ = try await fresh.open()
+        fresh.close()
+        refusals.remove(id: pairing.id)
+        let cleared = await routeError(launched(pairing))
+        XCTAssertNil(cleared)
+        XCTAssertEqual(honest.offered.count, 2)
+    }
+
+    @MainActor
+    func testARouteThatRefusedItsComputerEndsItsSession() async throws {
+        let computer = try await self.computer()
+        let refusals = try self.refusals()
+        let pairing = connection([try computer.endpoint()])
+        let route = EncryptedRoute(connection: pairing, token: token, app: "test 1.0", refusals: refusals)
+        _ = try await route.open()
+        route.refuse()
+        XCTAssertFalse(route.isOpen)
+        XCTAssertThrowsError(try route.client.makeRequest("GET", "/api/health"))
+        let again = await routeError(EncryptedRoute(connection: pairing, token: token, app: "", refusals: refusals))
+        XCTAssertTrue(again is ComputerNotVerifiedError)
+        XCTAssertEqual(computer.offered.count, 1)
+    }
+
+    func testAPlainClientSendsNothingAfterItsPairingGotThePin() async throws {
+        let outside = try OutsideServer()
+        let port = Int(try await outside.start())
+        defer { outside.stop() }
+        let endpoint = try XCTUnwrap(CompanionEndpoint.direct(host: "127.0.0.1", port: port, kind: .lan, priority: 0))
+        let gate = PlainRouteGate()
+        let client = try connection([endpoint], pinned: false)
+            .plainClient(dialing: endpoint, token: token, gate: gate, isOn: true)
+        let request = try client.makeRequest("GET", "/api/health")
+        gate.close()
+        XCTAssertThrowsError(try client.makeRequest("GET", "/api/health"))
+        XCTAssertThrowsError(try client.limited(to: 5).makeRequest("GET", "/api/health"))
+        XCTAssertThrowsError(try client.events(since: nil))
+        do {
+            try await client.send(request)
+            XCTFail("a request that was made before the pin was sent after it")
+        } catch {
+            XCTAssertEqual(error as? E2eLinkError, .closed)
+        }
+        let socket = client.viewerSocket(request)
+        socket.resume()
+        XCTAssertNotEqual(socket.state, .running)
+        XCTAssertEqual(outside.connections, 0)
+        XCTAssertThrowsError(
+            try connection([endpoint]).plainClient(dialing: nil, token: token, gate: PlainRouteGate(), isOn: true)
+        )
+    }
+
+    @MainActor
+    func testTheLiveBrowserOpensTheSessionThatItNeeds() async throws {
+        let computer = try await self.computer()
+        let route = self.route(connection([try computer.endpoint()]))
+        let browser = BrowserLiveClient(route: route)
+        _ = try await browser.action(botId: "bot", viewerId: "viewer", body: ["type": "take"])
+        XCTAssertEqual(computer.offered.count, 1)
+        XCTAssertEqual(computer.heads.count, 1)
+        route.close()
+    }
+
+    func testSilentDirectRoutesLeaveTimeForTheRelay() async throws {
+        var endpoints: [CompanionEndpoint] = []
+        for priority in 0..<4 {
+            let silent = try OutsideServer(answers: false)
+            addTeardownBlock { silent.stop() }
+            let port = Int(try await silent.start())
+            endpoints.append(try XCTUnwrap(
+                CompanionEndpoint.direct(host: "127.0.0.1", port: port, kind: .lan, priority: priority)
+            ))
+        }
+        let relay = try await self.computer(relay: FakeRelay())
+        var pairing = try away([relay1])
+        pairing.endpoints = endpoints
+        pairing.activeEndpoint = nil
+        let url = try relay.relayURL()
+        let start = Date()
+        let link = try await E2eLink.open(
+            connection: pairing, token: token, app: "test 1.0", directSeconds: 2, relayURL: { _ in url }
+        )
+        XCTAssertLessThan(Date().timeIntervalSince(start), 10)
+        XCTAssertNil(link.endpoint)
+        XCTAssertTrue(link.isOpen)
+    }
+
     // MARK: - The widgets and the share extension
 
     private func shortLived(_ connection: Connection, _ route: EncryptedRoute?) -> ShortLivedComputer {
@@ -1102,22 +1219,60 @@ final class E2eLinkTests: XCTestCase {
     /// They reach the computer through `ShortLivedComputer`, `EncryptedRoute` or `plainClient`, which keep the bearer
     /// of a pinned pairing inside the session.
     func testTheExtensionsMakeNoClientThemselves() throws {
-        let ios = URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
         for folder in ["Shared", "Widgets", "ShareExtension", "AppShared"] {
-            let all = FileManager.default.enumerator(
-                at: ios.appendingPathComponent(folder), includingPropertiesForKeys: nil
-            )
-            let files = (all?.allObjects as? [URL] ?? []).filter { $0.pathExtension == "swift" }
-            XCTAssertFalse(files.isEmpty, folder)
-            for file in files {
-                let source = try String(contentsOf: file, encoding: .utf8)
+            for (file, source) in try Self.sources(in: folder) {
                 let made = source.range(
                     of: #"(CompanionClient|BrowserLiveClient)\s*(\.init)?\s*\("#, options: .regularExpression
                 )
-                XCTAssertNil(made, file.lastPathComponent)
+                XCTAssertNil(made, file)
             }
         }
+    }
+
+    /// `Session` takes its plain clients from `plainClient`, and the client of each request from `ready`, `withClient`
+    /// or `perform`. A call on a `client` that it holds would skip the wait for the session.
+    func testTheAppSendsNoRequestAroundTheSession() throws {
+        for (file, source) in try Self.sources(in: "App") {
+            let released = Self.withoutDebugCode(source)
+            let made = released.range(
+                of: #"CompanionClient\s*(\.init)?\s*\(|BrowserLiveClient\s*(\.init)?\s*\(\s*connection"#,
+                options: .regularExpression
+            )
+            XCTAssertNil(made, file)
+            guard file == "Session.swift" else { continue }
+            let direct = released.range(
+                of: #"\b(try|await)[?!]?\s+(\w+[?!]?\.)*(?!CompanionClient\b)\w*[cC]lient[?!]?\.\w+\("#, options: .regularExpression
+            )
+            XCTAssertNil(direct, direct.map { String(released[$0]) } ?? "")
+        }
+    }
+
+    private static func sources(in folder: String) throws -> [(file: String, source: String)] {
+        let ios = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        let all = FileManager.default.enumerator(at: ios.appendingPathComponent(folder), includingPropertiesForKeys: nil)
+        let files = (all?.allObjects as? [URL] ?? []).filter { $0.pathExtension == "swift" }
+        XCTAssertFalse(files.isEmpty, folder)
+        return try files.map { ($0.lastPathComponent, try String(contentsOf: $0, encoding: .utf8)) }
+    }
+
+    /// The branches of `#else` stay.
+    private static func withoutDebugCode(_ source: String) -> String {
+        var kept: [Bool] = []
+        var lines: [String] = []
+        for line in source.components(separatedBy: "\n") {
+            let word = line.trimmingCharacters(in: .whitespaces)
+            if word.hasPrefix("#if") {
+                kept.append(word != "#if DEBUG")
+            } else if word.hasPrefix("#else"), !kept.isEmpty {
+                kept[kept.count - 1] = true
+            } else if word.hasPrefix("#endif") {
+                _ = kept.popLast()
+            } else if !kept.contains(false) {
+                lines.append(line)
+            }
+        }
+        return lines.joined(separator: "\n")
     }
 
     func testAChannelThatHeardNothingForLongIsNotOpen() async throws {
@@ -1151,7 +1306,15 @@ final class E2eLinkTests: XCTestCase {
             .retry(message: "Update the Seira app to connect to this computer.", waitSeconds: 0)
         )
         XCTAssertEqual(
-            line(E2eLinkError.noDirectRoute), .retry(message: "Can't reach your computer. Trying again…", waitSeconds: 0)
+            line(E2eLinkError.noDirectRoute),
+            .retry(
+                message: "This phone has no encrypted route to your computer. "
+                    + "Pair it again with a new QR code from your computer.",
+                waitSeconds: 0
+            )
+        )
+        XCTAssertEqual(
+            line(E2eLinkError.timedOut), .retry(message: "Can't reach your computer. Trying again…", waitSeconds: 0)
         )
         XCTAssertEqual(
             line(CancellationError()), .retry(message: "Can't reach your computer. Trying again…", waitSeconds: 0)
@@ -1187,13 +1350,16 @@ private final class Kept<Value>: @unchecked Sendable {
     }
 }
 
-/// Counts the connections that arrive outside the session, and closes them.
+/// Counts the connections that arrive outside the session, and closes them, or says nothing if it does not answer.
 private final class OutsideServer: @unchecked Sendable {
     private let queue = DispatchQueue(label: "outside-server")
     private let listener: NWListener
+    private let answers: Bool
     private var count = 0
+    private var silent: [NWConnection] = []
 
-    init() throws {
+    init(answers: Bool = true) throws {
+        self.answers = answers
         let parameters = NWParameters.tcp
         parameters.requiredLocalEndpoint = .hostPort(host: .ipv4(.loopback), port: .any)
         listener = try NWListener(using: parameters)
@@ -1205,8 +1371,14 @@ private final class OutsideServer: @unchecked Sendable {
         let ready = XCTestExpectation(description: "the outside server listens")
         listener.stateUpdateHandler = { if case .ready = $0 { ready.fulfill() } }
         listener.newConnectionHandler = { [weak self] connection in
-            self?.count += 1
-            connection.cancel()
+            guard let self else { return }
+            self.count += 1
+            if self.answers {
+                connection.cancel()
+            } else {
+                self.silent.append(connection)
+                connection.start(queue: self.queue)
+            }
         }
         listener.start(queue: queue)
         let result = await XCTWaiter().fulfillment(of: [ready], timeout: 10)
@@ -1218,263 +1390,5 @@ private final class OutsideServer: @unchecked Sendable {
 
     func stop() {
         listener.cancel()
-    }
-}
-
-/// What stands between the phone and a `FakeComputer`. It can read, change and close, but it holds no key.
-private struct FakeRelay {
-    var toPhone: (Data) -> Data = { $0 }
-    var toComputer: (Data) -> Data = { $0 }
-    /// What the relay does with the first message of the phone.
-    var answer: (FakeComputer) -> Void = { $0.sendText(ready) }
-}
-
-/// One computer that answers each request with `body`, or with what `reply` makes of it. With `relay` it is behind one.
-/// Everything is confined to `queue`.
-private final class FakeComputer: @unchecked Sendable {
-    let closed = XCTestExpectation(description: "the phone closed the session")
-
-    private final class Upgrades: @unchecked Sendable {
-        var offers: [[String]] = []
-        var headerLines: [String] = []
-    }
-
-    private let queue = DispatchQueue(label: "fake-computer")
-    private let upgrades = Upgrades()
-    private let listener: NWListener
-    private let responder: E2eTestComputer
-    private let message2: (Data) -> Data
-    /// The status line after the version, and any header lines below it.
-    private let status: String
-    private let body: Data
-    /// Makes the answer of the request body and the handshake hash, in place of `body`.
-    private let reply: ((Data, Data) -> Data)?
-    private var socket: NWConnection?
-    private var session: E2eSession?
-    private var mux = YamuxMux(role: .computer)
-    private var requests: [UInt32: Data] = [:]
-    private var outgoing: [UInt32: Data] = [:]
-    private var requestHeads: [String] = []
-    private var streamBytes = Data()
-    private var openedStreams = 0
-    private var code: UInt16?
-    private let relay: FakeRelay?
-    private var relayTexts: [String] = []
-    private var relayBytes: [Data] = []
-
-    init(
-        _ responder: E2eTestComputer, subprotocol: String?, message2: @escaping (Data) -> Data, status: String,
-        body: Data, reply: ((Data, Data) -> Data)?, relay: FakeRelay?
-    ) throws {
-        self.responder = responder
-        self.message2 = message2
-        self.status = status
-        self.body = body
-        self.reply = reply
-        self.relay = relay
-        let options = NWProtocolWebSocket.Options()
-        // The listener copies the options, so the handler must be there before it exists.
-        options.setClientRequestHandler(queue) { [upgrades] subprotocols, headers in
-            upgrades.offers.append(subprotocols)
-            upgrades.headerLines += headers.map { "\($0.name): \($0.value)" }
-            return NWProtocolWebSocket.Response(status: .accept, subprotocol: subprotocol, additionalHeaders: nil)
-        }
-        let parameters = NWParameters.tcp
-        parameters.defaultProtocolStack.applicationProtocols.insert(options, at: 0)
-        parameters.requiredLocalEndpoint = .hostPort(host: .ipv4(.loopback), port: .any)
-        listener = try NWListener(using: parameters)
-    }
-
-    var offered: [[String]] { queue.sync { upgrades.offers } }
-    var outerHeaders: [String] { queue.sync { upgrades.headerLines } }
-    var heads: [String] { queue.sync { requestHeads } }
-    var received: Data { queue.sync { streamBytes } }
-    var streams: Int { queue.sync { openedStreams } }
-    var closeCode: UInt16? { queue.sync { code } }
-    /// The unencrypted messages that the relay got from the phone.
-    var hellos: [String] { queue.sync { relayTexts } }
-    /// Every binary message that passed through the relay, before it changed any.
-    var seen: [Data] { queue.sync { relayBytes } }
-    /// The count of `seen`, for a block that already runs on `queue`.
-    var seenOnQueue: Int { relayBytes.count }
-
-    func endpoint(priority: Int = 0) throws -> CompanionEndpoint {
-        let port = Int(try XCTUnwrap(listener.port).rawValue)
-        return try XCTUnwrap(CompanionEndpoint.direct(host: "127.0.0.1", port: port, kind: .lan, priority: priority))
-    }
-
-    func relayURL() throws -> URL {
-        let port = try XCTUnwrap(listener.port).rawValue
-        return try XCTUnwrap(URL(string: "ws://127.0.0.1:\(port)/v1/phone"))
-    }
-
-    func start() async throws {
-        let ready = XCTestExpectation(description: "the fake computer listens")
-        listener.stateUpdateHandler = { if case .ready = $0 { ready.fulfill() } }
-        listener.newConnectionHandler = { [weak self] connection in
-            guard let self else { return }
-            self.socket = connection
-            connection.start(queue: self.queue)
-            self.receiveNext(connection)
-        }
-        listener.start(queue: queue)
-        let result = await XCTWaiter().fulfillment(of: [ready], timeout: 10)
-        guard result == .completed else { throw E2eTestFailure(message: "the fake computer did not start") }
-    }
-
-    func stop() {
-        queue.async {
-            self.listener.cancel()
-            self.socket?.cancel()
-        }
-    }
-
-    func goAway(_ code: UInt32) {
-        queue.async {
-            self.mux.goAway(code)
-            self.drain()
-        }
-    }
-
-    func sendRaw(_ bytes: Data) {
-        queue.async { self.send(bytes) }
-    }
-
-    func closeOutside(_ code: UInt16) {
-        queue.async { self.close(code) }
-    }
-
-    func later(_ seconds: Double, _ work: @escaping (FakeComputer) -> Void) {
-        queue.asyncAfter(deadline: .now() + seconds) { work(self) }
-    }
-
-    private func receiveNext(_ connection: NWConnection) {
-        connection.receiveMessage { [weak self] data, context, _, error in
-            guard let self else { return }
-            let metadata = context?.protocolMetadata(definition: NWProtocolWebSocket.definition)
-            if let socket = metadata as? NWProtocolWebSocket.Metadata, socket.opcode == .close {
-                self.code = Self.number(socket.closeCode)
-                self.closed.fulfill()
-                return
-            }
-            guard error == nil, let data else { return }
-            if let relay = self.relay {
-                if (metadata as? NWProtocolWebSocket.Metadata)?.opcode == .text {
-                    self.relayTexts.append(String(decoding: data, as: UTF8.self))
-                    relay.answer(self)
-                } else {
-                    self.relayBytes.append(data)
-                    self.receive(relay.toComputer(data))
-                }
-            } else {
-                self.receive(data)
-            }
-            self.receiveNext(connection)
-        }
-    }
-
-    private static func number(_ code: NWProtocolWebSocket.CloseCode) -> UInt16 {
-        switch code {
-        case .protocolCode(let defined): return defined.rawValue
-        case .applicationCode(let value), .privateCode(let value): return value
-        @unknown default: return 0
-        }
-    }
-
-    private func receive(_ bytes: Data) {
-        do {
-            if let session {
-                try mux.receive(session.open(bytes))
-                drain()
-                pump()
-            } else if let accepted = try responder.accept(bytes) {
-                session = accepted.session
-                sendToPhone(message2(accepted.message2))
-            } else {
-                close(4001)
-            }
-        } catch is E2eError where relay != nil {
-            close(4000)
-        } catch {
-            XCTFail("the fake computer got \(error)")
-        }
-    }
-
-    private func drain() {
-        for event in mux.takeEvents() {
-            switch event {
-            case .send(let frame):
-                if let record = try? session?.seal(frame) { sendToPhone(record) }
-            case .opened(let id):
-                openedStreams += 1
-                mux.accept(id)
-                drain()
-            case .data(let id, let data):
-                streamBytes.append(data)
-                request(id, data)
-            default:
-                break
-            }
-        }
-    }
-
-    private func request(_ id: UInt32, _ data: Data) {
-        guard outgoing[id] == nil else { return }
-        var bytes = requests[id] ?? Data()
-        bytes.append(data)
-        requests[id] = bytes
-        guard let end = bytes.range(of: Data("\r\n\r\n".utf8)) else { return }
-        let head = String(decoding: bytes[..<end.lowerBound], as: UTF8.self)
-        guard bytes.count - end.upperBound >= Self.contentLength(head) else { return }
-        requestHeads.append(head)
-        requests[id] = nil
-        var answer = body
-        if let reply, let session { answer = reply(Data(bytes[end.upperBound...]), session.handshakeHash) }
-        outgoing[id] = Data("HTTP/1.1 \(status)\r\nContent-Length: \(answer.count)\r\n\r\n".utf8) + answer
-    }
-
-    private static func contentLength(_ head: String) -> Int {
-        for line in head.components(separatedBy: "\r\n") where line.lowercased().hasPrefix("content-length:") {
-            return Int(line.dropFirst("content-length:".count).trimmingCharacters(in: .whitespaces)) ?? 0
-        }
-        return 0
-    }
-
-    private func pump() {
-        for (id, bytes) in outgoing {
-            var left = bytes
-            while !left.isEmpty {
-                let taken = mux.write(id, left)
-                if taken == 0 { break }
-                left = Data(left.dropFirst(taken))
-            }
-            outgoing[id] = left.isEmpty ? nil : left
-        }
-        drain()
-    }
-
-    private func sendToPhone(_ bytes: Data) {
-        guard let relay else { return send(bytes) }
-        relayBytes.append(bytes)
-        send(relay.toPhone(bytes))
-    }
-
-    func sendText(_ text: String) {
-        send(Data(text.utf8), opcode: .text)
-    }
-
-    private func send(_ bytes: Data, opcode: NWProtocolWebSocket.Opcode = .binary) {
-        let context = NWConnection.ContentContext(
-            identifier: "message", metadata: [NWProtocolWebSocket.Metadata(opcode: opcode)]
-        )
-        socket?.send(content: bytes, contentContext: context, isComplete: true, completion: .idempotent)
-    }
-
-    func close(_ code: UInt16, _ reason: String? = nil) {
-        let metadata = NWProtocolWebSocket.Metadata(opcode: .close)
-        metadata.closeCode = .privateCode(code)
-        let context = NWConnection.ContentContext(identifier: "close", metadata: [metadata])
-        let content = reason.map { Data($0.utf8) }
-        socket?.send(content: content, contentContext: context, isComplete: true, completion: .idempotent)
     }
 }

@@ -65,7 +65,9 @@ struct WidgetAnswerIntent: AppIntent {
             return .result(dialog: "Open Seira to answer.")
         }
 
-        let computer = await ShortLivedComputer(connection: connection, token: token)
+        let computer = await ShortLivedComputer(
+            connection: connection, token: token, refusals: SeiraSharedConnectionStore.refusedComputers
+        )
         do {
             // reviewedSha256 stays nil on purpose: that field is the
             // skill-request review receipt, and a widget may never answer

@@ -27,6 +27,10 @@ enum SeiraSharedConnectionStore {
     static let registryKey = "companion.connections.v1"
     static let legacyConnectionKey = "companion.connection"
 
+    static var refusedComputers: RefusedComputers {
+        RefusedComputers(defaults: SeiraSharedConfiguration.sharedDefaults ?? .standard)
+    }
+
     static func resolve(
         sharedRegistryData: Data?,
         fallbackRegistryData: Data?,
