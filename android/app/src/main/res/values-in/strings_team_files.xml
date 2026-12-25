@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="team_files_title">File</string>
+    <string name="team_files_folder">Folder</string>
+    <string name="team_files_empty">Folder ini kosong.</string>
+    <string name="team_files_load_failed">File tim tidak dapat dimuat.</string>
+    <string name="team_files_forbidden">Akunmu tidak bisa melihat file tim.</string>
+    <string name="team_files_too_large">Lebih besar dari 25 MB. Buka di komputer.</string>
+    <string name="team_files_opening">Membuka %1$s…</string>
+    <string name="team_files_open_failed">File itu tidak dapat dibuka. Coba lagi.</string>
+</resources>

@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="chat2_header_screen">Buka layar bot</string>
+    <string name="chat2_header_menu">Lainnya tentang chat ini</string>
+    <string name="chat2_open_bot">Buka %1$s</string>
+    <string name="chat2_menu_find">Cari di percakapan</string>
+    <string name="chat2_menu_new_thread">Utas baru</string>
+    <string name="chat2_menu_new_thread_creating">Membuat utas…</string>
+    <string name="chat2_menu_new_thread_decision">Jawab dulu keputusan yang menunggu.</string>
+    <string name="chat2_menu_new_thread_unavailable">Chat ini tidak bisa memulai utas baru.</string>
+    <string name="chat2_menu_all_threads">Semua utas</string>
+    <string name="chat2_menu_model">Model</string>
+    <string name="chat2_menu_members">Anggota grup</string>
+    <string name="chat2_menu_bot_screen">Layar bot</string>
+    <string name="chat2_menu_share">Bagikan transkrip</string>
+    <string name="chat2_menu_share_markdown">Utas ini sebagai Markdown</string>
+    <string name="chat2_menu_share_json">Bagikan sebagai JSON</string>
+    <string name="chat2_find_hint">Cari di percakapan</string>
+    <string name="chat2_find_none">Tidak ada yang cocok</string>
+    <plurals name="chat2_find_count">
+        <item quantity="other">%1$d ditemukan</item>
+    </plurals>
+    <string name="chat2_find_previous">Hasil sebelumnya</string>
+    <string name="chat2_find_next">Hasil berikutnya</string>
+    <string name="chat2_find_close">Tutup pencarian</string>
+    <string name="chat2_msg_react">Beri reaksi %1$s</string>
+    <string name="chat2_msg_reply">Balas</string>
+    <string name="chat2_msg_edit">Edit pesan</string>
+    <string name="chat2_msg_more">Aksi lainnya</string>
+    <string name="chat2_reply_to">Membalas %1$s</string>
+    <string name="chat2_reply_cancel">Batalkan balasan</string>
+    <string name="chat2_reply_you">Kamu</string>
+    <string name="chat2_work_done">Bekerja selama %1$s</string>
+    <string name="chat2_work_seconds">%1$d dtk</string>
+    <string name="chat2_work_minutes">%1$d mnt %2$02d dtk</string>
+    <string name="chat2_work_instant">Bekerja</string>
+    <string name="chat2_approval_needed">Perlu persetujuan</string>
+    <string name="chat2_day_today">Hari ini</string>
+    <string name="chat2_day_yesterday">Kemarin</string>
+</resources>

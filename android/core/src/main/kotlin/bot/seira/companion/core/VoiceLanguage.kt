@@ -53,6 +53,7 @@ object AppLanguages {
         LanguageChoice("es", "Español"),
         LanguageChoice("fr", "Français"),
         LanguageChoice("hi", "हिन्दी"),
+        LanguageChoice("id", "Bahasa Indonesia"),
         LanguageChoice("it", "Italiano"),
         LanguageChoice("ja", "日本語"),
         LanguageChoice("ko", "한국어"),

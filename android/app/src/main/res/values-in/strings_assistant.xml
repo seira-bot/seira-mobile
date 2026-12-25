@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="assistant_title">Asisten default</string>
+    <string name="assistant_on_body">Gestur asisten membuka Seira di atas aplikasi yang sedang dipakai.</string>
+    <string name="assistant_off_body">Pilih Seira untuk membukanya di atas aplikasi apa pun dengan gestur asisten.</string>
+    <string name="assistant_panel_talk">Bicara</string>
+    <string name="assistant_panel_done">Selesai</string>
+    <string name="assistant_panel_close">Tutup Seira</string>
+    <string name="assistant_panel_hint">Ketuk Bicara. Kamu melihat kata-katanya sebelum ponsel mengirimnya.</string>
+    <string name="assistant_panel_not_heard">Ponsel tidak mendengar kata-kata. Ketuk Bicara untuk mencoba lagi.</string>
+    <string name="assistant_panel_live_call">Panggilan Live sedang memakai mikrofon. Akhiri panggilan untuk bicara di sini.</string>
+</resources>

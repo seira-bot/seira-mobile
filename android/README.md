@@ -31,7 +31,8 @@ Prefix `cleanTest` when a test count matters:
 
 The language list comes from the folders under `app/src/main/res`: the build writes
 the per-app language list, so there is no list to edit. English strings live in
-`res/values`; add or change one there, then update the other languages.
+`res/values`; add or change one there, then update the other languages. Indonesian is
+`id` everywhere except its folder, `values-in`: Android looks it up by the older code.
 
 ```sh
 node scripts/android-locale.mjs export --out <dir>      # <dir>/en.json, the text to translate
