@@ -1,6 +1,7 @@
 import Foundation
 
-/// A verified, encrypted session with the computer on a direct route, and the `client` that lives inside it.
+/// A verified, encrypted session with the computer, direct or through a relay, and the `client` that lives
+/// inside it.
 ///
 /// Security invariant: `client` exists only after the computer proved that it holds the key pinned in the pairing.
 /// Nothing before that carries the bearer, and `client` cannot send anything outside the session.
@@ -10,8 +11,10 @@ import Foundation
 public final class E2eLink: Sendable {
     static let path = "/v1/e2e"
 
-    /// The route that carries the session.
-    public let endpoint: CompanionEndpoint
+    private static let maximumRestartWaitMilliseconds: Int64 = 15_000
+
+    /// The direct route that carries the session, or nil when a relay carries it.
+    public let endpoint: CompanionEndpoint?
     public let client: CompanionClient
     private let withoutBearer: CompanionClient
     private let channel: E2eChannel
@@ -22,13 +25,13 @@ public final class E2eLink: Sendable {
         origin: E2eOrigin,
         connection: Connection,
         token: String,
-        endpoint: CompanionEndpoint,
+        endpoint: CompanionEndpoint?,
         transportPublicKey: Data
     ) {
         self.channel = channel
         self.endpoint = endpoint
         self.transportPublicKey = transportPublicKey
-        let dialed = connection.dialing(endpoint)
+        let dialed = endpoint.map { connection.dialing($0) } ?? connection
         let session = URLSession(configuration: Self.withoutProxy(.ephemeral))
         client = CompanionClient(connection: dialed, token: token, session: session, origin: origin)
         withoutBearer = CompanionClient(connection: dialed, token: nil, session: session, origin: origin)
@@ -70,14 +73,23 @@ public final class E2eLink: Sendable {
         return challenge.verify(proof)
     }
 
-    /// Tries the direct routes of `connection` in their order. A hosted route is never one of them.
+    /// Tries the direct routes of `connection` in their order, then its relays unless the computer allows this phone on
+    /// direct routes only. A hosted route is never one of them.
     ///
     /// `ComputerNotVerifiedError` is a hard stop: no other route is tried, and the caller must not fall back to a plain
     /// one. A pairing without a pinned key is refused in the same way. `PhoneRemovedError` means that a computer
-    /// refused this phone and no other route opened.
+    /// refused this phone on a direct route and no other route opened. `RelayError` says why the relays failed, after
+    /// the direct routes failed too.
     ///
     /// `app` is a platform and version label of at most 40 characters.
     public static func open(connection: Connection, token: String, app: String) async throws -> E2eLink {
+        try await open(connection: connection, token: token, app: app, relayURL: relayURL)
+    }
+
+    /// `relayURL` is the address of a relay by its name, which only tests change.
+    static func open(
+        connection: Connection, token: String, app: String, relayURL: @Sendable (String) -> URL?
+    ) async throws -> E2eLink {
         guard !connection.pairedWithServer,
               let pin = connection.transportPublicKey.flatMap(PhoneSecretCrypto.canonicalBase64URL),
               E2eKeys.isPublicKey(pin)
@@ -99,7 +111,73 @@ public final class E2eLink: Sendable {
             }
             return try await link(channel, connection: connection, token: token, endpoint: endpoint, pin: pin)
         }
-        throw failure ?? E2eLinkError.noDirectRoute
+        guard let route = connection.relayRoute, route.isValid, !route.localOnly else {
+            throw failure ?? E2eLinkError.noDirectRoute
+        }
+        let channel: E2eChannel
+        do {
+            let hello = try E2eRelay.hello(route: route, credential: token)
+            channel = try await dialRelays(route, relayURL: relayURL) {
+                let handshake = try E2ePhoneHandshake(transportPublicKey: pin, psk: psk, route: .relay, app: app)
+                return E2eChannel(handshake: handshake, relayHello: hello)
+            }
+        } catch let error as RelayError {
+            if let failure, failure is PhoneRemovedError { throw failure }
+            throw error
+        }
+        return try await link(channel, connection: connection, token: token, endpoint: nil, pin: pin)
+    }
+
+    private static func relayURL(_ relay: String) -> URL? {
+        URL(string: "wss://\(relay)\(E2eRelay.path)")
+    }
+
+    /// The computer is offline only when every relay said so.
+    private static func dialRelays(
+        _ route: E2eRelayRoute,
+        relayURL: @Sendable (String) -> URL?,
+        makeChannel: () throws -> E2eChannel
+    ) async throws -> E2eChannel {
+        var failure = RelayError(.unreachable)
+        for (index, relay) in route.relays.enumerated() {
+            guard let url = relayURL(relay) else { throw RelayError(.unreachable) }
+            var channel = try makeChannel()
+            var result = try await relayFailure(channel, url)
+            if result?.closeCode == E2eRelay.closeNoDataSocket {
+                channel = try makeChannel()
+                result = try await relayFailure(channel, url)
+            }
+            guard let error = result else { return channel }
+            if index == 0 || error.reason != .computerOffline { failure = error }
+            switch error.closeCode {
+            case E2eRelay.closeMalformed, E2eRelay.closeNoDataSocket, E2eRelay.closeLimited:
+                throw error
+            case E2eRelay.closeRestarting:
+                let wait = error.retryInMilliseconds ?? 0
+                if wait > maximumRestartWaitMilliseconds { throw error }
+                // The phones of a restarting relay must not all reach the next one at once.
+                if index < route.relays.count - 1 {
+                    try await Task.sleep(for: .milliseconds(wait + Int64.random(in: 0...(wait / 5))))
+                }
+            default:
+                break
+            }
+        }
+        throw failure
+    }
+
+    /// Nil means that `channel` is verified. A computer that is not the pinned one ends the whole attempt.
+    private static func relayFailure(_ channel: E2eChannel, _ url: URL) async throws -> RelayError? {
+        do {
+            try await channel.connect(to: url)
+            return nil
+        } catch let error where error is ComputerNotVerifiedError || error is CancellationError {
+            throw error
+        } catch let error as RelayError {
+            return error
+        } catch {
+            return RelayError(channel.reachedComputer ? .unconfirmed : .unreachable)
+        }
     }
 
     private static func webSocketURL(_ endpoint: CompanionEndpoint) -> URL? {
@@ -110,7 +188,7 @@ public final class E2eLink: Sendable {
     }
 
     private static func link(
-        _ channel: E2eChannel, connection: Connection, token: String, endpoint: CompanionEndpoint, pin: Data
+        _ channel: E2eChannel, connection: Connection, token: String, endpoint: CompanionEndpoint?, pin: Data
     ) async throws -> E2eLink {
         do {
             let loopback = try E2eLoopback(channel: channel)

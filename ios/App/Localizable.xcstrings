@@ -15554,6 +15554,118 @@
         }
       }
     },
+    "Your computer is asleep or offline.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Komputermu sedang tidur atau offline."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seu computador está suspenso ou offline."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你的电脑处于睡眠或离线状态。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你的電腦正在睡眠或已離線。"
+          }
+        }
+      }
+    },
+    "Couldn't reach your computer through Seira Relay. Trying again…": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tidak bisa menjangkau komputermu lewat Seira Relay. Mencoba lagi…"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não foi possível alcançar seu computador pelo Seira Relay. Tentando de novo…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法通过 Seira Relay 连接你的电脑。正在重试…"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "無法透過 Seira Relay 連線至你的電腦。正在重試…"
+          }
+        }
+      }
+    },
+    "Seira Relay is busy. Trying again…": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seira Relay sedang sibuk. Mencoba lagi…"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O Seira Relay está ocupado. Tentando de novo…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seira Relay 正忙。正在重试…"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seira Relay 忙碌中。正在重試…"
+          }
+        }
+      }
+    },
+    "Can't reach Seira Relay right now. Trying again…": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tidak bisa menjangkau Seira Relay saat ini. Mencoba lagi…"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não foi possível acessar o Seira Relay agora. Tentando de novo…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "目前无法连接 Seira Relay。正在重试…"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "目前無法連線至 Seira Relay。正在重試…"
+          }
+        }
+      }
+    },
     "Live call settings": {
       "localizations": {
         "id": {

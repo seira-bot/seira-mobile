@@ -9,8 +9,11 @@ private let device = "device-1"
 private let operation = "0123456789abcdef0123456789abcdef"
 private let oldEnvironment = "env-old"
 private let newEnvironment = "env-new"
+private let ready = #"{"t":"ready"}"#
+private let relay1 = "relay1.seira.bot"
+private let relay2 = "relay2.seira.bot"
 
-/// The phone's direct route against a computer that is written from the wire spec.
+/// The phone's direct and relay routes against a computer and a relay that are written from the wire spec.
 final class E2eLinkTests: XCTestCase {
     private let key = P256.KeyAgreement.PrivateKey()
 
@@ -25,11 +28,15 @@ final class E2eLinkTests: XCTestCase {
         message2: @escaping (Data) -> Data = { $0 },
         status: String = "200 OK",
         body: Data = Data(#"{"ok":true}"#.utf8),
-        reply: ((Data, Data) -> Data)? = nil
+        reply: ((Data, Data) -> Data)? = nil,
+        relay: FakeRelay? = nil
     ) async throws -> FakeComputer {
-        let responder = E2eTestComputer(transport: transport ?? key, route: .direct, psks: [try pinnedPsk()])
+        let responder = E2eTestComputer(
+            transport: transport ?? key, route: relay == nil ? .direct : .relay, psks: [try pinnedPsk()]
+        )
         let computer = try FakeComputer(
-            responder, subprotocol: subprotocol, message2: message2, status: status, body: body, reply: reply
+            responder, subprotocol: relay == nil ? subprotocol : "seira-relay.v1", message2: message2, status: status,
+            body: body, reply: reply, relay: relay
         )
         try await computer.start()
         addTeardownBlock { computer.stop() }
@@ -239,6 +246,230 @@ final class E2eLinkTests: XCTestCase {
         await fulfillment(of: [computer.closed], timeout: 10)
         XCTAssertEqual(computer.closeCode, 1000)
         XCTAssertGreaterThan(computer.received.count, upload.utf8.count)
+    }
+
+    // MARK: - Through a relay
+
+    private let hostId = Data(0..<16)
+
+    /// A pairing that is not on the computer's network, so only a relay can reach the computer.
+    private func away(
+        _ relays: [String], localOnly: Bool = false, direct: CompanionEndpoint? = nil
+    ) throws -> Connection {
+        let hosted = CompanionEndpoint(url: "https://computer.example.com", kind: .hosted, priority: 0)
+        var away = connection([try direct ?? XCTUnwrap(hosted)])
+        away.relayRoute = E2eRelayRoute(
+            hostId: PhoneSecretCrypto.encodeBase64URL(hostId), relays: relays, localOnly: localOnly
+        )
+        return away
+    }
+
+    private func openThrough(_ connection: Connection, _ relays: [String: FakeComputer]) async throws -> E2eLink {
+        let urls = try relays.mapValues { try $0.relayURL() }
+        return try await E2eLink.open(connection: connection, token: token, app: "test 1.0") { urls[$0] }
+    }
+
+    private func errorThrough(_ connection: Connection, _ relays: [String: FakeComputer]) async -> Error? {
+        do {
+            _ = try await openThrough(connection, relays)
+            return nil
+        } catch {
+            return error
+        }
+    }
+
+    private func closing(_ code: UInt16, _ reason: String? = nil) async throws -> FakeComputer {
+        try await computer(relay: FakeRelay(answer: { $0.close(code, reason) }))
+    }
+
+    private static func withLastByteChanged(_ bytes: Data) -> Data {
+        var changed = bytes
+        changed[changed.endIndex - 1] ^= 1
+        return changed
+    }
+
+    func testARelayCarriesTheSessionAndSeesOnlyCiphertext() async throws {
+        let computer = try await self.computer(relay: FakeRelay())
+        let link = try await openThrough(away([relay1]), [relay1: computer])
+        XCTAssertNil(link.endpoint)
+        let answer = try await get(link)
+        XCTAssertEqual(String(decoding: answer, as: UTF8.self), #"{"ok":true}"#)
+        XCTAssertTrue(try XCTUnwrap(computer.heads.first).contains("Authorization: Bearer \(token)"))
+
+        XCTAssertEqual(computer.hellos.count, 1)
+        let text = try XCTUnwrap(computer.hellos.first)
+        let hello = try XCTUnwrap(try JSONSerialization.jsonObject(with: Data(text.utf8)) as? [String: Any])
+        XCTAssertEqual(Set(hello.keys), ["t", "v", "hid", "adm"])
+        XCTAssertEqual(hello["hid"] as? String, PhoneSecretCrypto.encodeBase64URL(hostId))
+        let admission = try E2eKeys.admission(credential: token, hostId: hostId)
+        XCTAssertEqual(hello["adm"] as? String, PhoneSecretCrypto.encodeBase64URL(admission))
+        XCTAssertEqual(computer.offered, [["seira-relay.v1"]])
+
+        let psk = try pinnedPsk().e2eBytes
+        var outside = Data((computer.outerHeaders.joined(separator: "\n") + text).utf8)
+        computer.seen.forEach { outside.append($0) }
+        XCTAssertGreaterThanOrEqual(computer.seen.count, 4)
+        let secrets = [token, PhoneSecretCrypto.encodeBase64URL(psk), "/api/health", "HTTP/1.1"].map { Data($0.utf8) }
+        for secret in secrets + [psk] {
+            XCTAssertNil(outside.range(of: secret))
+        }
+        withExtendedLifetime(link) {}
+    }
+
+    func testARelayThatChangesARecordEndsTheSession() async throws {
+        let isChanging = Kept(false)
+        let change: (Data) -> Data = { isChanging.value ? Self.withLastByteChanged($0) : $0 }
+        let toPhone = try await computer(relay: FakeRelay(toPhone: change))
+        let first = try await openThrough(away([relay1]), [relay1: toPhone])
+        _ = try await get(first)
+        isChanging.value = true
+        await assertNoAnswer(first)
+        await fulfillment(of: [toPhone.closed], timeout: 10)
+        XCTAssertEqual(toPhone.closeCode, 4000)
+        XCTAssertFalse(first.isOpen)
+
+        isChanging.value = false
+        let toComputer = try await computer(relay: FakeRelay(toComputer: change))
+        let second = try await openThrough(away([relay1]), [relay1: toComputer])
+        isChanging.value = true
+        await assertNoAnswer(second)
+        XCTAssertFalse(second.isOpen)
+        XCTAssertTrue(toComputer.heads.isEmpty)
+        withExtendedLifetime((first, second)) {}
+    }
+
+    private func assertNoAnswer(_ link: E2eLink) async {
+        do {
+            _ = try await get(link)
+            XCTFail("a changed record was accepted")
+        } catch {}
+    }
+
+    func testARelayThatForgesTheComputerStopsWithoutAnotherRelay() async throws {
+        let forger = try await computer(relay: FakeRelay(toPhone: Self.withLastByteChanged))
+        let second = try await computer(relay: FakeRelay())
+        let error = await errorThrough(try away([relay1, relay2]), [relay1: forger, relay2: second])
+        XCTAssertTrue(error is ComputerNotVerifiedError)
+        XCTAssertTrue(second.offered.isEmpty)
+    }
+
+    func testTheHandshakeWaitsForTheRelay() async throws {
+        let early = Kept(-1)
+        let slow = try await computer(relay: FakeRelay(answer: { computer in
+            computer.later(0.2) {
+                early.value = $0.seenOnQueue
+                $0.sendText(ready)
+            }
+        }))
+        let link = try await openThrough(away([relay1]), [relay1: slow])
+        XCTAssertEqual(early.value, 0)
+        withExtendedLifetime(link) {}
+    }
+
+    func testOnlyReadyStartsTheHandshake() async throws {
+        let answers: [(FakeComputer) -> Void] = [
+            { $0.sendText("ready") },
+            { $0.sendText(#"{"t":"READY"}"#) },
+            { $0.sendText(#"{"t":"plain"}"#) },
+            { $0.sendRaw(Data(count: 120)) },
+        ]
+        for answer in answers {
+            let computer = try await self.computer(relay: FakeRelay(answer: answer))
+            let error = await errorThrough(try away([relay1]), [relay1: computer])
+            XCTAssertEqual((error as? RelayError)?.reason, .unreachable)
+            await fulfillment(of: [computer.closed], timeout: 10)
+            XCTAssertEqual(computer.closeCode, 4000)
+            XCTAssertTrue(computer.seen.isEmpty)
+        }
+    }
+
+    func testAnUnencryptedMessageAfterReadyEndsTheSession() async throws {
+        let computer = try await self.computer(relay: FakeRelay(answer: {
+            $0.sendText(ready)
+            $0.sendText(ready)
+        }))
+        let error = await errorThrough(try away([relay1]), [relay1: computer])
+        XCTAssertEqual((error as? RelayError)?.reason, .unconfirmed)
+        XCTAssertTrue(computer.heads.isEmpty)
+    }
+
+    func testTheNextRelayIsTriedUntilNoneKnowsTheComputer() async throws {
+        let both = try away([relay1, relay2])
+        let computer = try await self.computer(relay: FakeRelay())
+        let link = try await openThrough(both, [relay1: closing(4404), relay2: computer])
+        _ = try await get(link)
+        withExtendedLifetime(link) {}
+
+        let offline = await errorThrough(both, [relay1: try await closing(4404), relay2: try await closing(4404)])
+        XCTAssertEqual((offline as? RelayError)?.reason, .computerOffline)
+        XCTAssertEqual(offline?.localizedDescription, "Your computer is asleep or offline.")
+
+        let unknown = await errorThrough(both, [relay1: try await closing(4999), relay2: try await closing(4404)])
+        XCTAssertEqual((unknown as? RelayError)?.reason, .unconfirmed)
+    }
+
+    func testARelayDecidesOnlyWhenToTryAgain() async throws {
+        let both = try away([relay1, relay2])
+        let cases: [(relay: FakeComputer, attempts: Int, wait: Int64?)] = [
+            (try await closing(4408), 2, nil),
+            (try await closing(4429), 1, 30_000),
+            (try await closing(4503, #"{"retryInMs":60000}"#), 1, 60_000),
+        ]
+        for (relay, attempts, wait) in cases {
+            let second = try await computer(relay: FakeRelay())
+            let error = await errorThrough(both, [relay1: relay, relay2: second])
+            let refusal = try XCTUnwrap(error as? RelayError)
+            XCTAssertEqual(refusal.retryInMilliseconds, wait)
+            XCTAssertEqual(relay.offered.count, attempts)
+            XCTAssertTrue(second.offered.isEmpty)
+        }
+        let restarting = try await closing(4503, #"{"retryInMs":0}"#)
+        let next = try await computer(relay: FakeRelay())
+        let link = try await openThrough(both, [relay1: restarting, relay2: next])
+        withExtendedLifetime(link) {}
+    }
+
+    func testARelayCannotSayThatThePhoneWasRemoved() async throws {
+        let refused = await errorThrough(try away([relay1]), [relay1: try await closing(4001)])
+        XCTAssertEqual((refused as? RelayError)?.reason, .unconfirmed)
+
+        let forged = try await computer(relay: FakeRelay())
+        let link = try await openThrough(away([relay1]), [relay1: forged])
+        forged.closeOutside(4001)
+        await fulfillment(of: [forged.closed], timeout: 10)
+        XCTAssertTrue(link.failure is RelayError)
+
+        let honest = try await computer(relay: FakeRelay())
+        let removed = try await openThrough(away([relay1]), [relay1: honest])
+        honest.goAway(Yamux.GoAway.removed)
+        await fulfillment(of: [honest.closed], timeout: 10)
+        XCTAssertTrue(removed.failure is PhoneRemovedError)
+    }
+
+    func testADirectRouteComesFirstAndItsRefusalCounts() async throws {
+        let direct = try await computer()
+        let relay = try await computer(relay: FakeRelay())
+        let link = try await openThrough(away([relay1], direct: direct.endpoint()), [relay1: relay])
+        XCTAssertEqual(link.endpoint, try direct.endpoint())
+        XCTAssertTrue(relay.offered.isEmpty)
+
+        let refusing = try await computer(transport: P256.KeyAgreement.PrivateKey())
+        let nearby = try away([relay1], direct: refusing.endpoint())
+        let error = await errorThrough(nearby, [relay1: try await closing(4404)])
+        XCTAssertTrue(error is PhoneRemovedError)
+        let elsewhere = try await openThrough(nearby, [relay1: relay])
+        XCTAssertNil(elsewhere.endpoint)
+        withExtendedLifetime((link, elsewhere)) {}
+    }
+
+    func testARelayThatThePairingDoesNotAllowIsNeverDialed() async throws {
+        let relay = try await computer(relay: FakeRelay())
+        let foreign = "relay.example.com"
+        for connection in [try away([relay1], localOnly: true), try away([foreign]), try away([])] {
+            let error = await errorThrough(connection, [relay1: relay, foreign: relay])
+            XCTAssertEqual(error as? E2eLinkError, .noDirectRoute)
+        }
+        XCTAssertTrue(relay.offered.isEmpty)
     }
 
     // MARK: - The proof of a workspace switch
@@ -462,7 +693,16 @@ private final class OutsideServer: @unchecked Sendable {
     }
 }
 
-/// One computer that answers each request with `body`, or with what `reply` makes of it. Everything is confined to `queue`.
+/// What stands between the phone and a `FakeComputer`. It can read, change and close, but it holds no key.
+private struct FakeRelay {
+    var toPhone: (Data) -> Data = { $0 }
+    var toComputer: (Data) -> Data = { $0 }
+    /// What the relay does with the first message of the phone.
+    var answer: (FakeComputer) -> Void = { $0.sendText(ready) }
+}
+
+/// One computer that answers each request with `body`, or with what `reply` makes of it. With `relay` it is behind one.
+/// Everything is confined to `queue`.
 private final class FakeComputer: @unchecked Sendable {
     let closed = XCTestExpectation(description: "the phone closed the session")
 
@@ -490,16 +730,20 @@ private final class FakeComputer: @unchecked Sendable {
     private var streamBytes = Data()
     private var openedStreams = 0
     private var code: UInt16?
+    private let relay: FakeRelay?
+    private var relayTexts: [String] = []
+    private var relayBytes: [Data] = []
 
     init(
         _ responder: E2eTestComputer, subprotocol: String?, message2: @escaping (Data) -> Data, status: String,
-        body: Data, reply: ((Data, Data) -> Data)?
+        body: Data, reply: ((Data, Data) -> Data)?, relay: FakeRelay?
     ) throws {
         self.responder = responder
         self.message2 = message2
         self.status = status
         self.body = body
         self.reply = reply
+        self.relay = relay
         let options = NWProtocolWebSocket.Options()
         // The listener copies the options, so the handler must be there before it exists.
         options.setClientRequestHandler(queue) { [upgrades] subprotocols, headers in
@@ -519,10 +763,21 @@ private final class FakeComputer: @unchecked Sendable {
     var received: Data { queue.sync { streamBytes } }
     var streams: Int { queue.sync { openedStreams } }
     var closeCode: UInt16? { queue.sync { code } }
+    /// The unencrypted messages that the relay got from the phone.
+    var hellos: [String] { queue.sync { relayTexts } }
+    /// Every binary message that passed through the relay, before it changed any.
+    var seen: [Data] { queue.sync { relayBytes } }
+    /// The count of `seen`, for a block that already runs on `queue`.
+    var seenOnQueue: Int { relayBytes.count }
 
     func endpoint(priority: Int = 0) throws -> CompanionEndpoint {
         let port = Int(try XCTUnwrap(listener.port).rawValue)
         return try XCTUnwrap(CompanionEndpoint.direct(host: "127.0.0.1", port: port, kind: .lan, priority: priority))
+    }
+
+    func relayURL() throws -> URL {
+        let port = try XCTUnwrap(listener.port).rawValue
+        return try XCTUnwrap(URL(string: "ws://127.0.0.1:\(port)/v1/phone"))
     }
 
     func start() async throws {
@@ -557,6 +812,14 @@ private final class FakeComputer: @unchecked Sendable {
         queue.async { self.send(bytes) }
     }
 
+    func closeOutside(_ code: UInt16) {
+        queue.async { self.close(code) }
+    }
+
+    func later(_ seconds: Double, _ work: @escaping (FakeComputer) -> Void) {
+        queue.asyncAfter(deadline: .now() + seconds) { work(self) }
+    }
+
     private func receiveNext(_ connection: NWConnection) {
         connection.receiveMessage { [weak self] data, context, _, error in
             guard let self else { return }
@@ -567,7 +830,17 @@ private final class FakeComputer: @unchecked Sendable {
                 return
             }
             guard error == nil, let data else { return }
-            self.receive(data)
+            if let relay = self.relay {
+                if (metadata as? NWProtocolWebSocket.Metadata)?.opcode == .text {
+                    self.relayTexts.append(String(decoding: data, as: UTF8.self))
+                    relay.answer(self)
+                } else {
+                    self.relayBytes.append(data)
+                    self.receive(relay.toComputer(data))
+                }
+            } else {
+                self.receive(data)
+            }
             self.receiveNext(connection)
         }
     }
@@ -588,10 +861,12 @@ private final class FakeComputer: @unchecked Sendable {
                 pump()
             } else if let accepted = try responder.accept(bytes) {
                 session = accepted.session
-                send(message2(accepted.message2))
+                sendToPhone(message2(accepted.message2))
             } else {
                 close(4001)
             }
+        } catch is E2eError where relay != nil {
+            close(4000)
         } catch {
             XCTFail("the fake computer got \(error)")
         }
@@ -601,7 +876,7 @@ private final class FakeComputer: @unchecked Sendable {
         for event in mux.takeEvents() {
             switch event {
             case .send(let frame):
-                if let record = try? session?.seal(frame) { send(record) }
+                if let record = try? session?.seal(frame) { sendToPhone(record) }
             case .opened(let id):
                 openedStreams += 1
                 mux.accept(id)
@@ -650,17 +925,28 @@ private final class FakeComputer: @unchecked Sendable {
         drain()
     }
 
-    private func send(_ bytes: Data) {
+    private func sendToPhone(_ bytes: Data) {
+        guard let relay else { return send(bytes) }
+        relayBytes.append(bytes)
+        send(relay.toPhone(bytes))
+    }
+
+    func sendText(_ text: String) {
+        send(Data(text.utf8), opcode: .text)
+    }
+
+    private func send(_ bytes: Data, opcode: NWProtocolWebSocket.Opcode = .binary) {
         let context = NWConnection.ContentContext(
-            identifier: "record", metadata: [NWProtocolWebSocket.Metadata(opcode: .binary)]
+            identifier: "message", metadata: [NWProtocolWebSocket.Metadata(opcode: opcode)]
         )
         socket?.send(content: bytes, contentContext: context, isComplete: true, completion: .idempotent)
     }
 
-    private func close(_ code: UInt16) {
+    func close(_ code: UInt16, _ reason: String? = nil) {
         let metadata = NWProtocolWebSocket.Metadata(opcode: .close)
         metadata.closeCode = .privateCode(code)
         let context = NWConnection.ContentContext(identifier: "close", metadata: [metadata])
-        socket?.send(content: nil, contentContext: context, isComplete: true, completion: .idempotent)
+        let content = reason.map { Data($0.utf8) }
+        socket?.send(content: content, contentContext: context, isComplete: true, completion: .idempotent)
     }
 }

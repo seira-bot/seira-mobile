@@ -62,6 +62,8 @@ public struct Connection: Codable, Hashable, Identifiable, Sendable {
     public var transportPublicKey: String?
     /// True for each pairing made since the QR can carry the key. Nil permits trust on first use, once.
     public var transportPinSettled: Bool?
+    /// How to find this computer through a relay, from its QR or its endpoint list. Nil means direct routes only.
+    public var relayRoute: E2eRelayRoute?
 
     public init(
         id: String = UUID().uuidString,
@@ -304,8 +306,9 @@ public struct PairingInvite: Equatable, Sendable {
             connection.secretPublicKey = normalized
         }
         if let encoded = values["e2e"] {
-            guard case let .valid(key) = E2eDescriptor.parse(encoded) else { return nil }
+            guard case let .valid(key, relayRoute) = E2eDescriptor.parse(encoded) else { return nil }
             connection.transportPublicKey = key
+            connection.relayRoute = relayRoute
         }
         connection.establishRoutePolicyFromInvite(everyLocalRoute: true)
         return PairingInvite(connection: connection, credential: credential)
