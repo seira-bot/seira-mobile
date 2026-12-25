@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="chat_app_loading">Membuka halaman…</string>
+    <string name="chat_app_failed">Tidak bisa membuka halaman ini.</string>
+    <string name="chat_app_unavailable">Halaman ini tidak bisa ditampilkan di ponselmu.</string>
+    <string name="chat_app_update_webview">Perbarui Android System WebView untuk membuka halaman ini.</string>
+</resources>

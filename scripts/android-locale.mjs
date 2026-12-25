@@ -37,6 +37,7 @@ export const REQUIRED_QUANTITIES = {
   it: ["one", "other"],
   pt: ["one", "other"],
   tr: ["one", "other"],
+  id: ["other"],
   ja: ["other"],
   ko: ["other"],
   vi: ["other"],
@@ -205,8 +206,12 @@ export function readEnglish() {
   return catalog;
 }
 
+// Android looks up resources by the older ISO 639 code for Indonesian, so `values-id` never matches.
+const INDONESIAN_FOLDER = "values-in";
+
 export function folderFor(code) {
   const normal = normalizeCode(code);
+  if (normal === "id") return INDONESIAN_FOLDER;
   if (normal === "zh-Hans") return "values-b+zh+Hans";
   if (normal === "zh-Hant") return "values-b+zh+Hant";
   const parts = normal.split("-");
@@ -216,6 +221,7 @@ export function folderFor(code) {
 }
 
 export function codeFor(folder) {
+  if (folder === INDONESIAN_FOLDER) return "id";
   const qualifier = folder.replace(/^values-/, "");
   if (qualifier.startsWith("b+")) return qualifier.slice(2).split("+").join("-");
   const region = qualifier.match(/^([a-z]{2,3})-r([A-Z]{2})$/);

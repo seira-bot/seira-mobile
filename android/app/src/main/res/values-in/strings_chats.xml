@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="chats_filter_all">Semua</string>
+    <string name="chats_filter_empty">Tidak ada chat di sini.</string>
+    <string name="chats_hero_waiting">%1$s: %2$s</string>
+    <string name="chats_hero_waiting_bare">%1$s perlu kamu.</string>
+    <string name="chats_hero_quiet">Semua tenang. Tidak ada yang perlu kamu.</string>
+    <string name="search_placeholder">Cari</string>
+    <string name="search_clear">Hapus pencarian</string>
+    <string name="search_filter_routines">Rutinitas</string>
+    <string name="search_prompt">Ketik untuk mencari pesanmu.</string>
+    <string name="search_none">Tidak ada hasil.</string>
+    <string name="search_failed">Pencarian tidak berhasil. Coba lagi.</string>
+    <string name="newbot_row_subtitle">Kamu mengisi formulir singkat dulu</string>
+    <string name="newbot_name_label">Nama</string>
+    <string name="newbot_name_placeholder">Nova</string>
+    <string name="newbot_job_label">Pekerjaan</string>
+    <string name="newbot_job_placeholder">Apa yang dikerjakannya</string>
+    <string name="newbot_note">Bot baru dibuat setelah kamu mengetuk Buat.</string>
+    <string name="newbot_create">Buat bot</string>
+    <string name="newbot_creating">Membuat bot</string>
+    <string name="newbot_name_needed">Masukkan nama untuk melanjutkan.</string>
+    <string name="newbot_failed">Bot tidak dibuat. Periksa koneksi, lalu coba lagi.</string>
+    <string name="newbot_create_group">Buat grup</string>
+    <string name="newbot_group_pick">Pilih setidaknya satu bot.</string>
+    <string name="newbot_section_creates">Membuat bagian (departemen) baru.</string>
+    <string name="newbot_section_needed">Masukkan nama dan pilih setidaknya satu bot.</string>
+</resources>

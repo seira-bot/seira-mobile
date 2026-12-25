@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="templates_title">Templat</string>
+    <string name="templates_subtitle">Mulai dengan playbook lengkap atau bawa milikmu sendiri.</string>
+    <string name="templates_search">Cari templat</string>
+    <string name="templates_community">Templat komunitas</string>
+    <string name="templates_search_results">Hasil pencarian</string>
+    <string name="templates_none_found">Templat tidak ditemukan</string>
+    <string name="templates_try_different_search">Coba kata pencarian lain.</string>
+    <string name="templates_bot_count">%1$d bot</string>
+    <string name="templates_playbook_count">%1$d playbook</string>
+    <string name="templates_load">Muat</string>
+    <string name="templates_loading_short">Memuat</string>
+    <string name="templates_add_team">Tambah tim</string>
+    <string name="templates_importing">Mengimpor…</string>
+    <string name="templates_lead">Kepala Staf</string>
+    <string name="templates_row_instructions">Instruksi</string>
+    <string name="templates_row_skills">Skill</string>
+    <string name="templates_row_routines">Rutinitas (dijeda)</string>
+    <string name="templates_row_apps">Aplikasi yang perlu dihubungkan</string>
+    <string name="templates_row_group_chats">Chat grup</string>
+    <string name="templates_row_brief">Ringkasan departemen</string>
+    <string name="templates_arrives">Rutinitas masuk dalam keadaan dijeda. Aplikasi terhubung dengan akunmu sendiri.</string>
+    <string name="templates_added_one">1 bot ditambahkan · bot dan chat yang ada tetap disimpan</string>
+    <string name="templates_added_many">%1$d bot ditambahkan · bot dan chat yang ada tetap disimpan</string>
+    <string name="templates_presets_added">Bot preset ditambahkan ke Bot baru: %1$d</string>
+    <string name="templates_connections_to_finish">Koneksi yang perlu diselesaikan di Aplikasi → Server MCP: %1$d</string>
+    <string name="templates_catalog_seo_name">Tim Pertumbuhan SEO</string>
+    <string name="templates_catalog_seo_summary">Temukan dan prioritaskan pekerjaan pencarian yang paling mungkin menambah trafik berkualitas.</string>
+    <string name="templates_catalog_seo_outcome">Temukan dan prioritaskan pekerjaan pencarian yang paling mungkin menambah trafik berkualitas.</string>
+    <string name="templates_catalog_engineering_name">Tim Engineering</string>
+    <string name="templates_catalog_engineering_summary">Bawa perubahan software dari tujuan produk sampai keputusan rilis yang sudah diverifikasi.</string>
+    <string name="templates_catalog_engineering_outcome">Bawa perubahan software dari tujuan produk sampai keputusan rilis yang sudah diverifikasi.</string>
+    <string name="templates_catalog_marketing_name">Tim Marketing 100x</string>
+    <string name="templates_catalog_marketing_summary">Jalankan satu kampanye yang fokus, lalu putuskan berhenti atau perbesar berdasarkan bukti.</string>
+    <string name="templates_catalog_marketing_outcome">Jalankan satu kampanye yang fokus, lalu putuskan berhenti atau perbesar berdasarkan bukti.</string>
+    <string name="templates_catalog_reddit_name">Pencari Lead Reddit</string>
+    <string name="templates_catalog_reddit_summary">Temukan lead Reddit yang berkualitas setiap pagi, lengkap dengan bukti dan langkah berikutnya yang berguna.</string>
+    <string name="templates_catalog_reddit_outcome">Temukan lead Reddit yang berkualitas setiap pagi, lengkap dengan bukti dan langkah berikutnya yang berguna.</string>
+    <string name="templates_catalog_competitor_name">Pantau Kompetitor</string>
+    <string name="templates_catalog_competitor_summary">Ketahui langkah kompetitor mana yang perlu ditanggapi dan mana yang bisa diabaikan.</string>
+    <string name="templates_catalog_competitor_outcome">Ketahui langkah kompetitor mana yang perlu ditanggapi dan mana yang bisa diabaikan.</string>
+    <string name="templates_catalog_inbox_name">Tindak Lanjut Kotak Masuk</string>
+    <string name="templates_catalog_inbox_summary">Pulihkan percakapan yang menunggu langkah berikutnya dari timmu, tanpa mengirim otomatis.</string>
+    <string name="templates_catalog_inbox_outcome">Pulihkan percakapan yang menunggu langkah berikutnya dari timmu, tanpa mengirim otomatis.</string>
+    <string name="templates_load_failed">Templat tidak dapat dimuat.</string>
+</resources>
