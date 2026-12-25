@@ -12,6 +12,7 @@
     <string name="workflows_runs">Çalıştırmalar</string>
     <string name="workflows_no_runs">Henüz çalıştırma yok</string>
     <string name="workflows_runs_load_failed">Çalıştırmalar yüklenemedi. Çevrimiçi olduğunu kontrol edip yeniden dene.</string>
+    <string name="workflows_routines_load_failed">Rutinler yüklenemedi. Çevrimiçi olduğunu kontrol edip yeniden dene.</string>
     <string name="workflows_run_bot">Çalıştırmayı yapan bot</string>
     <string name="workflows_kind_input">Olay verileri</string>
     <string name="workflows_kind_rule">Kural</string>

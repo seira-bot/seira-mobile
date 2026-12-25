@@ -12,6 +12,7 @@
     <string name="workflows_runs">Các lần chạy</string>
     <string name="workflows_no_runs">Chưa có lần chạy nào</string>
     <string name="workflows_runs_load_failed">Không tải được các lần chạy. Hãy kiểm tra kết nối mạng rồi thử lại.</string>
+    <string name="workflows_routines_load_failed">Không tải được các tác vụ định kỳ. Hãy kiểm tra kết nối mạng rồi thử lại.</string>
     <string name="workflows_run_bot">Bot đã thực hiện lần chạy</string>
     <string name="workflows_kind_input">Dữ liệu sự kiện</string>
     <string name="workflows_kind_rule">Quy tắc</string>

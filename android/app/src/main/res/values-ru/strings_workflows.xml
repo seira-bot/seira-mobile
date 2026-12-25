@@ -12,6 +12,7 @@
     <string name="workflows_runs">Запуски</string>
     <string name="workflows_no_runs">Запусков пока нет</string>
     <string name="workflows_runs_load_failed">Не удалось загрузить запуски. Проверьте подключение и повторите попытку.</string>
+    <string name="workflows_routines_load_failed">Не удалось загрузить рутины. Проверьте подключение и повторите попытку.</string>
     <string name="workflows_run_bot">Бот, который выполнил запуск</string>
     <string name="workflows_kind_input">Данные события</string>
     <string name="workflows_kind_rule">Правило</string>

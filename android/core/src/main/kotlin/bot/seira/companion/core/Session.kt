@@ -4227,6 +4227,20 @@ class Session(
         }
     }
 
+    /** The routines, or null when the computer did not give them. It reports no action error: the page says it in place. */
+    suspend fun workflowRoutines(): List<Routine>? {
+        val (activeClient, binding) = bound() ?: return null
+        return try {
+            val answer = readAutomations(binding) { activeClient.routines() }
+            currentCoroutineContext().ensureActive()
+            answer.routines.takeIf { binding.stillCurrent() }
+        } catch (error: Throwable) {
+            if (error is CancellationException) throw error
+            if (error is APIError && error.isUnauthorized) binding.markUnauthorized()
+            null
+        }
+    }
+
     private suspend fun readAutomations(binding: RuntimeBinding, read: suspend () -> RoutinesResponse): RoutinesResponse {
         val number = automationProblems.startRead()
         val answer = read()
