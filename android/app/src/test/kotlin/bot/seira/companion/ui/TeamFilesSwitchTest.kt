@@ -7,6 +7,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import bot.seira.companion.core.Connection
 import bot.seira.companion.ui.teamfiles.TeamFilesScreen
+import bot.seira.companion.waitFor
 import java.util.concurrent.CopyOnWriteArrayList
 import okhttp3.mockwebserver.Dispatcher
 import okhttp3.mockwebserver.MockResponse
@@ -19,9 +20,11 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
 /** The Files page stays open while the phone changes computers, and must not carry one computer's folder over. */
 @RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
 class TeamFilesSwitchTest {
     @get:Rule
     val compose = createComposeRule()
@@ -72,7 +75,7 @@ class TeamFilesSwitchTest {
         )
         scene = wiring
         wiring.session.connect()
-        compose.waitUntil(TIMEOUT) { wiring.session.connection.value?.id == "first" }
+        compose.waitFor { wiring.session.connection.value?.id == "first" }
         compose.setContent {
             CompositionLocalProvider(LocalCompanion provides wiring.environment) {
                 CompanionTheme(darkTheme = false) { TeamFilesScreen(onBack = {}) }
@@ -86,7 +89,7 @@ class TeamFilesSwitchTest {
 
     private fun count(tag: String) = compose.onAllNodesWithTag(tag).fetchSemanticsNodes().size
 
-    private fun await(tag: String) = compose.waitUntil(TIMEOUT) { count(tag) == 1 }
+    private fun await(tag: String) = compose.waitFor { count(tag) == 1 }
 
     @Test
     fun anotherComputerStartsAtItsOwnTopFolder() {
@@ -108,9 +111,5 @@ class TeamFilesSwitchTest {
         compose.waitForIdle()
 
         await("team-file-reports/q.txt")
-    }
-
-    private companion object {
-        const val TIMEOUT = 10_000L
     }
 }
