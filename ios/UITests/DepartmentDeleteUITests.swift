@@ -1,6 +1,6 @@
 import XCTest
 
-/// Department deletion on the home screen, against two made-up servers. No computer is paired.
+/// Department deletion and pause on the home screen, against two made-up servers. No computer is paired.
 final class DepartmentDeleteUITests: XCTestCase {
     @MainActor
     func testTheConfirmationClosesWithoutADeleteWhenAdminAccessIsRemoved() {
@@ -38,6 +38,41 @@ final class DepartmentDeleteUITests: XCTestCase {
         XCTAssertTrue(menu("Archive", app).exists)
         XCTAssertFalse(app.alerts.firstMatch.exists)
         recordScreenshot("Department deleted on the new server", in: app)
+    }
+
+    @MainActor
+    func testPauseAsksFirstAndTheRowTurnsIntoResume() {
+        let app = launchPreview()
+        XCTAssertTrue(menu("Research", app).waitForExistence(timeout: 10))
+        tapRow("Pause department", app)
+        XCTAssertTrue(app.staticTexts["Pause Research department?"].waitForExistence(timeout: 5))
+        recordScreenshot("Pause department confirmation", in: app)
+        app.buttons["Pause department"].firstMatch.tap()
+
+        let note = app.alerts["Paused. Some work may still be running."]
+        XCTAssertTrue(note.waitForExistence(timeout: 10))
+        recordScreenshot("Paused with work left", in: app)
+        note.buttons["Try again"].tap()
+        XCTAssertTrue(note.waitForNonExistence(timeout: 5))
+        XCTAssertFalse(app.alerts.firstMatch.waitForExistence(timeout: 2))
+
+        tapRow("Resume department", app)
+        XCTAssertFalse(app.staticTexts["Pause Research department?"].waitForExistence(timeout: 2))
+        tapRow("Pause department", app)
+        XCTAssertTrue(app.staticTexts["Pause Research department?"].waitForExistence(timeout: 5))
+    }
+
+    /// The row follows the computer's answer, so the menu is opened again until it shows `row`.
+    @MainActor
+    private func tapRow(_ row: String, _ app: XCUIApplication) {
+        let button = app.buttons[row].firstMatch
+        for _ in 0 ..< 5 {
+            menu("Research", app).tap()
+            if button.waitForExistence(timeout: 3) { break }
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.95)).tap()
+        }
+        XCTAssertTrue(button.exists)
+        button.tap()
     }
 
     @MainActor

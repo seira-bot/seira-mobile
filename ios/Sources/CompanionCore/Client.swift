@@ -1934,6 +1934,21 @@ public struct CompanionClient: Sendable {
         return try await send(request, as: SectionListResponse.self).sections
     }
 
+    /// What is paused, as far as this phone may see it. A computer without the route answers 404.
+    public func departmentPauseState() async throws -> PauseState {
+        var request = try makeRequest("GET", "/api/sidebar-sections/paused")
+        request.setValue("1", forHTTPHeaderField: "x-seira-companion")
+        return try await send(request, as: PauseState.self)
+    }
+
+    /// Pauses or resumes one department in one request. Pausing stops the work that runs; the paired-device
+    /// header keeps the computer's access checks on.
+    public func setDepartmentPaused(name: String, paused: Bool) async throws -> DepartmentPauseAnswer {
+        var request = try makeRequest("POST", "/api/sidebar-sections/paused", body: ["name": name, "paused": paused])
+        request.setValue("1", forHTTPHeaderField: "x-seira-companion")
+        return try await send(request, as: DepartmentPauseAnswer.self)
+    }
+
     @discardableResult
     public func send(text: String, toBot botId: String, threadId: String? = nil) async throws -> SendReceipt {
         var body = ["text": text]

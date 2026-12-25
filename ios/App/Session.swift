@@ -64,6 +64,8 @@ final class Session: ObservableObject {
         status == .live && canAdminister && pairedWithServer && archiveAccess.map(isServing) == true
     }
     var canDeleteDepartment: Bool { status == .live && pairedWithServer && canAdminister }
+    /// The access that may pause a department now; nil when the computer is not live or the person is no admin.
+    var departmentPauseAccess: AccessBinding? { status == .live && canAdminister ? accessBinding() : nil }
     var canChangeVoiceEngine: Bool { connection?.canChangeVoiceEngine ?? false }
     /// Paired with a server directly rather than through the companion
     /// sidecar: see `Connection.pairedWithServer`.
@@ -2798,6 +2800,39 @@ final class Session: ObservableObject {
             if !Task.isCancelled, isServing(expected) { actionError = error.localizedDescription }
             return false
         }
+    }
+
+    /// Which departments are paused; nil when the computer does not say, which also means that it is too old.
+    func loadDepartmentPause(for access: AccessBinding) async -> PauseState? {
+        guard departmentPauseAccess == access else { return nil }
+        let read = try? await withClient { try await $0.departmentPauseState() }
+        return !Task.isCancelled && isServing(access) ? read : nil
+    }
+
+    struct DepartmentPauseResult: Equatable {
+        /// What the computer says now; nil when it could not be read.
+        let state: PauseState?
+        let note: DepartmentPauseNote?
+    }
+
+    /// Pauses or resumes one department with one request. After a failure it reads the state and never sends the
+    /// request again. Nil when `access` ended meanwhile, so the answer is for nobody.
+    func setDepartmentPaused(name: String, paused: Bool, expected access: AccessBinding) async -> DepartmentPauseResult? {
+        guard departmentPauseAccess == access else { return nil }
+        let answer = try? await withClient { try await $0.setDepartmentPaused(name: name, paused: paused) }
+        guard isServing(access) else { return nil }
+        if let answer {
+            return DepartmentPauseResult(
+                state: answer.state,
+                note: DepartmentPauseRules.note(after: answer, department: name, paused: paused, bots: state.bots)
+            )
+        }
+        let read = try? await withClient { try await $0.departmentPauseState() }
+        guard isServing(access) else { return nil }
+        return DepartmentPauseResult(
+            state: read,
+            note: DepartmentPauseRules.note(afterFailure: read, department: name, paused: paused, bots: state.bots)
+        )
     }
 
     func interrupt(bot: Bot) async {
