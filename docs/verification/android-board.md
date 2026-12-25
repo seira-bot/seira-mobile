@@ -9,7 +9,7 @@ Do not pair a verification build with a live desktop.
 From `android/`:
 
 ```sh
-./gradlew :core:test --tests '*BoardTest*'
+./gradlew :core:test --tests '*BoardTest*' --tests '*NeedsYouTest*'
 ./gradlew :app:testDebugUnitTest --tests '*InboxBoardTest*' --tests '*NavigationTest*'
 ```
 
@@ -17,7 +17,9 @@ From `android/`:
 Board, a computer without the route (404, or 403 that asks a client for the
 admin scope), and no permission. It also reads the answers to a move: refused, a
 card that is gone, and a computer without the route. `board-goals.json` holds the
-hand-offs of three goals. `InboxBoardTest` drives the real Inbox tab. It
+hand-offs of three goals. `NeedsYouTest` checks the one number of the Inbox tab,
+the Board and the app icon with `board-needs-you.json` and
+`board-needs-you-answered.json`. `InboxBoardTest` drives the real Inbox tab. It
 also writes a full Board, an empty one, one with menus and one goal, light and dark, to
 `app/build/design-screens/`.
 
@@ -46,3 +48,25 @@ also writes a full Board, an empty one, one with menus and one goal, light and d
     opens. Back returns to the goal, and Back again to the Board.
 11. Two parts of one goal ask you something: **Needs you** counts two.
 12. Older computer that has no goals: every hand-off shows as its own card.
+
+## Needs you
+
+The Inbox lists the chats that wait for an answer, then the failed runs, failed
+hand-offs and stuck work of the Board's Needs you column. The Inbox tab, **Needs
+you** on the Board and the app icon use the number of these items. Android gets
+the icon number only with a notification, and the launcher decides if it draws
+it. Use a launcher that shows numbers, and turn on notifications for Seira.
+
+1. On the computer, make one question of a bot, one failed hand-off, one failed
+   run of an automation and one todo with no bot. The Inbox tab and **Needs you**
+   on the Board show 3. The todo is in **To do**.
+2. The question shows once in the Inbox, as a card to answer. The failed run is
+   in Needs you and not in the news.
+3. Tap the failed hand-off in the Inbox: its chat opens. A row without a chat on
+   this phone does nothing.
+4. Answer the question: both numbers are 2. Use **Move to Done** in the menu of
+   the other two: the tab has no number and the Inbox says **All caught up**.
+5. With two things in Needs you, put the app in the background and let a bot send
+   a reply: the notification carries 2, and the reply does not add to it.
+6. Computer without the Board: the Inbox has only the chats that wait for an
+   answer, and the tab and the icon use their number.

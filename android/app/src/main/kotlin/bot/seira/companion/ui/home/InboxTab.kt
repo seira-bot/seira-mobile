@@ -49,11 +49,14 @@ import bot.seira.companion.core.BriefingView
 import bot.seira.companion.core.Routine
 import bot.seira.companion.core.RoutineRun
 import bot.seira.companion.core.Session
+import bot.seira.companion.core.needsYou
 import bot.seira.companion.ui.ApprovalAnswers
 import bot.seira.companion.ui.CompanionNavigator
 import bot.seira.companion.ui.Destination
 import bot.seira.companion.ui.LocalCompanion
 import bot.seira.companion.ui.RelativeStamp
+import bot.seira.companion.ui.home.inbox.BoardCardRow
+import bot.seira.companion.ui.home.inbox.BoardGoalRow
 import bot.seira.companion.ui.home.inbox.DecisionDeck
 import bot.seira.companion.ui.home.inbox.InboxDecisions
 import bot.seira.companion.ui.home.inbox.InboxNews
@@ -114,8 +117,9 @@ internal fun InboxTab(navigator: CompanionNavigator) {
     }
     // An ask that leaves the deck was answered, so the list is read again.
     LaunchedEffect(status == Session.Status.Live, runtime, decisions.map { it.chat to it.line }) { reloadDecided() }
-    val news = remember(updates, routines, runs) {
-        InboxNews.build(updates, routines, runs, System.currentTimeMillis())
+    val needsYou = remember(state, board) { state.needsYou(board) }
+    val news = remember(updates, routines, runs, needsYou) {
+        InboxNews.build(updates, routines, runs, System.currentTimeMillis(), listed = needsYou.cards)
     }
     val now = remember(news, board) { System.currentTimeMillis() }
 
@@ -167,6 +171,7 @@ internal fun InboxTab(navigator: CompanionNavigator) {
                 boardItems(
                     board = board,
                     state = state,
+                    needsYou = needsYou.count,
                     now = now,
                     onRetry = boardActions::retry,
                     onOpen = navigator::open,
@@ -184,14 +189,21 @@ internal fun InboxTab(navigator: CompanionNavigator) {
 
             item(key = "decisions-header") {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    SectionLabel(stringResource(R.string.inbox_needs_decision))
-                    if (decisions.size > 1) {
-                        Text(text = decisions.size.toString(), fontSize = 13.sp, color = colors.ink3)
+                    SectionLabel(
+                        stringResource(if (needsYou.cards.isEmpty()) R.string.inbox_needs_decision else R.string.board_column_needs_you),
+                    )
+                    if (needsYou.count > 1) {
+                        Text(
+                            text = needsYou.count.toString(),
+                            fontSize = 13.sp,
+                            color = colors.ink3,
+                            modifier = Modifier.testTag("inbox-needs-you-count"),
+                        )
                     }
                 }
             }
 
-            if (decisions.isEmpty() && state.answered) {
+            if (needsYou.count == 0 && state.answered) {
                 item(key = "empty") { InboxEmpty() }
             }
 
@@ -203,6 +215,20 @@ internal fun InboxTab(navigator: CompanionNavigator) {
                             ApprovalAnswers.choose(session, update.chat, card, choice)
                         },
                         onOpenChat = { navigator.open(it.chat) },
+                    )
+                }
+            }
+
+            items(needsYou.cards, key = { "needs-you-${it.id}" }) { card ->
+                if (card.isGoal) {
+                    BoardGoalRow(card, board, now, onClick = { navigator.push(Destination.BoardGoal(card.id)) })
+                } else {
+                    BoardCardRow(
+                        card = card,
+                        state = state,
+                        now = now,
+                        moves = boardActions.moves.takeIf { movesOffered },
+                        onClick = card.chat(state)?.let { chat -> { navigator.open(chat) } },
                     )
                 }
             }

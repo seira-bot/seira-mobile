@@ -42,7 +42,7 @@ import bot.seira.companion.ui.theme.SeiraIcons
 
 private const val BADGE_CAP = 99
 
-/** The floating pill with the three home tabs. [inboxCount] is the number of decisions that wait. */
+/** The floating pill with the three home tabs. [inboxCount] is the number of things that need the person. */
 @Composable
 internal fun HomeBottomBar(
     selected: HomeTab,

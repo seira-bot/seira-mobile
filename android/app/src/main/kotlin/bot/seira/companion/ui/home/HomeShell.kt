@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import bot.seira.companion.BuildConfig
 import bot.seira.companion.R
 import bot.seira.companion.core.Session
+import bot.seira.companion.core.needsYou
 import bot.seira.companion.ui.ArchivedBots
 import bot.seira.companion.ui.CompanionNavigator
 import bot.seira.companion.ui.Destination
@@ -101,6 +102,8 @@ internal fun HomeShell(navigator: CompanionNavigator, callsEnabled: Boolean = Bu
     )
 
     val waiting = remember(state) { state.waitingCount() }
+    val board by session.board.collectAsState()
+    val needsYou = remember(state, board) { state.needsYou(board).count }
     val departments = remember(state.bots, state.rooms, state.declaredSections, advanced) {
         state.listed(advanced).sidebarSections.map { DrawerDepartment(it.name, it.chiefs.size + it.bots.size) }
     }
@@ -162,7 +165,7 @@ internal fun HomeShell(navigator: CompanionNavigator, callsEnabled: Boolean = Bu
         selectedDepartment = sectionFilter,
         allChatsSelected = navigator.homeTab == HomeTab.Chats && sectionFilter == null,
         inboxSelected = navigator.homeTab == HomeTab.Inbox,
-        inboxCount = waiting,
+        inboxCount = needsYou,
         canAdminister = canAdminister,
         planRings = planRings,
         showPublishedApps = advanced,
@@ -224,7 +227,7 @@ internal fun HomeShell(navigator: CompanionNavigator, callsEnabled: Boolean = Bu
                 }
                 HomeBottomBar(
                     selected = navigator.homeTab,
-                    inboxCount = waiting,
+                    inboxCount = needsYou,
                     onSelect = { navigator.selectTab(it) },
                 )
             }
