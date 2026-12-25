@@ -113,7 +113,7 @@ data class AiSettings(
         }
 
         private fun name(entry: JsonObject): String? =
-            AiSettingsText.safe(entry["displayName"].text) ?: PRODUCT_NAMES[entry["driverKind"].text]
+            AiSettingsText.safeName(entry["displayName"].text) ?: PRODUCT_NAMES[entry["driverKind"].text]
 
         /** The saved models in order. One entry with an unknown shape hides the list, because its order would be wrong. */
         private fun List<JsonElement>.choices(known: Map<String, JsonObject>): List<AiChoice>? = map { member ->
@@ -198,6 +198,15 @@ internal object AiSettingsText {
         "\\bAIza[\\w-]{10,}",
         "(…|\\.{3}|[•*]{2,})\\s*\\w{4}(?!\\w)",
     ).map { Regex(it, RegexOption.IGNORE_CASE) }
+
+    /** A computer names an AI with an address of its own after the host in that address. */
+    private val hostName = Regex(
+        """localhost|[\w-]+(\.[\w-]+)*\.[a-z][\w-]*\.?|\[?[\da-f:.]*:[\da-f:.]*:[\da-f:.]*(%\w+)?\]?""",
+        RegexOption.IGNORE_CASE,
+    )
+
+    /** The name of an AI. A model can have the form of a host name, so [safe] lets one pass. */
+    fun safeName(text: String?): String? = safe(text)?.takeUnless { hostName.matches(it) }
 
     fun safe(text: String?): String? {
         val shown = text?.trim().orEmpty()

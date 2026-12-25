@@ -258,7 +258,7 @@ struct AiInstancesAnswer: Decodable {
             }
             self.id = id
             let driver = values.text(.driverKind)
-            name = AiSettingsText.safe(values.text(.displayName)) ?? driver.flatMap { Self.productNames[$0] }
+            name = AiSettingsText.safeName(values.text(.displayName)) ?? driver.flatMap { Self.productNames[$0] }
             state = Self.state(
                 values.object(.snapshot, SnapshotKeys.self), driver: driver, custom: values.text(.access) == "custom"
             )
@@ -346,6 +346,18 @@ enum AiSettingsText {
         #"\bAIza[\w-]{10,}"#,
         #"(…|\.{3}|[•*]{2,})\s*\w{4}(?!\w)"#,
     ]
+
+    /// A computer names an AI with an address of its own after the host in that address.
+    private static let hostName =
+        #"^(localhost|[\w-]+(\.[\w-]+)*\.[a-z][\w-]*\.?|\[?[\da-f:.]*:[\da-f:.]*:[\da-f:.]*(%\w+)?\]?)$"#
+
+    /// The name of an AI. A model can have the form of a host name, so `safe` lets one pass.
+    static func safeName(_ text: String?) -> String? {
+        guard let shown = safe(text),
+              shown.range(of: hostName, options: [.regularExpression, .caseInsensitive]) == nil
+        else { return nil }
+        return shown
+    }
 
     static func safe(_ text: String?) -> String? {
         let shown = text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""

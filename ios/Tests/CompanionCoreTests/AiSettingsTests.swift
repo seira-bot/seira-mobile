@@ -188,6 +188,7 @@ final class AiSettingsTests: XCTestCase {
             "example.com", "localhost:8080", "192.168.1.20", "/opt/tools/bin/claude", "Claude ~/work",
             #"C:\tools\claude"#, "sk-ant-abcdefgh12345678", "Key …Zq9X", "Key ••••Zq9X", "Key ...Zq9X",
             String(repeating: "a", count: 121), "two\nlines", "  ",
+            "acme.dev", "example.ai", "Localhost", "ollama.home", "[fe80::1]", "::1", "xn--e1a.xn--p1ai",
         ]
         for name in unsafe {
             let quoted = String(decoding: try JSONEncoder().encode(name), as: UTF8.self)
@@ -202,6 +203,7 @@ final class AiSettingsTests: XCTestCase {
             "@cf/meta/llama-3.1-8b", "us.anthropic.claude-sonnet-4-5",
         ]
         for text in safe { XCTAssertEqual(AiSettingsText.safe(" \(text) "), text) }
+        for name in safe.prefix(6) + ["Local: fast", "GLM 4.5"] { XCTAssertEqual(AiSettingsText.safeName(name), name) }
     }
 
     func testAModelThatCanHoldAPathShowsOnlyItsAi() throws {

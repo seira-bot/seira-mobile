@@ -165,6 +165,7 @@ class AiSettingsTest {
             "ada@example.com", "Work (ada@example.com)", "https://gateway.example.com/v1", "gateway.example.com",
             "example.com", "localhost:8080", "192.168.1.20", "/opt/tools/bin/claude", "Claude ~/work", "C:\\tools\\claude",
             "sk-ant-abcdefgh12345678", "Key …Zq9X", "Key ••••Zq9X", "Key ...Zq9X", "a".repeat(121), "two\nlines", "  ",
+            "acme.dev", "example.ai", "Localhost", "ollama.home", "[fe80::1]", "::1", "xn--e1a.xn--p1ai",
         )
         for (name in unsafe) {
             val quoted = CompanionJson.encodeToString(name)
@@ -178,6 +179,7 @@ class AiSettingsTest {
             "us.anthropic.claude-sonnet-4-5",
         )
         for (text in safe) assertEquals(text, AiSettingsText.safe(" $text "))
+        for (name in safe.take(6) + "Local: fast" + "GLM 4.5") assertEquals(name, AiSettingsText.safeName(name))
     }
 
     @Test
