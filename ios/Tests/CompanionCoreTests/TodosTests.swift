@@ -7,6 +7,9 @@ private final class TodoStub: URLProtocol {
     static var responseBody = Data()
     static var capturedRequest: URLRequest?
     static var capturedBody: Data?
+    static var failure: URLError?
+    /// Answers a POST with a redirect to a page that a GET gets with 200.
+    static var redirects = false
 
     override class func canInit(with request: URLRequest) -> Bool { true }
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
@@ -14,6 +17,20 @@ private final class TodoStub: URLProtocol {
     override func startLoading() {
         Self.capturedRequest = request
         Self.capturedBody = request.httpBody ?? request.httpBodyStream.map(Self.read)
+        if let failure = Self.failure {
+            client?.urlProtocol(self, didFailWithError: failure)
+            return
+        }
+        if Self.redirects, request.httpMethod == "POST" {
+            let page = URL(string: "http://127.0.0.1:8810/login")!
+            let response = HTTPURLResponse(
+                url: request.url!, statusCode: 302, httpVersion: "HTTP/1.1", headerFields: ["Location": page.absoluteString]
+            )!
+            client?.urlProtocol(self, wasRedirectedTo: URLRequest(url: page), redirectResponse: response)
+            client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+            client?.urlProtocolDidFinishLoading(self)
+            return
+        }
         let response = HTTPURLResponse(
             url: request.url!, statusCode: Self.statusCode, httpVersion: "HTTP/1.1",
             headerFields: ["Content-Type": "application/json"]
@@ -60,6 +77,8 @@ final class TodosTests: XCTestCase {
         TodoStub.responseBody = Data()
         TodoStub.capturedRequest = nil
         TodoStub.capturedBody = nil
+        TodoStub.failure = nil
+        TodoStub.redirects = false
         let configuration = URLSessionConfiguration.ephemeral
         configuration.protocolClasses = [TodoStub.self]
         urlSession = URLSession(configuration: configuration)
@@ -101,7 +120,7 @@ final class TodosTests: XCTestCase {
         TodoStub.responseBody = try fixture(name)
         TodoStub.capturedRequest = nil
         let client = client!
-        await model.check(for: air, current: { self.served }) { try await client.askTodoRoute() }
+        await model.check(for: served, current: { self.served }) { try await client.askTodoRoute() }
     }
 
     /// Adds `draft`; the request ends with `error`, and the Board that is read next is `board`.
@@ -220,6 +239,33 @@ final class TodosTests: XCTestCase {
         )
     }
 
+    func testAPageOfAProxyIsNotAnAddedTodo() async throws {
+        func outcome() async -> TodoAdd? {
+            do {
+                try await client.addTodo(stamps)
+                return .added
+            } catch {
+                return TodoAdd(error: error)
+            }
+        }
+        TodoStub.responseBody = Data("<html>Sign in</html>".utf8)
+        let page = await outcome()
+        XCTAssertNil(page)
+        TodoStub.responseBody = Data(#"{"todos":[]}"#.utf8)
+        let empty = await outcome()
+        XCTAssertNil(empty)
+        TodoStub.responseBody = try fixture("todo-added")
+        let added = await outcome()
+        XCTAssertEqual(added, .added)
+        TodoStub.redirects = true
+        let redirected = await outcome()
+        XCTAssertNil(redirected, "a redirect is not followed")
+        TodoStub.redirects = false
+        TodoStub.failure = URLError(.cannotConnectToHost)
+        let offline = await outcome()
+        XCTAssertEqual(offline, .offline)
+    }
+
     func testAnAddedTodoIsSentOnceAndTheBoardIsReadAgain() async {
         let ended = await add(TodoDraft(title: "  Buy **stamps** ", botId: "bot-scout", note: " Ten of them\n"))
         XCTAssertEqual(ended, .added)
@@ -261,7 +307,7 @@ final class TodosTests: XCTestCase {
     }
 
     func testAComputerThatCannotBeReachedAddedNothing() async {
-        for code in [URLError.Code.cannotConnectToHost, .notConnectedToInternet] {
+        for code in [URLError.Code.cannotConnectToHost, .cannotFindHost] {
             let ended = await add(error: URLError(code))
             XCTAssertEqual(ended, .offline)
             XCTAssertTrue(ended.canSend)
@@ -274,7 +320,7 @@ final class TodosTests: XCTestCase {
     func testALostAnswerIsNotSentAgainWhenTheBoardHasTheTodo() async throws {
         let after = try board("board-todo-added")
         let lost: [Error] = [
-            URLError(.networkConnectionLost), URLError(.timedOut),
+            URLError(.networkConnectionLost), URLError(.timedOut), URLError(.notConnectedToInternet),
             APIError.status(code: 503, message: nil), APIError.status(code: 408, message: nil),
         ]
         for error in lost {
@@ -306,9 +352,59 @@ final class TodosTests: XCTestCase {
 
         let still = await checkLost(nil)
         XCTAssertTrue(isUnclear(still))
+        model.forgetAdd()
+        XCTAssertTrue(isUnclear(model.add(for: air)), "a new sheet does not skip the Board")
         let found = await checkLost(try board("board-todo-added"))
         XCTAssertEqual(found, .added)
         XCTAssertEqual(sent.count, 1)
+    }
+
+    func testATodoFromBeforeDoesNotCountInALaterCheckEither() async throws {
+        let same = try board("board-todo-added")
+        _ = await add(known: Set(same.cards.map(\.id)), error: URLError(.timedOut))
+        let ended = await checkLost(same)
+        XCTAssertEqual(ended, .notAdded)
+    }
+
+    func testOnlyATodoWithTheSameWordsCounts() throws {
+        var card = try XCTUnwrap(board("board-todo-added").cards.first)
+        XCTAssertTrue(card.isFor(stamps))
+        card.title = "🎉"
+        XCTAssertTrue(card.isFor(TodoDraft(title: "🎉", botId: "bot-scout")))
+        XCTAssertFalse(card.isFor(TodoDraft(title: "👍", botId: "bot-scout")))
+        card.isTodo = false
+        XCTAssertFalse(card.isFor(TodoDraft(title: "🎉", botId: "bot-scout")))
+    }
+
+    func testANewComputerIsAskedAgainAndStartsClean() async throws {
+        try await check(400, "todo-empty-body")
+        _ = await add(error: URLError(.timedOut))
+        served = pro
+        try await check(502, "todo-empty-body")
+        XCTAssertNotNil(TodoStub.capturedRequest)
+        XCTAssertFalse(model.isOffered(for: pro))
+        XCTAssertEqual(model.add(for: pro), .idle)
+        XCTAssertEqual(model.add(for: air), .idle)
+    }
+
+    func testTheAccessToABotComesFromTheServer() throws {
+        let json = #"{"id":"b","threadId":"t","name":"Ada","title":"","description":"","notifications":true,"color":"blue","#
+            + #""unread":false,"createdAt":1,"modelSelection":{"instanceId":"i","model":"m"},"yourAccess":"view"}"#
+        XCTAssertEqual(try JSONDecoder().decode(Bot.self, from: Data(json.utf8)).yourAccess, "view")
+    }
+
+    func testARefreshGivesTheBoardThatItRead() async throws {
+        let read = try board("board-todo-added")
+        let boards = BoardModel()
+        let newer = BoardView(cards: [])
+        let older = await boards.refresh(for: air, current: { self.served }, read: {
+            await boards.refresh(for: self.air, current: { self.served }, read: { newer })
+            return read
+        })
+        XCTAssertEqual(older, read, "also when a newer read replaced it")
+        XCTAssertEqual(boards.state(for: air).cards, [])
+        let failed = await boards.refresh(for: air, current: { self.served }, read: { throw URLError(.timedOut) })
+        XCTAssertNil(failed)
     }
 
     func testAnAnswerForAComputerThatThePhoneLeftIsDropped() async {

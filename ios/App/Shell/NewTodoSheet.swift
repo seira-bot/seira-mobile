@@ -44,7 +44,16 @@ struct NewTodoSheet: View {
         }
         .presentationDetents([.large])
         .interactiveDismissDisabled(add == .sending)
-        .onAppear { titleFocused = true }
+        .onAppear {
+            if case let .unclear(draft, _) = add {
+                title = draft.title
+                note = draft.note
+                chosenId = draft.botId
+                sentTo = draft.botId
+            } else {
+                titleFocused = true
+            }
+        }
         .onDisappear { todos.forgetAdd() }
         .onValueChange(of: session.accessBinding()) { current in
             if current != binding { dismiss() }

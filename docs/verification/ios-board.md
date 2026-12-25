@@ -54,6 +54,7 @@ other kinds are `goals`, `empty`, `missing`, `refused` and `offline`.
 7. Stop Seira on the computer and tap **Add**: the sheet stays open with the text. When it says that the todo may
    already be on the Board, the text is locked. Start Seira again and tap **Check the Board**: the sheet closes when the
    todo is there, else it says so and you can add it again.
+   Close the sheet instead and tap **+**: the same text is there, and the Board must be checked first.
 8. Computer with the Board but without the route: the Board has no **+**.
 
 ## Needs you

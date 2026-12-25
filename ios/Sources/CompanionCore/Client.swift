@@ -860,12 +860,12 @@ public struct CompanionClient: Sendable {
         try Self.check(response, data)
     }
 
-    /// Like `send`, but a failed connection keeps its `URLError`, which tells whether the request left the phone.
-    func sendKeepingFailure(_ request: URLRequest) async throws {
-        let (data, response) = mayFollowRedirects
-            ? try await session.data(for: request)
-            : try await session.data(for: request, delegate: RejectRedirects())
+    /// Sends a request that must not count as done by mistake. A failed connection keeps its `URLError`, which tells
+    /// whether the request left the phone, and a redirect is a failure: following one can turn the request into a read.
+    func sendOnce(_ request: URLRequest) async throws -> Data {
+        let (data, response) = try await session.data(for: request, delegate: RejectRedirects())
         try Self.check(response, data)
+        return data
     }
 
     /// A send that succeeded is a send that succeeded: the harness's own

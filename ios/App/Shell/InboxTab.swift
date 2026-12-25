@@ -106,6 +106,12 @@ struct InboxTab: View {
             guard session.status != .connecting else { return }
             await reloadBoard()
         }
+        .task(id: shown.cards == nil ? nil : session.accessBinding()) {
+            // The Board can also load later, by a read that the session starts itself.
+            guard shown.cards != nil else { return }
+            await session.checkBoardMoves()
+            await session.checkTodos()
+        }
         .modifier(BoardRedoAlert(redo: $redo))
         .sheet(item: $newTodo) { NewTodoSheet(todos: todos, binding: $0.binding) }
     }

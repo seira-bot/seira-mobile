@@ -55,7 +55,7 @@ public enum TodoAdd: Equatable, Sendable {
     case added
     /// The computer added nothing. `reason` holds its own words, when it sent any.
     case refused(reason: String?)
-    /// The request never reached a computer.
+    /// The request never left the phone, or no computer took the connection.
     case offline
     /// The computer is older than the route, and added nothing.
     case noRoute
@@ -75,7 +75,7 @@ public enum TodoAdd: Equatable, Sendable {
 
     /// What a failed request says about the todo; nil when the computer may have added it.
     init?(error: Error) {
-        if ConnectionAdvice.provablyUndeliveredRequest(error) || (error as? URLError)?.code == .notConnectedToInternet {
+        if ConnectionAdvice.provablyUndeliveredRequest(error) {
             self = .offline
             return
         }
@@ -99,7 +99,9 @@ extension BoardCard {
     /// Whether this card shows `draft`. The Board leaves Markdown signs out of a title, so only letters and digits count.
     func isFor(_ draft: TodoDraft) -> Bool {
         func words(_ text: String) -> String { text.filter { $0.isLetter || $0.isNumber } }
-        return isTodo && botId == draft.botId && words(title) == words(draft.title)
+        let wanted = words(draft.title)
+        return isTodo && botId == draft.botId
+            && (wanted.isEmpty ? Todos.trimmed(title) == Todos.trimmed(draft.title) : words(title) == wanted)
     }
 }
 
@@ -108,7 +110,16 @@ extension CompanionClient {
     public func addTodo(_ draft: TodoDraft) async throws {
         var todo = ["title": draft.title, "botId": draft.botId]
         if !draft.note.isEmpty { todo["note"] = draft.note }
-        try await sendKeepingFailure(try makeRequest("POST", "/api/todos", body: ["todos": [todo]]))
+        let request: URLRequest
+        do {
+            request = try makeRequest("POST", "/api/todos", body: ["todos": [todo]])
+        } catch {
+            // An encrypted session that is closed: nothing left the phone.
+            throw URLError(.cannotConnectToHost)
+        }
+        // A sign-in page of a proxy also answers 200, so only the new todo in the answer counts.
+        let body = try JSONSerialization.jsonObject(with: await sendOnce(request)) as? [String: Any]
+        guard let added = body?["todos"] as? [Any], !added.isEmpty else { throw URLError(.cannotParseResponse) }
     }
 
     /// Asks to add no todo. A computer with the route answers 400 and adds nothing.
@@ -214,9 +225,13 @@ public final class TodoModel: ObservableObject {
         await settle(draft, for: binding, known: known, current: current, readBoard: readBoard)
     }
 
-    /// Forgets how the last todo ended. One that is on its way stays.
+    /// Forgets how the last todo ended. One that is on its way stays, and so does one that may be on the Board: a new
+    /// sheet shows it again until the Board was read.
     public func forgetAdd() {
-        if progress != .sending { progress = .idle }
+        switch progress {
+        case .sending, .unclear: break
+        case .idle, .added, .refused, .offline, .noRoute, .notAdded: progress = .idle
+        }
     }
 
     private func settle(
