@@ -337,6 +337,7 @@ class InboxBoardTest {
 
     @Test
     fun onlyAPullThatWorksRemovesTheReasonOfARefusedMove() {
+        todoRoute = fixture("todo-empty-body", code = 400)
         showMovable("board")
         move = fixture("board-move-refused", code = 409)
         choose("handoff:h7", "Move to Done")

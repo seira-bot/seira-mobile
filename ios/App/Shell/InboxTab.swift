@@ -88,9 +88,9 @@ struct InboxTab: View {
             if showsBoard {
                 await reloadBoard(byPerson: true)
             } else {
+                await reloadBoard(byPerson: true)
                 await reload()
                 await reloadDecided()
-                await reloadBoard(byPerson: true)
             }
         }
         .task { await reload() }
