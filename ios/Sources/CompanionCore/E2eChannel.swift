@@ -63,7 +63,8 @@ final class E2eChannel: NSObject, URLSessionWebSocketDelegate, @unchecked Sendab
     private static let lastSendSeconds = 2.0
     private static let closeCodeSeconds = 0.5
     private static let silentSeconds = 35.0
-    private static let maximumUnsentBytes = 1024 * 1024
+    /// A ping waits behind these bytes, so a slow network must carry them well within `pongSeconds`.
+    private static let maximumUnsentBytes = 128 * 1024
     private static let recordLimit = NoiseCipherState.nonceLimit - 1024
 
     private enum State {
