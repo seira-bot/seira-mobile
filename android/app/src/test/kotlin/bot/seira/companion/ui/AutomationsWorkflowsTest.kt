@@ -268,11 +268,11 @@ class AutomationsWorkflowsTest {
         compose.setContent { CompanionTheme(mode = ThemeMode.LIGHT, darkTheme = false) { Scene(content) } }
     }
 
-    /** Pulls the page down and waits until the spinner goes: the page reads the routines last. */
+    /** Pulls the page down from below its title bar and waits until the spinner goes: the page reads the routines last. */
     private fun pullToRefresh() {
         val before = routineReads()
         compose.waitForIdle()
-        compose.onNodeWithTag("workflow-screen").performTouchInput { swipeDown() }
+        compose.onNodeWithTag("workflow-screen").performTouchInput { swipeDown(startY = centerY) }
         compose.waitFor { routineReads() > before }
         compose.waitFor {
             compose.onAllNodes(hasProgressBarRangeInfo(ProgressBarRangeInfo.Indeterminate), useUnmergedTree = true)
