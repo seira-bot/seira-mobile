@@ -86,6 +86,23 @@ class WorkspaceListTest {
     }
 
     @Test
+    fun theQuestionDoesNotComeBackForALaterWait() {
+        var shown by mutableStateOf(state)
+        compose.setContent {
+            CompanionTheme(darkTheme = false) {
+                WorkspaceList(shown, { opened += it }, { hurried += it }, { cancelled += it })
+            }
+        }
+        compose.onNodeWithTag("workspace-open-now.studio").performClick()
+        compose.onNodeWithTag("workspace-open-now-confirm").assertIsDisplayed()
+        shown = state.copy(workspaces = state.workspaces.map { it.copy(state = "ready") })
+        compose.onNodeWithTag("workspace-open-now-confirm").assertDoesNotExist()
+        shown = state
+        compose.onNodeWithTag("workspace-open-now.studio").assertIsDisplayed()
+        compose.onNodeWithTag("workspace-open-now-confirm").assertDoesNotExist()
+    }
+
+    @Test
     fun cancelShowsOnlyForTheSwitchOfThisPhone() {
         var shown by mutableStateOf(state.copy(canCancel = true))
         compose.setContent {

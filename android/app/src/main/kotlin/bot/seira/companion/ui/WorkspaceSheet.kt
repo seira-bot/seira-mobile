@@ -23,6 +23,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -93,8 +94,10 @@ internal fun WorkspaceList(
 ) {
     val colors = Seira.colors
     var confirming by remember { mutableStateOf<String?>(null) }
-    // A row that stopped waiting has no work to stop, so the question goes away with it.
-    state.rows.firstOrNull { it.workspace.id == confirming && state.opensNow(it) }?.let { row ->
+    val asked = state.rows.firstOrNull { it.workspace.id == confirming && state.opensNow(it) }
+    // A row that stopped waiting has no work to stop. A later wait of the same row is a new question.
+    LaunchedEffect(asked == null) { if (asked == null) confirming = null }
+    asked?.let { row ->
         OpenNowDialog(
             name = workspaceTitle(row.workspace),
             enabled = !state.asking,
