@@ -103,6 +103,59 @@ class InlineMarkdownTest {
     }
 
     @Test
+    fun `double tildes inside a link address do not close a spoiler`() {
+        for (address in listOf("http://a/~~b", "<http://a/~~b c>", "http://a/ \"t~~u\"")) {
+            val spans = InlineMarkdown.parse("~~see [x]($address) end~~")
+            assertEquals("see x end", InlineMarkdown.plain(spans), address)
+            assertEquals(listOf<Int?>(0, 0, 0), spans.map { it.spoiler }, address)
+        }
+        assertEquals("http://a/~~b", InlineMarkdown.parse("~~see [x](http://a/~~b) end~~")[1].link)
+        assertEquals(
+            listOf(InlineSpan("see <https://a/~~b> end", spoiler = 0)),
+            InlineMarkdown.parse("~~see <https://a/~~b> end~~"),
+        )
+    }
+
+    @Test
+    fun `double tildes inside a link address do not open a spoiler`() {
+        assertEquals(
+            listOf(
+                InlineSpan("a", link = "https://example.com/~~b~~"),
+                InlineSpan(" <https://example.com/~~c~~>"),
+            ),
+            InlineMarkdown.parse("[a](https://example.com/~~b~~) <https://example.com/~~c~~>"),
+        )
+        assertEquals(
+            listOf(InlineSpan("~~one "), InlineSpan("x", link = "http://a/~~b")),
+            InlineMarkdown.parse("~~one [x](http://a/~~b)"),
+        )
+    }
+
+    @Test
+    fun `double tildes in a link label or after a half-typed link still count`() {
+        assertEquals(
+            listOf(InlineSpan("a [b", spoiler = 0), InlineSpan(" c](http://a)")),
+            InlineMarkdown.parse("~~a [b~~ c](http://a)"),
+        )
+        assertEquals(
+            listOf(InlineSpan("b", link = "http://a", spoiler = 0)),
+            InlineMarkdown.parse("[~~b~~](http://a)"),
+        )
+        assertEquals(
+            listOf(InlineSpan("see [x](http://a/", spoiler = 0), InlineSpan("b")),
+            InlineMarkdown.parse("~~see [x](http://a/~~b"),
+        )
+        assertEquals(listOf(InlineSpan("a ~~ b", spoiler = 0)), InlineMarkdown.parse("""~~a \~~ b~~"""))
+    }
+
+    @Test
+    fun `an emphasis mark inside a link address does not close the emphasis`() {
+        val spans = InlineMarkdown.parse("*see [x](http://a/*b) end*")
+        assertEquals("see x end", InlineMarkdown.plain(spans))
+        assertTrue(spans.all { InlineStyle.ITALIC in it.styles })
+    }
+
+    @Test
     fun `double tildes inside code are not a spoiler`() {
         assertEquals(
             listOf(InlineSpan("~~a~~", setOf(InlineStyle.CODE))),

@@ -52,6 +52,7 @@ object InlineMarkdown {
     ): List<InlineSpan> {
         val out = mutableListOf<InlineSpan>()
         val buffer = StringBuilder()
+        val addresses by lazy(LazyThreadSafetyMode.NONE) { addressEnds(source) }
         var index = 0
 
         fun flush() {
@@ -92,7 +93,7 @@ object InlineMarkdown {
             if (character == '~') {
                 val run = runLength(source, index, '~')
                 val opens = run == 2 && source.getOrNull(index + 2)?.isWhitespace() == false
-                val close = if (opens) findSpoilerClose(source, index + 2) else -1
+                val close = if (opens) findSpoilerClose(source, index + 2, addresses) else -1
                 if (close >= 0) {
                     flush()
                     out += render(
@@ -117,7 +118,7 @@ object InlineMarkdown {
                 // not emphasis. `*` may, exactly as GFM has it.
                 val opensHere = character == '*' || !isWordCharacter(source.getOrNull(index - 1))
                 val closeStart = if (opensHere) {
-                    findEmphasisClose(source, index + width, character, width)
+                    findEmphasisClose(source, index + width, character, width, addresses)
                 } else {
                     -1
                 }
@@ -162,6 +163,13 @@ object InlineMarkdown {
                 }
                 buffer.append(character)
                 index += 1
+                continue
+            }
+
+            val autolinkEnd = if (character == '<') autolinkEnd(source, index) else -1
+            if (autolinkEnd >= 0) {
+                buffer.append(source, index, autolinkEnd)
+                index = autolinkEnd
                 continue
             }
 
@@ -219,10 +227,60 @@ object InlineMarkdown {
         return -1
     }
 
-    /** Next run of [character] at least [width] long, skipping escapes and code spans. */
-    private fun findRun(source: String, from: Int, character: Char, width: Int): Int {
+    /**
+     * Where the address part of each link ends, by the offset where it starts: the `](address)` of a link, and all of
+     * `<scheme:address>`. A marker in there is part of the address, not of the text around it.
+     */
+    private fun addressEnds(source: String): Map<Int, Int> {
+        val ends = HashMap<Int, Int>()
+        var index = 0
+        while (index < source.length) {
+            when (source[index]) {
+                '\\' -> index += 2
+                '`' -> {
+                    val fence = runLength(source, index, '`')
+                    val close = findCodeClose(source, index + fence, fence)
+                    index = if (close >= 0) close + fence else index + fence
+                }
+                '[' -> {
+                    val labelEnd = findLabelClose(source, index + 1)
+                    if (labelEnd >= 0 && source.getOrNull(labelEnd + 1) == '(') {
+                        parseLinkTail(source, labelEnd + 2)?.let { ends[labelEnd] = it.end + 1 }
+                    }
+                    index += 1
+                }
+                '<' -> {
+                    val end = autolinkEnd(source, index)
+                    if (end >= 0) ends[index] = end
+                    index = if (end >= 0) end else index + 1
+                }
+                else -> index = ends[index] ?: (index + 1)
+            }
+        }
+        return ends
+    }
+
+    /** The offset after the `>` of a `<scheme:address>` that starts at [from], or -1. */
+    private fun autolinkEnd(source: String, from: Int): Int {
+        var index = from + 1
+        while (index < source.length && source[index] != '<' && !source[index].isWhitespace()) {
+            if (source[index] == '>') {
+                return if (AUTOLINK_SCHEME.matchesAt(source, from + 1)) index + 1 else -1
+            }
+            index += 1
+        }
+        return -1
+    }
+
+    /** Next run of [character] at least [width] long, skipping escapes, code spans and link [addresses]. */
+    private fun findRun(source: String, from: Int, character: Char, width: Int, addresses: Map<Int, Int>): Int {
         var index = from
         while (index < source.length) {
+            val addressEnd = addresses[index]
+            if (addressEnd != null) {
+                index = addressEnd
+                continue
+            }
             val current = source[index]
             if (current == '\\' && index + 1 < source.length) {
                 index += 2
@@ -246,10 +304,10 @@ object InlineMarkdown {
     }
 
     /** The next `~~` of exactly two tildes that follows a non-space, or -1. */
-    private fun findSpoilerClose(source: String, from: Int): Int {
+    private fun findSpoilerClose(source: String, from: Int, addresses: Map<Int, Int>): Int {
         var search = from
         while (search < source.length) {
-            val at = findRun(source, search, '~', 2)
+            val at = findRun(source, search, '~', 2, addresses)
             if (at < 0) return -1
             val run = runLength(source, at, '~')
             if (run == 2 && at > from && !source[at - 1].isWhitespace()) return at
@@ -259,10 +317,16 @@ object InlineMarkdown {
     }
 
     /** As [findRun], plus the `_` intraword rule on the closing side. */
-    private fun findEmphasisClose(source: String, from: Int, character: Char, width: Int): Int {
+    private fun findEmphasisClose(
+        source: String,
+        from: Int,
+        character: Char,
+        width: Int,
+        addresses: Map<Int, Int>,
+    ): Int {
         var search = from
         while (search < source.length) {
-            val at = findRun(source, search, character, width)
+            val at = findRun(source, search, character, width, addresses)
             if (at < 0) return -1
             val closesHere = character == '*' ||
                 !isWordCharacter(source.getOrNull(at + runLength(source, at, character)))
@@ -456,8 +520,9 @@ object InlineMarkdown {
     private fun isControl(character: Char): Boolean =
         character.code < 0x20 || character.code == 0x7F
 
-    private val TITLE_OPENERS = setOf('"', '\'', '(')
+    private val AUTOLINK_SCHEME = Regex("[A-Za-z][A-Za-z0-9+.-]{1,31}:")
 
+    private val TITLE_OPENERS = setOf('"', '\'', '(')
 
     /** Backslash escapes are resolved in destinations, as CommonMark resolves them. */
     private fun unescape(source: String): String {
