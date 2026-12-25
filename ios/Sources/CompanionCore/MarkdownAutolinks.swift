@@ -98,6 +98,7 @@ public enum MarkdownAutolinks {
         let matches = scan(source)
         if matches.isEmpty { return source }
         let text = Array(source.utf16)
+        let lastClose = lastSpoilerClose(text)
         var out = ""
         var cursor = 0
         for match in matches {
@@ -105,7 +106,8 @@ public enum MarkdownAutolinks {
             out += string(text, cursor, match.start)
             let raw = string(text, match.start, match.end)
             if let destination = destination(for: match) {
-                out += "[" + label(for: match, raw: match.label ?? raw) + "](" + destination + ")"
+                let shown = label(for: match, raw: match.label ?? raw, escapeTilde: lastClose >= match.end)
+                out += "[" + shown + "](" + destination + ")"
             } else {
                 out += raw
             }
@@ -129,7 +131,25 @@ public enum MarkdownAutolinks {
         }
     }
 
-    private static func label(for match: Match, raw: String) -> String {
+    /// Where the last `~~` that can close a spoiler starts, or -1.
+    private static func lastSpoilerClose(_ text: [UInt16]) -> Int {
+        var end = text.count
+        while end > 0 {
+            if text[end - 1] != tilde {
+                end -= 1
+                continue
+            }
+            var start = end
+            while start > 0, text[start - 1] == tilde { start -= 1 }
+            if end - start == 2, start > 0, !isSpace(text[start - 1]), text[start - 1] != backslash { return start }
+            end = start
+        }
+        return -1
+    }
+
+    /// The label of a web address or POSIX path keeps its `~~` only when no later one can close a spoiler: an address
+    /// also takes in the `~~` of `~~see https://example.com/a~~(note)`, and that one closes the spoiler.
+    private static func label(for match: Match, raw: String, escapeTilde: Bool) -> String {
         if match.code { return raw }
         let windows = match.kind == .windows || match.kind == .unc
         let units = Array(raw.utf16)
@@ -143,7 +163,7 @@ public enum MarkdownAutolinks {
                 index += 2
                 continue
             }
-            let escape = windows ? windowsLabelEscapes.contains(unit) : webLabelEscapes.contains(unit)
+            let escape = windows ? windowsLabelEscapes.contains(unit) : webLabelEscapes.contains(unit) || (escapeTilde && unit == tilde)
             if escape { escaped.append(backslash) }
             escaped.append(unit)
             index += 1
@@ -152,7 +172,7 @@ public enum MarkdownAutolinks {
     }
 
     private static let windowsLabelEscapes: Set<UInt16> = Set("\\_*~&".utf16)
-    private static let webLabelEscapes: Set<UInt16> = Set("[]\\~".utf16)
+    private static let webLabelEscapes: Set<UInt16> = Set("[]\\".utf16)
 
     // MARK: Stretches and tokens
 

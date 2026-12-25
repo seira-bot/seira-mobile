@@ -53,6 +53,14 @@ final class MarkdownSpoilersTests: XCTestCase {
         }
     }
 
+    func testTextRightAfterASpoilerThatEndsInAnAddressDoesNotRevealIt() throws {
+        for source in ["~~secret https://example.com/a~~(note)", "~~secret /tmp/a~~/b.txt"] {
+            let text = try shown(MarkdownAutolinks.rewrite(source))
+            XCTAssertTrue(text.hasPrefix("[reveal]"), text)
+            XCTAssertFalse(text.contains("secret"), text)
+        }
+    }
+
     func testEachSpoilerHasItsOwnKeyAndTheKeySurvivesItsLink() throws {
         let keys = MarkdownSpoilers.keys(in: try parsed("~~a b~~ and ~~a b~~"), scope: "2")
         XCTAssertEqual(keys, ["2:0:a b", "2:1:a b"])

@@ -136,6 +136,15 @@ class InlineMarkdownTest {
     }
 
     @Test
+    fun `text right after a spoiler that ends in an address does not reveal it`() {
+        for (source in listOf("~~secret https://example.com/a~~(note)", "~~secret /tmp/a~~/b.txt", "~~secret https://example.com/a~~\u2014then")) {
+            val spans = InlineMarkdown.parse(source)
+            assertTrue(InlineMarkdown.plain(spans.filter { it.spoiler == 0 }).startsWith("secret "), source)
+            assertTrue("secret" !in InlineMarkdown.plain(spans.filter { it.spoiler == null }), source)
+        }
+    }
+
+    @Test
     fun `double tildes inside a link address do not open a spoiler`() {
         assertEquals(
             listOf(
