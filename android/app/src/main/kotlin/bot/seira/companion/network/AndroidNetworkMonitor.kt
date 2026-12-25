@@ -20,6 +20,11 @@ class AndroidNetworkMonitor(context: Context) : NetworkMonitor {
         return capabilities.hasTransport(NetworkCapabilities.TRANSPORT_VPN)
     }
 
+    override fun online(): Boolean? {
+        val manager = connectivity ?: return null
+        return runCatching { manager.activeNetwork != null }.getOrNull()
+    }
+
     override val changes: Flow<Unit> = callbackFlow {
         val manager = connectivity
         if (manager == null) {

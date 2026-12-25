@@ -36,4 +36,12 @@
     <string name="core_update_for_images">Hãy cập nhật Seira trên máy tính này trước khi gửi ảnh.</string>
     <string name="core_cannot_send">Không thể gửi tin nhắn này. Hãy thử lại.</string>
     <string name="core_unreadable_response">Máy tính đã gửi một nội dung mà ứng dụng này không đọc được.</string>
+    <string name="core_session_asleep">Máy tính của bạn đang ngủ hoặc ngoại tuyến.</string>
+    <string name="core_session_relay_unconfirmed">Không thể kết nối tới máy tính của bạn qua Seira Relay. Đang thử lại…</string>
+    <string name="core_session_relay_busy">Seira Relay đang bận. Đang thử lại…</string>
+    <string name="core_session_relay_unreachable">Hiện không thể kết nối tới Seira Relay. Đang thử lại…</string>
+    <string name="core_session_local_only">Điện thoại này chỉ được dùng Wi-Fi và Tailscale.</string>
+    <string name="core_session_no_route">Điện thoại này không có đường kết nối mã hóa tới máy tính của bạn. Hãy ghép nối lại trên cùng Wi-Fi với máy tính.</string>
+    <string name="core_session_removed">Điện thoại này đã bị xóa khỏi máy tính của bạn. Hãy ghép nối lại.</string>
+    <string name="core_session_update_app">Hãy cập nhật ứng dụng Seira để kết nối tới máy tính này.</string>
 </resources>

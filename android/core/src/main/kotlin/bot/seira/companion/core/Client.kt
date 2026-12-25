@@ -12,11 +12,16 @@ import java.util.concurrent.TimeUnit
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
@@ -36,6 +41,7 @@ import okhttp3.Dns
 import okhttp3.Headers
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import okhttp3.Interceptor
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -258,13 +264,33 @@ class CompanionClient internal constructor(
     baseClient: OkHttpClient,
     /** Replaces the address of [connection], for requests that travel inside an end-to-end encrypted session. */
     private val origin: ConnectionEndpoint?,
+    /** Opens the encrypted session that carries the requests, for a client that outlives one session. */
+    internal val transport: E2eTransport? = null,
 ) {
     constructor(connection: Connection, token: String?, baseClient: OkHttpClient = OkHttpClient()) :
         this(connection, token, baseClient, origin = null)
 
-    private val endpoint = origin ?: connection.httpEndpoint(baseClient.dns)
+    /** Security invariant: the bearer of a pairing with a pinned key has no address outside the encrypted session. */
+    private val endpoint = origin
+        ?: if (token != null && connection.needsEncryptedSession) null else connection.httpEndpoint(baseClient.dns)
 
-    private val actionClient = baseClient.newBuilder()
+    @Volatile private var hasEnded: () -> Boolean = { false }
+
+    /** From the moment [condition] holds, no request of this client leaves the phone. It is asked on any thread. */
+    internal fun endWhen(condition: () -> Boolean) {
+        hasEnded = condition
+    }
+
+    /**
+     * Security invariant: every HTTP client below is built from this one, so [endWhen] covers each request. The network
+     * interceptor asks again for each redirect and retry, right before the headers are written.
+     */
+    private val guardedClient = Interceptor { chain ->
+        if (hasEnded()) throw IOException("Lost the connection.")
+        chain.proceed(chain.request())
+    }.let { baseClient.newBuilder().addInterceptor(it).addNetworkInterceptor(it).build() }
+
+    private val actionClient = guardedClient.newBuilder()
         .followRedirects(baseClient.followRedirects && !connection.pairedWithServer)
         .followSslRedirects(baseClient.followSslRedirects && !connection.pairedWithServer)
         .dns(endpoint?.dns ?: baseClient.dns)
@@ -291,7 +317,7 @@ class CompanionClient internal constructor(
      * steady transfer; iOS uses an idle `timeoutInterval` that resets on bytes.
      * Connect/read/write idle limits, no overall call deadline.
      */
-    private val uploadClient = baseClient.newBuilder()
+    private val uploadClient = guardedClient.newBuilder()
         .followRedirects(baseClient.followRedirects && !connection.pairedWithServer)
         .followSslRedirects(baseClient.followSslRedirects && !connection.pairedWithServer)
         .dns(endpoint?.dns ?: baseClient.dns)
@@ -301,7 +327,7 @@ class CompanionClient internal constructor(
         .writeTimeout(ACTION_TIMEOUT_SECONDS, TimeUnit.SECONDS)
         .build()
 
-    private val streamingClient = baseClient.newBuilder()
+    private val streamingClient = guardedClient.newBuilder()
         .followRedirects(baseClient.followRedirects && !connection.pairedWithServer)
         .followSslRedirects(baseClient.followSslRedirects && !connection.pairedWithServer)
         .dns(endpoint?.dns ?: baseClient.dns)
@@ -311,7 +337,7 @@ class CompanionClient internal constructor(
         .writeTimeout(ACTION_TIMEOUT_SECONDS, TimeUnit.SECONDS)
         .build()
 
-    private val avatarGenerationClient = baseClient.newBuilder()
+    private val avatarGenerationClient = guardedClient.newBuilder()
         .followRedirects(baseClient.followRedirects && !connection.pairedWithServer)
         .followSslRedirects(baseClient.followSslRedirects && !connection.pairedWithServer)
         .dns(endpoint?.dns ?: baseClient.dns)
@@ -326,7 +352,7 @@ class CompanionClient internal constructor(
      * 20 s), behind a sidecar that allows 30 s for headers. The action client
      * gives up at 20 s, which would abandon a call the Mac is still creating.
      */
-    private val liveSessionClient = baseClient.newBuilder()
+    private val liveSessionClient = guardedClient.newBuilder()
         .followRedirects(baseClient.followRedirects && !connection.pairedWithServer)
         .followSslRedirects(baseClient.followSslRedirects && !connection.pairedWithServer)
         .dns(endpoint?.dns ?: baseClient.dns)
@@ -343,7 +369,7 @@ class CompanionClient internal constructor(
         .build()
 
     /** The computer waits 90 s for its credential store and the sidecar 105 s, so the phone waits longer than both. */
-    private val credentialClient = baseClient.newBuilder()
+    private val credentialClient = guardedClient.newBuilder()
         .followRedirects(baseClient.followRedirects && !connection.pairedWithServer)
         .followSslRedirects(baseClient.followSslRedirects && !connection.pairedWithServer)
         .dns(endpoint?.dns ?: baseClient.dns)
@@ -357,7 +383,7 @@ class CompanionClient internal constructor(
      * Claude Code's own updater can take minutes on the computer, so this
      * route gets its own deadline instead of the twenty-second action one.
      */
-    private val claudeUpdateClient = baseClient.newBuilder()
+    private val claudeUpdateClient = guardedClient.newBuilder()
         .followRedirects(baseClient.followRedirects && !connection.pairedWithServer)
         .followSslRedirects(baseClient.followSslRedirects && !connection.pairedWithServer)
         .dns(endpoint?.dns ?: baseClient.dns)
@@ -1906,7 +1932,22 @@ class CompanionClient internal constructor(
         val request = makeRequest("GET", "/api/events", query).newBuilder()
             .header("Accept", "text/event-stream")
             .build()
-        return eventStream(request, streamingClient)
+        val stream = eventStream(request, streamingClient)
+        val route = transport ?: return stream
+        return flow {
+            openSession(route)
+            emitAll(stream)
+        }
+    }
+
+    private suspend fun openSession(route: E2eTransport) {
+        try {
+            route.open()
+        } catch (error: PhoneRemovedException) {
+            throw APIError.Status(401, error.message)
+        } catch (error: IOException) {
+            throw APIError.Transport(error.message ?: "Could not reach the computer.", error)
+        }
     }
 
     private fun makeRequest(
@@ -1994,6 +2035,12 @@ class CompanionClient internal constructor(
     }
 
     internal suspend fun ensureServerIdentity() {
+        transport?.let { route ->
+            // Dispatchers.IO keeps the limit on the wall clock, not on a test scheduler.
+            withContext(Dispatchers.IO) {
+                withTimeoutOrNull(ACTION_TIMEOUT_SECONDS * 1_000) { openSession(route) }
+            } ?: throw APIError.Transport("timeout", SocketTimeoutException("timeout"))
+        }
         if (token != null && connection.serverEnvironmentId != null &&
             environment().environmentId != connection.serverEnvironmentId
         ) {
@@ -2039,6 +2086,7 @@ class CompanionClient internal constructor(
 
     private fun check(response: RawResponse) {
         if (response.code in 200..299) return
+        if (response.code == 426) throw APIError.Status(response.code)
         val text = response.data.toString(Charsets.UTF_8)
         val message = runCatching { CompanionJson.decodeFromString<APIErrorBody>(text).displayMessage }.getOrNull()
             ?: runCatching {

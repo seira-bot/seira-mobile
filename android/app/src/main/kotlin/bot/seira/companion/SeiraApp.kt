@@ -156,6 +156,7 @@ class SeiraApp : Application() {
             notificationSink = notifications,
             pushStore = PrefsPushRegistrationStore(this),
             savedCopies = SavedCopyStore(java.io.File(noBackupFilesDir, "saved-chats"), Dispatchers.IO),
+            appLabel = "android/${BuildConfig.VERSION_NAME}",
         )
         val savedCopyKeeper = SavedCopyKeeper(session)
         appScope.launch(Dispatchers.Default) { savedCopyKeeper.run() }

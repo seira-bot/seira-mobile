@@ -103,6 +103,9 @@ interface NetworkMonitor {
     /** Whether the active network runs over a VPN; null when the phone cannot say. */
     fun vpnActive(): Boolean?
 
+    /** False when the phone has no network at all; null when the phone cannot say. */
+    fun online(): Boolean? = null
+
     /** Emits each time the default network changes. */
     val changes: kotlinx.coroutines.flow.Flow<Unit>
 

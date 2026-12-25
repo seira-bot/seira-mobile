@@ -1,9 +1,13 @@
 package bot.seira.companion.ui
 
 import bot.seira.companion.R
+import bot.seira.companion.core.APIError
+import bot.seira.companion.core.ComputerNotVerifiedException
 import bot.seira.companion.core.ConnectionAdvice
 import bot.seira.companion.core.ConnectionFailure
 import bot.seira.companion.core.PairingRouteError
+import bot.seira.companion.core.PhoneRemovedException
+import bot.seira.companion.core.RelayException
 import bot.seira.companion.core.Session
 import java.net.ConnectException
 import java.net.UnknownHostException
@@ -63,6 +67,20 @@ class CoreCopyTest {
         assertEquals(listOf(R.string.core_thread_gone), ids(Session.THREAD_GONE_MESSAGE))
         assertEquals(listOf(R.string.core_pairing_storage_unavailable), ids(Session.STORAGE_UNAVAILABLE_MESSAGE))
         assertEquals(listOf(R.string.core_route_tailscale_off), ids(ConnectionAdvice.TAILSCALE_OFF))
+    }
+
+    @Test
+    fun theReasonsOfTheEncryptedSessionAreTranslated() {
+        for (reason in RelayException.Reason.values()) {
+            assertEquals(1, ids(RelayException(reason).message.orEmpty()).size)
+        }
+        assertEquals(listOf(R.string.core_advice_offline), ids(Session.PHONE_OFFLINE_MESSAGE))
+        assertEquals(listOf(R.string.core_lost_connection), ids(Session.LOST_CONNECTION_MESSAGE))
+        assertEquals(listOf(R.string.core_session_local_only), ids(Session.LOCAL_ONLY_MESSAGE))
+        assertEquals(listOf(R.string.core_session_no_route), ids(Session.NO_ENCRYPTED_ROUTE_MESSAGE))
+        assertEquals(listOf(R.string.core_session_removed), ids(PhoneRemovedException.MESSAGE))
+        assertEquals(listOf(R.string.mobile_computer_not_verified), ids(ComputerNotVerifiedException.MESSAGE))
+        assertEquals(listOf(R.string.core_session_update_app), ids(APIError.UPDATE_APP_MESSAGE))
     }
 
     @Test

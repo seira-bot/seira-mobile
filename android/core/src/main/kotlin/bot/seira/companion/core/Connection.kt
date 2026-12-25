@@ -699,11 +699,15 @@ sealed class APIError(message: String, cause: Throwable? = null) : IOException(m
     val isUnauthorized: Boolean get() = this is Status && code == 401
 
     companion object {
+        /** The computer takes this phone only through the encrypted session, which this request did not use. */
+        const val UPDATE_APP_MESSAGE = "Update the Seira app to connect to this computer."
+
         private fun defaultMessage(code: Int): String = when (code) {
             401 -> "This phone is not paired with that computer."
             403 -> "That can only be done on the computer itself."
             404 -> "That is no longer there."
             409 -> "The bot is busy — stop it first."
+            426 -> UPDATE_APP_MESSAGE
             else -> "The computer answered with an error ($code)."
         }
     }
