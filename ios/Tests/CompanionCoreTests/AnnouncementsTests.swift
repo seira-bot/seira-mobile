@@ -24,7 +24,7 @@ private final class AnnouncementsStub: URLProtocol {
 final class AnnouncementsTests: XCTestCase {
     private var client: CompanionClient!
     private var sent: Data!
-    private let shownToAnyone = ["newest", "everyone", "ios-only", "oldest"]
+    private let shownToAnyone = ["newest", "everyone", "ios-only", "english", "oldest"]
 
     override func setUpWithError() throws {
         AnnouncementsStub.answers = [:]
@@ -70,7 +70,7 @@ final class AnnouncementsTests: XCTestCase {
 
     func testListsOnlyWhatThePhoneCanTellIsForThePersonNewestFirst() throws {
         XCTAssertEqual(try ids(), shownToAnyone)
-        XCTAssertEqual(try ids { $0.platform = "android" }, ["newest", "everyone", "android-only", "oldest"])
+        XCTAssertEqual(try ids { $0.platform = "android" }, ["newest", "everyone", "android-only", "english", "oldest"])
     }
 
     func testReadsACard() throws {
@@ -89,12 +89,16 @@ final class AnnouncementsTests: XCTestCase {
             try cards(facts { $0.language = tag }).first { $0.id == "everyone" }?.title
         }
         XCTAssertEqual(try title("de-AT"), "Hallo")
-        XCTAssertEqual(try title("pt-BR"), "Olá")
+        XCTAssertEqual(try title("pt-BR-u-fw-mon"), "Olá")
+        XCTAssertEqual(try title("pt-PT"), "Olá")
         XCTAssertEqual(try title("zh-Hans-TW"), "你好")
         XCTAssertEqual(try title("zh-Hant"), "您好")
         XCTAssertEqual(try title("zh-TW"), "您好")
         XCTAssertEqual(try title("id"), "Hello")
         XCTAssertTrue(try ids { $0.language = "de-AT" }.contains("german"))
+        XCTAssertTrue(try ids { $0.language = "id" }.contains("english"), "the desktop is in English for this person")
+        XCTAssertFalse(try ids { $0.language = "de" }.contains("english"))
+        XCTAssertTrue(try ids { $0.language = "pt" }.contains("portuguese"))
     }
 
     func testNeedsTheVersionOfTheComputerForACardOfAVersion() throws {
@@ -162,7 +166,7 @@ final class AnnouncementsTests: XCTestCase {
         for address in [
             "http://example.com/", "javascript:alert(1)", "https://user:pass@example.com/", "https://localhost/",
             "https://example.com./", "https:///path", "https://example.com/a b", "https://example.com\\@evil.example/",
-            "https://example.com/" + String(repeating: "a", count: 500), "",
+            "https://example.com/" + String(repeating: "a", count: 500), "", "https://example.com/\u{202E}gpj", "https://example.com/a\u{200B}b",
         ] {
             XCTAssertNil(AnnouncementRules.webAddress(address), address)
         }

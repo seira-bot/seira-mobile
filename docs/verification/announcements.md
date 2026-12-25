@@ -20,5 +20,6 @@ Check on each phone against a real computer:
 6. Turn announcements off on the computer, then open Settings again. The row is gone.
 7. Turn on flight mode, then open the page. It says that the announcements could not be
    loaded. Turn flight mode off and tap "Try again".
-8. Change the language of the app. Cards that have that language change with it.
+8. Change the language of the app. Cards that have that language change with it. The dates
+   stay the same as on the desktop, which dates a card in UTC.
 9. With TalkBack or VoiceOver on, the row reads "New announcements" while it has the dot.

@@ -53,6 +53,7 @@ object AnnouncementRules {
     val READ_BASELINE: Long = Instant.parse("2026-11-11T00:00:00Z").toEpochMilli()
 
     private const val MOST_URL_LENGTH = 500
+    private val DESKTOP_LANGUAGES = setOf("de", "es", "fr", "hi", "it", "ja", "ko", "pl", "ru", "tr", "uk", "vi")
     private val VERSION = Regex("""(\d{1,6})\.(\d{1,6})\.(\d{1,6})(?:[-+].*)?""")
 
     /** False when the owner turned announcements off, on a branded build, and when the computer does not say whether it is one. */
@@ -85,7 +86,7 @@ object AnnouncementRules {
 
     /** Security: only a plain https address leaves the app for the browser. */
     fun webAddress(text: String): String? {
-        if (text.length > MOST_URL_LENGTH) return null
+        if (text.length > MOST_URL_LENGTH || text.any { it.category == CharCategory.CONTROL || it.category == CharCategory.FORMAT }) return null
         val uri = runCatching { URI(text) }.getOrNull() ?: return null
         val host = uri.host ?: return null
         val isPlain = uri.scheme.equals("https", ignoreCase = true) && uri.rawUserInfo == null &&
@@ -143,7 +144,7 @@ object AnnouncementRules {
                 "minVersion" -> compare(facts.computerVersion, value.text())?.let { it >= 0 } ?: false
                 "maxVersion" -> compare(facts.computerVersion, value.text())?.let { it <= 0 } ?: false
                 "platforms" -> facts.platform in value.texts()
-                "languages" -> languages(facts.language).any { it in value.texts() }
+                "languages" -> desktopLanguage(facts.language).let { listOf(it, it.substringBefore('-')) }.any { it in value.texts() }
                 "plans" -> facts.isTeam == true && "team" in value.texts()
                 else -> false
             }
@@ -160,16 +161,24 @@ object AnnouncementRules {
         text?.trim()?.let(VERSION::matchEntire)?.groupValues?.subList(1, 4)?.map(String::toInt)
 
     /** The keys of a text that suit [tag], the best one first. The cards write Traditional Chinese as `zh-tw`. */
-    private fun languages(tag: String): List<String> {
+    /** The desktop's language for this person: English for a language that it does not have. */
+    private fun desktopLanguage(tag: String): String {
         val parts = tag.lowercase().replace('_', '-').split('-')
-        val base = parts.first()
-        val isTraditional = base == "zh" && "hans" !in parts && parts.any { it in setOf("hant", "tw", "hk", "mo") }
-        return listOfNotNull(parts.joinToString("-"), "zh-tw".takeIf { isTraditional }, base).distinct()
+        val isTraditional = "hans" !in parts && parts.any { it in setOf("hant", "tw", "hk", "mo") }
+        return when (val base = parts.first()) {
+            "zh" -> if (isTraditional) "zh-tw" else "zh"
+            "pt" -> "pt-br"
+            in DESKTOP_LANGUAGES -> base
+            else -> "en"
+        }
     }
+
+    private fun languages(tag: String): List<String> =
+        listOf(desktopLanguage(tag).takeIf { it != "en" }, tag.lowercase().split('-', '_').first(), "en").filterNotNull()
 
     /** A text is one string, or one string per language. */
     private fun JsonElement?.localized(tag: String): String? = when (this) {
-        is JsonObject -> (languages(tag) + "en").firstNotNullOfOrNull { this[it].text() }
+        is JsonObject -> languages(tag).firstNotNullOfOrNull { this[it].text() }
         else -> text()
     }?.takeIf { it.isNotBlank() }
 

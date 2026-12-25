@@ -67,7 +67,12 @@ struct AnnouncementCardView: View {
         }
     }
 
-    private var date: Text { Text(card.at, format: .dateTime.year().month().day()) }
+    /// The desktop dates a card in UTC too, so both show the same day.
+    private var date: Text {
+        var style = Date.FormatStyle.dateTime.year().month().day()
+        style.timeZone = .gmt
+        return Text(card.at, format: style)
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {

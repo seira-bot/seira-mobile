@@ -55,6 +55,9 @@ public enum AnnouncementRules {
     public static let readBaseline = Date(timeIntervalSince1970: 1_794_355_200)
 
     private static let mostURLLength = 500
+    private static let desktopLanguages: Set<String> = [
+        "de", "es", "fr", "hi", "it", "ja", "ko", "pl", "ru", "tr", "uk", "vi",
+    ]
 
     /// False when the owner turned announcements off, on a branded build, and
     /// when the computer does not say whether it is one.
@@ -160,7 +163,9 @@ public enum AnnouncementRules {
             case "minVersion": return compare(facts.computerVersion, text(value)).map { $0 >= 0 } ?? false
             case "maxVersion": return compare(facts.computerVersion, text(value)).map { $0 <= 0 } ?? false
             case "platforms": return texts(value).contains(facts.platform)
-            case "languages": return !Set(languages(facts.language)).isDisjoint(with: texts(value))
+            case "languages":
+                let language = desktopLanguage(facts.language)
+                return texts(value).contains { $0 == language || $0 == String(language.prefix(2)) }
             case "plans": return facts.isTeam == true && texts(value).contains("team")
             default: return false
             }
@@ -185,19 +190,30 @@ public enum AnnouncementRules {
 
     /// The keys of a text that suit `tag`, the best one first. The cards write
     /// Traditional Chinese as `zh-tw`.
+    /// The desktop's language for this person: English for a language that it
+    /// does not have.
+    private static func desktopLanguage(_ tag: String) -> String {
+        let parts = tag.lowercased().split(whereSeparator: { $0 == "-" || $0 == "_" }).map(String.init)
+        let isTraditional = !parts.contains("hans") && !Set(parts).isDisjoint(with: ["hant", "tw", "hk", "mo"])
+        switch parts.first ?? "" {
+        case "zh": return isTraditional ? "zh-tw" : "zh"
+        case "pt": return "pt-br"
+        case let base where desktopLanguages.contains(base): return base
+        default: return "en"
+        }
+    }
+
     private static func languages(_ tag: String) -> [String] {
-        let parts = tag.lowercased().replacingOccurrences(of: "_", with: "-").split(separator: "-").map(String.init)
-        guard let base = parts.first else { return [] }
-        let isTraditional = base == "zh" && !parts.contains("hans")
-            && !Set(parts).isDisjoint(with: ["hant", "tw", "hk", "mo"])
-        return [parts.joined(separator: "-")] + (isTraditional ? ["zh-tw"] : []) + [base]
+        let language = desktopLanguage(tag)
+        let base = tag.lowercased().split(whereSeparator: { $0 == "-" || $0 == "_" }).first.map(String.init)
+        return (language == "en" ? [] : [language]) + [base, "en"].compactMap { $0 }
     }
 
     /// A text is one string, or one string per language.
     private static func localized(_ raw: JSONValue?, _ tag: String) -> String? {
         var found = text(raw)
         if case let .object(all)? = raw {
-            found = (languages(tag) + ["en"]).lazy.compactMap { text(all[$0]) }.first
+            found = languages(tag).lazy.compactMap { text(all[$0]) }.first
         }
         guard let found, !found.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
         return found

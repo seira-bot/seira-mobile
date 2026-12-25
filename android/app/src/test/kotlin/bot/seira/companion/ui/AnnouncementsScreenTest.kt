@@ -19,6 +19,7 @@ import bot.seira.companion.core.Frame
 import bot.seira.companion.core.Session
 import bot.seira.companion.core.StreamFrame
 import bot.seira.companion.waitFor
+import java.util.TimeZone
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -54,7 +55,7 @@ class AnnouncementsScreenTest {
 
     private val card = """{"cards":[{"id":"hello","kind":"product","title":"Hello from Seira","body":"A new page.",
         "primary":{"label":"Read more","action":{"open_url":"https://example.com/hello"}},
-        "starts":"2026-12-01T09:00:00Z","ends":"2099-01-01T00:00:00Z"}],
+        "starts":"2026-12-01T00:00:00Z","ends":"2099-01-01T00:00:00Z"}],
         "updatedAt":"2026-12-01T09:00:00Z","branded":false}"""
 
     @Before
@@ -148,15 +149,38 @@ class AnnouncementsScreenTest {
         mount(advanced = false)
         compose.onNodeWithText("Questions and answers").assertExists()
         compose.onAllNodesWithText("Announcements").assertCountEquals(0)
-        assertEquals(0, reads.get())
+        scene.environment.chatPreferences.setAdvancedMode(true)
+        waitForText("Announcements")
+        assertEquals(1, reads.get(), "only Advanced mode asks")
     }
 
     @Test
-    fun `a computer without the page has no row`() {
+    fun `the row goes away when the computer no longer has the page`() {
+        answer = json(card)
         mount()
-        compose.waitFor { reads.get() > 0 }
+        waitForText("Announcements")
+        answer = MockResponse().setResponseCode(404)
+        compose.runOnIdle { scene.environment.chatPreferences.setAdvancedMode(false) }
         compose.waitForIdle()
-        compose.onAllNodesWithText("Announcements").assertCountEquals(0)
+        compose.runOnIdle { scene.environment.chatPreferences.setAdvancedMode(true) }
+        compose.waitFor { reads.get() == 2 }
+        compose.waitFor { compose.onAllNodesWithText("Announcements").fetchSemanticsNodes().isEmpty() }
+        compose.onNodeWithText("What's new").assertExists()
+    }
+
+    @Test
+    fun `a card has the same date west of Greenwich`() {
+        val before = TimeZone.getDefault()
+        TimeZone.setDefault(TimeZone.getTimeZone("America/New_York"))
+        try {
+            answer = json(card)
+            mount()
+            waitForText("Announcements")
+            compose.onNodeWithText("Announcements").performScrollTo().performClick()
+            waitForText("Dec 1, 2026")
+        } finally {
+            TimeZone.setDefault(before)
+        }
     }
 
     @Test

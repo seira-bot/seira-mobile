@@ -3467,7 +3467,7 @@ final class Session: ObservableObject {
         guard let client, let binding = accessBinding() else { return .failed }
         let facts = AnnouncementFacts(now: Date(), language: language, canAdminister: canAdminister)
         do {
-            let cards = try await ready(client).announcements(facts)
+            let cards = try await withClient(client) { try await $0.announcements(facts) }
             guard isServing(binding) else { return .failed }
             return cards.map(AnnouncementsLoad.cards) ?? .unavailable
         } catch {

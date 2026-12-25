@@ -494,7 +494,8 @@ struct SettingsView: View {
     /// open Announcements page keeps the row that it came from.
     private struct KnownAnnouncements {
         let connectionId: String
-        let cards: [Announcement]
+        /// Nil when that computer has no Announcements page.
+        let cards: [Announcement]?
     }
 
     private struct AnnouncementsRequest: Equatable {
@@ -524,7 +525,7 @@ struct SettingsView: View {
         case let .cards(cards):
             announcements = KnownAnnouncements(connectionId: request.connectionId, cards: cards)
         case .unavailable:
-            announcements = nil
+            announcements = KnownAnnouncements(connectionId: request.connectionId, cards: nil)
         case .failed:
             if announcements?.connectionId != request.connectionId {
                 announcements = KnownAnnouncements(connectionId: request.connectionId, cards: [])

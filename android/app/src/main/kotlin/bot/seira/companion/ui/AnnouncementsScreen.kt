@@ -46,7 +46,7 @@ import bot.seira.companion.ui.theme.Seira
 import bot.seira.companion.ui.theme.SeiraIcons
 import bot.seira.companion.ui.theme.SeiraType
 import java.time.Instant
-import java.time.ZoneId
+import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.util.Locale
@@ -70,8 +70,7 @@ internal fun announcementsRow(shown: Boolean): AnnouncementsRow {
     LaunchedEffect(connectionId, status, shown, language) {
         if (!shown || connectionId == null || status != Session.Status.Live) return@LaunchedEffect
         val result = session.loadAnnouncements(language)
-        val known = loaded?.takeIf { it.first == connectionId && it.second != AnnouncementsResult.NotAvailable }
-        if (result != AnnouncementsResult.Failed || known == null) loaded = connectionId to result
+        if (result != AnnouncementsResult.Failed || loaded?.first != connectionId) loaded = connectionId to result
     }
     val result = loaded?.takeIf { shown && it.first == connectionId }?.second
     return when (result) {
@@ -147,10 +146,11 @@ internal fun AnnouncementsScreen(onBack: () -> Unit) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun AnnouncementCardView(card: Announcement, locale: Locale, zone: ZoneId = ZoneId.systemDefault()) {
+internal fun AnnouncementCardView(card: Announcement, locale: Locale) {
     val colors = Seira.colors
     val context = LocalContext.current
-    val date = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale).withZone(zone)
+    // The desktop dates a card in UTC too, so both show the same day.
+    val date = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale).withZone(ZoneOffset.UTC)
         .format(Instant.ofEpochMilli(card.at))
     val icon = when (card.kind) {
         AnnouncementKind.SPONSOR -> SeiraIcons.Sparkles

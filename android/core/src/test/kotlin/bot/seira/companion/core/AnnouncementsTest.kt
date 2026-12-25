@@ -48,8 +48,8 @@ class AnnouncementsTest {
 
     @Test
     fun listsOnlyWhatThePhoneCanTellIsForThePersonNewestFirst() {
-        assertEquals(listOf("newest", "everyone", "android-only", "oldest"), ids(facts))
-        assertEquals(listOf("newest", "everyone", "ios-only", "oldest"), ids(facts.copy(platform = "ios")))
+        assertEquals(listOf("newest", "everyone", "android-only", "english", "oldest"), ids(facts))
+        assertEquals(listOf("newest", "everyone", "ios-only", "english", "oldest"), ids(facts.copy(platform = "ios")))
     }
 
     @Test
@@ -75,12 +75,16 @@ class AnnouncementsTest {
     fun usesTheLanguageOfTheReader() {
         fun title(tag: String) = AnnouncementRules.cards(json(sent), facts.copy(language = tag)).single { it.id == "everyone" }.title
         assertEquals("Hallo", title("de-AT"))
-        assertEquals("Olá", title("pt-BR"))
+        assertEquals("Olá", title("pt-BR-u-fw-mon"))
+        assertEquals("Olá", title("pt-PT"))
         assertEquals("你好", title("zh-Hans-TW"))
         assertEquals("您好", title("zh-Hant"))
         assertEquals("您好", title("zh-TW"))
         assertEquals("Hello", title("id"))
         assertTrue("german" in ids(facts.copy(language = "de-AT")))
+        assertTrue("english" in ids(facts.copy(language = "id")), "the desktop is in English for this person")
+        assertFalse("english" in ids(facts.copy(language = "de")))
+        assertTrue("portuguese" in ids(facts.copy(language = "pt")))
     }
 
     @Test
@@ -134,7 +138,7 @@ class AnnouncementsTest {
         for (address in listOf(
             "http://example.com/", "javascript:alert(1)", "https://user:pass@example.com/", "https://localhost/",
             "https://example.com./", "https:///path", "https://example.com/a b", "https://example.com\\@evil.example/",
-            "https://example.com/" + "a".repeat(500), "",
+            "https://example.com/" + "a".repeat(500), "", "https://example.com/\u202Egpj", "https://example.com/a\u200Bb",
         )) {
             assertNull(AnnouncementRules.webAddress(address), address)
         }
@@ -151,7 +155,7 @@ class AnnouncementsTest {
 
         answers["/api/config"] = MockResponse().setResponseCode(500)
         answers["/api/health"] = MockResponse().setResponseCode(500)
-        assertEquals(listOf("newest", "everyone", "android-only", "oldest"), client.announcements(facts)?.map { it.id })
+        assertEquals(listOf("newest", "everyone", "android-only", "english", "oldest"), client.announcements(facts)?.map { it.id })
     }
 
     @Test

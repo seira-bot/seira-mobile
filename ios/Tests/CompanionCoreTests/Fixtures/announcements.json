@@ -360,6 +360,42 @@
       }
     },
     {
+      "id": "english",
+      "kind": "product",
+      "title": "english",
+      "body": "Body.",
+      "primary": {
+        "label": "Open",
+        "action": {
+          "open_url": "https://example.com/english"
+        }
+      },
+      "ends": "2027-02-01T00:00:00Z",
+      "audience": {
+        "languages": [
+          "en"
+        ]
+      }
+    },
+    {
+      "id": "portuguese",
+      "kind": "product",
+      "title": "portuguese",
+      "body": "Body.",
+      "primary": {
+        "label": "Open",
+        "action": {
+          "open_url": "https://example.com/portuguese"
+        }
+      },
+      "ends": "2027-02-01T00:00:00Z",
+      "audience": {
+        "languages": [
+          "pt-br"
+        ]
+      }
+    },
+    {
       "id": "new-version",
       "kind": "product",
       "title": "new-version",
