@@ -224,9 +224,28 @@ class AiSettingsScreenTest {
         row("Status", "Not set up").assertExists()
         row("Base provider", "Other AI").assertExists()
         row("Backup provider", "None").assertExists()
-        for (text in listOf("TypeSafe Jev", "new-service", "studio-painter", "Model", "Images per reply")) {
+        for (text in listOf("TypeSafe Jev", "new-service", "studio-painter", "Model", "Images per reply", "Detail level")) {
             compose.onAllNodesWithText(text).assertCountEquals(0)
         }
+    }
+
+    @Test
+    fun `images say when only the backup is ready and show the detail level of their model`() {
+        config = json(
+            """{"imageGen":{"ready":true,"maxPerTurn":4,"complexity":"low",
+                "primary":{"provider":"openai","model":"gpt-image-2.6-sunburst","configured":false},
+                "fallback":{"provider":"gemini","model":"gemini-2.5-flash-image","configured":true}}}""",
+        )
+        instances = json(providers)
+        mount()
+        openPage()
+        waitForRow("Status", "Ready with the backup only")
+        row("Backup provider", "Gemini").assertExists()
+        row("Detail level", "Low").assertExists()
+        val tops = listOf("Images per reply", "Detail level").map {
+            compose.onNodeWithText(it).fetchSemanticsNode().positionInRoot.y
+        }
+        assertEquals(tops.sorted().distinct(), tops)
     }
 
     @Test

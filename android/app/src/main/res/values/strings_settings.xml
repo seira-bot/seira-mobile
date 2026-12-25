@@ -142,4 +142,6 @@
     <string name="ai_settings_image_fallback">Backup provider</string>
     <string name="ai_settings_image_none">None</string>
     <string name="ai_settings_images_per_turn">Images per reply</string>
+    <string name="ai_settings_images_backup_only">Ready with the backup only</string>
+    <string name="ai_settings_image_detail">Detail level</string>
 </resources>

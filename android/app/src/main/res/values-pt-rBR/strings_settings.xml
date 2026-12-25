@@ -142,4 +142,6 @@
     <string name="ai_settings_image_fallback">Provedor reserva</string>
     <string name="ai_settings_image_none">Nenhum</string>
     <string name="ai_settings_images_per_turn">Imagens por resposta</string>
+    <string name="ai_settings_images_backup_only">Pronto só com o reserva</string>
+    <string name="ai_settings_image_detail">Nível de detalhe</string>
 </resources>

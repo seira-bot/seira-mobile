@@ -142,4 +142,6 @@
     <string name="ai_settings_image_fallback">備用供應商</string>
     <string name="ai_settings_image_none">無</string>
     <string name="ai_settings_images_per_turn">每則回覆的圖片數</string>
+    <string name="ai_settings_images_backup_only">僅備用供應商就緒</string>
+    <string name="ai_settings_image_detail">細節等級</string>
 </resources>

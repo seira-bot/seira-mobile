@@ -85,7 +85,7 @@ private struct AiSettingsRows: View {
     }
 
     private var hasImages: Bool {
-        settings.imagesReady != nil || settings.imagePrimary != nil || settings.imageFallback != nil
+        settings.images != nil || settings.imagePrimary != nil || settings.imageFallback != nil
             || settings.imagesPerTurn != nil
     }
 
@@ -170,8 +170,8 @@ private struct AiSettingsRows: View {
     }
 
     @ViewBuilder private var imageRows: some View {
-        if let ready = settings.imagesReady {
-            ReadOnlySettingRow(title: "Status", value: ready ? Text("Ready") : Text("Not set up"))
+        if let state = settings.images {
+            ReadOnlySettingRow(title: "Status", value: Text(state.label))
         }
         if let primary = settings.imagePrimary {
             imageChoiceRows("Base provider", primary)
@@ -181,6 +181,9 @@ private struct AiSettingsRows: View {
         }
         if let count = settings.imagesPerTurn {
             ReadOnlySettingRow(title: "Images per reply", value: Text(verbatim: String(count)))
+        }
+        if let detail = settings.imageDetail {
+            ReadOnlySettingRow(title: "Detail level", value: Text(detail.label))
         }
     }
 
@@ -230,6 +233,26 @@ private extension AiHelperState {
         case .notSetUp: return "Not set up"
         case .on: return "Turned on"
         case .off: return "Turned off"
+        }
+    }
+}
+
+private extension AiImagesState {
+    var label: LocalizedStringKey {
+        switch self {
+        case .notSetUp: return "Not set up"
+        case .ready: return "Ready"
+        case .backupOnly: return "Ready with the backup only"
+        }
+    }
+}
+
+private extension AiImageDetail {
+    var label: LocalizedStringKey {
+        switch self {
+        case .low: return "Low"
+        case .medium: return "Medium"
+        case .high: return "High"
         }
     }
 }

@@ -142,4 +142,6 @@
     <string name="ai_settings_image_fallback">बैकअप प्रोवाइडर</string>
     <string name="ai_settings_image_none">कोई नहीं</string>
     <string name="ai_settings_images_per_turn">हर जवाब में इमेज</string>
+    <string name="ai_settings_images_backup_only">सिर्फ़ बैकअप के साथ तैयार</string>
+    <string name="ai_settings_image_detail">विवरण स्तर</string>
 </resources>

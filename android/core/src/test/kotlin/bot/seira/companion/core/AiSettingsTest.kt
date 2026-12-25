@@ -93,7 +93,7 @@ class AiSettingsTest {
         helpers = AiHelperState.ON,
         helperService = AiService.CUSTOM,
         roomRouting = true,
-        imagesReady = true,
+        images = AiImagesState.READY,
         imagePrimary = AiImageChoice(AiService.OPENAI, "gpt-image-2"),
         imageFallback = AiImageChoice(AiService.CUSTOM, null),
         imagesPerTurn = 6,
@@ -140,7 +140,7 @@ class AiSettingsTest {
                 recovery = false.takeUnless { broken == "automaticRecovery" },
                 accountRotation = false.takeUnless { broken == "accountRotation" },
                 helpers = AiHelperState.NOT_SET_UP.takeUnless { broken == "decider" },
-                imagesReady = false.takeUnless { broken == "imageGen" },
+                images = AiImagesState.NOT_SET_UP.takeUnless { broken == "imageGen" },
             )
             val shapes = listOf(
                 "null", "true", "7", "\"on\"", "[1]", "{}", """{"enabled":"true"}""", """{"enabled":1}""",
@@ -352,7 +352,44 @@ class AiSettingsTest {
         fun count(value: String) = settings("""{"imageGen":{"maxPerTurn":$value}}""").imagesPerTurn
         assertEquals(1, count("1"))
         assertEquals(10, count("10"))
-        for (value in listOf("0", "-1", "1.5", "\"4\"", "true", "null", "1e300", "[]")) assertNull(count(value), value)
+        assertEquals(100, count("100"))
+        for (value in listOf("0", "101", "-1", "1.5", "\"4\"", "true", "null", "1e300", "[]")) assertNull(count(value), value)
+    }
+
+    @Test
+    fun imagesAreReadyWithTheBackupOnlyWhileTheBaseProviderHasNoKey() {
+        fun state(fields: String) = settings("""{"imageGen":{$fields}}""").images
+        fun ready(primary: String) = state(""""ready":true,"primary":$primary""")
+        assertEquals(AiImagesState.READY, ready("""{"provider":"openai","configured":true}"""))
+        assertEquals(AiImagesState.BACKUP_ONLY, ready("""{"provider":"openai","configured":false}"""))
+        assertEquals(AiImagesState.BACKUP_ONLY, ready("""{"provider":"custom","model":"","configured":false}"""))
+        assertEquals(AiImagesState.NOT_SET_UP, state(""""ready":false,"primary":{"provider":"openai","configured":false}"""))
+        for (primary in listOf("null", "7", "[]", "{}", """{"configured":null}""", """{"configured":"false"}""", """{"configured":0}""")) {
+            assertEquals(AiImagesState.READY, ready(primary), primary)
+        }
+        assertEquals(AiImagesState.READY, state(""""ready":true"""))
+        assertNull(state(""""primary":{"provider":"openai","configured":false}"""))
+    }
+
+    @Test
+    fun theDetailLevelShowsOnlyForAModelThatTakesOne() {
+        fun detail(fields: String) = settings("""{"imageGen":{$fields}}""").imageDetail
+        val detailed = """{"provider":"openai","model":"gpt-image-2.6-sunburst"}"""
+        val plain = """{"provider":"openai","model":"gpt-image-2"}"""
+        for ((wire, level) in listOf("low" to AiImageDetail.LOW, "medium" to AiImageDetail.MEDIUM, "high" to AiImageDetail.HIGH)) {
+            assertEquals(level, detail(""""primary":$detailed,"fallback":null,"complexity":"$wire""""))
+        }
+        assertEquals(AiImageDetail.LOW, detail(""""primary":$plain,"fallback":$detailed,"complexity":"low""""))
+        assertEquals(AiImageDetail.HIGH, detail(""""primary":$detailed"""))
+        assertEquals(AiImageDetail.HIGH, detail(""""primary":$detailed,"complexity":null"""))
+        for (level in listOf("7", "true", "\"\"", "\"extreme\"", "\"LOW\"", "{}", "[]")) {
+            assertNull(detail(""""primary":$detailed,"complexity":$level"""), level)
+        }
+        assertNull(detail(""""primary":$plain,"fallback":null,"complexity":"low""""))
+        assertNull(detail(""""complexity":"low""""))
+        for (provider in listOf("codex", "openrouter", "custom", "new-service")) {
+            assertNull(detail(""""primary":{"provider":"$provider","model":"gpt-image-2.6-sunburst"},"complexity":"low""""), provider)
+        }
     }
 
     @Test

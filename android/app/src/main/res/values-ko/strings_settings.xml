@@ -142,4 +142,6 @@
     <string name="ai_settings_image_fallback">예비 제공자</string>
     <string name="ai_settings_image_none">없음</string>
     <string name="ai_settings_images_per_turn">답장당 이미지 수</string>
+    <string name="ai_settings_images_backup_only">예비 제공자로만 준비됨</string>
+    <string name="ai_settings_image_detail">세부 수준</string>
 </resources>

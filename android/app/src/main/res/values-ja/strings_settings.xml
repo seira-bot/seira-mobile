@@ -142,4 +142,6 @@
     <string name="ai_settings_image_fallback">予備のプロバイダー</string>
     <string name="ai_settings_image_none">なし</string>
     <string name="ai_settings_images_per_turn">1 回の返信の画像数</string>
+    <string name="ai_settings_images_backup_only">予備のみで準備完了</string>
+    <string name="ai_settings_image_detail">詳細レベル</string>
 </resources>

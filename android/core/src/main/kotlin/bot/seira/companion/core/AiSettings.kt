@@ -37,6 +37,12 @@ enum class AiService(internal val wire: String?, val product: String?) {
 
 enum class AiHelperState { NOT_SET_UP, ON, OFF }
 
+/** [BACKUP_ONLY] means that the backup provider makes the images, because the base one has no key. */
+enum class AiImagesState { NOT_SET_UP, READY, BACKUP_ONLY }
+
+/** How detailed the images of [AiSettings.imageDetail]'s models are. */
+enum class AiImageDetail(internal val wire: String) { LOW("low"), MEDIUM("medium"), HIGH("high") }
+
 /** A null [service] means that the person set none. A null [model] has no text that is safe to show. */
 data class AiImageChoice(val service: AiService?, val model: String?)
 
@@ -66,10 +72,12 @@ data class AiSettings(
     val helperService: AiService? = null,
     /** As it takes effect: false while [helpers] is not on. */
     val roomRouting: Boolean? = null,
-    val imagesReady: Boolean? = null,
+    val images: AiImagesState? = null,
     val imagePrimary: AiImageChoice? = null,
     val imageFallback: AiImageChoice? = null,
     val imagesPerTurn: Int? = null,
+    /** Null while no image provider uses a model that takes a detail level. */
+    val imageDetail: AiImageDetail? = null,
 ) {
     val isEmpty: Boolean get() = this == AiSettings()
 
@@ -97,6 +105,10 @@ data class AiSettings(
             val decider = config["decider"].takeUnless { store }
             val helpers = helpers(decider)
             val images = config["imageGen"].takeUnless { store }
+            val imagePrimary = imageChoice(images["primary"])
+            val imageFallback = images["fallback"].let { fallback ->
+                if (fallback is JsonNull) AiImageChoice(null, null) else imageChoice(fallback)
+            }
             return AiSettings(
                 providers = providers(listed.orEmpty(), turnedOff),
                 pool = poolOn,
@@ -116,12 +128,12 @@ data class AiSettings(
                 helpers = helpers,
                 helperService = helperService(decider),
                 roomRouting = roomRouting(decider["jobs"]["roomRouting"].flag, helpers),
-                imagesReady = images["ready"].flag,
-                imagePrimary = imageChoice(images["primary"]),
-                imageFallback = images["fallback"].let { fallback ->
-                    if (fallback is JsonNull) AiImageChoice(null, null) else imageChoice(fallback)
-                },
+                images = imagesState(images),
+                imagePrimary = imagePrimary,
+                imageFallback = imageFallback,
                 imagesPerTurn = images["maxPerTurn"].whole(1..100),
+                imageDetail = imageDetail(images["complexity"])
+                    .takeIf { listOf(imagePrimary, imageFallback).any(::takesDetail) },
             )
         }
 
@@ -143,6 +155,25 @@ data class AiSettings(
         private fun roomRouting(chosen: Boolean?, helpers: AiHelperState?): Boolean? = when {
             chosen != true -> chosen
             else -> helpers?.let { it == AiHelperState.ON }
+        }
+
+        private fun imagesState(images: JsonElement?): AiImagesState? {
+            val ready = images["ready"].flag ?: return null
+            return when {
+                !ready -> AiImagesState.NOT_SET_UP
+                images["primary"]["configured"].flag == false -> AiImagesState.BACKUP_ONLY
+                else -> AiImagesState.READY
+            }
+        }
+
+        /** Only the GPT-Image-2.6 models of OpenAI take a detail level. */
+        private fun takesDetail(choice: AiImageChoice?): Boolean =
+            choice?.service == AiService.OPENAI && choice.model?.startsWith("gpt-image-2.6-") == true
+
+        /** The computer leaves the level out until a person picks one, and then uses the highest. */
+        private fun imageDetail(level: JsonElement?): AiImageDetail? {
+            val picked = level.present ?: return AiImageDetail.HIGH
+            return AiImageDetail.entries.firstOrNull { it.wire == picked.text }
         }
 
         /** A custom model can name a private server, and so can that of a service that this app does not know. */

@@ -142,4 +142,6 @@
     <string name="ai_settings_image_fallback">Zapasowy dostawca</string>
     <string name="ai_settings_image_none">Brak</string>
     <string name="ai_settings_images_per_turn">Obrazy na odpowiedź</string>
+    <string name="ai_settings_images_backup_only">Gotowe tylko z zapasowym dostawcą</string>
+    <string name="ai_settings_image_detail">Poziom szczegółowości</string>
 </resources>

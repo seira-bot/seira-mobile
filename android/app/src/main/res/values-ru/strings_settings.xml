@@ -142,4 +142,6 @@
     <string name="ai_settings_image_fallback">Запасной провайдер</string>
     <string name="ai_settings_image_none">Нет</string>
     <string name="ai_settings_images_per_turn">Изображений в одном ответе</string>
+    <string name="ai_settings_images_backup_only">Готово только с запасным</string>
+    <string name="ai_settings_image_detail">Уровень детализации</string>
 </resources>
