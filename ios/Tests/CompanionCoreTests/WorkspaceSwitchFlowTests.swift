@@ -1,12 +1,12 @@
 import XCTest
 @testable import CompanionCore
 
-private let old = "env-old"
-private let new = "env-new"
+private let oldEnvironment = "env-old"
+private let newEnvironment = "env-new"
 private let operation = "0123456789abcdef0123456789abcdef"
 
 private func switchIn(_ state: String) -> PhoneWorkspaceSwitch {
-    PhoneWorkspaceSwitch(id: operation, workspaceId: "trading", environmentId: new, state: state)
+    PhoneWorkspaceSwitch(id: operation, workspaceId: "trading", environmentId: newEnvironment, state: state)
 }
 
 /// A switch the phone starts, through `WorkspaceSwitchFlow`. The Kotlin twin is `WorkspaceSwitchFlowTest.kt`.
@@ -15,8 +15,8 @@ final class WorkspaceSwitchFlowTests: XCTestCase {
     private final class Computer: WorkspaceSwitchTransport, @unchecked Sendable {
         var pairing = "pairing-1"
         var listed: [PhoneWorkspace]? = [
-            PhoneWorkspace(id: "default", environmentId: old, current: true),
-            PhoneWorkspace(id: "trading", environmentId: new),
+            PhoneWorkspace(id: "default", environmentId: oldEnvironment, current: true),
+            PhoneWorkspace(id: "trading", environmentId: newEnvironment),
             PhoneWorkspace(id: "empty"),
             PhoneWorkspace(id: "gone", environmentId: "env-gone", state: "unavailable"),
         ]
@@ -86,7 +86,7 @@ final class WorkspaceSwitchFlowTests: XCTestCase {
     func testAFinishedSwitchCountsOnceAndOnlyWithItsProof() async throws {
         computer.accepted = switchIn("done")
         let result = try await start()
-        XCTAssertEqual(result, .switched(environmentId: new))
+        XCTAssertEqual(result, .switched(environmentId: newEnvironment))
         XCTAssertEqual(computer.calls, ["list", "start", "prove"])
         let again = try await finish()
         XCTAssertEqual(again, .rejected(.noPendingSwitch))
@@ -94,7 +94,8 @@ final class WorkspaceSwitchFlowTests: XCTestCase {
 
     func testAProofThatDoesNotFitTheSwitchIsRejected() async throws {
         func completion(
-            id: String = operation, workspace: String = "trading", environment: String = new, authenticated: Bool = true
+            id: String = operation, workspace: String = "trading", environment: String = newEnvironment,
+            authenticated: Bool = true
         ) -> WorkspaceSwitchCompletion {
             WorkspaceSwitchCompletion(
                 operationId: id, workspaceId: workspace, environmentId: environment,
@@ -139,8 +140,8 @@ final class WorkspaceSwitchFlowTests: XCTestCase {
             nil,
             PhoneWorkspaceSwitch(id: operation, workspaceId: "trading", environmentId: "env-other", state: "done"),
             PhoneWorkspaceSwitch(id: operation, workspaceId: "trading", environmentId: nil, state: "done"),
-            PhoneWorkspaceSwitch(id: operation, workspaceId: "default", environmentId: new, state: "done"),
-            PhoneWorkspaceSwitch(id: " ", workspaceId: "trading", environmentId: new, state: "done"),
+            PhoneWorkspaceSwitch(id: operation, workspaceId: "default", environmentId: newEnvironment, state: "done"),
+            PhoneWorkspaceSwitch(id: " ", workspaceId: "trading", environmentId: newEnvironment, state: "done"),
         ]
         for answer in answers {
             computer.accepted = answer
@@ -159,7 +160,7 @@ final class WorkspaceSwitchFlowTests: XCTestCase {
         XCTAssertFalse(computer.calls.contains("prove"))
         computer.status = switchIn("done")
         let result = try await finish()
-        XCTAssertEqual(result, .switched(environmentId: new))
+        XCTAssertEqual(result, .switched(environmentId: newEnvironment))
         let again = try await finish()
         XCTAssertEqual(again, .rejected(.noPendingSwitch))
         XCTAssertEqual(computer.calls.filter { $0 == "prove" }.count, 1)
@@ -200,7 +201,7 @@ final class WorkspaceSwitchFlowTests: XCTestCase {
         computer.failure = nil
         computer.status = switchIn("done")
         let result = try await finish()
-        XCTAssertEqual(result, .switched(environmentId: new))
+        XCTAssertEqual(result, .switched(environmentId: newEnvironment))
     }
 
     func testARefusedStartKeepsTheSwitchThatWaits() async throws {
