@@ -102,7 +102,7 @@ data class WorkspacePickerState(
     val polling: Boolean get() = opening != null || (visible && WorkspacePicker.isWaiting(workspaces))
 
     /** Whether a tap on [row] opens its workspace. */
-    fun opens(row: WorkspaceRow): Boolean = 
+    fun opens(row: WorkspaceRow): Boolean =
         canOpen && !asking && row.status == WorkspaceStatus.NONE && row.workspace.id != opening
 }
 
@@ -146,6 +146,8 @@ class WorkspacePickerModel(
         // The computer switches also when the person leaves the screen.
         return withContext(NonCancellable) {
             turn.withLock {
+                // A read that was still running can have written the switch before this one.
+                _state.update { it.copy(opening = workspaceId, notice = null) }
                 try {
                     val result = source.openWorkspace(pairingId, workspaceId)
                     current && settle(result, workspaceId)
@@ -256,8 +258,8 @@ class WorkspacePickerModel(
         val after = WorkspacePicker.currentId(normalized)
         _state.update { it.copy(workspaces = normalized) }
         if (before != null && after != null && before != after && current) {
-            // What did not open before no longer matters: the computer shows another workspace now.
-            notice(null)
+            // The request can have arrived although its answer was lost. The other notices still tell why.
+            _state.update { if (it.notice == WorkspaceNotice.FAILED) it.copy(notice = null) else it }
             source.workspaceChanged(pairingId, normalized.firstOrNull { it.current }?.environmentId)
         }
     }

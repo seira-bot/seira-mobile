@@ -261,6 +261,43 @@ class WorkspacePickerTest {
     }
 
     @Test
+    fun aNoticeThatSaysWhyAnotherWorkspaceIsOpenStays() = runBlocking {
+        val source = FakeSource(listOf(home, work, pentest.copy(state = "ready")))
+        val m = model(source)
+        m.refresh()
+        m.open("trading")
+        source.finished = { WorkspaceSwitchResult.Ended("superseded") }
+        source.list = listOf(home.copy(current = false), work, pentest.copy(state = "ready", current = true))
+        m.refresh()
+        assertEquals("pentest", m.state.value.current?.id)
+        assertEquals(WorkspaceNotice.SUPERSEDED, m.state.value.notice)
+    }
+
+    @Test
+    fun aTapDuringAReadStillSaysThatItOpens() = runBlocking<Unit> {
+        val source = FakeSource(listOf(home, work))
+        val m = model(source)
+        m.refresh()
+        source.target = "pentest"
+        val answer = CompletableDeferred<Unit>()
+        source.opening = {
+            answer.await()
+            WorkspaceSwitchResult.Waiting(emptyList())
+        }
+        lateinit var tap: Job
+        source.finished = {
+            tap = launch(start = CoroutineStart.UNDISPATCHED) { m.open("trading") }
+            WorkspaceSwitchResult.Ended("cancelled")
+        }
+        m.refresh()
+        yield()
+        assertEquals("trading", m.state.value.opening)
+        assertNull(m.state.value.notice)
+        answer.complete(Unit)
+        tap.join()
+    }
+
+    @Test
     fun aResultAfterThePairingChangedShowsNothing() = runBlocking {
         var active: String? = "p1"
         val source = FakeSource(listOf(home, work))
