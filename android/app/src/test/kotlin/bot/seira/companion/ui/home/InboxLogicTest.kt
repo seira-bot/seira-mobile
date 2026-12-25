@@ -221,11 +221,13 @@ class InboxLogicTest {
     }
 
     @Test
-    fun `a failed run that the Inbox lists above is not news`() {
+    fun `a failed run on the Board is not news, also after a move to Done`() {
         val runs = listOf(run("a1", "a", "failed", now - 3_000.0), run("b1", "b", "failed", now - 2_000.0))
-        val listed = listOf(BoardCard(id = "routine:a1", column = BoardColumn.NEEDS_YOU, state = BoardCardState.FAILED, routineId = "a"))
-        val items = InboxNews.build(emptyList(), listOf(routine("a"), routine("b")), runs, now, listed)
-        assertEquals(listOf("b1"), items.map { (it as NewsItem.RoutineProblem).run.id })
+        for (column in listOf(BoardColumn.NEEDS_YOU, BoardColumn.DONE)) {
+            val cards = listOf(BoardCard(id = "routine:a1", column = column, state = BoardCardState.FAILED, routineId = "a"))
+            val items = InboxNews.build(emptyList(), listOf(routine("a"), routine("b")), runs, now, cards)
+            assertEquals(listOf("b1"), items.map { (it as NewsItem.RoutineProblem).run.id })
+        }
     }
 
     @Test

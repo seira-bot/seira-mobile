@@ -65,8 +65,12 @@ it. Use a launcher that shows numbers, and turn on notifications for Seira.
 3. Tap the failed hand-off in the Inbox: its chat opens. A row without a chat on
    this phone does nothing.
 4. Answer the question: both numbers are 2. Use **Move to Done** in the menu of
-   the other two: the tab has no number and the Inbox says **All caught up**.
+   the other two: the tab has no number, the Inbox says
+   **All caught up**, and the failed run does not come back as news. Pull down in
+   the Inbox to read the Board again at once.
 5. With two things in Needs you, put the app in the background and let a bot send
-   a reply: the notification carries 2, and the reply does not add to it.
+   a reply: the notification carries 2, and the reply does not add to it. Then let
+   an automation fail: its notification carries 3. When the computer takes longer
+   than two seconds to send the Board, the number is the one from before.
 6. Computer without the Board: the Inbox has only the chats that wait for an
    answer, and the tab and the icon use their number.

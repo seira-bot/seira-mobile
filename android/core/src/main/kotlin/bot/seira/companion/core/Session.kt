@@ -1007,8 +1007,8 @@ class Session(
             retireRuntimeLocked()
             client = null
             _state.value = CompanionState()
+            notificationSink.setBadge(0)
         }
-        notificationSink.setBadge(0)
     }
 
     /**
@@ -1456,8 +1456,8 @@ class Session(
             synchronized(runtimeLock) {
                 retireRuntimeLocked()
                 _state.value = CompanionState()
+                notificationSink.setBadge(0)
             }
-            notificationSink.setBadge(0)
             _workspaceEpoch.update { it + 1 }
             streamJob?.cancel()
             reconnectDelaySeconds = 0
@@ -1614,9 +1614,7 @@ class Session(
                             // A notification carries the number, so the number comes first.
                             refreshBadge()
                             batch.forEach { frame ->
-                                (frame.frame as? Frame.Notify)?.let {
-                                    notificationSink.deliver(it.notification, frame.seq)
-                                }
+                                (frame.frame as? Frame.Notify)?.let { deliver(it.notification, frame.seq) }
                             }
                         }
                     }
@@ -4083,8 +4081,29 @@ class Session(
 
     private fun waitingThreads(): Set<String> = _state.value.waitingChats().mapTo(HashSet()) { it.threadId }
 
-    /** Puts the number of things that need the person on the app icon. */
-    private fun refreshBadge() = notificationSink.setBadge(_state.value.needsYou(_board.value).count)
+    /** Puts the number of things that need the person on the app icon. The lock keeps an older number from landing last. */
+    private fun refreshBadge() = synchronized(runtimeLock) {
+        notificationSink.setBadge(_state.value.needsYou(_board.value).count)
+    }
+
+    /**
+     * A failure is only on the Board, not in the stream, so its notification waits a moment for the Board to carry a
+     * number that includes it. The stream does not wait.
+     */
+    private fun deliver(notification: NotificationFrame, sequence: Int?) {
+        val board = _board.value
+        val binding = runtimeBinding()
+        val asksBoard = notification.kind in BOARD_FAILURE_KINDS &&
+            board.isOffered && board.problem != BoardState.Problem.REFUSED
+        if (!asksBoard || binding == null) {
+            notificationSink.deliver(notification, sequence)
+            return
+        }
+        scope.launch {
+            withTimeoutOrNull(NOTIFICATION_BOARD_WAIT_MILLIS) { loadBoard() }
+            if (binding.stillCurrent()) notificationSink.deliver(notification, sequence)
+        }
+    }
 
     /** Asks once per runtime whether a phone may move Board cards. A check that got no clear answer is asked again. */
     suspend fun checkBoardMoves() {

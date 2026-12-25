@@ -118,8 +118,8 @@ internal fun InboxTab(navigator: CompanionNavigator) {
     // An ask that leaves the deck was answered, so the list is read again.
     LaunchedEffect(status == Session.Status.Live, runtime, decisions.map { it.chat to it.line }) { reloadDecided() }
     val needsYou = remember(state, board) { state.needsYou(board) }
-    val news = remember(updates, routines, runs, needsYou) {
-        InboxNews.build(updates, routines, runs, System.currentTimeMillis(), listed = needsYou.cards)
+    val news = remember(updates, routines, runs, board) {
+        InboxNews.build(updates, routines, runs, System.currentTimeMillis(), onBoard = board.cards.orEmpty())
     }
     val now = remember(news, board) { System.currentTimeMillis() }
 
@@ -130,9 +130,8 @@ internal fun InboxTab(navigator: CompanionNavigator) {
         onRefresh = {
             scope.launch {
                 refreshing = true
-                if (onBoard) {
-                    boardActions.reload()
-                } else {
+                boardActions.reload()
+                if (!onBoard) {
                     reload()
                     reloadDecided()
                 }

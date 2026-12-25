@@ -5,7 +5,9 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withTimeoutOrNull
 
 private const val WAITING_ON_YOU = "waiting-on-you"
 
@@ -64,7 +66,8 @@ fun CompanionState.needsYou(board: BoardState): NeedsYou {
 
 /**
  * Reads the Board again when its Needs you column can have changed, also while no screen shows it, so that the number
- * on the app icon stays right. A computer without a Board for this phone is asked once per connection.
+ * on the app icon stays right. A read that failed is tried again, less often each time. A computer without a Board for
+ * this phone is asked once per connection.
  */
 class NeedsYouKeeper(private val session: Session) {
     suspend fun run() {
@@ -83,15 +86,37 @@ class NeedsYouKeeper(private val session: Session) {
                         asked = true
                         session.loadBoard()
                         delay(REREAD_MILLIS)
+                        retryWhileFailed()
                     }
             }
+    }
+
+    private suspend fun retryWhileFailed() {
+        var wait = REREAD_MILLIS
+        while (session.board.value.problem == BoardState.Problem.FAILED) {
+            val seen = session.needsYouSignals.value
+            withTimeoutOrNull(wait) { session.needsYouSignals.first { it != seen } }
+            wait = minOf(wait * 2, LONGEST_RETRY_MILLIS)
+            // Another screen can have read the Board in the meantime.
+            if (session.board.value.problem != BoardState.Problem.FAILED) return
+            session.loadBoard()
+            delay(REREAD_MILLIS)
+        }
     }
 
     private companion object {
         /** The shortest time between two reads. */
         const val REREAD_MILLIS = 2_000L
+
+        const val LONGEST_RETRY_MILLIS = 60_000L
     }
 }
+
+/** The notifications about a failure, which the computer reports on the Board and not on the stream. */
+internal val BOARD_FAILURE_KINDS = setOf("routine-failed", "turn-failed", "incident")
+
+/** How long a notification about a failure waits for the Board. */
+internal const val NOTIFICATION_BOARD_WAIT_MILLIS = 2_000L
 
 /** Whether work on the Board can have started or stopped to need the person. */
 internal val Frame.changesNeedsYou: Boolean

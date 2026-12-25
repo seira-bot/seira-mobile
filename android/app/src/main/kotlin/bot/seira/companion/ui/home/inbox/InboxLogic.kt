@@ -103,16 +103,16 @@ internal object InboxNews {
         routines: List<Routine>,
         runs: List<RoutineRun>,
         nowMillis: Long,
-        /** The cards the Inbox lists above the news. A failed run among them does not show twice. */
-        listed: List<BoardCard> = emptyList(),
+        /** Every card of the Board. A failed run among them shows there, also after the person moved it to Done. */
+        onBoard: List<BoardCard> = emptyList(),
         stampOf: (ChatUpdate) -> Double? = ::taskStamp,
     ): List<NewsItem> {
         val finished = updates
             .filter { it.kind == UpdateKind.TO_REVIEW }
             .map { NewsItem.Finished(it, stampOf(it)) }
-        val above = listed.mapTo(HashSet()) { it.id }
+        val boardIds = onBoard.mapTo(HashSet()) { it.id }
         val problems = problems(routines, runs, nowMillis)
-            .filter { (_, run) -> "routine:${run.id}" !in above }
+            .filter { (_, run) -> "routine:${run.id}" !in boardIds }
             .map { (routine, run) -> NewsItem.RoutineProblem(routine, run, run.finishedAt ?: run.scheduledFor) }
         return (finished + problems)
             .sortedWith(compareByDescending<NewsItem> { it.at != null }.thenByDescending { it.at ?: 0.0 })

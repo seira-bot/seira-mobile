@@ -21,6 +21,7 @@ import okhttp3.mockwebserver.Dispatcher
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 import okhttp3.mockwebserver.RecordedRequest
+import okhttp3.mockwebserver.SocketPolicy
 
 /**
  * `board-needs-you.json` is the Board of one question, one failed hand-off, one failed run and one todo with no bot.
@@ -31,6 +32,10 @@ class NeedsYouTest {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val reads = AtomicInteger()
     private val frames = MutableSharedFlow<StreamFrame>(replay = 16)
+
+    private val failedRun = Frame.Notify(
+        NotificationFrame("routine-failed", "bot-atlas", "Atlas", "thread-atlas", "Atlas", "The sheet was not found."),
+    )
 
     @Volatile private var board = answer("board-needs-you")
 
@@ -124,6 +129,50 @@ class NeedsYouTest {
         frames.emit(StreamFrame(Frame.Notify(NotificationFrame("reply", "bot-atlas", "Atlas", "thread-other", "Atlas", "Which one?")), seq = 3))
         until { sink.withNotification != null }
         assertEquals(1, sink.withNotification)
+    }
+
+    @Test
+    fun aNotificationAboutAFailedRunCarriesTheNumberThatIncludesIt() = runBlocking {
+        board = answer("board-empty")
+        val sink = Badges()
+        val session = live(sink, asking = false)
+        until { session.board.value.isEmpty }
+        board = answer("board-needs-you-answered")
+        frames.emit(StreamFrame(failedRun, seq = 2))
+        until { sink.withNotification != null }
+        assertEquals(2, sink.withNotification)
+    }
+
+    @Test
+    fun aNotificationAboutAFailedRunArrivesWhenTheBoardDoesNotAnswer() = runBlocking {
+        val sink = Badges()
+        val session = live(sink, asking = false)
+        until { session.board.value.cards != null }
+        board = MockResponse().setSocketPolicy(SocketPolicy.NO_RESPONSE)
+        frames.emit(StreamFrame(failedRun, seq = 2))
+        until { sink.withNotification != null }
+        assertEquals(3, sink.withNotification)
+    }
+
+    @Test
+    fun aFailedReadIsTriedAgainWithNoOtherChange() = runBlocking {
+        board = answer("board-empty", code = 500)
+        val sink = Badges()
+        val session = live(sink, asking = false)
+        until { session.board.value.problem == BoardState.Problem.FAILED }
+        board = answer("board-needs-you-answered")
+        until { sink.last == 2 }
+    }
+
+    @Test
+    fun anAnswerCountsWhileTheNextReadFails() = runBlocking {
+        val sink = Badges()
+        val session = live(sink)
+        until { sink.last == 3 }
+        board = answer("board-empty", code = 500)
+        frames.emit(StreamFrame(Frame.Bot(bot(asking = false)), seq = 2))
+        until { session.board.value.problem == BoardState.Problem.FAILED }
+        assertEquals(2, sink.last)
     }
 
     @Test
