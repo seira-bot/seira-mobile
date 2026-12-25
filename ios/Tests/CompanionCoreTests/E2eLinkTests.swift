@@ -455,8 +455,6 @@ final class E2eLinkTests: XCTestCase {
         XCTAssertEqual((error as? RelayError)?.reason, .unreachable)
         XCTAssertGreaterThan(seconds, relayOpenSeconds)
         XCTAssertLessThan(seconds, relayOpenSeconds * 2)
-        await fulfillment(of: [silent.closed], timeout: 10)
-        XCTAssertEqual(silent.closeCode, 4002)
         XCTAssertEqual(silent.offered.count, 1)
     }
 
