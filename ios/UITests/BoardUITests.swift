@@ -23,6 +23,20 @@ final class BoardUITests: XCTestCase {
     }
 
     @MainActor
+    func testTheInboxListsWhatTheBoardNeedsAndTheBoardListsTheApproval() {
+        let app = launchInbox("full")
+        XCTAssertTrue(row("Upload the press kit", showing: "The folder is full.", in: app).waitForExistence(timeout: 10))
+        XCTAssertTrue(row("App Store screenshots", showing: "Asked you something", in: app).exists)
+        recordScreenshot("Inbox with work that needs you", in: app)
+
+        openBoard(app)
+        let approval = app.buttons["board-chat.preview-scout"]
+        for _ in 0..<4 where !approval.waitForExistence(timeout: 2) { app.swipeUp(velocity: .slow) }
+        XCTAssertTrue(approval.exists, "an approval that the Board does not hold shows in Needs you")
+        recordScreenshot("Board with an approval", in: app)
+    }
+
+    @MainActor
     func testACardMovesThroughItsMenu() {
         let app = launchInbox("full")
         openBoard(app)
@@ -182,13 +196,14 @@ final class BoardUITests: XCTestCase {
         }
         XCTAssertTrue(inbox.waitForExistence(timeout: 10))
         inbox.tap()
-        let updates = app.staticTexts["Updates"]
+        // The store preview always holds one approval, at the top of the Inbox.
+        let decision = app.otherElements["decision-card"]
         // The first tap after a slow launch on a new simulator can have no effect.
-        if !updates.waitForExistence(timeout: 5), !inbox.isSelected {
+        if !decision.waitForExistence(timeout: 5), !inbox.isSelected {
             recordScreenshot("Inbox needed a second tap", in: app)
             inbox.tap()
         }
-        XCTAssertTrue(updates.waitForExistence(timeout: 10))
+        XCTAssertTrue(decision.waitForExistence(timeout: 10))
         return app
     }
 

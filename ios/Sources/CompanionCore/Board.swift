@@ -307,8 +307,22 @@ public struct BoardState: Equatable, Sendable {
     public private(set) var problem: Problem?
     /// The computer said that it has no Board.
     public private(set) var isUnavailable = false
+    /// The conversations that waited for the person on this phone when the read of `cards` started.
+    public private(set) var askedWhenRead: Set<String> = []
+    private var failedReads = 0
+    private static let failedReadLimit = 3
 
     public init() {}
+
+    /// Whether the number of things that need the person can be told. A computer that keeps failing to send its Board
+    /// counts as one without a Board.
+    public var isSettled: Bool { isAnswered || failedReads >= Self.failedReadLimit }
+
+    /// Whether the computer said what is on its Board, or that this phone gets none.
+    public var isAnswered: Bool { cards != nil || isUnavailable || problem == .refused }
+
+    /// Whether the last read was lost and is worth another one. A Board that keeps failing is not asked for forever.
+    public var wantsAnotherRead: Bool { problem == .failed && failedReads < Self.failedReadLimit }
 
     /// Whether the Inbox offers the Board: from the first answer on, unless the computer has none.
     public var isOffered: Bool { cards != nil || problem != nil }
@@ -326,9 +340,16 @@ public struct BoardState: Equatable, Sendable {
 
     /// The number on a column. In Needs you, every part of a goal that needs the person counts.
     public func count(in column: BoardColumn) -> Int {
-        let shown = cards(in: column)
-        guard column == .needsYou else { return shown.count }
-        return shown.reduce(0) { $0 + ($1.isGoal ? max(needsYou(in: $1.id), 1) : 1) }
+        column == .needsYou ? needsYouCards.count : cards(in: column).count
+    }
+
+    /// The Needs you column with the parts of each goal in place of the goal. A goal without such a part stands for itself.
+    public var needsYouCards: [BoardCard] {
+        cards(in: .needsYou).flatMap { card -> [BoardCard] in
+            guard card.isGoal else { return [card] }
+            let asking = parts(of: card.id).filter { $0.column == .needsYou }
+            return asking.isEmpty ? [card] : asking
+        }
     }
 
     public func goal(_ id: String) -> BoardCard? {
@@ -359,10 +380,13 @@ public struct BoardState: Equatable, Sendable {
     }
 
     /// A failed read keeps the last cards, and does not bring back a Board that the computer said it does not have.
-    public mutating func take(_ answer: BoardAnswer) {
+    /// `asked` holds the conversations that waited for the person when the read started.
+    public mutating func take(_ answer: BoardAnswer, asked: Set<String> = []) {
+        failedReads = answer == .failed ? min(failedReads + 1, Self.failedReadLimit) : 0
         switch answer {
         case let .view(view):
             cards = view.cards
+            askedWhenRead = asked
             problem = nil
             isUnavailable = false
         case .unavailable:
@@ -403,8 +427,10 @@ public final class BoardModel: ObservableObject {
         return heldMoves
     }
 
+    /// `asked` holds the conversations that wait for the person on this phone now.
     public func refresh(
         for binding: AccessBinding?,
+        asked: Set<String> = [],
         current: @MainActor () -> AccessBinding?,
         read: @MainActor () async throws -> BoardView
     ) async {
@@ -425,7 +451,9 @@ public final class BoardModel: ObservableObject {
         }
         guard !Task.isCancelled, ticket > applied, bound == binding, current() == binding else { return }
         applied = ticket
-        held.take(answer)
+        var next = held
+        next.take(answer, asked: asked)
+        if next != held { held = next }
     }
 
     /// Lets the next check ask again. What the computer said before stays until then.

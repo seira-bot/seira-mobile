@@ -281,7 +281,7 @@ companion.
 ## Limits in this version
 
 The live connection is foreground-only. Notification frames produce native
-banners, sounds, time-sensitive approval alerts, and an app badge while connected;
+banners, sounds, time-sensitive approval alerts, and an app badge with the number of things that need you while connected;
 the resume cursor replays alerts missed during a short background pause. There is
 no APNs delivery after the app is terminated, no background Live calls (a call
 ends when the app leaves the screen), no spoken replies outside a call,
