@@ -389,6 +389,10 @@ class CompanionClient internal constructor(
 
     suspend fun health(): JsonObject = send(makeRequest("GET", "/api/health"))
 
+    /** The version of Seira on the computer, which it tells only a paired phone. An older computer sends none. */
+    suspend fun computerVersion(): String? =
+        (health()["version"] as? JsonPrimitive)?.takeIf { it.isString }?.content
+
     /** Wire support for P1-03; applying the snapshot to a live session is deliberately later. */
     suspend fun connectionMetadata(): CompanionConnectionMetadata =
         send(makeRequest("GET", "/api/companion/endpoints"))
@@ -685,6 +689,19 @@ class CompanionClient internal constructor(
         if (error.code == 404) null else throw error
     }
 
+    /**
+     * The computer answers this once for each switch, and only inside an end-to-end encrypted session. The session
+     * proves who asks: call it on a client without a token.
+     */
+    internal suspend fun workspaceSwitchProof(operationId: String, nonce: String): PhoneWorkspaceSwitchProof =
+        send<PhoneWorkspaceSwitchProofAnswer>(
+            makeRequest(
+                "POST",
+                "/api/phones/self/workspaces/switch/${segment(operationId)}/proof",
+                body = buildJsonObject { put("nonce", nonce) },
+            ),
+        ).proof
+
     /** Offers the phone's own apps to the bots of the computer. The computer answers 403 or 404 when it does not take them. */
     suspend fun registerPhone(registration: PhoneRegistration) = sendUnit(
         makeRequest(
@@ -740,6 +757,23 @@ class CompanionClient internal constructor(
 
     /** An older computer ignores `goals` and sends every hand-off as a card of its own. */
     suspend fun board(): BoardView = send(makeRequest("GET", "/api/board", listOf("goals" to "1")))
+
+    suspend fun workflows(): List<Workflow> = send<WorkflowsView>(makeRequest("GET", "/api/workflows")).workflows
+
+    suspend fun workflow(id: String): Workflow =
+        send<WorkflowResponse>(makeRequest("GET", "/api/workflows/${segment(id)}")).workflow
+
+    /** The newest runs first, without their graphs. */
+    suspend fun workflowRuns(id: String): List<WorkflowRun> =
+        send<WorkflowRunsResponse>(makeRequest("GET", "/api/workflows/${segment(id)}/runs")).runs
+
+    suspend fun workflowRun(runId: String): WorkflowRun =
+        send<WorkflowRunResponse>(makeRequest("GET", "/api/workflow-runs/${segment(runId)}")).run
+
+    /** Starts a new run at a step that failed. The answer is the run of the routine that holds the workflow. */
+    suspend fun runWorkflowStepAgain(runId: String, stepId: String): RoutineRun = send<RoutineRunResponse>(
+        makeRequest("POST", "/api/workflow-runs/${segment(runId)}/steps/${segment(stepId)}/run-again"),
+    ).run
 
     suspend fun moveBoardCard(cardId: String, to: BoardColumn) {
         val body = buildJsonObject {

@@ -4,7 +4,7 @@ import XCTest
 @testable import CompanionCore
 
 /// Every case of the shared vectors that belongs to the handshake, the records and the derived keys.
-/// `E2eYamuxTests` has the multiplexing. `testEveryGroupIsKnown` names the groups of the relay part, and fails when a
+/// `E2eYamuxTests` has the multiplexing. `testEveryGroupIsKnown` names the group that no phone uses, and fails when a
 /// group appears that no part owns.
 final class E2eVectorsTests: XCTestCase {
     /// `companion/src/e2e/vectors/v1.sha256` in seira-bot/seira.
@@ -17,8 +17,9 @@ final class E2eVectorsTests: XCTestCase {
 
     func testEveryGroupIsKnown() throws {
         let root = try XCTUnwrap(try JSONSerialization.jsonObject(with: E2eVectors.file()) as? [String: Any])
-        let tested: Set<String> = ["V1", "V2", "V3", "V4", "V5", "V6", "V7"]
-        let relay: Set<String> = ["V8", "V9"]
+        let tested: Set<String> = ["V1", "V2", "V3", "V4", "V5", "V6", "V7", "V9"]
+        // The relay token passes only between the computer and the relay.
+        let relay: Set<String> = ["V8"]
         let groups = tested.union(relay)
         XCTAssertEqual(Set(root.keys), groups.union(["about", "version", "inputs"]))
         XCTAssertEqual(try E2eVectors.load().version, 1)
@@ -30,6 +31,25 @@ final class E2eVectorsTests: XCTestCase {
             "transportPublic", "transportPublicB64u", "keyId", "hostIdB64u", "phoneEphemeralPublic",
             "computerEphemeralPublic", "credentials", "dh", "points",
         ])
+    }
+
+    func testV9RelayMessagesOfThePhone() throws {
+        let root = try XCTUnwrap(try JSONSerialization.jsonObject(with: E2eVectors.file()) as? [String: Any])
+        let v9 = try XCTUnwrap(root["V9"] as? [String: Any])
+        let inputs = try E2eVectors.load().inputs
+        let route = E2eRelayRoute(
+            hostId: PhoneSecretCrypto.encodeBase64URL(inputs.hostId.data), relays: ["relay1.seira.bot"]
+        )
+        let hello = try E2eRelay.hello(route: route, credential: inputs.deviceToken)
+        let sent = try JSONSerialization.jsonObject(with: Data(hello.utf8)) as? NSDictionary
+        let expected = try XCTUnwrap(v9["phone"] as? [NSDictionary])
+        XCTAssertEqual([try XCTUnwrap(sent)], expected)
+
+        let messages = try XCTUnwrap(v9["relay"] as? [[String: Any]])
+        let accepted = try messages.filter {
+            E2eRelay.isReady(String(decoding: try JSONSerialization.data(withJSONObject: $0), as: UTF8.self))
+        }
+        XCTAssertEqual(accepted.map { $0["t"] as? String }, ["ready"])
     }
 
     func testV1DerivedKeys() throws {

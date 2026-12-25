@@ -29,6 +29,7 @@ struct AddToChatTile: Identifiable {
 struct AddToChatSheet: View {
     let tiles: [AddToChatTile]
     /// Advanced mode's composer tools: Work until done, Teach a task, Before it acts.
+    /// Then Formatting, in every mode.
     let tools: [AddToChatAction]
     let featured: [AddToChatAction]
     let more: [AddToChatAction]

@@ -391,6 +391,12 @@ final class SessionRuntimeIsolationTests: XCTestCase {
         XCTAssertEqual(opened.threadId, "other")
         XCTAssertEqual(ThreadListDestination.opening(opened), [.list(opened), .chat(opened)])
         XCTAssertEqual(session.state.bot(bot.id)?.threadId, "thread-1")
+        XCTAssertNil(session.pendingChat)
+
+        session.consumeNotificationChat()
+        await session.openNotification(target, onTop: true)
+        XCTAssertEqual(session.pendingChat?.threadId, "other")
+        XCTAssertNil(session.notificationChat, "the page under the chat stays")
         XCTAssertTrue(GateProtocol.paths.isEmpty)
     }
 
@@ -444,6 +450,15 @@ final class SessionRuntimeIsolationTests: XCTestCase {
         }
         XCTAssertEqual(run.session.boardModel.state(for: run.session.accessBinding()).problem, .failed)
         XCTAssertNil(run.session.actionError)
+    }
+
+    func testTheMoveRouteIsNotAskedAboutBeforeTheBoardLoads() async {
+        let run = await drive(status: 500, body: oldComputerError, switching: false) { session in
+            await session.refreshBoard()
+            await session.checkBoardMoves()
+        }
+        XCTAssertEqual(GateProtocol.paths, ["/api/board"])
+        XCTAssertFalse(run.session.boardModel.moves(for: run.session.accessBinding()).isOffered)
     }
 
     // MARK: - Burst

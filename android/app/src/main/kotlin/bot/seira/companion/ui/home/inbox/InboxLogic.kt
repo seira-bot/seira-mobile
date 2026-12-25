@@ -1,5 +1,6 @@
 package bot.seira.companion.ui.home.inbox
 
+import bot.seira.companion.core.BoardCard
 import bot.seira.companion.core.BotTask
 import bot.seira.companion.core.Chat
 import bot.seira.companion.core.OptionCard
@@ -102,12 +103,16 @@ internal object InboxNews {
         routines: List<Routine>,
         runs: List<RoutineRun>,
         nowMillis: Long,
+        /** Every card of the Board. A failed run among them shows there, also after the person moved it to Done. */
+        onBoard: List<BoardCard> = emptyList(),
         stampOf: (ChatUpdate) -> Double? = ::taskStamp,
     ): List<NewsItem> {
         val finished = updates
             .filter { it.kind == UpdateKind.TO_REVIEW }
             .map { NewsItem.Finished(it, stampOf(it)) }
+        val boardIds = onBoard.mapTo(HashSet()) { it.id }
         val problems = problems(routines, runs, nowMillis)
+            .filter { (_, run) -> "routine:${run.id}" !in boardIds }
             .map { (routine, run) -> NewsItem.RoutineProblem(routine, run, run.finishedAt ?: run.scheduledFor) }
         return (finished + problems)
             .sortedWith(compareByDescending<NewsItem> { it.at != null }.thenByDescending { it.at ?: 0.0 })

@@ -93,6 +93,8 @@ internal class BoardMoves(
 internal fun LazyListScope.boardItems(
     board: BoardState,
     state: CompanionState,
+    /** The number on Needs you. A thing that needs the person can have no card. */
+    needsYou: Int,
     now: Long,
     onRetry: () -> Unit,
     onOpen: (Chat) -> Unit,
@@ -110,7 +112,8 @@ internal fun LazyListScope.boardItems(
     }
     BoardColumn.entries.forEach { column ->
         val cards = board.cardsIn(column)
-        item(key = "board-column-${column.wire}") { ColumnHeader(column, count = board.countIn(column), empty = cards.isEmpty()) }
+        val count = if (column == BoardColumn.NEEDS_YOU) needsYou else cards.size
+        item(key = "board-column-${column.wire}") { ColumnHeader(column, count, empty = cards.isEmpty() && count == 0) }
         items(cards, key = { "board-card-${it.id}" }) { card ->
             if (card.isGoal) {
                 BoardGoalRow(card, board, now, onClick = { onOpenGoal(card) })
@@ -145,7 +148,7 @@ internal fun BoardProblem(problem: BoardState.Problem, onRetry: () -> Unit) {
 
 /** One goal: its title, and how far its parts are. */
 @Composable
-private fun BoardGoalRow(goal: BoardCard, board: BoardState, now: Long, onClick: () -> Unit) {
+internal fun BoardGoalRow(goal: BoardCard, board: BoardState, now: Long, onClick: () -> Unit) {
     val colors = Seira.colors
     val shape = RoundedCornerShape(16.dp)
     Column(

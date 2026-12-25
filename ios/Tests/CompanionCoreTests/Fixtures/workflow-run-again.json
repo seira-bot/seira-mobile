@@ -1,0 +1,39 @@
+{
+  "refused": {
+    "status": 409,
+    "body": {
+      "error": "Only a failed step can run again."
+    }
+  },
+  "accepted": {
+    "status": 201,
+    "body": {
+      "run": {
+        "id": "fixture-run-again",
+        "routineId": "fixture-routine",
+        "routineName": "Findings run",
+        "prompt": "This routine runs the workflow \"Findings\". Do these steps in order:\n1. Scout: Collect the findings.\n2. Writer: Write them up.",
+        "durationMinutes": 30,
+        "attachments": [],
+        "target": "bot",
+        "botId": "fixture-bot-scout",
+        "runOn": "seira",
+        "workflowId": "fixture-workflow",
+        "workflowBotIds": [
+          "fixture-bot-scout",
+          "fixture-bot-writer"
+        ],
+        "scheduledFor": 1700000006000,
+        "status": "queued",
+        "manual": true,
+        "triggerSource": "manual",
+        "resultsThreadId": "fixture-id-1",
+        "createdAt": 1700000006000,
+        "workflowRetry": {
+          "fromRunId": "fixture-run-failed",
+          "startStepId": "write"
+        }
+      }
+    }
+  }
+}

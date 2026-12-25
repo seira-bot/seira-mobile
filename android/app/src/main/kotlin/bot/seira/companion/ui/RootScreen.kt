@@ -27,6 +27,8 @@ import bot.seira.companion.ui.theme.Seira
 import bot.seira.companion.ui.theme.SeiraMotion
 import bot.seira.companion.ui.theme.rememberReducedMotion
 import bot.seira.companion.ui.theme.seiraTween
+import bot.seira.companion.ui.workflows.WorkflowRunScreen
+import bot.seira.companion.ui.workflows.WorkflowScreen
 import bot.seira.companion.walkie.WalkieScreen
 import kotlin.coroutines.cancellation.CancellationException
 import androidx.compose.foundation.background
@@ -491,6 +493,16 @@ internal fun PairedScreen(
                 )
                 Destination.TeamMemory -> TeamMemoryScreen(onBack = navigator::pop)
                 Destination.TeamFiles -> TeamFilesScreen(onBack = navigator::pop)
+                is Destination.Workflow -> WorkflowScreen(
+                    workflowId = destination.workflowId,
+                    onBack = navigator::pop,
+                    onOpenRun = { navigator.push(Destination.WorkflowRun(it)) },
+                )
+                is Destination.WorkflowRun -> WorkflowRunScreen(
+                    runId = destination.runId,
+                    onBack = navigator::pop,
+                    onOpenChat = navigator::open,
+                )
                 Destination.PublishedApps -> PublishedAppsScreen(
                     onBack = navigator::pop,
                     onOpenChat = { navigator.push(Destination.Chat(it)) },

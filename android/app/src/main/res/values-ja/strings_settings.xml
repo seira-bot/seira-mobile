@@ -59,4 +59,9 @@
     <string name="settings_update_checking">確認中…</string>
     <string name="settings_update_found">アップデートをダウンロード中</string>
     <string name="settings_update_current">最新の状態です</string>
+    <string name="settings_help_center">ヘルプセンター</string>
+    <string name="settings_help_whats_new">新機能</string>
+    <string name="settings_help_about">Seira について</string>
+    <string name="settings_about_version">バージョン %1$s</string>
+    <string name="settings_about_connected_to">%1$s に接続中 · バージョン %2$s</string>
 </resources>

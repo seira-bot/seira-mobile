@@ -232,6 +232,8 @@ data class BoardState(
     val problem: Problem? = null,
     /** The computer said that it has no Board. */
     val isUnavailable: Boolean = false,
+    /** The threads that waited for the person when [cards] were read. An answer since then settles their questions. */
+    val waitingWhenRead: Set<String> = emptySet(),
 ) {
     enum class Problem { REFUSED, FAILED }
 
@@ -248,12 +250,9 @@ data class BoardState(
         return cards.orEmpty().filter { it.column == column && (it.isGoal || it.parentCardId !in goals) }
     }
 
-    /** The number on a column. In Needs you, every part of a goal that needs the person counts. */
-    fun countIn(column: BoardColumn): Int {
-        val shown = cardsIn(column)
-        if (column != BoardColumn.NEEDS_YOU) return shown.size
-        return shown.sumOf { card -> if (card.isGoal) needsYouIn(card.id).coerceAtLeast(1) else 1 }
-    }
+    /** The work that needs the person: every part of a goal on its own, and a goal only when none of its parts does. */
+    fun needsYouCards(): List<BoardCard> = cards.orEmpty()
+        .filter { it.column == BoardColumn.NEEDS_YOU && (!it.isGoal || needsYouIn(it.id) == 0) }
 
     fun goal(id: String): BoardCard? = cards?.firstOrNull { it.isGoal && it.id == id }
 
@@ -274,8 +273,8 @@ data class BoardState(
         get() = if (isIdle) PART_ORDER.size else PART_ORDER.indexOf(column)
 
     /** A failed read keeps the last cards, and does not bring back a Board that the computer said it does not have. */
-    fun after(answer: BoardAnswer): BoardState = when (answer) {
-        is BoardAnswer.View -> BoardState(cards = answer.view.cards)
+    fun after(answer: BoardAnswer, waiting: Set<String> = emptySet()): BoardState = when (answer) {
+        is BoardAnswer.View -> BoardState(cards = answer.view.cards, waitingWhenRead = waiting)
         BoardAnswer.Unavailable -> BoardState(isUnavailable = true)
         BoardAnswer.Refused -> BoardState(problem = Problem.REFUSED)
         BoardAnswer.Failed -> if (isUnavailable) this else copy(problem = Problem.FAILED)

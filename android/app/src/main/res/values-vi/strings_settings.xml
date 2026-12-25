@@ -59,4 +59,9 @@
     <string name="settings_update_checking">Đang kiểm tra…</string>
     <string name="settings_update_found">Đang tải bản cập nhật</string>
     <string name="settings_update_current">Đã là bản mới nhất</string>
+    <string name="settings_help_center">Trung tâm trợ giúp</string>
+    <string name="settings_help_whats_new">Có gì mới</string>
+    <string name="settings_help_about">Giới thiệu Seira</string>
+    <string name="settings_about_version">Phiên bản %1$s</string>
+    <string name="settings_about_connected_to">Đã kết nối với %1$s · phiên bản %2$s</string>
 </resources>

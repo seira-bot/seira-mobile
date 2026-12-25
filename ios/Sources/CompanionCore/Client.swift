@@ -62,6 +62,8 @@ public struct Connection: Codable, Hashable, Identifiable, Sendable {
     public var transportPublicKey: String?
     /// True for each pairing made since the QR can carry the key. Nil permits trust on first use, once.
     public var transportPinSettled: Bool?
+    /// How to find this computer through a relay, from its QR or its endpoint list. Nil means direct routes only.
+    public var relayRoute: E2eRelayRoute?
 
     public init(
         id: String = UUID().uuidString,
@@ -304,8 +306,9 @@ public struct PairingInvite: Equatable, Sendable {
             connection.secretPublicKey = normalized
         }
         if let encoded = values["e2e"] {
-            guard case let .valid(key) = E2eDescriptor.parse(encoded) else { return nil }
+            guard case let .valid(key, relayRoute) = E2eDescriptor.parse(encoded) else { return nil }
             connection.transportPublicKey = key
+            connection.relayRoute = relayRoute
         }
         connection.establishRoutePolicyFromInvite(everyLocalRoute: true)
         return PairingInvite(connection: connection, credential: credential)
@@ -921,6 +924,12 @@ public struct CompanionClient: Sendable {
         return try await client.send(request, as: ServerPairResponse.self)
     }
 
+    /// The version of Seira on the computer, which it tells only a paired
+    /// phone. An older computer sends none.
+    public func computerVersion() async throws -> String? {
+        try await send(makeRequest("GET", "/api/health"), as: ComputerHealth.self).version
+    }
+
     /// The server's public descriptor: reachable before pairing, and the way
     /// to notice that the address now belongs to a different server.
     public func environment() async throws -> ServerEnvironment {
@@ -1219,6 +1228,18 @@ public struct CompanionClient: Sendable {
         } catch let APIError.status(code, _) where code == 404 {
             return nil
         }
+    }
+
+    /// The computer answers this once for each switch, and only inside an end-to-end encrypted session. The session
+    /// proves who asks: call it on a client without a token.
+    func workspaceSwitchProof(_ operationId: String, nonce: String) async throws -> PhoneWorkspaceSwitchProof {
+        guard Self.validRouteID(operationId) else { throw APIError.badURL }
+        return try await send(
+            try makeRequest(
+                "POST", "/api/phones/self/workspaces/switch/\(operationId)/proof", body: ["nonce": nonce]
+            ),
+            as: PhoneWorkspaceSwitchProofAnswer.self
+        ).proof
     }
 
     /// The image capability is intentionally queried independently from the

@@ -11,6 +11,8 @@ import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
@@ -193,6 +195,39 @@ class InboxBoardTest {
         start(CompanionNavigator(listOf(Destination.Roster, Destination.BoardGoal("goal:t3")), homeTab = HomeTab.Inbox, boardOpen = true))
         compose.setContent { CompanionTheme(mode = ThemeMode.LIGHT, darkTheme = false) { Home() } }
         waitForTag("board-goal-gone")
+    }
+
+    @Test
+    fun whatNeedsYouHasOneNumberAndNoSecondRow() {
+        board = fixture("board-needs-you")
+        moveRoute = fixture("board-move-empty-body", code = 400)
+        show(needsYouFleet(asking = true))
+        waitForTag("board-card-routine:r1")
+
+        compose.onNodeWithTag("board-card-handoff:h1").assertIsDisplayed()
+        compose.onNodeWithTag("board-card-thread:thread-other").assertDoesNotExist()
+        compose.onNodeWithTag("board-card-todo:t1").assertDoesNotExist()
+        compose.onNodeWithTag("inbox-needs-you-count").assertTextEquals("3")
+        compose.onNodeWithContentDescription("Inbox, 3 waiting for you").assertExists()
+
+        compose.onNodeWithTag("inbox-segment-board").performClick()
+        waitForTag("board-column-needs-you")
+        compose.onNodeWithTag("board-column-needs-you").assertTextContains("3")
+        compose.onNodeWithTag("inbox-title").performClick()
+
+        compose.onNodeWithTag("board-card-handoff:h1").performClick()
+        compose.waitForIdle()
+        assertEquals<Destination>(Destination.Chat(ChatTarget.Bot("bot-scout", "thread-post")), navigator.current)
+    }
+
+    @Test
+    fun anAnsweredQuestionLeavesTwo() {
+        board = fixture("board-needs-you-answered")
+        show(needsYouFleet(asking = false))
+        waitForTag("board-card-routine:r1")
+        compose.onNodeWithTag("inbox-needs-you-count").assertTextEquals("2")
+        compose.onNodeWithText("The sheet was not found.").assertIsDisplayed()
+        compose.onNodeWithTag("inbox-empty").assertDoesNotExist()
     }
 
     @Test
@@ -381,8 +416,8 @@ class InboxBoardTest {
         assertTrue(written.length() > 0)
     }
 
-    private fun show() {
-        start(CompanionNavigator(homeTab = HomeTab.Inbox))
+    private fun show(fleet: Fleet = fleet()) {
+        start(CompanionNavigator(homeTab = HomeTab.Inbox), fleet)
         compose.setContent { CompanionTheme(mode = ThemeMode.LIGHT, darkTheme = false) { Home() } }
         waitForTag("inbox-title")
     }
@@ -396,13 +431,13 @@ class InboxBoardTest {
         compose.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()
     }
 
-    private fun start(at: CompanionNavigator) {
+    private fun start(at: CompanionNavigator, fleet: Fleet = fleet()) {
         val context: Context = RuntimeEnvironment.getApplication()
         context.getSharedPreferences(ChatPreferences.NAME, Context.MODE_PRIVATE).edit().clear().commit()
         navigator = at
         scene = WiringScene(
             connection = Connection(id = "board-shot", name = "Fixture", host = "127.0.0.1", port = server.port),
-            fleet = fleet(),
+            fleet = fleet,
             events = {
                 flow {
                     emit(StreamFrame(Frame.Hello(cursor = "fixture:1", resumed = false), seq = 1))
@@ -433,6 +468,21 @@ class InboxBoardTest {
         .setResponseCode(code)
         .setHeader("Content-Type", "application/json")
         .setBody(File("../../ios/Tests/CompanionCoreTests/Fixtures/$name.json").readText())
+
+    /** The bots that `board-needs-you.json` names. Atlas waits for the person in one thread while [asking]. */
+    private fun needsYouFleet(asking: Boolean): Fleet {
+        fun bot(id: String, name: String, vararg tasks: String) =
+            """{"id":"$id","threadId":"${tasks.first()}","name":"$name","title":"","description":"","notifications":true,
+                "color":"teal","unread":false,"createdAt":1.0,"modelSelection":{"instanceId":"fixture","model":"fixture"},
+                "tasks":[${tasks.joinToString(",") {
+                val activity = if (asking && it == "thread-other") ""","activity":"waiting-on-you"""" else ""
+                """{"threadId":"$it","title":"Fixture","createdAt":1.0$activity}"""
+            }}]}"""
+        return CompanionJson.decodeFromString(
+            Fleet.serializer(),
+            """{"bots":[${bot("bot-atlas", "Atlas", "thread-atlas", "thread-other")},${bot("bot-scout", "Scout", "thread-post")}],"groups":[]}""",
+        )
+    }
 
     /** The bots and the room that `board.json` names, without the conversation `thread-t3`. */
     private fun fleet(): Fleet {

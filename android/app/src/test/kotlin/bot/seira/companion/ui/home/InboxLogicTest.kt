@@ -1,5 +1,8 @@
 package bot.seira.companion.ui.home
 
+import bot.seira.companion.core.BoardCard
+import bot.seira.companion.core.BoardCardState
+import bot.seira.companion.core.BoardColumn
 import bot.seira.companion.core.Bot
 import bot.seira.companion.core.BotTask
 import bot.seira.companion.core.Chat
@@ -215,6 +218,16 @@ class InboxLogicTest {
         assertEquals("Mo", (items[0] as NewsItem.Finished).update.chat.name)
         assertIs<NewsItem.RoutineProblem>(items[1])
         assertEquals("Bix", (items[2] as NewsItem.Finished).update.chat.name)
+    }
+
+    @Test
+    fun `a failed run on the Board is not news, also after a move to Done`() {
+        val runs = listOf(run("a1", "a", "failed", now - 3_000.0), run("b1", "b", "failed", now - 2_000.0))
+        for (column in listOf(BoardColumn.NEEDS_YOU, BoardColumn.DONE)) {
+            val cards = listOf(BoardCard(id = "routine:a1", column = column, state = BoardCardState.FAILED, routineId = "a"))
+            val items = InboxNews.build(emptyList(), listOf(routine("a"), routine("b")), runs, now, cards)
+            assertEquals(listOf("b1"), items.map { (it as NewsItem.RoutineProblem).run.id })
+        }
     }
 
     @Test

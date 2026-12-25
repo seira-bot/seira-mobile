@@ -164,8 +164,9 @@ class E2eVectorsTest {
 
     @Test
     fun everyGroupIsKnown() {
-        val tested = setOf("V1", "V2", "V3", "V4", "V5", "V6", "V7")
-        val relay = setOf("V8", "V9")
+        val tested = setOf("V1", "V2", "V3", "V4", "V5", "V6", "V7", "V9")
+        // The relay token passes only between the computer and the relay.
+        val relay = setOf("V8")
         assertEquals(
             setOf("about", "version", "inputs") + tested + relay,
             E2eVectors.root.keys,
@@ -179,6 +180,16 @@ class E2eVectorsTest {
             ),
             E2eVectors.v1.jsonObject.keys,
         )
+    }
+
+    @Test
+    fun v9RelayMessagesOfThePhone() {
+        val v9 = E2eVectors.root.child("V9")
+        val route = E2eRelayRoute(base64Url(E2eVectors.inputs.hex("hostId")), listOf("relay1.seira.bot"))
+        val hello = E2eRelay.hello(route, E2eVectors.inputs.text("deviceToken"))
+        assertEquals(v9.cases("phone").single(), CompanionJson.parseToJsonElement(hello))
+        val ready = v9.cases("relay").filter { E2eRelay.isReady(it.toString()) }
+        assertEquals(listOf("ready"), ready.map { it.text("t") })
     }
 
     @Test

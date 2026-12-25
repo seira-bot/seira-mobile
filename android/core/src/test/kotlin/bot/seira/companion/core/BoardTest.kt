@@ -243,8 +243,8 @@ class BoardTest {
         assertEquals(emptyList(), state.cardsIn(BoardColumn.TODO))
         assertEquals(listOf("goal:t1", "goal:t2"), state.cardsIn(BoardColumn.NEEDS_YOU).map { it.id })
         assertEquals(listOf("goal:t3"), state.cardsIn(BoardColumn.DONE).map { it.id })
-        assertEquals(0, state.countIn(BoardColumn.TODO))
-        assertEquals(1, state.countIn(BoardColumn.DONE))
+        assertEquals(0, state.cardsIn(BoardColumn.TODO).size)
+        assertEquals(1, state.cardsIn(BoardColumn.DONE).size)
 
         val trip = requireNotNull(state.goal("goal:t1"))
         assertEquals("Plan the summer trip", trip.title)
@@ -258,10 +258,10 @@ class BoardTest {
         assertEquals(2, state.needsYouIn("goal:t1"))
         assertEquals(1, state.needsYouIn("goal:t2"))
         assertEquals(0, state.needsYouIn("goal:t3"))
-        assertEquals(3, state.countIn(BoardColumn.NEEDS_YOU))
+        assertEquals(3, state.needsYouCards().size)
 
         val alone = BoardState(cards = listOf(BoardCard(id = "g", column = BoardColumn.NEEDS_YOU, isGoal = true)))
-        assertEquals(1, alone.countIn(BoardColumn.NEEDS_YOU), "a goal that is shown counts, also without its parts")
+        assertEquals(1, alone.needsYouCards().size, "a goal that is shown counts, also without its parts")
     }
 
     @Test
@@ -319,7 +319,7 @@ class BoardTest {
         val state = BoardState(cards = cards)
         BoardColumn.entries.forEach { column ->
             assertEquals(cards.filter { it.column == column }, state.cardsIn(column))
-            assertEquals(cards.count { it.column == column }, state.countIn(column))
+            assertEquals(cards.filter { it.column == column && column == BoardColumn.NEEDS_YOU }, state.needsYouCards().filter { it.column == column })
         }
     }
 
@@ -328,7 +328,7 @@ class BoardTest {
         val state = BoardState(cards = goals().cards.orEmpty().filter { it.id != "goal:t1" })
         assertEquals(listOf("handoff:h3"), state.cardsIn(BoardColumn.TODO).map { it.id })
         assertEquals(listOf("handoff:h4", "handoff:h2", "goal:t2"), state.cardsIn(BoardColumn.NEEDS_YOU).map { it.id })
-        assertEquals(3, state.countIn(BoardColumn.NEEDS_YOU))
+        assertEquals(3, state.needsYouCards().size)
         assertEquals(listOf("goal:t3", "handoff:h1"), state.cardsIn(BoardColumn.DONE).map { it.id })
     }
 

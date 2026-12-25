@@ -92,7 +92,11 @@ class DuplicateBotTest {
         )
         show(botDuplicate = true)
         compose.onNodeWithTag("bot-action-DUPLICATE").performClick()
-        compose.waitFor { compose.onAllNodes(hasTestTag("bot-action-answer")).fetchSemanticsNodes().isNotEmpty() }
+        // The answer line is always there, so wait for the failure words, not for the node.
+        compose.waitFor {
+            compose.onAllNodes(hasTestTag("bot-action-answer") and hasText("Could not save. Try again."))
+                .fetchSemanticsNodes().isNotEmpty()
+        }
         compose.onNodeWithTag("bot-action-DUPLICATE").performClick()
         compose.waitFor { opened.isNotEmpty() }
         assertEquals(2, bodies.size)

@@ -941,7 +941,7 @@ object PairResponseSerializer : KSerializer<PairResponse> {
             put("serverName", value.serverName)
             value.hosts?.let { put("hosts", output.json.encodeToJsonElement(it)) }
             value.endpoints?.let { put("endpoints", output.json.encodeToJsonElement(it)) }
-            value.transportPublicKey?.let { put("e2e", E2eDescriptor.write(it)) }
+            value.transportPublicKey?.let { put("e2e", E2eDescriptor.write(it, relayRoute = null)) }
         })
     }
 }
@@ -954,6 +954,8 @@ data class CompanionConnectionMetadata(
     val endpoints: List<CompanionEndpoint>,
     /** The transport key of the `e2e` descriptor, or null when the computer sent none that this app can read. */
     val transportPublicKey: String? = null,
+    /** The relays of the same descriptor, or null when it names none. */
+    val relayRoute: E2eRelayRoute? = null,
 )
 
 /**
@@ -991,7 +993,9 @@ object CompanionConnectionMetadataSerializer : KSerializer<CompanionConnectionMe
             )
         }
         val e2e = value["e2e"]?.let(E2eDescriptor::read) as? E2eDescriptor.Valid
-        return CompanionConnectionMetadata(serverName, hosts, endpoints, e2e?.transportPublicKey)
+        return CompanionConnectionMetadata(
+            serverName, hosts, endpoints, e2e?.transportPublicKey, e2e?.relayRoute,
+        )
     }
 
     override fun serialize(encoder: Encoder, value: CompanionConnectionMetadata) {
@@ -1001,7 +1005,7 @@ object CompanionConnectionMetadataSerializer : KSerializer<CompanionConnectionMe
             put("serverName", value.serverName)
             value.hosts?.let { put("hosts", output.json.encodeToJsonElement(it)) }
             put("endpoints", output.json.encodeToJsonElement(value.endpoints))
-            value.transportPublicKey?.let { put("e2e", E2eDescriptor.write(it)) }
+            value.transportPublicKey?.let { put("e2e", E2eDescriptor.write(it, value.relayRoute)) }
         })
     }
 }
@@ -1532,6 +1536,8 @@ data class Routine(
     val nextRunAt: Double? = null,
     val createdAt: Double,
     val updatedAt: Double,
+    /** The workflow this routine runs instead of [prompt]. Absent for a plain routine and on an older computer. */
+    val workflowId: String? = null,
 ) {
     val runLocation: RoutineRunLocation
         get() = RoutineRunLocation.entries.firstOrNull { it.wireValue == runOn }

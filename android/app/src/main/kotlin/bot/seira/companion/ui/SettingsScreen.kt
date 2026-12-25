@@ -30,6 +30,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -45,6 +46,7 @@ import bot.seira.companion.core.ActivityDetail
 import bot.seira.companion.core.AppLanguages
 import bot.seira.companion.core.AiUsageRules
 import bot.seira.companion.core.ComputerNotVerifiedException
+import bot.seira.companion.core.HelpRow
 import bot.seira.companion.core.RosterDensity
 import bot.seira.companion.core.SeiraLook
 import bot.seira.companion.core.TextScale
@@ -52,6 +54,7 @@ import bot.seira.companion.core.Session
 import bot.seira.companion.core.VoiceLanguages
 import bot.seira.companion.locale.AppLanguage
 import bot.seira.companion.ui.home.PageTopBar
+import bot.seira.companion.ui.settings.AboutSheet
 import bot.seira.companion.ui.settings.AppearanceRowKind
 import bot.seira.companion.ui.settings.ChatRowKind
 import bot.seira.companion.ui.settings.Chevron
@@ -121,6 +124,7 @@ internal fun SettingsScreen(
     val appLanguage = remember(context) { AppLanguage(context) }
     var displayLanguage by remember { mutableStateOf(appLanguage.current()) }
     var editingQuickReplies by remember { mutableStateOf(false) }
+    var showingAbout by rememberSaveable { mutableStateOf(false) }
     var showingLiveSettings by rememberSaveable { mutableStateOf(false) }
     var liveVoice by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(connection?.id, status, showingLiveSettings) {
@@ -481,26 +485,47 @@ internal fun SettingsScreen(
                     SettingsGroup.HELP -> {
                         GroupTitle(stringResource(R.string.mobile_settings_help_section))
                         GroupCard {
-                            DesignRow(
-                                title = stringResource(R.string.mobile_settings_help_faq),
-                                icon = SeiraIcons.Search,
-                                onClick = { openLink(context, SettingsPolicy.HELP_FAQ_URL) },
-                                trailing = { Chevron() },
-                            )
-                            RowDivider(50.dp)
-                            DesignRow(
-                                title = stringResource(R.string.mobile_settings_help_report),
-                                icon = SeiraIcons.File,
-                                onClick = { openLink(context, SettingsPolicy.HELP_REPORT_URL) },
-                                trailing = { Chevron() },
-                            )
-                            RowDivider(50.dp)
-                            DesignRow(
-                                title = stringResource(R.string.mobile_settings_privacy_policy),
-                                icon = SeiraIcons.Shield,
-                                onClick = { openLink(context, SettingsPolicy.PRIVACY_POLICY_URL) },
-                                trailing = { Chevron() },
-                            )
+                            HelpRow.rows(advancedMode).forEachIndexed { index, row ->
+                                if (index > 0) RowDivider(50.dp)
+                                when (row) {
+                                    HelpRow.HELP_CENTER -> HelpLinkRow(
+                                        title = stringResource(R.string.settings_help_center),
+                                        icon = SeiraIcons.BookMarked,
+                                        url = SettingsPolicy.HELP_CENTER_URL,
+                                    )
+
+                                    HelpRow.WHATS_NEW -> HelpLinkRow(
+                                        title = stringResource(R.string.settings_help_whats_new),
+                                        icon = SeiraIcons.Sparkles,
+                                        url = SettingsPolicy.WHATS_NEW_URL,
+                                    )
+
+                                    HelpRow.FAQ -> HelpLinkRow(
+                                        title = stringResource(R.string.mobile_settings_help_faq),
+                                        icon = SeiraIcons.Search,
+                                        url = SettingsPolicy.HELP_FAQ_URL,
+                                    )
+
+                                    HelpRow.REPORT -> HelpLinkRow(
+                                        title = stringResource(R.string.mobile_settings_help_report),
+                                        icon = SeiraIcons.File,
+                                        url = SettingsPolicy.HELP_REPORT_URL,
+                                    )
+
+                                    HelpRow.PRIVACY -> HelpLinkRow(
+                                        title = stringResource(R.string.mobile_settings_privacy_policy),
+                                        icon = SeiraIcons.Shield,
+                                        url = SettingsPolicy.PRIVACY_POLICY_URL,
+                                    )
+
+                                    HelpRow.ABOUT -> DesignRow(
+                                        title = stringResource(R.string.settings_help_about),
+                                        icon = SeiraIcons.Info,
+                                        onClick = { showingAbout = true },
+                                        trailing = { Chevron() },
+                                    )
+                                }
+                            }
                         }
                     }
 
@@ -566,6 +591,15 @@ internal fun SettingsScreen(
             }
             Box(modifier = Modifier.padding(bottom = 32.dp))
         }
+    }
+
+    if (showingAbout) {
+        AboutSheet(
+            session = session,
+            computer = bound.takeIf { status == Session.Status.Live },
+            appVersion = version,
+            onDismiss = { showingAbout = false },
+        )
     }
 
     if (showingLiveSettings) {
@@ -649,6 +683,12 @@ private fun appLanguageName(tag: String): String =
 
 private fun voiceLanguageName(tag: String): String =
     VoiceLanguages.choices.firstOrNull { it.tag == tag }?.name ?: tag
+
+@Composable
+private fun HelpLinkRow(title: String, icon: ImageVector, url: String) {
+    val context = LocalContext.current
+    DesignRow(title = title, icon = icon, onClick = { openLink(context, url) }, trailing = { Chevron() })
+}
 
 private fun openLink(context: Context, url: String) {
     try {

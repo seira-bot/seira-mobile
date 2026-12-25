@@ -281,6 +281,7 @@ final class Session: ObservableObject {
 #if DEBUG
     private let offlineAttachmentPreview: Bool
     private let boardPreview: Bool
+    private let workflowPreview: Bool
     private let approvalSwipePreview: Bool
     var hasStreamTaskForTesting: Bool { streamTask != nil }
 #endif
@@ -296,6 +297,7 @@ final class Session: ObservableObject {
 #if DEBUG
         offlineAttachmentPreview = arguments.contains("-images-preview") || arguments.contains("-text-preview")
         boardPreview = arguments.contains("-board-preview")
+        workflowPreview = arguments.contains("-workflow-preview")
         approvalSwipePreview = arguments.contains("-approval-swipe-preview")
 #endif
         Self.removeStaleFilePreviews()
@@ -368,6 +370,11 @@ final class Session: ObservableObject {
                 let config = URLSessionConfiguration.ephemeral
                 config.protocolClasses = [BoardPreviewProtocol.self]
                 client = CompanionClient(connection: preview, token: "board-fixture-token", session: URLSession(configuration: config))
+            }
+            if workflowPreview {
+                let config = URLSessionConfiguration.ephemeral
+                config.protocolClasses = [WorkflowPreviewProtocol.self]
+                client = CompanionClient(connection: preview, token: "workflow-fixture-token", session: URLSession(configuration: config))
             }
             if arguments.contains("-memory-preview") {
                 let config = URLSessionConfiguration.ephemeral
@@ -1376,7 +1383,7 @@ final class Session: ObservableObject {
 #if DEBUG
         // These fixtures have no live event stream. The request session's
         // URL protocol does not cover the separate stream session.
-        if offlineAttachmentPreview || boardPreview || approvalSwipePreview { return }
+        if offlineAttachmentPreview || boardPreview || workflowPreview || approvalSwipePreview { return }
 #endif
         // A restore that found the keychain locked left `client` nil on
         // purpose. Coming to the front is the moment worth retrying on: the
@@ -1390,7 +1397,11 @@ final class Session: ObservableObject {
         }
         // back before the grace period ran out: keep the stream, drop the task
         endLinger()
-        guard client != nil, streamTask == nil else { return }
+        guard client != nil else { return }
+        guard streamTask == nil else {
+            readBoardSoon()
+            return
+        }
         reconnectDelay = 0
         streamGeneration += 1
         let generation = streamGeneration
@@ -1562,8 +1573,9 @@ final class Session: ObservableObject {
                             state.resetCursor(cursor)
                         }
                         guard !Task.isCancelled else { return }
-                        // The computer may have restarted into a version with the burst route.
+                        // The computer may have restarted into a version with these routes.
                         if !resumed {
+                            boardModel.forgetMoveCheck()
                             burstRouteAskedFor = nil
                             burstRouteMissingFor = nil
                         }
@@ -1571,6 +1583,7 @@ final class Session: ObservableObject {
                         status = .live
                         archiveAccess = botArchiveRestore ? accessBinding() : nil
                         duplicateAccess = botDuplicate ? accessBinding() : nil
+                        readBoardSoon()
                         // Remember what actually carried the stream for
                         // display and legacy ordering. Typed routes retain
                         // their explicit security priority next launch.
@@ -1669,7 +1682,7 @@ final class Session: ObservableObject {
     }
 
     private func isHiddenDelta(_ frame: StreamFrame) -> Bool {
-        guard case let .runtime(event) = frame.frame, event.type == "content.delta" else { return false }
+        guard frame.isTextDelta, case let .runtime(event) = frame.frame else { return false }
         return openThreads[event.threadId] == nil
     }
 
@@ -1701,7 +1714,7 @@ final class Session: ObservableObject {
                 NotificationCoordinator.shared.deliver(notification, sequence: frame.seq)
             }
         }
-        NotificationCoordinator.shared.setBadge(state.unreadCount)
+        followNeedsYou(after: batch)
     }
 
     private func hydrate(using client: CompanionClient) async throws {
@@ -1722,7 +1735,7 @@ final class Session: ObservableObject {
             guard state.hydrate(snapshot.fleet, waitingThreads: snapshot.waitingThreads,
                                 ifCursorMatches: expectedCursor) else { continue }
             log.info("hydrated \(snapshot.fleet.bots.count, privacy: .public) bots, \(snapshot.fleet.groups.count, privacy: .public) rooms")
-            NotificationCoordinator.shared.setBadge(state.unreadCount)
+            updateBadge()
             if state.servedFor != nil {
                 checkSavedCopy()
                 scheduleCopySave()
@@ -2903,7 +2916,7 @@ final class Session: ObservableObject {
     private func noteBurstFailure(_ error: any Error, for binding: RuntimeBinding) {
         guard isCurrent(binding), let error = error as? APIError else { return }
         if error.isUnauthorized { status = .unauthorized }
-        if error.lacksBurstRoute { burstRouteMissingFor = binding }
+        if error.lacksRoute { burstRouteMissingFor = binding }
     }
 
     /// Stop the turn running in this conversation — a bot's thread or a room.
@@ -3654,6 +3667,12 @@ final class Session: ObservableObject {
         return try? await client.environment()
     }
 
+    /// The version of Seira on the computer; nil when it says none or the read fails.
+    func computerVersion() async -> String? {
+        guard let client else { return nil }
+        return (try? await client.computerVersion()) ?? nil
+    }
+
     func previewVoice(_ voiceId: String, for bot: Bot) async -> Data? {
         await call { try await $0.previewVoice(text: "Hello, I'm \(bot.name).", voiceId: voiceId) }
     }
@@ -3944,11 +3963,70 @@ final class Session: ObservableObject {
 
     let boardModel = BoardModel()
 
-    /// Reads the Board of the computer the app serves. The Board shows a failure in place, never as an alert.
+    /// Reads the Board of the computer the app serves. The Board shows a failure in place, never as an alert. While the
+    /// stream is live, a lost read is tried again a few times.
     func refreshBoard() async {
-        await boardModel.refresh(for: accessBinding(), current: { accessBinding() }) {
+        let asked = Set(state.asking().map(\.chat.threadId))
+        await boardModel.refresh(for: accessBinding(), asked: asked, current: { accessBinding() }) {
             try await withClient { try await $0.board() }
         }
+        updateBadge()
+        if status == .live, streamTask != nil, boardModel.state(for: accessBinding()).wantsAnotherRead { readBoardSoon() }
+    }
+
+    private var boardReadWanted = false
+    private var boardReadTask: Task<Void, Never>?
+    private var askingThreads: Set<String> = []
+
+    /// Reads the Board again shortly, once for everything that changed together and at most every five seconds.
+    private func readBoardSoon() {
+        boardReadWanted = true
+        guard boardReadTask == nil else { return }
+        boardReadTask = Task { [weak self] in
+            while let self, self.boardReadWanted {
+                try? await Task.sleep(nanoseconds: 1_000_000_000)
+                self.boardReadWanted = false
+                await self.refreshBoard()
+                try? await Task.sleep(nanoseconds: 4_000_000_000)
+            }
+            self?.boardReadTask = nil
+        }
+    }
+
+    private func followNeedsYou(after batch: [StreamFrame]) {
+        guard !batch.allSatisfy({ $0.isTextDelta }) else { return }
+        let asking = state.asking()
+        let threads = Set(asking.map(\.chat.threadId))
+        if threads != askingThreads || batch.contains(where: { $0.frame.changesNeedsYou }) { readBoardSoon() }
+        askingThreads = threads
+        updateBadge(asking: asking)
+    }
+
+    /// Puts the number of things that need the person on the app icon. The icon keeps its number until the Board of
+    /// this computer is settled.
+    private func updateBadge(asking: [ChatUpdate]? = nil) {
+        guard let binding = accessBinding() else { return }
+        let board = boardModel.state(for: binding)
+        guard board.isSettled else { return }
+        NotificationCoordinator.shared.setBadge(NeedsYou(updates: asking ?? state.asking(), board: board).count)
+    }
+
+    /// Asks once per access whether a phone may move Board cards.
+    func checkBoardMoves() async {
+        await boardModel.checkMoves(for: accessBinding(), current: { accessBinding() }) {
+            try await withClient { try await $0.askBoardMoveRoute() }
+        }
+    }
+
+    /// Moves a card of the computer in `binding` and reads the Board again. The Board shows a failure in place.
+    func moveBoardCard(_ card: BoardCard, for binding: AccessBinding?) async {
+        await boardModel.move(
+            card,
+            for: binding,
+            current: { accessBinding() },
+            send: { id, column in try await withClient { try await $0.moveBoardCard(id, to: column) } },
+            reread: { await refreshBoard() }
+        )
     }
 
     // MARK: - Team files
@@ -4101,9 +4179,68 @@ final class Session: ObservableObject {
         await call({ try await $0.deleteRoutine(id: routine.id) }) != nil
     }
 
+    // MARK: - Workflows
+
+    let workflowsModel = WorkflowsModel()
+
+    /// Reads the workflows of the computer the app serves. Automations shows a failure in place, never as an alert.
+    func refreshWorkflows() async {
+        await workflowsModel.refresh(for: accessBinding(), current: { accessBinding() }) {
+            try await withClient { try await $0.workflows() }
+        }
+    }
+
+    func workflow(_ id: String, on binding: RuntimeBinding) async -> WorkflowRead<Workflow> {
+        await readWorkflow(on: binding) { try await $0.workflow(id: id) }
+    }
+
+    func workflowRuns(_ id: String, on binding: RuntimeBinding) async -> WorkflowRead<[WorkflowRun]> {
+        await readWorkflow(on: binding) { try await $0.workflowRuns(id: id) }
+    }
+
+    func workflowRun(_ id: String, on binding: RuntimeBinding) async -> WorkflowRead<WorkflowRun> {
+        await readWorkflow(on: binding) { try await $0.workflowRun(id: id) }
+    }
+
+    /// The computer's routines for a workflow page, or nil when they could not be read.
+    func workflowRoutines(on binding: RuntimeBinding) async -> [Routine]? {
+        guard isCurrent(binding) else { return nil }
+        let routines = await widgetRoutines()
+        return isCurrent(binding) ? routines : nil
+    }
+
+    /// Starts a routine from a workflow page, which shows a failure itself.
+    func startWorkflow(_ routine: Routine, on binding: RuntimeBinding) async -> Bool {
+        guard isCurrent(binding) else { return false }
+        return (try? await withClient { try await $0.runRoutine(id: routine.id) }) != nil
+    }
+
+    func runWorkflowStepAgain(runId: String, stepId: String, on binding: RuntimeBinding) async -> WorkflowAgainOutcome {
+        guard isCurrent(binding) else { return .failed }
+        do {
+            return .started(try await withClient { try await $0.runWorkflowStepAgain(runId: runId, stepId: stepId) })
+        } catch {
+            return WorkflowAgainOutcome(error: error)
+        }
+    }
+
+    private func readWorkflow<Value: Equatable & Sendable>(
+        on binding: RuntimeBinding,
+        _ read: (CompanionClient) async throws -> Value
+    ) async -> WorkflowRead<Value> {
+        guard isCurrent(binding) else { return .failed }
+        do {
+            let value = try await withClient(read)
+            return isCurrent(binding) ? .found(value) : .failed
+        } catch {
+            return isCurrent(binding) ? WorkflowRead(error: error) : .failed
+        }
+    }
+
     // MARK: - Notification navigation
 
-    func openNotification(_ target: NotificationTarget) async {
+    /// `onTop` keeps the pages under the chat, except beside the list on iPhone Duo, where a chat replaces them.
+    func openNotification(_ target: NotificationTarget, onTop: Bool = false) async {
         guard let client else {
             // Do not carry a stale destination into a future, unrelated
             // pairing. Only a saved connection waiting for Keychain access is
@@ -4130,7 +4267,8 @@ final class Session: ObservableObject {
                       commit(.room(updated), for: binding) else { return }
             }
             guard isCurrent(binding) else { return }
-            notificationChat = owner.selectingThread(target.threadId, in: state)
+            let chat = owner.selectingThread(target.threadId, in: state)
+            if onTop { pendingChat = chat } else { notificationChat = chat }
         } catch is CancellationError {
             // A refresh from the previous computer must not alert on the
             // newly selected connection after its generation guard rejects it.
@@ -4311,7 +4449,7 @@ final class Session: ObservableObject {
         }
         _ = await NotificationCoordinator.shared.requestAuthorization()
         await refreshNotificationAuthorization()
-        NotificationCoordinator.shared.setBadge(state.unreadCount)
+        updateBadge()
     }
 
     var notificationStatusText: String {

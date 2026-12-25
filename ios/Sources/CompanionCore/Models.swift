@@ -1425,7 +1425,7 @@ public struct PairResponse: Codable, Sendable {
         } else {
             endpoints = nil
         }
-        if case let .valid(key)? = try? container.decode(E2eDescriptor.self, forKey: .e2e) {
+        if case let .valid(key, _)? = try? container.decode(E2eDescriptor.self, forKey: .e2e) {
             transportPublicKey = key
         }
     }
@@ -1453,6 +1453,8 @@ public struct CompanionConnectionMetadata: Decodable, Sendable {
     public var endpoints: [CompanionEndpoint]
     /// The transport key of the `e2e` descriptor, or nil when the computer sent none that this app can read.
     public var transportPublicKey: String?
+    /// The relays of the same descriptor, or nil when it names none.
+    public var relayRoute: E2eRelayRoute?
 
     private enum CodingKeys: String, CodingKey { case serverName, hosts, endpoints, e2e }
 
@@ -1460,8 +1462,9 @@ public struct CompanionConnectionMetadata: Decodable, Sendable {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         serverName = try container.decode(String.self, forKey: .serverName)
         hosts = try container.decodeIfPresent([String].self, forKey: .hosts)
-        if case let .valid(key)? = try? container.decode(E2eDescriptor.self, forKey: .e2e) {
+        if case let .valid(key, route)? = try? container.decode(E2eDescriptor.self, forKey: .e2e) {
             transportPublicKey = key
+            relayRoute = route
         }
 
         // Endpoint metadata is a replacement snapshot, not an optional hint.
@@ -1939,6 +1942,8 @@ public struct Routine: Codable, Hashable, Identifiable, Sendable {
     public var nextRunAt: Double?
     public var createdAt: Double
     public var updatedAt: Double
+    /// The workflow the routine runs, when it runs one.
+    public var workflowId: String?
 }
 
 public struct RoutineRun: Codable, Hashable, Identifiable, Sendable {

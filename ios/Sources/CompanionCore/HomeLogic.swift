@@ -52,10 +52,6 @@ public enum InboxAction: Equatable, Sendable {
 }
 
 public enum InboxLogic {
-    public static func badgeCount(_ updates: [ChatUpdate]) -> Int {
-        updates.filter { $0.kind == .needsYou }.count
-    }
-
     /// Security invariant: the Inbox never answers with a label the person did
     /// not see, and never remembers a grant. Any card that needs more than a
     /// button goes to the chat.

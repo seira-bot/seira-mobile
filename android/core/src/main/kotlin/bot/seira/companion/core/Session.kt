@@ -248,9 +248,23 @@ class Session(
     /** The Board of the active computer. A change of runtime starts it over. */
     val board: StateFlow<BoardState> = _board.asStateFlow()
 
+    private val _needsYouSignals = MutableStateFlow(0)
+
+    /** Counts the live frames after which the Board can hold other work that needs the person. */
+    val needsYouSignals: StateFlow<Int> = _needsYouSignals.asStateFlow()
+
     /** Numbers the Board reads, so an older read that ends late does not replace a newer one. Guarded by [runtimeLock]. */
     private var boardReads = 0
     private var boardCommitted = 0
+
+    private val _workflows = MutableStateFlow(WorkflowsState())
+
+    /** The workflows of the active computer. A change of runtime starts them over. */
+    val workflows: StateFlow<WorkflowsState> = _workflows.asStateFlow()
+
+    /** Numbers the reads as [boardReads] does. Guarded by [runtimeLock]. */
+    private var workflowsReads = 0
+    private var workflowsCommitted = 0
 
     private val _boardMovesOffered = MutableStateFlow(false)
 
@@ -325,6 +339,7 @@ class Session(
         _archiveAccess.value = null
         _duplicateAccess.value = null
         _board.value = BoardState()
+        _workflows.value = WorkflowsState()
         boardMovesAskedFor = null
         _boardMovesOffered.value = false
         forgetBurstRouteLocked()
@@ -999,8 +1014,8 @@ class Session(
             retireRuntimeLocked()
             client = null
             _state.value = CompanionState()
+            notificationSink.setBadge(0)
         }
-        notificationSink.setBadge(0)
     }
 
     /**
@@ -1449,8 +1464,8 @@ class Session(
             synchronized(runtimeLock) {
                 retireRuntimeLocked()
                 _state.value = CompanionState()
+                notificationSink.setBadge(0)
             }
-            notificationSink.setBadge(0)
             _workspaceEpoch.update { it + 1 }
             streamJob?.cancel()
             reconnectDelaySeconds = 0
@@ -1590,7 +1605,7 @@ class Session(
                                             } else current
                                         }
                                     },
-                                    refreshBadge = { notificationSink.setBadge(_state.value.unreadCount) },
+                                    refreshBadge = ::refreshBadge,
                                 )
                             }
                             _routeAdvice.value = null
@@ -1605,14 +1620,14 @@ class Session(
                             batch.forEach {
                                 recovery.observe(it.frame)
                                 if (it.frame is Frame.Config) _reportContext.update { generation -> generation + 1 }
+                                if (it.frame.changesNeedsYou) _needsYouSignals.update { signals -> signals + 1 }
                             }
                             _state.update { state -> batch.fold(state) { next, frame -> next.apply(frame).advance(frame.seq) } }
+                            // A notification carries the number, so the number comes first.
+                            refreshBadge()
                             batch.forEach { frame ->
-                                (frame.frame as? Frame.Notify)?.let {
-                                    notificationSink.deliver(it.notification, frame.seq)
-                                }
+                                (frame.frame as? Frame.Notify)?.let { deliver(it.notification, frame.seq) }
                             }
-                            notificationSink.setBadge(_state.value.unreadCount)
                         }
                     }
                 // A live stream may close normally and should reopen on the working route.
@@ -1665,7 +1680,7 @@ class Session(
         }
         // A computer that does not say whose answer it gave gets no copy, and keeps none from before.
         if (fleet.servedFor == null && servedConnection != null) savedCopies?.remove(servedConnection)
-        notificationSink.setBadge(_state.value.unreadCount)
+        refreshBadge()
         // Deliberately off hydrate's critical path: this only words the
         // composer, and the cursor commit — and with it the whole stream —
         // must not wait on a request that says nothing about the transcript.
@@ -3203,7 +3218,7 @@ class Session(
                 }
             }
             if (!committed) return@withLock false
-            notificationSink.setBadge(_state.value.unreadCount)
+            refreshBadge()
             true
         }
     }
@@ -3835,6 +3850,19 @@ class Session(
         return BulkDeleteOutcome(deleted, busy, missing)
     }
 
+    /** The version of Seira on the computer; null when it says none or the read fails, with no action error. */
+    suspend fun computerVersion(): String? {
+        val (activeClient, binding) = bound() ?: return null
+        return try {
+            val loaded = activeClient.computerVersion()
+            currentCoroutineContext().ensureActive()
+            loaded.takeIf { binding.stillCurrent() }
+        } catch (error: Throwable) {
+            if (error is CancellationException) throw error
+            null
+        }
+    }
+
     /** Who is paused; null when the read fails, with no action error. */
     suspend fun loadPauseState(): PauseState? {
         val (activeClient, binding) = bound() ?: return null
@@ -4091,6 +4119,7 @@ class Session(
     suspend fun loadBoard() {
         val (activeClient, binding) = bound() ?: return
         val read = synchronized(runtimeLock) { ++boardReads }
+        val waiting = waitingThreads()
         val answer = try {
             BoardAnswer.View(activeClient.board())
         } catch (error: Throwable) {
@@ -4102,7 +4131,34 @@ class Session(
         synchronized(runtimeLock) {
             if (!binding.isCurrentLocked() || read < boardCommitted) return
             boardCommitted = read
-            _board.update { it.after(answer) }
+            _board.update { it.after(answer, waiting + waitingThreads()) }
+        }
+        refreshBadge()
+    }
+
+    private fun waitingThreads(): Set<String> = _state.value.waitingChats().mapTo(HashSet()) { it.threadId }
+
+    /** Puts the number of things that need the person on the app icon. The lock keeps an older number from landing last. */
+    private fun refreshBadge() = synchronized(runtimeLock) {
+        notificationSink.setBadge(_state.value.needsYou(_board.value).count)
+    }
+
+    /**
+     * A failure is only on the Board, not in the stream, so its notification waits a moment for the Board to carry a
+     * number that includes it. The stream does not wait.
+     */
+    private fun deliver(notification: NotificationFrame, sequence: Int?) {
+        val board = _board.value
+        val binding = runtimeBinding()
+        val asksBoard = notification.kind in BOARD_FAILURE_KINDS &&
+            board.isOffered && board.problem != BoardState.Problem.REFUSED
+        if (!asksBoard || binding == null) {
+            notificationSink.deliver(notification, sequence)
+            return
+        }
+        scope.launch {
+            withTimeoutOrNull(NOTIFICATION_BOARD_WAIT_MILLIS) { loadBoard() }
+            if (binding.stillCurrent()) notificationSink.deliver(notification, sequence)
         }
     }
 
@@ -4152,6 +4208,56 @@ class Session(
         }
         if (outcome !is BoardMoveOutcome.Failed) loadBoard()
         return outcome
+    }
+
+    /** Reads the list of workflows. Automations shows a failure in place, with no action error. */
+    suspend fun loadWorkflows() {
+        val (activeClient, binding) = bound() ?: return
+        val read = synchronized(runtimeLock) { ++workflowsReads }
+        val answer = try {
+            WorkflowsAnswer.View(activeClient.workflows())
+        } catch (error: Throwable) {
+            if (error is CancellationException) throw error
+            if (error is APIError && error.isUnauthorized) binding.markUnauthorized()
+            WorkflowsAnswer.of(error)
+        }
+        currentCoroutineContext().ensureActive()
+        synchronized(runtimeLock) {
+            if (!binding.isCurrentLocked() || read < workflowsCommitted) return
+            workflowsCommitted = read
+            _workflows.update { it.after(answer) }
+        }
+    }
+
+    suspend fun loadWorkflow(id: String): WorkflowRead<Workflow> = readWorkflow { it.workflow(id) }
+
+    suspend fun loadWorkflowRuns(id: String): WorkflowRead<List<WorkflowRun>> = readWorkflow { it.workflowRuns(id) }
+
+    suspend fun loadWorkflowRun(runId: String): WorkflowRead<WorkflowRun> = readWorkflow { it.workflowRun(runId) }
+
+    private suspend fun <T> readWorkflow(read: suspend (CompanionClient) -> T): WorkflowRead<T> {
+        val (activeClient, binding) = bound() ?: return WorkflowRead.Failed
+        return try {
+            val value = read(activeClient)
+            currentCoroutineContext().ensureActive()
+            if (binding.stillCurrent()) WorkflowRead.Found(value) else WorkflowRead.Failed
+        } catch (error: Throwable) {
+            if (error is CancellationException) throw error
+            if (error is APIError && error.isUnauthorized) binding.markUnauthorized()
+            WorkflowRead.of(error)
+        }
+    }
+
+    /** Starts a new run at a step that failed. The run shows a refusal in place, with no action error. */
+    suspend fun runWorkflowStepAgain(runId: String, stepId: String): WorkflowAgainOutcome {
+        val (activeClient, binding) = bound() ?: return WorkflowAgainOutcome.Failed
+        return try {
+            WorkflowAgainOutcome.Started(activeClient.runWorkflowStepAgain(runId, stepId))
+        } catch (error: Throwable) {
+            if (error is CancellationException) throw error
+            if (error is APIError && error.isUnauthorized) binding.markUnauthorized()
+            WorkflowAgainOutcome.of(error)
+        }
     }
 
     /** What the viewer's bots put online; null when the read fails, with no action error. */

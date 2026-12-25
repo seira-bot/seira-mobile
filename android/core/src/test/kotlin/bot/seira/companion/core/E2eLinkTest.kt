@@ -14,9 +14,11 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import okhttp3.OkHttpClient
 import okhttp3.Response
@@ -31,8 +33,15 @@ import okio.ByteString.Companion.toByteString
 
 private const val TOKEN = "synthetic-device-token"
 private const val WAIT_SECONDS = 10L
+private const val DEVICE = "device-1"
+private const val OPERATION = "0123456789abcdef0123456789abcdef"
+private const val OLD = "env-old"
+private const val NEW = "env-new"
+private const val READY = """{"t":"ready"}"""
+private const val RELAY_1 = "relay1.seira.bot"
+private const val RELAY_2 = "relay2.seira.bot"
 
-/** The phone's direct route against a computer that is written from the wire spec. */
+/** The phone's direct and relay routes against a computer and a relay that are written from the wire spec. */
 class E2eLinkTest {
     private val key = P256.generate()
     private val servers = mutableListOf<MockWebServer>()
@@ -44,13 +53,30 @@ class E2eLinkTest {
         servers.forEach { runCatching { it.shutdown() } }
     }
 
-    /** One computer: it answers each stream with what [reply] makes of the request head. */
+    private class Received(val head: String, val body: String, val handshakeHash: ByteArray)
+
+    /** What stands between the phone and a [Computer]. It can read, change and close, but it holds no key. */
+    private class FakeRelay(
+        val toPhone: (ByteArray) -> ByteArray = { it },
+        val toComputer: (ByteArray) -> ByteArray = { it },
+        val answer: FakeRelay.(WebSocket) -> Unit = { it.send(READY) },
+    ) {
+        val hellos = CopyOnWriteArrayList<String>()
+        val seen = CopyOnWriteArrayList<ByteArray>()
+
+        fun passToPhone(bytes: ByteArray) = toPhone(bytes.also { seen += it })
+        fun passToComputer(bytes: ByteArray) = toComputer(bytes.also { seen += it })
+    }
+
+    /** One computer: it answers each stream with what [reply] makes of the request. With [relay] it is behind one. */
     private inner class Computer(
         private val transport: E2eKeyPair = key,
         psks: List<ByteArray> = listOf(E2eKeys.psk(TOKEN, E2eKeys.keyId(key.publicKey))),
         private val subprotocol: String = "seira-e2e.v1",
         private val message2: (ByteArray) -> ByteArray = { it },
-        private val reply: (String) -> ByteArray? = { ok("""{"ok":true}""") },
+        private val relay: FakeRelay? = null,
+        private val drops: (Received) -> Boolean = { false },
+        private val reply: (Received) -> ByteArray? = { ok("""{"ok":true}""") },
     ) : WebSocketListener(), YamuxMux.Events {
         val plainRequests = CopyOnWriteArrayList<RecordedRequest>()
         val heads = CopyOnWriteArrayList<String>()
@@ -59,9 +85,15 @@ class E2eLinkTest {
         @Volatile var closeCode = 0
 
         private val responder =
-            E2eTestComputer(transport.privateKey, transport.publicKey, E2eRoute.DIRECT, psks)
+            E2eTestComputer(
+                transport.privateKey,
+                transport.publicKey,
+                if (relay == null) E2eRoute.DIRECT else E2eRoute.RELAY,
+                psks,
+            )
         private val mux = YamuxMux(YamuxMux.Role.COMPUTER, this)
         private val opened = mutableListOf<Long>()
+        private val dropped = mutableListOf<Long>()
         private val requests = HashMap<Long, StringBuilder>()
         private val outgoing = LinkedHashMap<Long, ByteArray>()
         private var session: E2eSession? = null
@@ -72,7 +104,7 @@ class E2eLinkTest {
                 override fun dispatch(request: RecordedRequest): MockResponse {
                     plainRequests += request
                     return MockResponse().withWebSocketUpgrade(this@Computer)
-                        .setHeader("Sec-WebSocket-Protocol", subprotocol)
+                        .setHeader("Sec-WebSocket-Protocol", if (relay == null) subprotocol else "seira-relay.v1")
                 }
             }
             server.start()
@@ -83,22 +115,40 @@ class E2eLinkTest {
             socket = webSocket
         }
 
+        override fun onMessage(webSocket: WebSocket, text: String) {
+            val between = checkNotNull(relay)
+            between.hellos += text
+            between.answer(between, webSocket)
+        }
+
+        private fun sendToPhone(bytes: ByteArray) =
+            socket.send((relay?.passToPhone(bytes) ?: bytes).toByteString())
+
         @Synchronized
         override fun onMessage(webSocket: WebSocket, bytes: ByteString) {
             val open = session
+            val arrived = bytes.toByteArray().let { relay?.passToComputer(it) ?: it }
             if (open == null) {
-                val accepted = responder.accept(bytes.toByteArray())
+                val accepted = responder.accept(arrived)
                 if (accepted == null) {
                     webSocket.close(4001, null)
                     return
                 }
                 session = accepted.session
-                webSocket.send(message2(accepted.message2).toByteString())
+                sendToPhone(message2(accepted.message2))
                 return
             }
-            mux.receive(open.open(bytes.toByteArray()))
+            val frame = try {
+                open.open(arrived)
+            } catch (_: E2eException) {
+                webSocket.close(4000, null)
+                return
+            }
+            mux.receive(frame)
             opened.forEach(mux::accept)
             opened.clear()
+            dropped.forEach(mux::reset)
+            dropped.clear()
             pump()
         }
 
@@ -123,7 +173,7 @@ class E2eLinkTest {
         }
 
         override fun send(frame: ByteArray) {
-            socket.send(checkNotNull(session).seal(frame).toByteString())
+            sendToPhone(checkNotNull(session).seal(frame))
         }
 
         override fun opened(streamId: Long) {
@@ -132,14 +182,18 @@ class E2eLinkTest {
 
         override fun data(streamId: Long, bytes: ByteArray) {
             received.write(bytes)
-            val request = requests.getOrPut(streamId) { StringBuilder() }
-            request.append(bytes.toString(Charsets.ISO_8859_1))
-            val end = request.indexOf("\r\n\r\n")
+            val text = requests.getOrPut(streamId) { StringBuilder() }
+            text.append(bytes.toString(Charsets.ISO_8859_1))
+            val end = text.indexOf("\r\n\r\n")
             if (end < 0) return
-            val head = request.substring(0, end)
+            val head = text.substring(0, end)
+            val body = text.substring(end + 4)
+            val length = Regex("(?im)^content-length: (\\d+)").find(head)?.groupValues?.get(1)?.toInt() ?: 0
+            if (body.length < length) return
             heads += head
             requests.remove(streamId)
-            reply(head)?.let { outgoing[streamId] = it }
+            val request = Received(head, body, checkNotNull(session).handshakeHash)
+            if (drops(request)) dropped += streamId else reply(request)?.let { outgoing[streamId] = it }
         }
 
         override fun ended(streamId: Long) = Unit
@@ -151,6 +205,8 @@ class E2eLinkTest {
             mux.goAway(code)
             socket.close(close, null)
         }
+
+        fun closeOutside(code: Int) = socket.close(code, null)
 
         fun sendRaw(bytes: ByteArray) = socket.send(bytes.toByteString())
 
@@ -172,11 +228,10 @@ class E2eLinkTest {
         host = "127.0.0.1",
         port = endpoints.first().port,
         endpoints = endpoints.toList(),
-        transportPublicKey = pin?.toBase64Url(),
+        transportPublicKey = pin?.base64Url(),
         transportPinSettled = true,
+        companionDeviceId = DEVICE,
     )
-
-    private fun ByteArray.toBase64Url() = java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(this)
 
     private suspend fun open(connection: Connection, token: String = TOKEN) =
         E2eLink.open(connection, token, "test 1.0").also { links += it }
@@ -316,6 +371,338 @@ class E2eLinkTest {
         val dns = E2eDns("h-00.e2e.invalid")
         assertEquals("192.0.2.1", dns.lookup("h-00.e2e.invalid").single().hostAddress)
         assertFailsWith<UnknownHostException> { dns.lookup("localhost") }
+    }
+
+    private val finished = PhoneWorkspaceSwitch(OPERATION, "work", NEW, "done")
+
+    /** What the computer signs for the switch it finished, with the fields that [change] makes of it. */
+    private fun proof(
+        request: Received,
+        signer: E2eKeyPair = key,
+        change: (PhoneWorkspaceSwitchProof) -> PhoneWorkspaceSwitchProof = { it },
+    ): ByteArray {
+        val nonce = CompanionJson.parseToJsonElement(request.body).text("nonce")
+        val bytes = checkNotNull(PhoneSecretCrypto.canonicalBase64Url(nonce))
+        val challenge = E2eSwitchChallenge(key.publicKey, request.handshakeHash, DEVICE, { 0 }, bytes)
+        val fields = PhoneWorkspaceSwitchProof(1, OPERATION, "local", OLD, "work", NEW, 1_000, 121_000, "")
+        val answer = PhoneWorkspaceSwitchProofAnswer(challenge.signed(change(fields), signer.privateKey))
+        return ok(CompanionJson.encodeToString(answer))
+    }
+
+    /** The guard of a switch that this phone started and the computer accepted. */
+    private fun startedGuard() = WorkspaceSwitchGuard(OLD, now = { 0 }).also {
+        it.begin("pairing", "work", NEW)
+        assertTrue(it.bind("pairing", OPERATION, "work", NEW))
+    }
+
+    private fun rejected(reason: WorkspaceSwitchOutcome.Reason) = WorkspaceSwitchOutcome.Rejected(reason)
+
+    @Test
+    fun aProofOfThePairedComputerMovesThePinOnceAndCarriesNoBearer() = runBlocking<Unit> {
+        val computer = Computer(reply = { proof(it) })
+        val link = open(connection(computer.endpoint))
+        val guard = startedGuard()
+        val completion = link.proveWorkspaceSwitch(finished)
+        assertEquals(OLD, guard.pin)
+        assertEquals(WorkspaceSwitchOutcome.Repinned(NEW), guard.complete("pairing", completion))
+        assertEquals(NEW, guard.pin)
+        assertEquals(
+            rejected(WorkspaceSwitchOutcome.Reason.NO_PENDING_SWITCH),
+            guard.complete("pairing", completion),
+        )
+
+        val head = computer.heads.single()
+        assertTrue(head.startsWith("POST /api/phones/self/workspaces/switch/$OPERATION/proof HTTP/1.1"))
+        assertFalse("authorization" in head.lowercase())
+        assertFalse(TOKEN in computer.received.toString(Charsets.ISO_8859_1.name()))
+    }
+
+    @Test
+    fun aServerThatOnlyCopiesTheEnvironmentGetsNoPinChange() = runBlocking<Unit> {
+        val stranger = P256.generate()
+        val computer = Computer(reply = { proof(it, signer = stranger) })
+        val completion = open(connection(computer.endpoint)).proveWorkspaceSwitch(finished)
+        assertNull(completion)
+        assertEquals(1, computer.heads.size)
+        val guard = startedGuard()
+        assertEquals(
+            rejected(WorkspaceSwitchOutcome.Reason.VERIFICATION_FAILED),
+            guard.complete("pairing", completion),
+        )
+        assertEquals(OLD, guard.pin)
+    }
+
+    @Test
+    fun aRepeatedProofIsRefusedInTheSameSessionAndInAnother() = runBlocking<Unit> {
+        var first: ByteArray? = null
+        val replay: (Received) -> ByteArray? = { request -> first ?: proof(request).also { first = it } }
+        val link = open(connection(Computer(reply = replay).endpoint))
+        assertNotNull(link.proveWorkspaceSwitch(finished))
+        assertNull(link.proveWorkspaceSwitch(finished))
+        assertNull(open(connection(Computer(reply = replay).endpoint)).proveWorkspaceSwitch(finished))
+    }
+
+    @Test
+    fun aProofThatComesAfterItExpiredIsRefused() = runBlocking<Unit> {
+        var now = 0L
+        val computer = Computer(reply = { request -> proof(request).also { now += 120_000 } })
+        assertNull(open(connection(computer.endpoint)).proveWorkspaceSwitch(finished) { now })
+        assertEquals(1, computer.heads.size)
+    }
+
+    @Test
+    fun aSignedProofOfAnotherSwitchKeepsThePin() = runBlocking<Unit> {
+        val others = mapOf<WorkspaceSwitchOutcome.Reason, (PhoneWorkspaceSwitchProof) -> PhoneWorkspaceSwitchProof>(
+            WorkspaceSwitchOutcome.Reason.WRONG_OPERATION to { it.copy(operationId = "f".repeat(32)) },
+            WorkspaceSwitchOutcome.Reason.WRONG_WORKSPACE to { it.copy(workspaceId = "other") },
+            WorkspaceSwitchOutcome.Reason.WRONG_ENVIRONMENT to { it.copy(environmentId = "env-other") },
+        )
+        for ((reason, change) in others) {
+            val computer = Computer(reply = { proof(it, change = change) })
+            val guard = startedGuard()
+            val completion = open(connection(computer.endpoint)).proveWorkspaceSwitch(finished)
+            assertEquals(rejected(reason), guard.complete("pairing", completion))
+            assertEquals(OLD, guard.pin)
+        }
+    }
+
+    @Test
+    fun anAnswerWithoutAProofIsNoProof() = runBlocking<Unit> {
+        val refusal = """{"error":"proof_used"}"""
+        val refused = "HTTP/1.1 409 Conflict\r\nContent-Length: ${refusal.length}\r\n\r\n$refusal".toByteArray()
+        for (answer in listOf(refused, ok("{}"), ok("""{"proof":{"v":1,"environmentId":"$NEW"}}"""))) {
+            val computer = Computer(reply = { answer })
+            assertNull(open(connection(computer.endpoint)).proveWorkspaceSwitch(finished))
+            assertEquals(1, computer.heads.size)
+        }
+        val link = open(connection(Computer(reply = { proof(it) }).endpoint))
+        link.close()
+        assertNull(link.proveWorkspaceSwitch(finished))
+    }
+
+    @Test
+    fun aLostAnswerIsNotAskedForAgain() = runBlocking<Unit> {
+        val computer = Computer(drops = { it.head.startsWith("POST") })
+        val link = open(connection(computer.endpoint))
+        link.client.health()
+        assertNull(link.proveWorkspaceSwitch(finished))
+        assertEquals(1, computer.heads.count { it.startsWith("POST") })
+    }
+
+    @Test
+    fun aPairingWithoutADeviceIdAsksNothing() = runBlocking<Unit> {
+        for (id in listOf(null, "")) {
+            val computer = Computer(reply = { proof(it) })
+            val link = open(connection(computer.endpoint).copy(companionDeviceId = id))
+            assertNull(link.proveWorkspaceSwitch(finished))
+            assertTrue(computer.heads.isEmpty())
+        }
+    }
+
+    // Through a relay
+
+    private val hostId = ByteArray(E2eKeys.HOST_ID_BYTES) { it.toByte() }
+
+    /** A pairing whose only address is one that the encrypted transport never dials. */
+    private fun away(vararg relays: String, localOnly: Boolean = false): Connection {
+        val hosted = checkNotNull(
+            CompanionEndpoint.create("https://computer.example.com", CompanionEndpointKind.HOSTED, 0),
+        )
+        return connection(hosted).copy(relayRoute = E2eRelayRoute(hostId.base64Url(), relays.toList(), localOnly))
+    }
+
+    private suspend fun openThrough(connection: Connection, vararg relays: Pair<String, Computer>): E2eLink {
+        val servers = relays.toMap()
+        return E2eLink.open(connection, TOKEN, "test 1.0", OkHttpClient()) { name ->
+            servers.getValue(name).server.url("/v1/phone")
+        }.also { links += it }
+    }
+
+    private fun closing(code: Int, reason: String? = null) = Computer(relay = FakeRelay { it.close(code, reason) })
+
+    private fun ByteArray.withLastByteChanged() = copyOf().also { it[it.lastIndex] = (it.last() + 1).toByte() }
+
+    @Test
+    fun aRelayCarriesTheSessionAndSeesOnlyCiphertext() = runBlocking<Unit> {
+        val relay = FakeRelay()
+        val computer = Computer(relay = relay)
+        val link = openThrough(away(RELAY_1), RELAY_1 to computer)
+        assertNull(link.endpoint)
+        assertEquals("true", link.client.health()["ok"]?.jsonPrimitive?.content)
+        assertTrue("Authorization: Bearer $TOKEN" in computer.heads.single())
+
+        val hello = CompanionJson.parseToJsonElement(relay.hellos.single()).jsonObject
+        assertEquals(setOf("t", "v", "hid", "adm"), hello.keys)
+        assertEquals(hostId.base64Url(), hello.getValue("hid").jsonPrimitive.content)
+        assertEquals(E2eKeys.admission(TOKEN, hostId).base64Url(), hello.getValue("adm").jsonPrimitive.content)
+
+        val outer = computer.plainRequests.single()
+        assertEquals("/v1/phone", outer.path)
+        assertEquals("seira-relay.v1", outer.getHeader("Sec-WebSocket-Protocol"))
+        val psk = E2eKeys.psk(TOKEN, E2eKeys.keyId(key.publicKey))
+        val wire = relay.seen.joinToString("\n") { it.toString(Charsets.ISO_8859_1) }
+        val outside = outer.headers.toString() + relay.hellos.single() + wire
+        assertTrue(relay.seen.size >= 4)
+        for (secret in listOf(TOKEN, psk.base64Url(), psk.toString(Charsets.ISO_8859_1), "/api/health", "HTTP/1.1")) {
+            assertFalse(secret in outside)
+        }
+    }
+
+    @Test
+    fun aRelayThatChangesARecordEndsTheSession() = runBlocking<Unit> {
+        var isChanging = false
+        val change: (ByteArray) -> ByteArray = { if (isChanging) it.withLastByteChanged() else it }
+        val toPhone = Computer(relay = FakeRelay(toPhone = change))
+        val first = openThrough(away(RELAY_1), RELAY_1 to toPhone)
+        first.client.health()
+        isChanging = true
+        assertFailsWith<Exception> { first.client.health() }
+        toPhone.awaitClose()
+        assertEquals(4000, toPhone.closeCode)
+        assertFalse(first.isOpen)
+
+        isChanging = false
+        val toComputer = Computer(relay = FakeRelay(toComputer = change))
+        val second = openThrough(away(RELAY_1), RELAY_1 to toComputer)
+        isChanging = true
+        assertFailsWith<Exception> { second.client.health() }
+        assertFalse(second.isOpen)
+        assertTrue(toComputer.heads.isEmpty())
+    }
+
+    @Test
+    fun aRelayThatForgesTheComputerStopsWithoutAnotherRelay() = runBlocking<Unit> {
+        val forger = Computer(relay = FakeRelay(toPhone = { it.withLastByteChanged() }))
+        val second = Computer(relay = FakeRelay())
+        assertFailsWith<ComputerNotVerifiedException> {
+            openThrough(away(RELAY_1, RELAY_2), RELAY_1 to forger, RELAY_2 to second)
+        }
+        assertTrue(second.plainRequests.isEmpty())
+    }
+
+    @Test
+    fun theHandshakeWaitsForTheRelay() = runBlocking<Unit> {
+        var early = -1
+        val slow = FakeRelay { socket ->
+            Thread {
+                Thread.sleep(200)
+                early = seen.size
+                socket.send(READY)
+            }.start()
+        }
+        openThrough(away(RELAY_1), RELAY_1 to Computer(relay = slow))
+        assertEquals(0, early)
+    }
+
+    @Test
+    fun onlyReadyStartsTheHandshake() = runBlocking<Unit> {
+        val answers = listOf<(WebSocket) -> Unit>(
+            { it.send("ready") },
+            { it.send("""{"t":"READY"}""") },
+            { it.send("""{"t":"plain"}""") },
+            { it.send(ByteArray(120).toByteString()) },
+        )
+        for (send in answers) {
+            val relay = FakeRelay { send(it) }
+            val computer = Computer(relay = relay)
+            val error = assertFailsWith<RelayException> { openThrough(away(RELAY_1), RELAY_1 to computer) }
+            assertEquals(RelayException.Reason.UNREACHABLE, error.reason)
+            computer.awaitClose()
+            assertEquals(4000, computer.closeCode)
+            assertTrue(relay.seen.isEmpty())
+        }
+    }
+
+    @Test
+    fun anUnencryptedMessageAfterReadyEndsTheSession() = runBlocking<Unit> {
+        val computer = Computer(relay = FakeRelay { socket -> repeat(2) { socket.send(READY) } })
+        val error = assertFailsWith<RelayException> { openThrough(away(RELAY_1), RELAY_1 to computer) }
+        assertEquals(RelayException.Reason.UNCONFIRMED, error.reason)
+        assertTrue(computer.heads.isEmpty())
+    }
+
+    @Test
+    fun theNextRelayIsTriedUntilNoneKnowsTheComputer() = runBlocking<Unit> {
+        val computer = Computer(relay = FakeRelay())
+        openThrough(away(RELAY_1, RELAY_2), RELAY_1 to closing(4404), RELAY_2 to computer).client.health()
+
+        val offline = assertFailsWith<RelayException> {
+            openThrough(away(RELAY_1, RELAY_2), RELAY_1 to closing(4404), RELAY_2 to closing(4404))
+        }
+        assertEquals("Your computer is asleep or offline.", offline.message)
+
+        val unknown = assertFailsWith<RelayException> {
+            openThrough(away(RELAY_1, RELAY_2), RELAY_1 to closing(1011), RELAY_2 to closing(4404))
+        }
+        assertEquals(RelayException.Reason.UNCONFIRMED, unknown.reason)
+    }
+
+    @Test
+    fun aRelayDecidesOnlyWhenToTryAgain() = runBlocking<Unit> {
+        val silent = closing(4408)
+        val limited = closing(4429)
+        val full = closing(4503, """{"retryInMs":60000}""")
+        for ((relay, attempts, wait) in listOf(
+            Triple(silent, 2, null), Triple(limited, 1, 30_000L), Triple(full, 1, 60_000L),
+        )) {
+            val second = Computer(relay = FakeRelay())
+            val error = assertFailsWith<RelayException> {
+                openThrough(away(RELAY_1, RELAY_2), RELAY_1 to relay, RELAY_2 to second)
+            }
+            assertEquals(wait, error.retryInMillis)
+            assertEquals(attempts, relay.plainRequests.size)
+            assertTrue(second.plainRequests.isEmpty())
+        }
+        val restarting = closing(4503, """{"retryInMs":0}""")
+        openThrough(away(RELAY_1, RELAY_2), RELAY_1 to restarting, RELAY_2 to Computer(relay = FakeRelay()))
+    }
+
+    @Test
+    fun aRelayCannotSayThatThePhoneWasRemoved() = runBlocking<Unit> {
+        val refused = assertFailsWith<RelayException> { openThrough(away(RELAY_1), RELAY_1 to closing(4001)) }
+        assertEquals(RelayException.Reason.UNCONFIRMED, refused.reason)
+
+        val forged = Computer(relay = FakeRelay())
+        val link = openThrough(away(RELAY_1), RELAY_1 to forged)
+        forged.closeOutside(4001)
+        forged.awaitClose()
+        assertIs<RelayException>(link.failure)
+
+        val honest = Computer(relay = FakeRelay())
+        val removed = openThrough(away(RELAY_1), RELAY_1 to honest)
+        honest.goAway(Yamux.GO_AWAY_REMOVED, 4001)
+        honest.awaitClose()
+        assertIs<PhoneRemovedException>(removed.failure)
+    }
+
+    @Test
+    fun aDirectRouteComesFirstAndItsRefusalCounts() = runBlocking<Unit> {
+        val route = away(RELAY_1).relayRoute
+        val direct = Computer()
+        val unused = Computer(relay = FakeRelay())
+        val link = openThrough(connection(direct.endpoint).copy(relayRoute = route), RELAY_1 to unused)
+        assertEquals(direct.endpoint, link.endpoint)
+        assertTrue(unused.plainRequests.isEmpty())
+
+        val refusing = Computer(psks = emptyList())
+        assertFailsWith<PhoneRemovedException> {
+            openThrough(connection(refusing.endpoint).copy(relayRoute = route), RELAY_1 to closing(4404))
+        }
+        val elsewhere = Computer(psks = emptyList())
+        assertNull(openThrough(connection(elsewhere.endpoint).copy(relayRoute = route), RELAY_1 to unused).endpoint)
+    }
+
+    @Test
+    fun aRelayThatThePairingDoesNotAllowIsNeverDialed() = runBlocking<Unit> {
+        val relay = Computer(relay = FakeRelay())
+        val foreign = "relay.example.com"
+        for (connection in listOf(away(RELAY_1, localOnly = true), away(foreign), away())) {
+            val error = assertFailsWith<IOException> {
+                openThrough(connection, RELAY_1 to relay, foreign to relay)
+            }
+            assertEquals("This pairing has no direct route to your computer", error.message)
+        }
+        assertTrue(relay.plainRequests.isEmpty())
     }
 
     private suspend fun openChannel(computer: Computer): E2eChannel {

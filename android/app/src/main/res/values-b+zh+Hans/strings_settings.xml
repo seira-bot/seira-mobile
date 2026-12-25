@@ -59,4 +59,9 @@
     <string name="settings_update_checking">正在检查…</string>
     <string name="settings_update_found">正在下载更新</string>
     <string name="settings_update_current">已是最新版本</string>
+    <string name="settings_help_center">帮助中心</string>
+    <string name="settings_help_whats_new">新功能</string>
+    <string name="settings_help_about">关于 Seira</string>
+    <string name="settings_about_version">版本 %1$s</string>
+    <string name="settings_about_connected_to">已连接到 %1$s · 版本 %2$s</string>
 </resources>

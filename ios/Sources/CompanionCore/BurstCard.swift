@@ -332,8 +332,8 @@ public final class BurstActionRunner: ObservableObject {
 extension APIError {
     /// The computer is older than the route. Its companion answers an unlisted
     /// route with 404 "no route: …"; a server asks a client session for the
-    /// admin scope. A 404 with other words is about the burst.
-    public var lacksBurstRoute: Bool {
+    /// admin scope. A 404 with other words is about the burst or the card.
+    public var lacksRoute: Bool {
         guard case let .status(code, message) = self, let message else { return false }
         switch code {
         case 404: return message.hasPrefix("no route")

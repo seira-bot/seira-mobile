@@ -59,4 +59,9 @@
     <string name="settings_update_checking">Denetleniyor…</string>
     <string name="settings_update_found">Güncelleme indiriliyor</string>
     <string name="settings_update_current">Güncel</string>
+    <string name="settings_help_center">Yardım Merkezi</string>
+    <string name="settings_help_whats_new">Yenilikler</string>
+    <string name="settings_help_about">Seira hakkında</string>
+    <string name="settings_about_version">Sürüm %1$s</string>
+    <string name="settings_about_connected_to">Bağlı: %1$s · sürüm %2$s</string>
 </resources>

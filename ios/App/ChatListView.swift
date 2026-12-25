@@ -161,15 +161,17 @@ struct ChatListView: View {
     }
 
     private func homeRail(updates: [ChatUpdate]) -> some View {
-        HomeRail(
-            tab: $tab,
-            inboxCount: InboxLogic.badgeCount(updates),
-            updates: updates,
-            openUpdates: { Haptics.selection(); showingUpdates = true },
-            openSearch: { Haptics.selection(); show(HomeRoute.search) },
-            route: { show($0) },
-            new: startNew
-        )
+        NeedsYouCount(board: session.boardModel, updates: updates) { count in
+            HomeRail(
+                tab: $tab,
+                inboxCount: count,
+                updates: updates,
+                openUpdates: { Haptics.selection(); showingUpdates = true },
+                openSearch: { Haptics.selection(); show(HomeRoute.search) },
+                route: { show($0) },
+                new: startNew
+            )
+        }
     }
 
     private var homeStack: some View {
@@ -473,11 +475,13 @@ struct ChatListView: View {
                 .padding(.horizontal, HomeRowMetrics.side)
                 .transition(.move(edge: .bottom).combined(with: .opacity))
             }
-            HomeTabBar(
-                tab: $tab,
-                inboxCount: InboxLogic.badgeCount(updates),
-                openSearch: { Haptics.selection(); show(HomeRoute.search) }
-            )
+            NeedsYouCount(board: session.boardModel, updates: updates) { count in
+                HomeTabBar(
+                    tab: $tab,
+                    inboxCount: count,
+                    openSearch: { Haptics.selection(); show(HomeRoute.search) }
+                )
+            }
         }
         .seiraAnimation(SeiraMotion.base, value: updates.isEmpty)
     }
@@ -488,9 +492,12 @@ struct ChatListView: View {
         case .chats:
             rosterScroll(waiting: waiting)
         case .inbox:
-            InboxTab(board: session.boardModel, open: { show($0) }, openBriefing: { show(HomeRoute.briefing) })
+            InboxTab(
+                board: session.boardModel, open: { show($0) }, openGoal: { show(HomeRoute.boardGoal($0)) },
+                openBriefing: { show(HomeRoute.briefing) }
+            )
         case .automations:
-            AutomationsTab()
+            AutomationsTab(workflows: session.workflowsModel)
         }
     }
 
@@ -508,12 +515,15 @@ struct ChatListView: View {
         case .briefing: BriefingPage()
         case .connectedApps: ConnectedAppsView()
         case .usage: UsageView()
-        case let .automations(calendar): AutomationsTab(showsCalendar: calendar).seiraPageChrome()
+        case let .automations(calendar): AutomationsTab(workflows: session.workflowsModel, showsCalendar: calendar).seiraPageChrome()
         case .templates:
             TemplatesPage { bot in
                 resetNavigation()
                 show(Chat.bot(session.state.bot(bot.id) ?? bot))
             }
+        case let .workflow(id): WorkflowPage(workflowId: id, runtime: session.currentRuntimeBinding()).id(id)
+        case let .workflowRun(id): WorkflowRunPage(runId: id, runtime: session.currentRuntimeBinding()).id(id)
+        case let .boardGoal(id): BoardGoalPage(goalId: id, board: session.boardModel).id(id)
         case .archivedBots: ArchivedBotsPage(runtime: session.currentRuntimeBinding())
         case let .botProfile(botId):
             BotProfilePage(botId: botId, onDeleted: { resetNavigation() }, onMessage: {

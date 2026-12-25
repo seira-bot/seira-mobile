@@ -59,4 +59,9 @@
     <string name="settings_update_checking">Wird geprüft…</string>
     <string name="settings_update_found">Update wird heruntergeladen</string>
     <string name="settings_update_current">Auf dem neuesten Stand</string>
+    <string name="settings_help_center">Hilfecenter</string>
+    <string name="settings_help_whats_new">Neuigkeiten</string>
+    <string name="settings_help_about">Über Seira</string>
+    <string name="settings_about_version">Version %1$s</string>
+    <string name="settings_about_connected_to">Verbunden mit %1$s · Version %2$s</string>
 </resources>

@@ -34,6 +34,7 @@ protocol E2eStreamHandler: AnyObject {
 }
 
 /// One encrypted session over one WebSocket: the handshake, then one yamux frame in each binary message.
+/// With `relayHello` the WebSocket goes to a relay, which must first connect the computer.
 ///
 /// Everything below `queue` is confined to that serial queue, and so is every method that does not say otherwise.
 /// Sealing and sending are one step on it, because the computer opens records in the order of their nonces.
@@ -46,6 +47,7 @@ final class E2eChannel: NSObject, URLSessionWebSocketDelegate, @unchecked Sendab
     static let closeDeadline = 4002
 
     private static let connectSeconds = 5.0
+    private static let relayConnectSeconds = 10.0
     private static let handshakeSeconds = 10.0
     private static let pingSeconds = 20.0
     private static let pongSeconds = 10.0
@@ -55,12 +57,14 @@ final class E2eChannel: NSObject, URLSessionWebSocketDelegate, @unchecked Sendab
     private static let recordLimit = NoiseCipherState.nonceLimit - 1024
 
     private enum State {
-        case idle, connecting, handshake, open, closed
+        case idle, connecting, relay, handshake, open, closed
     }
 
     let queue = DispatchQueue(label: "bot.seira.companion.e2e")
 
     private let handshake: E2ePhoneHandshake
+    private let relayHello: String?
+    private let subprotocol: String
     private var state = State.idle
     private var ready: CheckedContinuation<Void, Error>?
     private var urlSession: URLSession?
@@ -69,6 +73,7 @@ final class E2eChannel: NSObject, URLSessionWebSocketDelegate, @unchecked Sendab
     private var mux = YamuxMux(role: .phone)
     private var handlers: [UInt32: E2eStreamHandler] = [:]
     private var endCause: Error?
+    private var sentHandshake = false
     private var closeCode: Int?
     private var peerIsLeaving = false
     private var unsentBytes = 0
@@ -77,8 +82,10 @@ final class E2eChannel: NSObject, URLSessionWebSocketDelegate, @unchecked Sendab
     private var awaitedPong: UInt32?
     private var endWatchers: [() -> Void] = []
 
-    init(handshake: E2ePhoneHandshake) {
+    init(handshake: E2ePhoneHandshake, relayHello: String? = nil) {
         self.handshake = handshake
+        self.relayHello = relayHello
+        subprotocol = relayHello == nil ? Self.subprotocol : E2eRelay.subprotocol
     }
 
     // MARK: - From any thread
@@ -99,6 +106,12 @@ final class E2eChannel: NSObject, URLSessionWebSocketDelegate, @unchecked Sendab
 
     /// Why the session ended, or nil while it lasts.
     var failure: Error? { queue.sync { endCause } }
+
+    /// Whether the other side took the connection as far as message 1, which a relay does only with a computer.
+    var reachedComputer: Bool { queue.sync { sentHandshake } }
+
+    /// What binds a proof to this session, or nil before the computer is verified.
+    var handshakeHash: Data? { queue.sync { session?.handshakeHash } }
 
     /// Ends the session in order.
     func shutdown() {
@@ -206,26 +219,37 @@ final class E2eChannel: NSObject, URLSessionWebSocketDelegate, @unchecked Sendab
         configuration.urlCache = nil
         configuration.waitsForConnectivity = false
         let urlSession = URLSession(configuration: configuration, delegate: self, delegateQueue: nil)
-        let task = urlSession.webSocketTask(with: url, protocols: [Self.subprotocol])
+        let task = urlSession.webSocketTask(with: url, protocols: [subprotocol])
         // One more byte than a record may have, so that a longer one reaches the check that refuses it.
         task.maximumMessageSize = E2eSession.maximumRecordBytes + 1
         self.urlSession = urlSession
         self.task = task
         task.resume()
-        after(Self.connectSeconds) { channel in
-            if channel.state == .connecting { channel.end(code: Self.closeDeadline, cause: E2eLinkError.timedOut) }
+        after(relayHello == nil ? Self.connectSeconds : Self.relayConnectSeconds) { channel in
+            guard channel.state == .connecting || channel.state == .relay else { return }
+            channel.end(code: Self.closeDeadline, cause: E2eLinkError.timedOut)
         }
     }
 
     private func opened(_ accepted: String?) {
         guard state == .connecting else { return }
-        guard accepted == Self.subprotocol else {
+        guard accepted == subprotocol else {
             end(code: Self.closeProtocol, cause: E2eLinkError.notSupported)
             return
         }
-        state = .handshake
-        sendMessage(handshake.message1)
+        if let relayHello {
+            state = .relay
+            sendMessage(.string(relayHello), relayHello.utf8.count)
+        } else {
+            startHandshake()
+        }
         receiveNext()
+    }
+
+    private func startHandshake() {
+        state = .handshake
+        sentHandshake = true
+        sendMessage(.data(handshake.message1), handshake.message1.count)
         after(Self.handshakeSeconds) { channel in
             if channel.state == .handshake { channel.end(code: Self.closeDeadline, cause: E2eLinkError.timedOut) }
         }
@@ -254,14 +278,14 @@ final class E2eChannel: NSObject, URLSessionWebSocketDelegate, @unchecked Sendab
     }
 
     private func received(_ result: Result<URLSessionWebSocketTask.Message, Error>) {
-        guard state == .handshake || state == .open else { return }
+        guard state == .relay || state == .handshake || state == .open else { return }
         switch result {
-        case .success(.data(let bytes)):
-            if state == .handshake {
-                verify(bytes)
-            } else {
-                receive(bytes)
-            }
+        case .success(.data(let bytes)) where state == .handshake:
+            verify(bytes)
+        case .success(.data(let bytes)) where state == .open:
+            receive(bytes)
+        case .success(.string(let text)) where state == .relay && E2eRelay.isReady(text):
+            startHandshake()
         case .success:
             end(code: Self.closeProtocol, cause: E2eLinkError.protocolViolation)
         case .failure:
@@ -288,9 +312,17 @@ final class E2eChannel: NSObject, URLSessionWebSocketDelegate, @unchecked Sendab
         }
     }
 
-    private func disconnected(code: Int?) {
+    private func disconnected(code: Int?, reason: Data? = nil) {
         let known = code ?? task?.closeCode.rawValue ?? 0
-        let cause: Error = known == Self.closeRejected ? PhoneRemovedError() : E2eLinkError.disconnected(code: known)
+        let cause: Error
+        if relayHello != nil, known != 0 {
+            // Security invariant: a relay can write any close code, so none of them means "removed".
+            cause = E2eRelay.closed(code: known, reason: reason ?? task?.closeReason)
+        } else if relayHello == nil, known == Self.closeRejected {
+            cause = PhoneRemovedError()
+        } else {
+            cause = E2eLinkError.disconnected(code: known)
+        }
         end(code: Self.closeNormal, cause: cause)
     }
 
@@ -316,15 +348,15 @@ final class E2eChannel: NSObject, URLSessionWebSocketDelegate, @unchecked Sendab
             end(code: Self.closeNormal, cause: E2eLinkError.usedUp)
             return
         }
-        sendMessage(record)
+        sendMessage(.data(record), record.count)
         countRecord()
     }
 
-    private func sendMessage(_ bytes: Data) {
-        unsentBytes += bytes.count
-        task?.send(.data(bytes)) { [weak self] error in
+    private func sendMessage(_ message: URLSessionWebSocketTask.Message, _ count: Int) {
+        unsentBytes += count
+        task?.send(message) { [weak self] error in
             guard let self else { return }
-            self.queue.async { self.sent(bytes.count, error) }
+            self.queue.async { self.sent(count, error) }
         }
     }
 
@@ -392,7 +424,7 @@ final class E2eChannel: NSObject, URLSessionWebSocketDelegate, @unchecked Sendab
         reason: Data?
     ) {
         let code = closeCode.rawValue
-        queue.async { self.disconnected(code: code) }
+        queue.async { self.disconnected(code: code, reason: reason) }
     }
 
     func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
