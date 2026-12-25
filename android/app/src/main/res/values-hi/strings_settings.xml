@@ -144,4 +144,17 @@
     <string name="ai_settings_images_per_turn">हर जवाब में इमेज</string>
     <string name="ai_settings_images_backup_only">सिर्फ़ बैकअप के साथ तैयार</string>
     <string name="ai_settings_image_detail">विवरण स्तर</string>
+    <string name="data_settings_title">डेटा</string>
+    <string name="data_settings_conversations">पुरानी बातचीत अपने आप मिटाएँ</string>
+    <string name="data_settings_event_logs">इवेंट लॉग की सफ़ाई</string>
+    <string name="data_settings_old_logs">पुराने इवेंट लॉग मिटाएँ</string>
+    <string name="data_settings_log_size">हर इवेंट लॉग सीमित करें</string>
+    <plurals name="data_settings_after_days">
+        <item quantity="one">%1$d दिन बाद</item>
+        <item quantity="other">%1$d दिन बाद</item>
+    </plurals>
+    <string name="data_settings_mib">%1$s MiB</string>
+    <string name="data_settings_approvals">अनुमोदन इतिहास</string>
+    <string name="data_settings_days_to_keep">कितने दिन रखें</string>
+    <string name="data_settings_fixed">यह ऐप के बाहर तय किया गया है, इसलिए Seira इसे बदल नहीं सकता।</string>
 </resources>

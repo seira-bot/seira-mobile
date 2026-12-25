@@ -144,4 +144,16 @@
     <string name="ai_settings_images_per_turn">1 回の返信の画像数</string>
     <string name="ai_settings_images_backup_only">予備のみで準備完了</string>
     <string name="ai_settings_image_detail">詳細レベル</string>
+    <string name="data_settings_title">データ</string>
+    <string name="data_settings_conversations">古い会話を自動で消去</string>
+    <string name="data_settings_event_logs">イベントログの整理</string>
+    <string name="data_settings_old_logs">古いイベントログを削除</string>
+    <string name="data_settings_log_size">イベントログの上限</string>
+    <plurals name="data_settings_after_days">
+        <item quantity="other">%1$d日後</item>
+    </plurals>
+    <string name="data_settings_mib">%1$s MiB</string>
+    <string name="data_settings_approvals">承認履歴</string>
+    <string name="data_settings_days_to_keep">保存する日数</string>
+    <string name="data_settings_fixed">この設定はアプリの外で決められているため、Seiraでは変更できません。</string>
 </resources>

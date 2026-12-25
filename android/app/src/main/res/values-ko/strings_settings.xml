@@ -144,4 +144,16 @@
     <string name="ai_settings_images_per_turn">답장당 이미지 수</string>
     <string name="ai_settings_images_backup_only">예비 제공자로만 준비됨</string>
     <string name="ai_settings_image_detail">세부 수준</string>
+    <string name="data_settings_title">데이터</string>
+    <string name="data_settings_conversations">오래된 대화 자동 삭제</string>
+    <string name="data_settings_event_logs">이벤트 로그 정리</string>
+    <string name="data_settings_old_logs">오래된 이벤트 로그 삭제</string>
+    <string name="data_settings_log_size">이벤트 로그 크기 제한</string>
+    <plurals name="data_settings_after_days">
+        <item quantity="other">%1$d일 후</item>
+    </plurals>
+    <string name="data_settings_mib">%1$s MiB</string>
+    <string name="data_settings_approvals">승인 기록</string>
+    <string name="data_settings_days_to_keep">보관 일수</string>
+    <string name="data_settings_fixed">이 값은 앱 밖에서 정해져 있어 Seira에서 바꿀 수 없습니다.</string>
 </resources>

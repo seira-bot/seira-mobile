@@ -144,4 +144,19 @@
     <string name="ai_settings_images_per_turn">Obrazy na odpowiedź</string>
     <string name="ai_settings_images_backup_only">Gotowe tylko z zapasowym dostawcą</string>
     <string name="ai_settings_image_detail">Poziom szczegółowości</string>
+    <string name="data_settings_title">Dane</string>
+    <string name="data_settings_conversations">Automatycznie usuwaj stare rozmowy</string>
+    <string name="data_settings_event_logs">Czyszczenie dzienników zdarzeń</string>
+    <string name="data_settings_old_logs">Usuwaj stare dzienniki zdarzeń</string>
+    <string name="data_settings_log_size">Ogranicz każdy dziennik zdarzeń</string>
+    <plurals name="data_settings_after_days">
+        <item quantity="one">Po %1$d dniu</item>
+        <item quantity="few">Po %1$d dniach</item>
+        <item quantity="many">Po %1$d dniach</item>
+        <item quantity="other">Po %1$d dnia</item>
+    </plurals>
+    <string name="data_settings_mib">%1$s MiB</string>
+    <string name="data_settings_approvals">Historia zatwierdzeń</string>
+    <string name="data_settings_days_to_keep">Liczba dni przechowywania</string>
+    <string name="data_settings_fixed">To ustawienie jest określone poza aplikacją, więc Seira nie może go zmienić.</string>
 </resources>

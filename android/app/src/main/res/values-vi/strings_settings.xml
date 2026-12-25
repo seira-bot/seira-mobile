@@ -144,4 +144,16 @@
     <string name="ai_settings_images_per_turn">Số hình ảnh mỗi câu trả lời</string>
     <string name="ai_settings_images_backup_only">Chỉ sẵn sàng với nhà cung cấp dự phòng</string>
     <string name="ai_settings_image_detail">Mức chi tiết</string>
+    <string name="data_settings_title">Dữ liệu</string>
+    <string name="data_settings_conversations">Tự động xóa cuộc trò chuyện cũ</string>
+    <string name="data_settings_event_logs">Dọn dẹp nhật ký sự kiện</string>
+    <string name="data_settings_old_logs">Xóa nhật ký sự kiện cũ</string>
+    <string name="data_settings_log_size">Giới hạn mỗi nhật ký sự kiện</string>
+    <plurals name="data_settings_after_days">
+        <item quantity="other">Sau %1$d ngày</item>
+    </plurals>
+    <string name="data_settings_mib">%1$s MiB</string>
+    <string name="data_settings_approvals">Lịch sử phê duyệt</string>
+    <string name="data_settings_days_to_keep">Số ngày lưu giữ</string>
+    <string name="data_settings_fixed">Giá trị này được đặt bên ngoài ứng dụng nên Seira không thể đổi.</string>
 </resources>

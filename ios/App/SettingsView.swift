@@ -428,6 +428,7 @@ struct SettingsView: View {
                     aiSettingsRow
                     youAndBotsRow
                     if advancedMode { desktopSettingsRow }
+                    dataSettingsRow
                 }
             }
         }
@@ -467,6 +468,19 @@ struct SettingsView: View {
         }
         .buttonStyle(SettingsRowButtonStyle())
         .accessibilityIdentifier("desktop-settings")
+    }
+
+    @ViewBuilder private var dataSettingsRow: some View {
+        if advancedMode && session.canAdminister {
+            SettingsDivider()
+            NavigationLink {
+                DataSettingsView()
+            } label: {
+                SettingsLinkLabel(symbol: "externaldrive", title: "Data")
+            }
+            .buttonStyle(SettingsRowButtonStyle())
+            .accessibilityIdentifier("data-settings")
+        }
     }
 
     private var advancedSection: some View {
