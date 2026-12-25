@@ -5,13 +5,15 @@ import Foundation
 public enum HelpRow: CaseIterable, Hashable, Sendable {
     case helpCenter
     case whatsNew
+    case announcements
     case faq
     case report
     case privacy
     case about
 
-    public static func rows(advancedMode: Bool) -> [HelpRow] {
-        advancedMode ? allCases : [.faq, .report, .privacy]
+    /// `announcements` is whether the connected computer offers that page.
+    public static func rows(advancedMode: Bool, announcements: Bool) -> [HelpRow] {
+        advancedMode ? allCases.filter { $0 != .announcements || announcements } : [.faq, .report, .privacy]
     }
 }
 

@@ -37,6 +37,8 @@ enum PrefKey {
     static let botColorBubbles = "companion.prefs.botColorBubbles"
     /// The format buttons in the message box. Per phone, off by default.
     static let formatRow = "companion.prefs.formatRow"
+    /// `AnnouncementReadMarks`: when each computer's announcements were read.
+    static let announcementsRead = "companion.prefs.announcementsRead"
 }
 
 extension ActivityDetail {

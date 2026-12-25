@@ -7,13 +7,22 @@ final class HelpMenuTests: XCTestCase {
     }
 
     func testSimpleModeKeepsTheThreeRowsItAlwaysHad() {
-        XCTAssertEqual(HelpRow.rows(advancedMode: false), [.faq, .report, .privacy])
+        for offered in [false, true] {
+            XCTAssertEqual(HelpRow.rows(advancedMode: false, announcements: offered), [.faq, .report, .privacy])
+        }
     }
 
     func testAdvancedModeAddsHelpCenterWhatsNewAndAbout() {
         XCTAssertEqual(
-            HelpRow.rows(advancedMode: true),
+            HelpRow.rows(advancedMode: true, announcements: false),
             [.helpCenter, .whatsNew, .faq, .report, .privacy, .about]
+        )
+    }
+
+    func testAnnouncementsComeAfterWhatsNewWhenTheComputerOffersThem() {
+        XCTAssertEqual(
+            HelpRow.rows(advancedMode: true, announcements: true),
+            [.helpCenter, .whatsNew, .announcements, .faq, .report, .privacy, .about]
         )
     }
 

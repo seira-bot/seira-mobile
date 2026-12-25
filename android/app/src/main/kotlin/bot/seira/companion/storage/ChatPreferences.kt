@@ -202,6 +202,21 @@ class ChatPreferences(
         if (lastTodoBot(connectionId) != botId) prefs.edit().putString(todoBotKey(connectionId), botId).commit()
     }
 
+    private val _announcementsReadAt = MutableStateFlow(
+        prefs.all.entries.mapNotNull { (key, value) ->
+            (value as? Long)?.takeIf { key.startsWith(ANNOUNCEMENTS_READ) }?.let { key.removePrefix(ANNOUNCEMENTS_READ) to it }
+        }.toMap(),
+    )
+
+    /** When the person last looked at the announcements of a computer, in epoch milliseconds by connection id. */
+    val announcementsReadAt: StateFlow<Map<String, Long>> = _announcementsReadAt.asStateFlow()
+
+    fun setAnnouncementsReadAt(connectionId: String, at: Long) {
+        if (_announcementsReadAt.value[connectionId] == at) return
+        prefs.edit().putLong(ANNOUNCEMENTS_READ + connectionId, at).commit()
+        _announcementsReadAt.value += connectionId to at
+    }
+
     /** Only a generic roster tap restores this preference; explicit links keep their target. */
     fun restoringThread(chat: Chat, connectionId: String?): Chat {
         if (chat !is Chat.BotChat || connectionId == null) return chat
@@ -233,6 +248,8 @@ class ChatPreferences(
         private const val BOT_COLOR_BUBBLES = "companion.prefs.botColorBubbles"
         private const val FORMAT_ROW = "companion.prefs.formatRow"
         private const val TEXT_SCALE_PERCENT = "companion.prefs.textScalePercent"
+
+        private const val ANNOUNCEMENTS_READ = "announcements.read-at."
 
         private fun threadKey(connectionId: String, botId: String): String =
             "thread.last-opened.${connectionId.length}:$connectionId$botId"

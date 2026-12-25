@@ -64,4 +64,8 @@
     <string name="settings_help_about">关于 Seira</string>
     <string name="settings_about_version">版本 %1$s</string>
     <string name="settings_about_connected_to">已连接到 %1$s · 版本 %2$s</string>
+    <string name="announcements_title">公告</string>
+    <string name="announcements_new">新公告</string>
+    <string name="announcements_empty">这里还没有公告。</string>
+    <string name="announcements_load_failed">无法加载公告。</string>
 </resources>

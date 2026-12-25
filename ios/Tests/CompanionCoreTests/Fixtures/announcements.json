@@ -1,0 +1,448 @@
+{
+  "cards": [
+    {
+      "id": "everyone",
+      "kind": "product",
+      "title": {
+        "en": "Hello",
+        "de": "Hallo",
+        "pt-br": "Olá",
+        "zh": "你好",
+        "zh-tw": "您好"
+      },
+      "body": {
+        "en": "First line.\nSecond line."
+      },
+      "primary": {
+        "label": "Open",
+        "action": {
+          "open_url": "https://example.com/everyone"
+        }
+      },
+      "ends": "2027-02-01T00:00:00Z",
+      "label": {
+        "en": "New",
+        "de": "Neu"
+      }
+    },
+    {
+      "id": "newest",
+      "kind": "product",
+      "title": "newest",
+      "body": "Body.",
+      "primary": {
+        "label": "Open",
+        "action": {
+          "open_url": "https://example.com/newest"
+        }
+      },
+      "ends": "2027-02-01T00:00:00Z",
+      "starts": "2026-12-20T09:00:00+07:00",
+      "secondary": {
+        "label": "More",
+        "action": {
+          "open_url": "https://example.com/more"
+        }
+      },
+      "image": {
+        "mark": "claude"
+      }
+    },
+    {
+      "id": "oldest",
+      "kind": "tip",
+      "title": "oldest",
+      "body": "Body.",
+      "primary": {
+        "label": "Open",
+        "action": {
+          "open_url": "https://example.com/oldest"
+        }
+      },
+      "ends": "2027-02-01T00:00:00Z",
+      "starts": "2026-11-01T00:00:00Z"
+    },
+    {
+      "id": "everyone",
+      "kind": "product",
+      "title": "A repeated id",
+      "body": "Body.",
+      "primary": {
+        "label": "Open",
+        "action": {
+          "open_url": "https://example.com/everyone"
+        }
+      },
+      "ends": "2027-02-01T00:00:00Z"
+    },
+    {
+      "id": "ended",
+      "kind": "product",
+      "title": "ended",
+      "body": "Body.",
+      "primary": {
+        "label": "Open",
+        "action": {
+          "open_url": "https://example.com/ended"
+        }
+      },
+      "ends": "2026-12-24T00:00:00Z"
+    },
+    {
+      "id": "later",
+      "kind": "product",
+      "title": "later",
+      "body": "Body.",
+      "primary": {
+        "label": "Open",
+        "action": {
+          "open_url": "https://example.com/later"
+        }
+      },
+      "ends": "2027-02-01T00:00:00Z",
+      "starts": "2026-12-26T00:00:00Z"
+    },
+    {
+      "id": "unknown-kind",
+      "kind": "survey",
+      "title": "unknown-kind",
+      "body": "Body.",
+      "primary": {
+        "label": "Open",
+        "action": {
+          "open_url": "https://example.com/unknown-kind"
+        }
+      },
+      "ends": "2027-02-01T00:00:00Z"
+    },
+    {
+      "id": "opens-a-place",
+      "kind": "product",
+      "title": "opens-a-place",
+      "body": "Body.",
+      "primary": {
+        "label": "Go",
+        "action": {
+          "open": "connected_apps"
+        }
+      },
+      "ends": "2027-02-01T00:00:00Z"
+    },
+    {
+      "id": "second-button-opens-a-place",
+      "kind": "product",
+      "title": "second-button-opens-a-place",
+      "body": "Body.",
+      "primary": {
+        "label": "Open",
+        "action": {
+          "open_url": "https://example.com/second-button-opens-a-place"
+        }
+      },
+      "ends": "2027-02-01T00:00:00Z",
+      "secondary": {
+        "label": "Go",
+        "action": {
+          "open": "api_keys"
+        }
+      }
+    },
+    {
+      "id": "two-actions",
+      "kind": "product",
+      "title": "two-actions",
+      "body": "Body.",
+      "primary": {
+        "label": "Go",
+        "action": {
+          "open": "new_bot",
+          "open_url": "https://example.com/"
+        }
+      },
+      "ends": "2027-02-01T00:00:00Z"
+    },
+    {
+      "id": "not-https",
+      "kind": "product",
+      "title": "not-https",
+      "body": "Body.",
+      "primary": {
+        "label": "Go",
+        "action": {
+          "open_url": "http://example.com/"
+        }
+      },
+      "ends": "2027-02-01T00:00:00Z"
+    },
+    {
+      "id": "hides-a-user",
+      "kind": "product",
+      "title": "hides-a-user",
+      "body": "Body.",
+      "primary": {
+        "label": "Go",
+        "action": {
+          "open_url": "https://seira.bot@example.com/"
+        }
+      },
+      "ends": "2027-02-01T00:00:00Z"
+    },
+    {
+      "id": "other-scheme",
+      "kind": "product",
+      "title": "other-scheme",
+      "body": "Body.",
+      "primary": {
+        "label": "Open",
+        "action": {
+          "open_url": "https://example.com/other-scheme"
+        }
+      },
+      "ends": "2027-02-01T00:00:00Z",
+      "secondary": {
+        "label": "Go",
+        "action": {
+          "open_url": "intent://example.com/"
+        }
+      }
+    },
+    {
+      "id": "no-english",
+      "kind": "product",
+      "title": {
+        "de": "Hallo"
+      },
+      "body": "Body.",
+      "primary": {
+        "label": "Open",
+        "action": {
+          "open_url": "https://example.com/no-english"
+        }
+      },
+      "ends": "2027-02-01T00:00:00Z"
+    },
+    {
+      "id": "no-end",
+      "kind": "product",
+      "title": "no-end",
+      "body": "Body.",
+      "primary": {
+        "label": "Open",
+        "action": {
+          "open_url": "https://example.com/no-end"
+        }
+      }
+    },
+    {
+      "id": "ios-only",
+      "kind": "product",
+      "title": "ios-only",
+      "body": "Body.",
+      "primary": {
+        "label": "Open",
+        "action": {
+          "open_url": "https://example.com/ios-only"
+        }
+      },
+      "ends": "2027-02-01T00:00:00Z",
+      "audience": {
+        "platforms": [
+          "ios"
+        ]
+      }
+    },
+    {
+      "id": "android-only",
+      "kind": "product",
+      "title": "android-only",
+      "body": "Body.",
+      "primary": {
+        "label": "Open",
+        "action": {
+          "open_url": "https://example.com/android-only"
+        }
+      },
+      "ends": "2027-02-01T00:00:00Z",
+      "audience": {
+        "platforms": [
+          "android"
+        ]
+      }
+    },
+    {
+      "id": "desktop-page",
+      "kind": "product",
+      "title": "desktop-page",
+      "body": "Body.",
+      "primary": {
+        "label": "Open",
+        "action": {
+          "open_url": "https://example.com/desktop-page"
+        }
+      },
+      "ends": "2027-02-01T00:00:00Z",
+      "audience": {
+        "surfaces": [
+          "desktop",
+          "cloud",
+          "server"
+        ]
+      }
+    },
+    {
+      "id": "new-people",
+      "kind": "product",
+      "title": "new-people",
+      "body": "Body.",
+      "primary": {
+        "label": "Open",
+        "action": {
+          "open_url": "https://example.com/new-people"
+        }
+      },
+      "ends": "2027-02-01T00:00:00Z",
+      "audience": {
+        "people": "new"
+      }
+    },
+    {
+      "id": "no-routine",
+      "kind": "product",
+      "title": "no-routine",
+      "body": "Body.",
+      "primary": {
+        "label": "Open",
+        "action": {
+          "open_url": "https://example.com/no-routine"
+        }
+      },
+      "ends": "2027-02-01T00:00:00Z",
+      "audience": {
+        "when": [
+          "no_routine"
+        ]
+      }
+    },
+    {
+      "id": "unknown-audience",
+      "kind": "product",
+      "title": "unknown-audience",
+      "body": "Body.",
+      "primary": {
+        "label": "Open",
+        "action": {
+          "open_url": "https://example.com/unknown-audience"
+        }
+      },
+      "ends": "2027-02-01T00:00:00Z",
+      "audience": {
+        "moods": [
+          "happy"
+        ]
+      }
+    },
+    {
+      "id": "german",
+      "kind": "product",
+      "title": "german",
+      "body": "Body.",
+      "primary": {
+        "label": "Open",
+        "action": {
+          "open_url": "https://example.com/german"
+        }
+      },
+      "ends": "2027-02-01T00:00:00Z",
+      "audience": {
+        "languages": [
+          "de"
+        ]
+      }
+    },
+    {
+      "id": "new-version",
+      "kind": "product",
+      "title": "new-version",
+      "body": "Body.",
+      "primary": {
+        "label": "Open",
+        "action": {
+          "open_url": "https://example.com/new-version"
+        }
+      },
+      "ends": "2027-02-01T00:00:00Z",
+      "audience": {
+        "minVersion": "0.1.240"
+      }
+    },
+    {
+      "id": "old-version",
+      "kind": "product",
+      "title": "old-version",
+      "body": "Body.",
+      "primary": {
+        "label": "Open",
+        "action": {
+          "open_url": "https://example.com/old-version"
+        }
+      },
+      "ends": "2027-02-01T00:00:00Z",
+      "audience": {
+        "maxVersion": "0.1.239"
+      }
+    },
+    {
+      "id": "team-plan",
+      "kind": "product",
+      "title": "team-plan",
+      "body": "Body.",
+      "primary": {
+        "label": "Open",
+        "action": {
+          "open_url": "https://example.com/team-plan"
+        }
+      },
+      "ends": "2027-02-01T00:00:00Z",
+      "audience": {
+        "plans": [
+          "team"
+        ]
+      }
+    },
+    {
+      "id": "no-plan",
+      "kind": "product",
+      "title": "no-plan",
+      "body": "Body.",
+      "primary": {
+        "label": "Open",
+        "action": {
+          "open_url": "https://example.com/no-plan"
+        }
+      },
+      "ends": "2027-02-01T00:00:00Z",
+      "audience": {
+        "plans": [
+          "none",
+          "cloud"
+        ]
+      }
+    },
+    {
+      "id": "sponsor",
+      "kind": "sponsor",
+      "title": "sponsor",
+      "body": "Body.",
+      "primary": {
+        "label": "Open",
+        "action": {
+          "open_url": "https://example.com/sponsor"
+        }
+      },
+      "ends": "2027-02-01T00:00:00Z",
+      "label": "Sponsor"
+    }
+  ],
+  "updatedAt": "2026-12-01T09:00:00Z",
+  "branded": false
+}

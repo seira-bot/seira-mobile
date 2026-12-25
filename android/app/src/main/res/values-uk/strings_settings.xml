@@ -64,4 +64,8 @@
     <string name="settings_help_about">Про Seira</string>
     <string name="settings_about_version">Версія %1$s</string>
     <string name="settings_about_connected_to">Підключено до %1$s · версія %2$s</string>
+    <string name="announcements_title">Оголошення</string>
+    <string name="announcements_new">Нові оголошення</string>
+    <string name="announcements_empty">Тут ще нічого не оголошували.</string>
+    <string name="announcements_load_failed">Не вдалося завантажити оголошення.</string>
 </resources>

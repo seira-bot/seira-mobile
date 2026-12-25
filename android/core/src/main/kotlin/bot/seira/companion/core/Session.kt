@@ -4084,6 +4084,28 @@ class Session(
         }
     }
 
+    /** The announcements for this person in [language], a BCP-47 tag. A failure is no action error: the page says it in place. */
+    suspend fun loadAnnouncements(language: String): AnnouncementsResult {
+        val (activeClient, binding) = bound() ?: return AnnouncementsResult.Failed
+        val facts = AnnouncementFacts(
+            now = System.currentTimeMillis(),
+            platform = "android",
+            language = language,
+            canAdminister = canAdminister,
+        )
+        return try {
+            val cards = activeClient.announcements(facts)
+            when {
+                !binding.stillCurrent() -> AnnouncementsResult.Failed
+                cards == null -> AnnouncementsResult.NotAvailable
+                else -> AnnouncementsResult.Cards(cards)
+            }
+        } catch (error: APIError) {
+            if (binding.stillCurrent() && error.isUnauthorized) binding.markUnauthorized()
+            AnnouncementsResult.Failed
+        }
+    }
+
     /** The brief deck. Success with null means this computer has none; a failure leaves the caller's last deck as it was. */
     suspend fun loadBriefing(binding: AccessBinding): Result<BriefingView?> {
         val activeClient = clientFor(binding) ?: return Result.failure(IllegalStateException("not serving"))

@@ -64,4 +64,8 @@
     <string name="settings_help_about">О Seira</string>
     <string name="settings_about_version">Версия %1$s</string>
     <string name="settings_about_connected_to">Подключено к %1$s · версия %2$s</string>
+    <string name="announcements_title">Объявления</string>
+    <string name="announcements_new">Новые объявления</string>
+    <string name="announcements_empty">Здесь пока ничего не объявляли.</string>
+    <string name="announcements_load_failed">Не удалось загрузить объявления.</string>
 </resources>

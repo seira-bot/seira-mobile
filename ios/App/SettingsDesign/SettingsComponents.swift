@@ -82,6 +82,8 @@ struct SettingsLinkLabel: View {
     let symbol: String
     let title: LocalizedStringKey
     var value: Text?
+    /// What a dot at the end of the row says to VoiceOver. Nil shows no dot.
+    var dot: LocalizedStringKey?
 
     var body: some View {
         HStack(spacing: 14) {
@@ -91,6 +93,13 @@ struct SettingsLinkLabel: View {
                 .foregroundStyle(Color.seiraInk)
                 .frame(maxWidth: .infinity, alignment: .leading)
             valueText
+            if let dot {
+                Circle()
+                    .fill(Color.seiraAccent)
+                    .frame(width: 8, height: 8)
+                    .accessibilityElement()
+                    .accessibilityLabel(Text(dot))
+            }
             SettingsChevron()
         }
         .padding(.horizontal, 16)
