@@ -89,6 +89,9 @@ struct AutomationsTab: View {
             Text("Past run receipts remain available.")
         }
         .task { await reload() }
+        .task(id: session.status == .live) {
+            if session.status == .live { await session.lookAtAutomations() }
+        }
     }
 
     private func routineLine(_ routine: Routine) -> String {
@@ -157,7 +160,10 @@ struct AutomationsTab: View {
             .padding(.horizontal, HomeRowMetrics.side)
             .padding(.bottom, 24)
         }
-        .refreshable { await reload() }
+        .refreshable {
+            await reload()
+            await session.lookAtAutomations()
+        }
     }
 
     private var routinePanel: some View {
@@ -210,6 +216,32 @@ struct AutomationsTab: View {
     private func runNow(_ routine: Routine) async {
         _ = await session.runRoutine(routine)
         await reload()
+    }
+}
+
+/// Whether Automations needs a look, for a tab bar around `content`.
+struct AutomationsNeedYou<Content: View>: View {
+    @ObservedObject var problems: AutomationProblemsModel
+    @ViewBuilder let content: (Bool) -> Content
+
+    @EnvironmentObject private var session: Session
+
+    var body: some View {
+        content(!problems.unseen(for: session.accessBinding()).ofBots(session.state.bots).isEmpty)
+    }
+}
+
+/// The dot of the Automations tab. The tab itself says it to VoiceOver.
+struct AutomationsDot: View {
+    static func spoken(_ tab: HomeTab, needsYou: Bool) -> Text {
+        tab == .automations && needsYou ? Text("An automation needs attention") : Text(verbatim: "")
+    }
+
+    var body: some View {
+        Circle()
+            .fill(Color.seiraBad)
+            .frame(width: 8, height: 8)
+            .accessibilityHidden(true)
     }
 }
 

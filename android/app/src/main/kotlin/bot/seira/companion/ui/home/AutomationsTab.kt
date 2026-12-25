@@ -13,6 +13,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
@@ -26,8 +28,10 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import bot.seira.companion.R
+import bot.seira.companion.core.Session
 import bot.seira.companion.ui.CompanionNavigator
 import bot.seira.companion.ui.Destination
+import bot.seira.companion.ui.LocalCompanion
 import bot.seira.companion.ui.RoutineCalendarScreen
 import bot.seira.companion.ui.RoutineEditorSheet
 import bot.seira.companion.ui.RoutineEditorTarget
@@ -50,6 +54,10 @@ internal fun AutomationsTab(navigator: CompanionNavigator) {
     }
     var reloadSignal by remember { mutableIntStateOf(0) }
     var asking by rememberSaveable { mutableStateOf(false) }
+    val session = LocalCompanion.current.session
+    val status by session.status.collectAsState()
+    val live = status is Session.Status.Live
+    LaunchedEffect(live) { if (live) session.lookAtAutomations() }
 
     Column(
         modifier = Modifier

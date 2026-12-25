@@ -5,6 +5,7 @@
     <string name="shell_menu">菜单</string>
     <string name="shell_tab_inbox">收件箱</string>
     <string name="shell_tab_automations">自动化</string>
+    <string name="shell_automations_attention">自动化，有自动化需要处理</string>
     <plurals name="shell_updates_waiting">
         <item quantity="other">%1$d 项在等你</item>
     </plurals>

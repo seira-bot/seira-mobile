@@ -286,6 +286,7 @@ struct HomeTitle: View {
 struct HomeTabBar: View {
     @Binding var tab: HomeTab
     let inboxCount: Int
+    let automationsNeedYou: Bool
     let openSearch: () -> Void
 
     @GestureState private var lensX: CGFloat?
@@ -338,6 +339,7 @@ struct HomeTabBar: View {
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("tab-\(item.rawValue)")
                 .accessibilityAddTraits(tab == item ? .isSelected : [])
+                .accessibilityValue(AutomationsDot.spoken(item, needsYou: automationsNeedYou))
             }
         }
         .padding(.horizontal, Self.inset)
@@ -385,6 +387,7 @@ struct HomeTabBar: View {
                 SeiraGlyph(icon: item.icon, size: 25, filled: selected)
                     .frame(height: 26)
                 if item == .inbox, inboxCount > 0 { badge }
+                if item == .automations, automationsNeedYou { AutomationsDot().offset(x: 4, y: -1) }
             }
             Text(item.title)
                 .font(.seira(11, .semibold, relativeTo: .caption2))

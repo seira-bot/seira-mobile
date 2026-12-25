@@ -41,3 +41,19 @@ Automations tab and both screens. It also writes them, light and dark, to
 8. Stop Seira on the computer and pull down: the last page stays or a text with
    **Try again** shows. Start it again: the page loads.
 9. Older computer without workflows: the Automations tab has no **Workflows**.
+
+## The dot of the Automations tab
+
+The tab shows a red dot while an automation of the list has a failed or missed run
+that nobody has looked at. The app reads `GET /api/routines?since=` and marks a run
+with `POST /api/routine-runs/:id/seen`. `AutomationProblemsTest` checks the rule and
+the calls.
+
+1. On the computer, let a run of an automation fail and do not open it there. The
+   dot shows within a few seconds. TalkBack reads "Automations, an automation needs
+   attention". The Inbox number counts the failed run.
+2. Open Automations: the dot goes away on the phone and on the computer. The Inbox
+   number stays, as it does on the computer. **Move to Done** on the Board takes the
+   run out of it.
+3. Block `/api/routine-runs` and repeat step 1. Open Automations: the dot stays.
+   Unblock the route and open Automations again: the dot goes away.

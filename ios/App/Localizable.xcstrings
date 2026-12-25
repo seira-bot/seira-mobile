@@ -1,6 +1,34 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "An automation needs attention": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ada otomatisasi yang perlu dicek"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uma automação precisa de atenção"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "有自动化需要处理"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "有自動化需要處理"
+          }
+        }
+      }
+    },
     "Request a feature": {
       "localizations": {
         "id": {

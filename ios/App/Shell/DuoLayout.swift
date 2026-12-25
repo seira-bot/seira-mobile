@@ -35,6 +35,7 @@ enum DuoForm: String, Equatable {
 struct HomeRail: View {
     @Binding var tab: HomeTab
     let inboxCount: Int
+    let automationsNeedYou: Bool
     let updates: [ChatUpdate]
     let openUpdates: () -> Void
     let openSearch: () -> Void
@@ -87,6 +88,7 @@ struct HomeRail: View {
                 .accessibilityLabel(Text(item.title))
                 .accessibilityIdentifier("tab-\(item.rawValue)")
                 .accessibilityAddTraits(tab == item ? .isSelected : [])
+                .accessibilityValue(AutomationsDot.spoken(item, needsYou: automationsNeedYou))
             }
         }
         .padding(4)
@@ -113,6 +115,7 @@ struct HomeRail: View {
                         .offset(x: 2, y: 4)
                         .accessibilityLabel("\(inboxCount) waiting")
                 }
+                if item == .automations, automationsNeedYou { AutomationsDot().offset(x: -9, y: 11) }
             }
             .contentShape(Capsule())
     }

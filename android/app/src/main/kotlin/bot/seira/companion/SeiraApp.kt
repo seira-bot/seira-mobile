@@ -9,6 +9,7 @@ import bot.seira.companion.audio.LiveCallManager
 import bot.seira.companion.audio.VoicePreviewPlayer
 import bot.seira.companion.audio.VoiceNotePlayer
 import bot.seira.companion.avatar.AvatarImageStore
+import bot.seira.companion.core.AutomationsKeeper
 import bot.seira.companion.core.CompanionClient
 import bot.seira.companion.core.NeedsYouKeeper
 import bot.seira.companion.core.Session
@@ -159,6 +160,7 @@ class SeiraApp : Application() {
         val savedCopyKeeper = SavedCopyKeeper(session)
         appScope.launch(Dispatchers.Default) { savedCopyKeeper.run() }
         appScope.launch(Dispatchers.Default) { NeedsYouKeeper(session).run() }
+        appScope.launch(Dispatchers.Default) { AutomationsKeeper(session).run() }
         avatars = AvatarImageStore(fetch = session::avatarData)
         shortcuts = BotShortcuts(this)
         notifications.bind(session, avatars, shortcuts, appScope)

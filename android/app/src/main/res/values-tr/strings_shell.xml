@@ -5,6 +5,7 @@
     <string name="shell_menu">Menü</string>
     <string name="shell_tab_inbox">Gelen kutusu</string>
     <string name="shell_tab_automations">Otomasyonlar</string>
+    <string name="shell_automations_attention">Otomasyonlar, bir otomasyon ilgini bekliyor</string>
     <plurals name="shell_updates_waiting">
         <item quantity="one">%1$d seni bekliyor</item>
         <item quantity="other">%1$d seni bekliyor</item>

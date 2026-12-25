@@ -1521,8 +1521,10 @@ public struct CompanionClient: Sendable {
         )
     }
 
-    public func routines() async throws -> (routines: [Routine], runs: [RoutineRun]) {
-        let response = try await send(try makeRequest("GET", "/api/routines"), as: RoutinesResponse.self)
+    /// `since` leaves out older runs, but never an unseen problem run. An older computer sends every run.
+    public func routines(since: Date? = nil) async throws -> (routines: [Routine], runs: [RoutineRun]) {
+        let query = since.map { [URLQueryItem(name: "since", value: String(Int64($0.timeIntervalSince1970 * 1_000)))] } ?? []
+        let response = try await send(try makeRequest("GET", "/api/routines", query: query), as: RoutinesResponse.self)
         return (response.routines, response.runs)
     }
 
@@ -1837,6 +1839,11 @@ public struct CompanionClient: Sendable {
 
     public func runRoutine(id: String) async throws -> RoutineRun {
         try await send(try makeRequest("POST", "/api/routines/\(id)/run"), as: RoutineRunResponse.self).run
+    }
+
+    public func markRunSeen(id: String) async throws {
+        guard Self.validRouteID(id) else { throw APIError.badURL }
+        try await send(try makeRequest("POST", "/api/routine-runs/\(id)/seen"))
     }
 
     public func deleteRoutine(id: String) async throws {
