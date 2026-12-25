@@ -3,8 +3,9 @@
 The workspace picker opens another workspace of a paired computer. Only a phone
 that pinned the transport key of its computer may ask for it. The request and
 the proof of the computer go through the encrypted session
-([android-encrypted-session.md](android-encrypted-session.md)). The phone shows
-the other workspace only after that proof.
+([android-encrypted-session.md](android-encrypted-session.md)). The phone moves
+over after that proof. It also moves over when the list of the computer, read in
+the same session, names another open workspace, as before.
 
 A pairing without a pinned key keeps the read-only list.
 

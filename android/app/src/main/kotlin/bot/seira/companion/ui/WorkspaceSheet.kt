@@ -119,7 +119,7 @@ private fun WorkspaceRowView(row: WorkspaceRow, isOpening: Boolean, onOpen: (() 
     val colors = Seira.colors
     val workspace = row.workspace
     val title = WorkspaceSheetRules.name(workspace) ?: stringResource(R.string.workspace_unnamed)
-    val subtitle = if (isOpening) stringResource(R.string.workspace_status_opening) else workspaceStatusText(row)
+    val subtitle = workspaceStatusText(row) ?: stringResource(R.string.workspace_status_opening).takeIf { isOpening }
     val dot = WorkspaceSheetRules.parseColor(workspace.color)?.let { Color(it) } ?: colors.control
     Row(
         modifier = Modifier
@@ -138,7 +138,14 @@ private fun WorkspaceRowView(row: WorkspaceRow, isOpening: Boolean, onOpen: (() 
         Column(modifier = Modifier.weight(1f)) {
             Text(title, style = SeiraType.bodyMedium, color = colors.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (subtitle != null) {
-                Text(subtitle, style = SeiraType.caption, color = colors.ink3, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(
+                    subtitle,
+                    style = SeiraType.caption,
+                    color = colors.ink3,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = if (isOpening) Modifier.semantics { liveRegion = LiveRegionMode.Polite } else Modifier,
+                )
             }
         }
         if (workspace.current) {

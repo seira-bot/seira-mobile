@@ -7,6 +7,7 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.yield
 import java.io.IOException
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -40,16 +41,20 @@ class WorkspacePickerTest {
         var isPinned = true
         val opened = mutableListOf<String>()
         var opening: suspend () -> WorkspaceSwitchResult = { WorkspaceSwitchResult.Waiting(emptyList()) }
-        var finished: () -> WorkspaceSwitchResult? = { null }
+        var finished: () -> WorkspaceSwitchResult = { WorkspaceSwitchResult.Waiting(emptyList()) }
 
         override fun canOpen(pairingId: String) = isPinned
 
         override suspend fun openWorkspace(pairingId: String, workspaceId: String): WorkspaceSwitchResult {
             opened += workspaceId
-            return opening()
+            return opening().also { target = workspaceId.takeIf { _ -> it is WorkspaceSwitchResult.Waiting } }
         }
 
-        override suspend fun finishSwitch(pairingId: String) = finished()
+        override suspend fun finishSwitch(pairingId: String) =
+            if (target == null) null else finished().also { if (it !is WorkspaceSwitchResult.Waiting) target = null }
+
+        var target: String? = null
+        override fun switchTarget(pairingId: String) = target
     }
 
     private val home = PhoneWorkspace(id = "home", name = "Home", current = true)
@@ -124,6 +129,9 @@ class WorkspacePickerTest {
         assertFalse(m.state.value.polling)
         assertFalse(m.open("trading"))
         assertTrue(m.state.value.polling)
+        assertEquals("trading", m.state.value.opening)
+        assertTrue(m.state.value.rows.none(m.state.value::opens), "a second tap would ask again")
+        assertEquals(0, m.state.value.finished)
         source.finished = { throw IOException("offline") }
         m.refresh()
         assertTrue(m.state.value.polling, "a read that fails keeps the switch")
@@ -132,6 +140,8 @@ class WorkspacePickerTest {
         m.refresh()
         assertEquals("trading", m.state.value.current?.id)
         assertFalse(m.state.value.polling)
+        assertNull(m.state.value.opening)
+        assertEquals(1, m.state.value.finished, "the sheet closes")
         assertTrue(source.changes.isEmpty())
     }
 
@@ -140,6 +150,7 @@ class WorkspacePickerTest {
         val source = FakeSource(listOf(home, work))
         val m = model(source)
         m.refresh()
+        source.target = "trading"
         val caller = Job()
         source.finished = { WorkspaceSwitchResult.Switched("env-trading").also { caller.cancel() } }
         launch(caller) { m.refresh() }.join()
@@ -213,7 +224,40 @@ class WorkspacePickerTest {
         gate.complete(Unit)
         first.join()
         assertEquals(listOf("trading"), source.opened)
-        assertNull(m.state.value.opening)
+        assertEquals("trading", m.state.value.opening)
+        source.opening = { throw IOException("offline") }
+        assertFalse(m.open("pentest"), "another workspace can take its place")
+        assertEquals(listOf("trading", "pentest"), source.opened)
+        assertEquals("trading", m.state.value.opening, "a request that fails keeps the switch that waits")
+    }
+
+    @Test
+    fun aTapKeepsItsResultWhenThePersonLeavesTheScreen() = runBlocking<Unit> {
+        val source = FakeSource(listOf(home, work))
+        val m = model(source)
+        m.refresh()
+        val caller = Job()
+        source.opening = {
+            caller.cancel()
+            yield()
+            WorkspaceSwitchResult.Switched("env-trading")
+        }
+        launch(caller) { m.open("trading") }.join()
+        assertEquals("trading", m.state.value.current?.id)
+        assertFalse(m.state.value.asking)
+    }
+
+    @Test
+    fun aNoticeGoesWhenTheComputerShowsAnotherWorkspace() = runBlocking {
+        val source = FakeSource(listOf(home, work))
+        val m = model(source)
+        m.refresh()
+        source.opening = { throw IOException("the answer was lost") }
+        m.open("trading")
+        assertEquals(WorkspaceNotice.FAILED, m.state.value.notice)
+        source.list = listOf(home.copy(current = false), work.copy(current = true))
+        m.refresh()
+        assertNull(m.state.value.notice)
     }
 
     @Test

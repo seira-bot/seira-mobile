@@ -70,6 +70,24 @@ class WorkspaceSwitchFlowTest {
     }
 
     @Test
+    fun aSwitchThatWaitsEndsWhenThePhoneMayNotSwitchAnyMoreOrAfterHalfAnHour() = runBlocking<Unit> {
+        flow.start("trading", computer)
+        assertEquals("trading", flow.target)
+        computer.failure = IOException("offline")
+        assertFailsWith<IOException> { flow.finish(computer) }
+        assertEquals("trading", flow.target)
+        computer.failure = APIError.Status(403)
+        assertFailsWith<APIError.Status> { flow.finish(computer) }
+        assertEquals(null, flow.target)
+
+        computer.failure = null
+        flow.start("trading", computer)
+        clock += 30 * 60_000
+        assertEquals(WorkspaceSwitchResult.Ended("expired"), flow.finish(computer))
+        assertEquals(null, flow.target)
+    }
+
+    @Test
     fun aProofThatDoesNotFitTheSwitchIsRejected() = runBlocking<Unit> {
         val good = WorkspaceSwitchCompletion(OPERATION, "trading", NEW, authenticatedByPairing = true)
         val answers = mapOf(

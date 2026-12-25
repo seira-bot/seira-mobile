@@ -1533,7 +1533,9 @@ class Session(
         }
 
         override suspend fun finishSwitch(pairingId: String): WorkspaceSwitchResult? =
-            if (workspaceSwitch.isWaiting && canOpen(pairingId)) switching(pairingId, workspaceSwitch::finish) else null
+            if (switchTarget(pairingId) != null) switching(pairingId, workspaceSwitch::finish) else null
+
+        override fun switchTarget(pairingId: String): String? = workspaceSwitch.target?.takeIf { canOpen(pairingId) }
     }
 
     /**
@@ -1578,6 +1580,8 @@ class Session(
                 if (reloadedEnvironment == environmentId) return true
             }
             reloadedEnvironment = environmentId
+            // Without a stream the app is not on the screen: the next connect starts it.
+            val isStreaming = streamJob != null
             forgetPreparedCredentials { true }
             _credentialResetGeneration.update { it + 1 }
             attachmentDownloads.clear()
@@ -1593,7 +1597,7 @@ class Session(
             reconnectDelaySeconds = 0
             streamGeneration += 1
             val generation = streamGeneration
-            _status.value = Status.Connecting
+            if (isStreaming) _status.value = Status.Connecting
             savedCopies?.let {
                 // Security invariant: from here on a copy of the old workspace does not open for this pairing.
                 it.showWorkspace(pairingId, environmentId)
@@ -1601,7 +1605,7 @@ class Session(
                 // The app left the screen while the disk was read: the next connect starts the stream.
                 if (streamGeneration != generation) return true
             }
-            streamJob = launchStream(generation)
+            if (isStreaming) streamJob = launchStream(generation)
             true
         }
 

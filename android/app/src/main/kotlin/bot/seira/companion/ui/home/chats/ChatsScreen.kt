@@ -160,6 +160,9 @@ internal fun ChatsScreen(
             workspacePicker.refresh()
         }
     }
+    LaunchedEffect(workspaces.finished) {
+        showingWorkspaces = false
+    }
     LaunchedEffect(workspaces.showsSheet) {
         if (!workspaces.showsSheet) showingWorkspaces = false
     }
@@ -524,7 +527,7 @@ internal fun ChatsScreen(
     if (showingWorkspaces && workspaces.showsSheet) {
         WorkspaceSheet(
             state = workspaces,
-            onOpen = { id -> scope.launch { if (workspacePicker.open(id)) showingWorkspaces = false } },
+            onOpen = { id -> scope.launch { workspacePicker.open(id) } },
             onDismiss = {
                 showingWorkspaces = false
                 workspacePicker.dismissNotice()

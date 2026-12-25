@@ -70,6 +70,9 @@ interface WorkspaceSource {
 
     /** Reads the switch of this phone that waits, as [openWorkspace] answers. Null when none waits. */
     suspend fun finishSwitch(pairingId: String): WorkspaceSwitchResult?
+
+    /** The workspace of the switch of this phone that waits, or null. */
+    fun switchTarget(pairingId: String): String?
 }
 
 /** Why a workspace that the person picked did not open. */
@@ -79,10 +82,12 @@ data class WorkspacePickerState(
     val workspaces: List<PhoneWorkspace> = emptyList(),
     /** Whether this pairing may open a workspace. Without it the picker is read-only. */
     val canOpen: Boolean = false,
-    /** The workspace that the computer was just asked for. */
+    /** The workspace that this phone asked for, until the computer opened it or ended the switch. */
     val opening: String? = null,
-    /** True while a switch of this phone has no result yet. */
-    val switchWaits: Boolean = false,
+    /** True until the computer answers the request itself. It can answer that the switch waits. */
+    val asking: Boolean = false,
+    /** How many switches of this phone finished. The sheet closes on each one. */
+    val finished: Int = 0,
     val notice: WorkspaceNotice? = null,
 ) {
     /** One entry, or none, gets no picker. */
@@ -94,10 +99,11 @@ data class WorkspacePickerState(
     val showsSheet: Boolean get() = visible || notice != null
 
     /** True while a switch waits, so the sheet reads the list again until it ends. */
-    val polling: Boolean get() = switchWaits || (visible && WorkspacePicker.isWaiting(workspaces))
+    val polling: Boolean get() = opening != null || (visible && WorkspacePicker.isWaiting(workspaces))
 
     /** Whether a tap on [row] opens its workspace. */
-    fun opens(row: WorkspaceRow): Boolean = canOpen && opening == null && row.status == WorkspaceStatus.NONE
+    fun opens(row: WorkspaceRow): Boolean = 
+        canOpen && !asking && row.status == WorkspaceStatus.NONE && row.workspace.id != opening
 }
 
 /**
@@ -135,8 +141,8 @@ class WorkspacePickerModel(
     /** Opens the workspace that the person picked. True when the phone shows it now. */
     suspend fun open(workspaceId: String): Boolean {
         if (!current || !source.canOpen(pairingId)) return false
-        if (_state.getAndUpdate { it.copy(opening = it.opening ?: workspaceId) }.opening != null) return false
-        _state.update { it.copy(notice = null) }
+        if (_state.getAndUpdate { it.copy(asking = true) }.asking) return false
+        _state.update { it.copy(opening = workspaceId, notice = null) }
         // The computer switches also when the person leaves the screen.
         return withContext(NonCancellable) {
             turn.withLock {
@@ -147,7 +153,7 @@ class WorkspacePickerModel(
                     if (current) _state.update { it.copy(notice = noticeOf(error)) }
                     false
                 } finally {
-                    _state.update { it.copy(opening = null) }
+                    _state.update { it.copy(asking = false, opening = source.switchTarget(pairingId)) }
                 }
             }
         }
@@ -158,16 +164,18 @@ class WorkspacePickerModel(
     private suspend fun finishWaiting() {
         val result = try {
             source.finishSwitch(pairingId)
-        } catch (_: Exception) {
-            return
+        } catch (error: Exception) {
+            // Other failures keep the switch, and the next read asks again.
+            if (current && (error as? APIError.Status)?.code == 403) notice(WorkspaceNotice.NOT_ALLOWED)
+            null
         }
         if (!current) return
-        if (result == null) _state.update { it.copy(switchWaits = false) } else settle(result, null)
+        if (result != null) settle(result, null)
+        _state.update { it.copy(opening = source.switchTarget(pairingId)) }
     }
 
     /** [workspaceId] is the workspace that was just asked for, or null for a switch that waited. */
     private suspend fun settle(result: WorkspaceSwitchResult, workspaceId: String?): Boolean {
-        _state.update { it.copy(switchWaits = result is WorkspaceSwitchResult.Waiting) }
         when (result) {
             is WorkspaceSwitchResult.Switched -> {
                 show(result.environmentId)
@@ -197,6 +205,7 @@ class WorkspacePickerModel(
     private fun show(environmentId: String) = _state.update { state ->
         state.copy(
             notice = null,
+            finished = state.finished + 1,
             workspaces = state.workspaces.map {
                 val isOpen = it.environmentId == environmentId
                 if (isOpen) it.copy(current = true, state = "ready", waitingFor = null) else it.copy(current = false)
@@ -214,6 +223,8 @@ class WorkspacePickerModel(
             target == null && listed.size <= 1 -> WorkspaceNotice.NOT_ALLOWED
             target == null -> WorkspaceNotice.GONE
             target.current -> null
+            // The open workspace is the one without an identity.
+            otherwise == WorkspaceNotice.NOT_STARTED_YET && target.environmentId != null -> WorkspaceNotice.UNAVAILABLE
             else -> otherwise
         }
     }
@@ -245,6 +256,8 @@ class WorkspacePickerModel(
         val after = WorkspacePicker.currentId(normalized)
         _state.update { it.copy(workspaces = normalized) }
         if (before != null && after != null && before != after && current) {
+            // What did not open before no longer matters: the computer shows another workspace now.
+            notice(null)
             source.workspaceChanged(pairingId, normalized.firstOrNull { it.current }?.environmentId)
         }
     }

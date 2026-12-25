@@ -61,7 +61,7 @@ class WorkspaceListTest {
     }
 
     @Test
-    fun aWorkspaceThatOpensSaysSoAndStopsOtherTaps() {
+    fun aWorkspaceThatOpensSaysSoAndTakesNoSecondTap() {
         show(state.copy(opening = "trading"))
         compose.onNodeWithText(text(R.string.workspace_status_opening), useUnmergedTree = true).assertIsDisplayed()
         row("trading").assertHasNoClickAction()
