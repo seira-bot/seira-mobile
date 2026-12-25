@@ -111,4 +111,24 @@
     <string name="desktop_settings_saved_steps">बिना AI के कंप्यूटर के काम दोहराएँ</string>
     <string name="desktop_settings_load_failed">ये सेटिंग्स लोड नहीं हो सकीं।</string>
     <string name="desktop_settings_empty">यह कंप्यूटर ये सेटिंग्स नहीं भेजता। इन्हें देखने के लिए कंप्यूटर पर Seira अपडेट करें।</string>
+    <string name="ai_settings_title">AI</string>
+    <string name="ai_settings_providers">प्रोवाइडर</string>
+    <string name="ai_settings_ready">तैयार</string>
+    <string name="ai_settings_needs_sign_in">साइन इन ज़रूरी है</string>
+    <string name="ai_settings_not_set_up">सेट अप नहीं</string>
+    <string name="ai_settings_other">अन्य AI</string>
+    <string name="ai_settings_pool">AI पूल</string>
+    <string name="ai_settings_share">कई AI में उपयोग साझा करें</string>
+    <string name="ai_settings_mode">कैसे साझा करें</string>
+    <string name="ai_settings_mode_even">उपयोग संतुलित करें</string>
+    <string name="ai_settings_mode_turns">बारी-बारी से</string>
+    <string name="ai_settings_mode_in_order">क्रम से</string>
+    <string name="ai_settings_limit">जब सीमा पूरी हो जाए</string>
+    <string name="ai_settings_continue">सीमा रीसेट होने के बाद काम जारी रखें</string>
+    <string name="ai_settings_saved_reset">बॉट सहेजा हुआ रीसेट इस्तेमाल कर सकते हैं</string>
+    <string name="ai_settings_always_keep">हमेशा बचाकर रखें</string>
+    <string name="ai_settings_backup">बैकअप मॉडल</string>
+    <string name="ai_settings_recovery">स्वचालित रिकवरी</string>
+    <string name="ai_settings_rotate">उपयोग सीमा पर खाते बदलें</string>
+    <string name="ai_settings_load_failed">ये सेटिंग लोड नहीं हो सकीं।</string>
 </resources>

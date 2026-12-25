@@ -111,4 +111,24 @@
     <string name="desktop_settings_saved_steps">Repetir tarefas no computador sem IA</string>
     <string name="desktop_settings_load_failed">Não foi possível carregar estes ajustes.</string>
     <string name="desktop_settings_empty">Este computador não envia estes ajustes. Atualize o Seira no computador para vê-los.</string>
+    <string name="ai_settings_title">IA</string>
+    <string name="ai_settings_providers">Provedores</string>
+    <string name="ai_settings_ready">Pronto</string>
+    <string name="ai_settings_needs_sign_in">Precisa de login</string>
+    <string name="ai_settings_not_set_up">Não configurado</string>
+    <string name="ai_settings_other">Outra IA</string>
+    <string name="ai_settings_pool">Grupo de IA</string>
+    <string name="ai_settings_share">Dividir o uso entre várias IAs</string>
+    <string name="ai_settings_mode">Como dividir</string>
+    <string name="ai_settings_mode_even">Equilibrar o uso</string>
+    <string name="ai_settings_mode_turns">Revezar</string>
+    <string name="ai_settings_mode_in_order">Em ordem</string>
+    <string name="ai_settings_limit">Quando um limite é atingido</string>
+    <string name="ai_settings_continue">Continuar o trabalho depois que o limite for renovado</string>
+    <string name="ai_settings_saved_reset">Os bots podem usar uma renovação guardada</string>
+    <string name="ai_settings_always_keep">Sempre guardar</string>
+    <string name="ai_settings_backup">Modelo reserva</string>
+    <string name="ai_settings_recovery">Recuperação automática</string>
+    <string name="ai_settings_rotate">Alternar contas no limite de uso</string>
+    <string name="ai_settings_load_failed">Não foi possível carregar essas configurações.</string>
 </resources>

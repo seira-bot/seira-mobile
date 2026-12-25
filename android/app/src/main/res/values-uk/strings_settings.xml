@@ -111,4 +111,24 @@
     <string name="desktop_settings_saved_steps">Повторювати завдання на комп’ютері без ШІ</string>
     <string name="desktop_settings_load_failed">Не вдалося завантажити ці налаштування.</string>
     <string name="desktop_settings_empty">Цей комп’ютер не надсилає ці налаштування. Оновіть Seira на комп’ютері, щоб побачити їх.</string>
+    <string name="ai_settings_title">ШІ</string>
+    <string name="ai_settings_providers">Провайдери</string>
+    <string name="ai_settings_ready">Готово</string>
+    <string name="ai_settings_needs_sign_in">Потрібен вхід</string>
+    <string name="ai_settings_not_set_up">Не налаштовано</string>
+    <string name="ai_settings_other">Інший ШІ</string>
+    <string name="ai_settings_pool">Пул ШІ</string>
+    <string name="ai_settings_share">Ділити використання між кількома ШІ</string>
+    <string name="ai_settings_mode">Як ділити</string>
+    <string name="ai_settings_mode_even">Порівну</string>
+    <string name="ai_settings_mode_turns">По черзі</string>
+    <string name="ai_settings_mode_in_order">За порядком</string>
+    <string name="ai_settings_limit">Коли ліміт вичерпано</string>
+    <string name="ai_settings_continue">Продовжувати роботу після оновлення ліміту</string>
+    <string name="ai_settings_saved_reset">Боти можуть використати збережене скидання</string>
+    <string name="ai_settings_always_keep">Завжди залишати</string>
+    <string name="ai_settings_backup">Запасна модель</string>
+    <string name="ai_settings_recovery">Автоматичне відновлення</string>
+    <string name="ai_settings_rotate">Змінювати акаунти в разі досягнення ліміту</string>
+    <string name="ai_settings_load_failed">Не вдалося завантажити ці налаштування.</string>
 </resources>

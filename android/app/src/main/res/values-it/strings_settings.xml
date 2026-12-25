@@ -111,4 +111,24 @@
     <string name="desktop_settings_saved_steps">Ripeti attività del computer senza IA</string>
     <string name="desktop_settings_load_failed">Impossibile caricare queste impostazioni.</string>
     <string name="desktop_settings_empty">Questo computer non invia queste impostazioni. Aggiorna Seira sul computer per vederle.</string>
+    <string name="ai_settings_title">IA</string>
+    <string name="ai_settings_providers">Provider</string>
+    <string name="ai_settings_ready">Pronto</string>
+    <string name="ai_settings_needs_sign_in">Accesso necessario</string>
+    <string name="ai_settings_not_set_up">Non configurato</string>
+    <string name="ai_settings_other">Altra IA</string>
+    <string name="ai_settings_pool">Gruppo di IA</string>
+    <string name="ai_settings_share">Condividi l\'uso tra più IA</string>
+    <string name="ai_settings_mode">Come condividere</string>
+    <string name="ai_settings_mode_even">Bilancia l\'uso</string>
+    <string name="ai_settings_mode_turns">A turno</string>
+    <string name="ai_settings_mode_in_order">In ordine</string>
+    <string name="ai_settings_limit">Quando si raggiunge un limite</string>
+    <string name="ai_settings_continue">Continua il lavoro dopo l\'azzeramento del limite</string>
+    <string name="ai_settings_saved_reset">I bot possono usare un azzeramento salvato</string>
+    <string name="ai_settings_always_keep">Conserva sempre</string>
+    <string name="ai_settings_backup">Modello di riserva</string>
+    <string name="ai_settings_recovery">Recupero automatico</string>
+    <string name="ai_settings_rotate">Alterna gli account al limite di utilizzo</string>
+    <string name="ai_settings_load_failed">Impossibile caricare queste impostazioni.</string>
 </resources>

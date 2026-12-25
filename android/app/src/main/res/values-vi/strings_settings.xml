@@ -111,4 +111,24 @@
     <string name="desktop_settings_saved_steps">Lặp lại việc trên máy tính mà không cần AI</string>
     <string name="desktop_settings_load_failed">Không tải được các cài đặt này.</string>
     <string name="desktop_settings_empty">Máy tính này không gửi các cài đặt này. Hãy cập nhật Seira trên máy tính để xem.</string>
+    <string name="ai_settings_title">AI</string>
+    <string name="ai_settings_providers">Nhà cung cấp</string>
+    <string name="ai_settings_ready">Sẵn sàng</string>
+    <string name="ai_settings_needs_sign_in">Cần đăng nhập</string>
+    <string name="ai_settings_not_set_up">Chưa thiết lập</string>
+    <string name="ai_settings_other">AI khác</string>
+    <string name="ai_settings_pool">Nhóm AI</string>
+    <string name="ai_settings_share">Chia sẻ mức dùng giữa nhiều AI</string>
+    <string name="ai_settings_mode">Cách chia sẻ</string>
+    <string name="ai_settings_mode_even">Cân bằng mức dùng</string>
+    <string name="ai_settings_mode_turns">Luân phiên</string>
+    <string name="ai_settings_mode_in_order">Theo thứ tự</string>
+    <string name="ai_settings_limit">Khi đạt giới hạn</string>
+    <string name="ai_settings_continue">Tiếp tục công việc sau khi giới hạn được đặt lại</string>
+    <string name="ai_settings_saved_reset">Bot được dùng lượt đặt lại đã lưu</string>
+    <string name="ai_settings_always_keep">Luôn giữ lại</string>
+    <string name="ai_settings_backup">Mô hình dự phòng</string>
+    <string name="ai_settings_recovery">Tự động khôi phục</string>
+    <string name="ai_settings_rotate">Luân phiên tài khoản khi đạt giới hạn sử dụng</string>
+    <string name="ai_settings_load_failed">Không thể tải các cài đặt này.</string>
 </resources>

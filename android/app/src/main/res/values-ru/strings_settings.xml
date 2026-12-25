@@ -111,4 +111,24 @@
     <string name="desktop_settings_saved_steps">Повторять задачи на компьютере без ИИ</string>
     <string name="desktop_settings_load_failed">Не удалось загрузить эти настройки.</string>
     <string name="desktop_settings_empty">Этот компьютер не передаёт эти настройки. Обновите Seira на компьютере, чтобы увидеть их.</string>
+    <string name="ai_settings_title">AI</string>
+    <string name="ai_settings_providers">Провайдеры</string>
+    <string name="ai_settings_ready">Готово</string>
+    <string name="ai_settings_needs_sign_in">Требуется вход</string>
+    <string name="ai_settings_not_set_up">Не настроено</string>
+    <string name="ai_settings_other">Другой ИИ</string>
+    <string name="ai_settings_pool">Пул ИИ</string>
+    <string name="ai_settings_share">Делить использование между несколькими ИИ</string>
+    <string name="ai_settings_mode">Как делить</string>
+    <string name="ai_settings_mode_even">Поровну</string>
+    <string name="ai_settings_mode_turns">По очереди</string>
+    <string name="ai_settings_mode_in_order">По порядку</string>
+    <string name="ai_settings_limit">Когда лимит исчерпан</string>
+    <string name="ai_settings_continue">Продолжать работу после сброса лимита</string>
+    <string name="ai_settings_saved_reset">Боты могут использовать сохранённый сброс</string>
+    <string name="ai_settings_always_keep">Всегда оставлять</string>
+    <string name="ai_settings_backup">Запасная модель</string>
+    <string name="ai_settings_recovery">Автоматическое восстановление</string>
+    <string name="ai_settings_rotate">Сменять аккаунты при достижении лимита</string>
+    <string name="ai_settings_load_failed">Не удалось загрузить эти настройки.</string>
 </resources>

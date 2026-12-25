@@ -60,7 +60,7 @@ class HomeDrawerScopeTest {
     private val paths = ConcurrentLinkedQueue<String>()
 
     @Volatile
-    private var config = """{"threads":{"maxConcurrentPerBot":3}}"""
+    private var config = """{"threads":{"maxConcurrentPerBot":3},"continueAfterLimit":{"enabled":true}}"""
 
     @Before
     fun start() {
@@ -76,6 +76,9 @@ class HomeDrawerScopeTest {
                     "/api/config" -> MockResponse()
                         .setHeader("Content-Type", "application/json")
                         .setBody(config)
+                    "/api/instances" -> MockResponse()
+                        .setHeader("Content-Type", "application/json")
+                        .setBody("""{"instances":[{"instanceId":"codex","displayName":"Codex","snapshot":{"state":"available"}}]}""")
                     "/api/limit-resets" -> MockResponse()
                         .setHeader("Content-Type", "application/json")
                         .setBody("""{"checkedAt":1,"engines":[{"engine":"a","name":"A","driver":"claude","usedPercent":1}]}""")
@@ -161,6 +164,28 @@ class HomeDrawerScopeTest {
         compose.onNodeWithText("You and your bots").performScrollTo().performClick()
         compose.waitFor { count("These are changed on the computer.") == 1 }
         compose.onNodeWithText("Parallel threads").assertExists()
+    }
+
+    @Test
+    fun advancedModeOpensTheAiPageForAnAdminPairing() {
+        openDrawer(listOf("admin", "client"), wholeApp = true)
+        openSettings()
+        assertEquals(0, count("AI"))
+
+        compose.runOnIdle { scene.environment.chatPreferences.setAdvancedMode(true) }
+        compose.waitFor { count("AI") == 1 }
+        compose.onNodeWithText("AI").performScrollTo().performClick()
+        compose.waitFor { count("Continue work after the limit resets") == 1 }
+        assertEquals(1, count("Codex"))
+    }
+
+    @Test
+    fun aClientOnlyPairingHasNoAiPage() {
+        openDrawer(listOf("client"), wholeApp = true)
+        openSettings()
+        compose.runOnIdle { scene.environment.chatPreferences.setAdvancedMode(true) }
+        compose.waitFor { count("You and your bots") == 1 }
+        assertEquals(0, count("AI"))
     }
 
     @Test

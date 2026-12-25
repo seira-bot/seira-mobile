@@ -94,6 +94,7 @@ internal fun SettingsScreen(
     callsEnabled: Boolean = BuildConfig.LIVE_CALLS,
     alwaysOnAvailable: Boolean = BuildConfig.ALWAYS_ON,
     onOpenComputers: (() -> Unit)? = null,
+    onOpenAiSettings: (() -> Unit)? = null,
     onOpenYouAndBots: (() -> Unit)? = null,
     onOpenAnnouncements: (() -> Unit)? = null,
     onOpenDesktopSettings: (() -> Unit)? = null,
@@ -178,6 +179,7 @@ internal fun SettingsScreen(
         }
     }
 
+    val showsAiSettings = onOpenAiSettings != null && connection != null && advancedMode
     val showsYouAndBots = onOpenYouAndBots != null && connection != null && advancedMode
     val showsDesktopSettings = onOpenDesktopSettings != null && advancedMode && connection != null
     val announcements = announcementsRow(shown = onOpenAnnouncements != null && advancedMode)
@@ -213,7 +215,8 @@ internal fun SettingsScreen(
             val groups = SettingsLayout.groups(
                 showsComputer = bound != null || onConnect != null,
                 paired = bound != null,
-                showsWorkspace = onOpenRoutines != null || showsAiUsage || showsYouAndBots || showsDesktopSettings,
+                showsWorkspace = onOpenRoutines != null || showsAiUsage || showsAiSettings || showsYouAndBots ||
+                    showsDesktopSettings,
                 showsPrivacy = showsApps,
                 updatesAvailable = updatesAvailable,
                 showsPhoneApps = bound != null && environment.phoneApps != null,
@@ -452,8 +455,17 @@ internal fun SettingsScreen(
                                     trailing = { Chevron() },
                                 )
                             }
-                            if (showsYouAndBots) {
+                            if (showsAiSettings) {
                                 if (onOpenRoutines != null || showsAiUsage) RowDivider(50.dp)
+                                DesignRow(
+                                    title = stringResource(R.string.ai_settings_title),
+                                    icon = SeiraIcons.Sparkles,
+                                    onClick = onOpenAiSettings,
+                                    trailing = { Chevron() },
+                                )
+                            }
+                            if (showsYouAndBots) {
+                                if (onOpenRoutines != null || showsAiUsage || showsAiSettings) RowDivider(50.dp)
                                 DesignRow(
                                     title = stringResource(R.string.you_and_bots_title),
                                     icon = SeiraIcons.Users,
@@ -462,7 +474,9 @@ internal fun SettingsScreen(
                                 )
                             }
                             if (showsDesktopSettings) {
-                                if (onOpenRoutines != null || showsAiUsage || showsYouAndBots) RowDivider(50.dp)
+                                if (onOpenRoutines != null || showsAiUsage || showsAiSettings || showsYouAndBots) {
+                                    RowDivider(50.dp)
+                                }
                                 DesignRow(
                                     title = stringResource(R.string.desktop_settings_title),
                                     icon = SeiraIcons.Monitor,

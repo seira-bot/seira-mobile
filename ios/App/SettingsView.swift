@@ -425,10 +425,24 @@ struct SettingsView: View {
                         }
                         .buttonStyle(SettingsRowButtonStyle())
                     }
+                    aiSettingsRow
                     youAndBotsRow
                     if advancedMode { desktopSettingsRow }
                 }
             }
+        }
+    }
+
+    @ViewBuilder private var aiSettingsRow: some View {
+        if advancedMode && session.canAdminister {
+            SettingsDivider()
+            NavigationLink {
+                AiSettingsView()
+            } label: {
+                SettingsLinkLabel(symbol: "sparkles", title: "AI")
+            }
+            .buttonStyle(SettingsRowButtonStyle())
+            .accessibilityIdentifier("ai-settings")
         }
     }
 

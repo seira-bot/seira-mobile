@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -122,9 +123,9 @@ internal data class ReadOnlySetting(val title: String, val value: String? = null
 
 /** A group of values with no control. Without a value it draws nothing. */
 @Composable
-internal fun ReadOnlySettingsGroup(title: String, settings: List<ReadOnlySetting>) {
+internal fun ReadOnlySettingsGroup(title: String?, settings: List<ReadOnlySetting>) {
     if (settings.isEmpty()) return
-    GroupTitle(title)
+    if (title != null) GroupTitle(title) else Spacer(Modifier.height(24.dp))
     GroupCard {
         settings.forEachIndexed { index, setting ->
             if (index > 0) RowDivider()

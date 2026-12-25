@@ -3994,6 +3994,19 @@ class Session(
         null
     }
 
+    /** Null after a failed load, or when the phone changed its computer before the answer. */
+    suspend fun loadAiSettings(): AiSettings? {
+        val (activeClient, binding) = bound() ?: return null
+        return try {
+            activeClient.aiSettings().takeIf { binding.stillCurrent() }
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            if (error is APIError && error.isUnauthorized && binding.stillCurrent()) binding.markUnauthorized()
+            null
+        }
+    }
+
     /** What was already answered. A failure is the screen's to ignore, with no action error. */
     suspend fun loadAnsweredAsks(): AnsweredAsksResult {
         val (activeClient, binding) = bound() ?: return AnsweredAsksResult.Failed

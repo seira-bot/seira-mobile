@@ -111,4 +111,24 @@
     <string name="desktop_settings_saved_steps">AI 없이 컴퓨터 작업 반복하기</string>
     <string name="desktop_settings_load_failed">이 설정을 불러오지 못했어요.</string>
     <string name="desktop_settings_empty">이 컴퓨터는 이 설정을 보내지 않아요. 보려면 컴퓨터의 Seira를 업데이트하세요.</string>
+    <string name="ai_settings_title">AI</string>
+    <string name="ai_settings_providers">제공자</string>
+    <string name="ai_settings_ready">준비됨</string>
+    <string name="ai_settings_needs_sign_in">로그인 필요</string>
+    <string name="ai_settings_not_set_up">설정 안 됨</string>
+    <string name="ai_settings_other">기타 AI</string>
+    <string name="ai_settings_pool">AI 풀</string>
+    <string name="ai_settings_share">여러 AI에 사용량 나누기</string>
+    <string name="ai_settings_mode">나누는 방식</string>
+    <string name="ai_settings_mode_even">사용량 균형 맞추기</string>
+    <string name="ai_settings_mode_turns">번갈아 사용</string>
+    <string name="ai_settings_mode_in_order">순서대로</string>
+    <string name="ai_settings_limit">한도에 도달하면</string>
+    <string name="ai_settings_continue">한도가 초기화된 뒤 작업 이어서 하기</string>
+    <string name="ai_settings_saved_reset">봇이 저장된 초기화를 사용할 수 있음</string>
+    <string name="ai_settings_always_keep">항상 남겨 둘 개수</string>
+    <string name="ai_settings_backup">예비 모델</string>
+    <string name="ai_settings_recovery">자동 복구</string>
+    <string name="ai_settings_rotate">사용량 한도에서 계정 전환</string>
+    <string name="ai_settings_load_failed">이 설정을 불러오지 못했습니다.</string>
 </resources>

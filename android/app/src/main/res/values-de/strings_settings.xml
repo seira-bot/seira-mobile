@@ -111,4 +111,24 @@
     <string name="desktop_settings_saved_steps">Computeraufgaben ohne KI wiederholen</string>
     <string name="desktop_settings_load_failed">Diese Einstellungen konnten nicht geladen werden.</string>
     <string name="desktop_settings_empty">Dieser Computer sendet diese Einstellungen nicht. Aktualisiere Seira auf dem Computer, um sie zu sehen.</string>
+    <string name="ai_settings_title">KI</string>
+    <string name="ai_settings_providers">Anbieter</string>
+    <string name="ai_settings_ready">Bereit</string>
+    <string name="ai_settings_needs_sign_in">Anmeldung nötig</string>
+    <string name="ai_settings_not_set_up">Nicht eingerichtet</string>
+    <string name="ai_settings_other">Andere KI</string>
+    <string name="ai_settings_pool">KI-Pool</string>
+    <string name="ai_settings_share">Nutzung auf mehrere KIs verteilen</string>
+    <string name="ai_settings_mode">Art der Verteilung</string>
+    <string name="ai_settings_mode_even">Nutzung ausgleichen</string>
+    <string name="ai_settings_mode_turns">Abwechseln</string>
+    <string name="ai_settings_mode_in_order">Der Reihe nach</string>
+    <string name="ai_settings_limit">Wenn ein Limit erreicht ist</string>
+    <string name="ai_settings_continue">Arbeit nach dem Zurücksetzen des Limits fortsetzen</string>
+    <string name="ai_settings_saved_reset">Bots dürfen ein gespeichertes Zurücksetzen nutzen</string>
+    <string name="ai_settings_always_keep">Immer behalten</string>
+    <string name="ai_settings_backup">Ersatzmodell</string>
+    <string name="ai_settings_recovery">Automatische Wiederherstellung</string>
+    <string name="ai_settings_rotate">Konten beim Nutzungslimit wechseln</string>
+    <string name="ai_settings_load_failed">Diese Einstellungen konnten nicht geladen werden.</string>
 </resources>

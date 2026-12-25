@@ -1,0 +1,25 @@
+{
+  "profile": { "name": "Ada Lovelace", "email": "ada@example.com" },
+  "openai": { "configured": true, "last4": "Zq9X", "baseUrl": "https://gateway.example.com/v1" },
+  "opencodeGo": { "configured": true, "last4": "Zq9X", "providerKeys": ["openrouter"] },
+  "automaticRecovery": {
+    "enabled": true,
+    "backup": { "instanceId": "codex", "model": "codex-large" }
+  },
+  "automaticRecoveryLaterBackups": [
+    { "instanceId": "claude-second", "model": "claude-small", "effort": "high" },
+    { "instanceId": "gone", "model": "older-model" }
+  ],
+  "aiPool": {
+    "enabled": true,
+    "mode": "even",
+    "members": [
+      { "instanceId": "claude", "model": "claude-large" },
+      { "instanceId": "codex", "model": "codex-large" }
+    ],
+    "levels": [75, 50, 25]
+  },
+  "accountRotation": { "enabled": true, "accepted": 1 },
+  "continueAfterLimit": { "enabled": true },
+  "savedCodexResets": { "enabled": true, "keep": 1 }
+}
