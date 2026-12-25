@@ -2397,10 +2397,7 @@ final class Session: ObservableObject {
             guard confirmed.authorizes(current: bindRuntime(), in: state) else { return }
         }
         if rememberingPermission, card.shouldRememberPermission(for: choice), case let .bot(bot) = chat {
-            let confirmed = ConfirmedAnswer(
-                runtime: runtime ?? bindRuntime(), threadId: chat.threadId, requestId: requestId
-            )
-            await alwaysAllow(bot: bot, card: card, confirmed: confirmed)
+            await alwaysAllow(bot: bot, card: card)
         }
         await answer(
             threadId: chat.threadId,
@@ -2639,8 +2636,11 @@ final class Session: ObservableObject {
     /// "Always allow" — the grant key comes from the card, never from
     /// anything derived here, so the phone and the harness cannot disagree
     /// about what was just permitted.
-    func alwaysAllow(bot: Bot, card: OptionCard, confirmed: ConfirmedAnswer? = nil) async {
+    func alwaysAllow(bot: Bot, card: OptionCard) async {
         guard let key = card.allowKey else { return }
+        let confirmed = card.requestId.map {
+            ConfirmedAnswer(runtime: bindRuntime(), threadId: bot.threadId, requestId: $0)
+        }
         await perform(confirmed: confirmed) { try await $0.alwaysAllow(botId: bot.id, key: key, threadId: bot.threadId) }
     }
 
