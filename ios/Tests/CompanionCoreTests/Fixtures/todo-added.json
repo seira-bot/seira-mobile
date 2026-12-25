@@ -1,0 +1,23 @@
+{
+  "todos": [
+    {
+      "id": "td5",
+      "title": "Buy **stamps**",
+      "note": "Ten of them",
+      "botId": "bot-scout",
+      "status": "queued",
+      "start": {
+        "kind": "free"
+      },
+      "rank": 1,
+      "madeBy": {
+        "kind": "person",
+        "name": "Ada"
+      },
+      "attempts": 0,
+      "depth": 0,
+      "createdAt": 1798163643346,
+      "updatedAt": 1798163643346
+    }
+  ]
+}

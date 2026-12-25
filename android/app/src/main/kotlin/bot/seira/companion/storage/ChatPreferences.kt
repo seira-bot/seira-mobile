@@ -195,6 +195,13 @@ class ChatPreferences(
         prefs.edit().putString(key, destinationId).commit()
     }
 
+    /** The bot that got the last todo from this phone. */
+    fun lastTodoBot(connectionId: String): String? = prefs.getString(todoBotKey(connectionId), null)
+
+    fun setLastTodoBot(connectionId: String, botId: String) {
+        if (lastTodoBot(connectionId) != botId) prefs.edit().putString(todoBotKey(connectionId), botId).commit()
+    }
+
     /** Only a generic roster tap restores this preference; explicit links keep their target. */
     fun restoringThread(chat: Chat, connectionId: String?): Chat {
         if (chat !is Chat.BotChat || connectionId == null) return chat
@@ -232,5 +239,7 @@ class ChatPreferences(
 
         private fun destinationKey(connectionId: String): String =
             "share.last-destination.$connectionId"
+
+        private fun todoBotKey(connectionId: String): String = "board.last-todo-bot.$connectionId"
     }
 }

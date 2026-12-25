@@ -38,4 +38,14 @@
     <string name="board_redo_title">Rifare questo lavoro?</string>
     <string name="board_redo_text">Il risultato viene cancellato e il bot rifà il lavoro.</string>
     <string name="board_redo_confirm">Rifai</string>
+    <string name="board_todo_add">Aggiungi un\'attività</string>
+    <string name="board_todo_title_hint">Che cosa deve fare il bot?</string>
+    <string name="board_todo_note">Nota (facoltativa)</string>
+    <string name="board_todo_adding">Aggiunta dell\'attività</string>
+    <string name="board_todo_failed">Impossibile aggiungere questa attività.</string>
+    <string name="board_todo_failed_reason">Impossibile aggiungere questa attività: %1$s</string>
+    <string name="board_todo_no_route">Questo computer non può ancora ricevere attività da un telefono. Aggiorna Seira su di esso.</string>
+    <string name="board_todo_not_added">Il computer non ha risposto e l\'attività non è sulla bacheca. Riprova.</string>
+    <string name="board_todo_unclear">Il computer non ha risposto. L\'attività potrebbe essere già sulla bacheca, quindi controlla prima la bacheca.</string>
+    <string name="board_todo_check">Controlla la bacheca</string>
 </resources>

@@ -69,6 +69,7 @@ class InboxBoardTest {
     /** Answers a move of a card; the question whether the computer has the route is answered by [moveRoute]. */
     @Volatile private var move: MockResponse = MockResponse().setResponseCode(500)
     @Volatile private var moveRoute: MockResponse = MockResponse().setResponseCode(404)
+    @Volatile private var todoRoute: MockResponse = MockResponse().setResponseCode(404)
     private val moved = CopyOnWriteArrayList<String>()
     private val asked = AtomicInteger()
     private val boardReads = AtomicInteger()
@@ -93,6 +94,8 @@ class InboxBoardTest {
                         moved += body
                         move
                     }
+                } else if (request.path == "/api/todos") {
+                    todoRoute
                 } else {
                     MockResponse().setResponseCode(404)
                 }
@@ -357,7 +360,8 @@ class InboxBoardTest {
 
     private fun captureMoves(mode: ThemeMode) {
         moveRoute = fixture("board-move-empty-body", code = 400)
-        capture("board", mode, "board-move-todo:td3", file = "board-moves")
+        todoRoute = fixture("todo-empty-body", code = 400)
+        capture("board", mode, "board-todo-add", file = "board-moves")
     }
 
     @Test

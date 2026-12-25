@@ -1,7 +1,9 @@
 # Android Board
 
 The Inbox tab shows the Board next to the list of what needs you. It comes from
-`GET /api/board?goals=1`. A menu on a card moves it with `POST /api/board/move`. The tests use made-up data and a loopback server.
+`GET /api/board?goals=1`. A menu on a card moves it with `POST /api/board/move`.
+The **+** button adds a todo with `POST /api/todos`. The tests use made-up data and
+a loopback server.
 Do not pair a verification build with a live desktop.
 
 ## Tests
@@ -9,19 +11,22 @@ Do not pair a verification build with a live desktop.
 From `android/`:
 
 ```sh
-./gradlew :core:test --tests '*BoardTest*' --tests '*NeedsYouTest*'
-./gradlew :app:testDebugUnitTest --tests '*InboxBoardTest*' --tests '*NavigationTest*'
+./gradlew :core:test --tests '*BoardTest*' --tests '*TodosTest*' --tests '*NeedsYouTest*'
+./gradlew :app:testDebugUnitTest --tests '*InboxBoardTest*' --tests '*NewTodoSheetTest*' --tests '*NavigationTest*'
 ```
 
 `BoardTest` reads the server fixtures `board*.json`: a full Board, an empty
 Board, a computer without the route (404, or 403 that asks a client for the
 admin scope), and no permission. It also reads the answers to a move: refused, a
 card that is gone, and a computer without the route. `board-goals.json` holds the
-hand-offs of three goals. `NeedsYouTest` checks the one number of the Inbox tab,
-the Board and the app icon with `board-needs-you.json` and
+hand-offs of three goals. `TodosTest` reads `todo-*.json` and
+`board-todo-added.json`: a todo that is added, refused, or sent to a computer
+without the route, and an answer that is lost on the way. `NeedsYouTest` checks
+the one number of the Inbox tab, the Board and the app icon with `board-needs-you.json` and
 `board-needs-you-answered.json`. `InboxBoardTest` drives the real Inbox tab. It
 also writes a full Board, an empty one, one with menus and one goal, light and dark, to
-`app/build/design-screens/`.
+`app/build/design-screens/`. `NewTodoSheetTest` drives the sheet for a new todo
+and writes its form there too.
 
 ## By hand
 
@@ -48,6 +53,29 @@ also writes a full Board, an empty one, one with menus and one goal, light and d
     opens. Back returns to the goal, and Back again to the Board.
 11. Two parts of one goal ask you something: **Needs you** counts two.
 12. Older computer that has no goals: every hand-off shows as its own card.
+
+## Add a todo
+
+1. Tap **+** next to the titles on the Board. The sheet starts with the Chief.
+   Without a Chief it starts with the bot that got the last todo from this phone,
+   else with the first bot.
+2. Tap the bot: the list has only bots that you may chat with. A bot that you may
+   only view on a shared server is not there. Choose another bot: the title and
+   the note stay.
+3. **Add** works only with a title. A title over 120 characters or a note over
+   2,000 shows its count and turns **Add** off.
+4. Add a todo with a title and a note: the sheet closes, and the todo shows in
+   **To do**, or in **Working** when the bot starts it at once. The computer shows
+   the same title, note and bot.
+5. Tap **Add** two times quickly, and turn the phone while the todo is on its way:
+   the Board gets one todo. Turn the phone while you type: the text stays.
+6. Open the sheet. On the shared server, change your access to that bot to view
+   only. Tap **Add**: the sheet stays open with the text and says why.
+7. Stop Seira on the computer and tap **Add**: the sheet stays open with the text.
+   When it says that the todo may already be on the Board, the text is locked.
+   Start Seira again and tap **Check the Board**: the sheet closes when the todo is
+   there, else it says so and you can add it again.
+8. Computer with the Board but without the route: the Board has no **+**.
 
 ## Needs you
 

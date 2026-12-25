@@ -262,6 +262,19 @@ class Session(
     /** The runtime [checkBoardMoves] already asked. Guarded by [runtimeLock]. */
     private var boardMovesAskedFor: RuntimeBinding? = null
 
+    private val _todosOffered = MutableStateFlow(false)
+
+    /** True once the active computer said that this phone may add todos. */
+    val todosOffered: StateFlow<Boolean> = _todosOffered.asStateFlow()
+
+    /** The runtime [checkTodos] already asked. Guarded by [runtimeLock]. */
+    private var todosAskedFor: RuntimeBinding? = null
+
+    private val _todoAdd = MutableStateFlow<TodoAdd>(TodoAdd.Idle)
+
+    /** The todo on its way to the active computer. A change of runtime starts it over. */
+    val todoAdd: StateFlow<TodoAdd> = _todoAdd.asStateFlow()
+
     private val _burstRouteMissing = MutableStateFlow(false)
 
     /** True once the active computer said that it has no burst route for a phone. */
@@ -329,6 +342,9 @@ class Session(
         _workflows.value = WorkflowsState()
         boardMovesAskedFor = null
         _boardMovesOffered.value = false
+        todosAskedFor = null
+        _todosOffered.value = false
+        _todoAdd.value = TodoAdd.Idle
         forgetBurstRouteLocked()
         _runtimeEpoch.value += 1
     }
@@ -1559,6 +1575,7 @@ class Session(
                                 if (!hello.resumed) {
                                     forgetBurstRouteLocked()
                                     boardMovesAskedFor = null
+                                    todosAskedFor = null
                                 }
                                 _status.value = Status.Live
                                 val directAdmin = _connection.value?.let { it.pairedWithServer && it.canAdminister } == true
@@ -3966,7 +3983,12 @@ class Session(
 
     /** Reads the Board into [board]. A failure shows there, with no action error. */
     suspend fun loadBoard() {
-        val (activeClient, binding) = bound() ?: return
+        readBoard()
+    }
+
+    /** What this read got, also when a newer read replaced it. Null when the phone left the computer. */
+    private suspend fun readBoard(): BoardAnswer? {
+        val (activeClient, binding) = bound() ?: return null
         val read = synchronized(runtimeLock) { ++boardReads }
         val waiting = waitingThreads()
         val answer = try {
@@ -3978,11 +4000,13 @@ class Session(
         }
         currentCoroutineContext().ensureActive()
         synchronized(runtimeLock) {
-            if (!binding.isCurrentLocked() || read < boardCommitted) return
+            if (!binding.isCurrentLocked()) return null
+            if (read < boardCommitted) return answer
             boardCommitted = read
             _board.update { it.after(answer, waiting + waitingThreads()) }
         }
         refreshBadge()
+        return answer
     }
 
     private fun waitingThreads(): Set<String> = _state.value.waitingChats().mapTo(HashSet()) { it.threadId }
@@ -4057,6 +4081,102 @@ class Session(
         }
         if (outcome !is BoardMoveOutcome.Failed) loadBoard()
         return outcome
+    }
+
+    /** Asks once per runtime whether this phone may add todos. A check that got no clear answer is asked again. */
+    suspend fun checkTodos() {
+        val (activeClient, binding) = synchronized(runtimeLock) {
+            val current = bound() ?: return
+            if (_board.value.cards == null || todosAskedFor == current.binding) return
+            todosAskedFor = current.binding
+            current
+        }
+        var offered: Boolean? = null
+        try {
+            activeClient.askTodoRoute()
+        } catch (error: APIError) {
+            if (error.isUnauthorized) binding.markUnauthorized()
+            if (error is APIError.Status) {
+                // 403 without the words of a missing route is a person who may not add todos on this computer.
+                if (error.lacksRoute || error.code == 403) offered = false
+                if (error.code == 400) offered = true
+            }
+        } finally {
+            synchronized(runtimeLock) {
+                val answer = offered
+                if (answer == null) {
+                    if (todosAskedFor == binding) todosAskedFor = null
+                } else if (binding.isCurrentLocked()) {
+                    _todosOffered.value = answer
+                }
+            }
+        }
+    }
+
+    /**
+     * Adds one todo and reads the Board again; [todoAdd] tells how it ends. It runs in the scope of the session, so
+     * a screen that is drawn again does not lose the answer. A call while one is on its way does nothing.
+     */
+    fun addTodo(draft: TodoDraft) {
+        val sent = draft.trimmed()
+        val (activeClient, binding) = synchronized(runtimeLock) {
+            if (!_todoAdd.value.canSend) return
+            val current = bound()
+            _todoAdd.value = if (current == null) TodoAdd.Refused(OFFLINE_MESSAGE) else TodoAdd.Sending
+            current
+        } ?: return
+        val known = _board.value.todoIds()
+        scope.launch {
+            val answer = try {
+                activeClient.addTodo(sent)
+                TodoAdd.Added
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Throwable) {
+                if (error is APIError && error.isUnauthorized) binding.markUnauthorized()
+                TodoAdd.of(error)
+            }
+            if (answer == TodoAdd.NoRoute) {
+                synchronized(runtimeLock) { if (binding.isCurrentLocked()) _todosOffered.value = false }
+            }
+            if (answer == null) {
+                settleTodo(binding, sent, known)
+            } else {
+                binding.finishTodo(answer)
+                if (answer == TodoAdd.Added) loadBoard()
+            }
+        }
+    }
+
+    /** Looks on the Board for the todo whose answer was lost. */
+    fun checkLostTodo() {
+        val (lost, binding) = synchronized(runtimeLock) {
+            val lost = _todoAdd.value as? TodoAdd.Unclear ?: return
+            val current = bound() ?: return
+            _todoAdd.value = TodoAdd.Sending
+            lost to current.binding
+        }
+        scope.launch { settleTodo(binding, lost.draft, lost.known) }
+    }
+
+    /** Forgets how the last todo ended. One that is on its way stays. */
+    fun forgetTodoAdd() = synchronized(runtimeLock) {
+        if (_todoAdd.value != TodoAdd.Sending) _todoAdd.value = TodoAdd.Idle
+    }
+
+    private suspend fun settleTodo(binding: RuntimeBinding, sent: TodoDraft, known: Set<String>) {
+        val read = readBoard() as? BoardAnswer.View
+        binding.finishTodo(
+            when {
+                read == null -> TodoAdd.Unclear(sent, known)
+                read.view.cards.any { it.id !in known && it.isFor(sent) } -> TodoAdd.Added
+                else -> TodoAdd.NotAdded
+            },
+        )
+    }
+
+    private fun RuntimeBinding.finishTodo(result: TodoAdd) = synchronized(runtimeLock) {
+        if (isCurrentLocked()) _todoAdd.value = result
     }
 
     /** Reads the list of workflows. Automations shows a failure in place, with no action error. */

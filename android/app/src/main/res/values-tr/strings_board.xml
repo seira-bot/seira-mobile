@@ -38,4 +38,14 @@
     <string name="board_redo_title">Bu iş yeniden yapılsın mı?</string>
     <string name="board_redo_text">Sonuç silinir ve bot işi yeniden yapar.</string>
     <string name="board_redo_confirm">Yeniden yap</string>
+    <string name="board_todo_add">Görev ekle</string>
+    <string name="board_todo_title_hint">Bot ne yapsın?</string>
+    <string name="board_todo_note">Not (isteğe bağlı)</string>
+    <string name="board_todo_adding">Görev ekleniyor</string>
+    <string name="board_todo_failed">Bu görev eklenemedi.</string>
+    <string name="board_todo_failed_reason">Bu görev eklenemedi: %1$s</string>
+    <string name="board_todo_no_route">Bu bilgisayar henüz telefondan görev alamıyor. Seira uygulamasını bu bilgisayarda güncelle.</string>
+    <string name="board_todo_not_added">Bilgisayar yanıt vermedi ve görev panoda yok. Tekrar dene.</string>
+    <string name="board_todo_unclear">Bilgisayar yanıt vermedi. Görev zaten panoda olabilir, bu yüzden önce panoyu kontrol et.</string>
+    <string name="board_todo_check">Panoyu kontrol et</string>
 </resources>

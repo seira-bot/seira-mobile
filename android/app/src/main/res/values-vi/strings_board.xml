@@ -37,4 +37,14 @@
     <string name="board_redo_title">Làm lại công việc này?</string>
     <string name="board_redo_text">Kết quả sẽ bị xóa và bot làm lại công việc.</string>
     <string name="board_redo_confirm">Làm lại</string>
+    <string name="board_todo_add">Thêm việc cần làm</string>
+    <string name="board_todo_title_hint">Bot nên làm gì?</string>
+    <string name="board_todo_note">Ghi chú (không bắt buộc)</string>
+    <string name="board_todo_adding">Đang thêm việc cần làm</string>
+    <string name="board_todo_failed">Không thêm được việc này.</string>
+    <string name="board_todo_failed_reason">Không thêm được việc này: %1$s</string>
+    <string name="board_todo_no_route">Máy tính này chưa nhận được việc cần làm từ điện thoại. Hãy cập nhật Seira trên máy tính đó.</string>
+    <string name="board_todo_not_added">Máy tính không trả lời và việc này không có trên Bảng. Hãy thử lại.</string>
+    <string name="board_todo_unclear">Máy tính không trả lời. Việc này có thể đã có trên Bảng, nên hãy kiểm tra Bảng trước.</string>
+    <string name="board_todo_check">Kiểm tra Bảng</string>
 </resources>

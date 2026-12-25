@@ -38,4 +38,14 @@
     <string name="board_redo_title">¿Hacer este trabajo otra vez?</string>
     <string name="board_redo_text">El resultado se borra y el bot vuelve a hacer el trabajo.</string>
     <string name="board_redo_confirm">Hacerlo otra vez</string>
+    <string name="board_todo_add">Añadir una tarea</string>
+    <string name="board_todo_title_hint">¿Qué debe hacer el bot?</string>
+    <string name="board_todo_note">Nota (opcional)</string>
+    <string name="board_todo_adding">Añadiendo la tarea</string>
+    <string name="board_todo_failed">No se pudo añadir esta tarea.</string>
+    <string name="board_todo_failed_reason">No se pudo añadir esta tarea: %1$s</string>
+    <string name="board_todo_no_route">Este ordenador aún no puede recibir tareas desde un teléfono. Actualiza Seira en él.</string>
+    <string name="board_todo_not_added">El ordenador no respondió y la tarea no está en el tablero. Inténtalo de nuevo.</string>
+    <string name="board_todo_unclear">El ordenador no respondió. Puede que la tarea ya esté en el tablero, así que comprueba primero el tablero.</string>
+    <string name="board_todo_check">Comprobar el tablero</string>
 </resources>
