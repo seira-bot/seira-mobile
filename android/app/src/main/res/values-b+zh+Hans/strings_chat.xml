@@ -87,6 +87,16 @@
     <string name="chat_works_on_now_own_server">现在在你自己的服务器上工作。</string>
     <string name="chat_works_on_failed">无法更改此机器人的工作位置。请重试。</string>
     <string name="chat_works_on_forbidden">请在电脑上更改。</string>
+    <string name="chat_works_on_title">工作位置</string>
+    <string name="chat_works_on_place_auto">自动</string>
+    <string name="chat_works_on_place_own_server">你自己的服务器</string>
+    <string name="chat_works_on_place_private_desktop">私有桌面</string>
+    <string name="chat_works_on_place_browser">浏览器</string>
+    <string name="chat_works_on_place_off">关闭</string>
+    <string name="chat_works_on_where">%1$s 在哪里工作</string>
+    <string name="chat_works_on_busy">%1$s 正在工作。完成后可以更改工作位置。</string>
+    <string name="chat_works_on_other_places">其他位置请在电脑上更改。</string>
+    <string name="chat_works_on_whole_bot">这会更改整个机器人，而不只是此聊天。</string>
     <string name="task_suggestions_title">我可以帮忙的任务：</string>
     <string name="task_suggestions_hide">隐藏</string>
     <string name="task_suggestions_start">开始</string>

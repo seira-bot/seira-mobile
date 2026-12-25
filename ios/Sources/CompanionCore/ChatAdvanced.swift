@@ -63,7 +63,7 @@ public enum ComposerTool: String, CaseIterable, Sendable {
 
 /// A row of the Tools card in the + sheet.
 public enum PlusTool: String, CaseIterable, Sendable {
-    case goal, teach, approval
+    case goal, teach, worksOn, approval
 }
 
 public struct PlusToolRow: Hashable, Sendable {
@@ -110,17 +110,19 @@ public enum ChatAdvanced {
     }
 
     /// The Tools card of the + sheet, in desktop's `ComposerPlusMenu` order: Work until done (Finish together
-    /// in a group), Teach a task, then the thread's approval level. Basic mode gets none of them.
+    /// in a group), Teach a task, where the bot works, then the thread's approval level. Basic mode gets none of them.
     public static func plusTools(
         _ chat: Chat,
         advanced: Bool,
         learnAllowed: Bool,
-        goalRunning: Bool
+        goalRunning: Bool,
+        worksOn: Bool = false
     ) -> [PlusToolRow] {
         guard advanced else { return [] }
         var rows: [PlusToolRow] = []
         if !isDirectMessage(chat) { rows.append(PlusToolRow(tool: .goal, enabled: !goalRunning)) }
         if learnAllowed { rows.append(PlusToolRow(tool: .teach)) }
+        if worksOn && chat.isBot { rows.append(PlusToolRow(tool: .worksOn)) }
         if ModeChip.visible(chat) { rows.append(PlusToolRow(tool: .approval)) }
         return rows
     }

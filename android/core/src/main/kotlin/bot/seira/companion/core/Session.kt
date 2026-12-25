@@ -3574,8 +3574,10 @@ class Session(
     suspend fun moveToDepartment(botId: String, name: String): Boolean =
         assignSection(name, listOf(botId), reportsError = false) != null
 
-    suspend fun setWorksOn(bot: Bot, ownServer: Boolean): WorksOnResult {
+    /** With [expected], the runtime the screen was opened for, nothing is sent once the phone serves another one. */
+    suspend fun setWorksOn(bot: Bot, ownServer: Boolean, expected: RuntimeBinding? = null): WorksOnResult {
         val (activeClient, binding) = bound() ?: return WorksOnResult.Refused(WorksOnRefusal.Failed)
+        if (expected != null && expected != binding) return WorksOnResult.Refused(WorksOnRefusal.Failed)
         return try {
             val updated = activeClient.setWorksOn(bot.id, ownServer)
             currentCoroutineContext().ensureActive()

@@ -87,6 +87,16 @@
     <string name="chat_works_on_now_own_server">Now works on your own server.</string>
     <string name="chat_works_on_failed">Couldn\'t change where this bot works. Try again.</string>
     <string name="chat_works_on_forbidden">Change this on the computer.</string>
+    <string name="chat_works_on_title">Works on</string>
+    <string name="chat_works_on_place_auto">Auto</string>
+    <string name="chat_works_on_place_own_server">Your own server</string>
+    <string name="chat_works_on_place_private_desktop">Private desktop</string>
+    <string name="chat_works_on_place_browser">Browser</string>
+    <string name="chat_works_on_place_off">Off</string>
+    <string name="chat_works_on_where">Where %1$s works</string>
+    <string name="chat_works_on_busy">%1$s is working. You can change where it works when it is done.</string>
+    <string name="chat_works_on_other_places">Other places are changed on the computer.</string>
+    <string name="chat_works_on_whole_bot">This changes the bot, not only this chat.</string>
     <string name="task_suggestions_title">Tasks I could help with:</string>
     <string name="task_suggestions_hide">Hide</string>
     <string name="task_suggestions_start">Start</string>

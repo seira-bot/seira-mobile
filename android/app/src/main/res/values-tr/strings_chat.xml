@@ -87,6 +87,16 @@
     <string name="chat_works_on_now_own_server">Artık kendi sunucunda çalışıyor.</string>
     <string name="chat_works_on_failed">Bu botun nerede çalışacağı değiştirilemedi. Tekrar dene.</string>
     <string name="chat_works_on_forbidden">Bunu bilgisayarda değiştir.</string>
+    <string name="chat_works_on_title">Çalıştığı ortam</string>
+    <string name="chat_works_on_place_auto">Otomatik</string>
+    <string name="chat_works_on_place_own_server">Kendi sunucun</string>
+    <string name="chat_works_on_place_private_desktop">Özel masaüstü</string>
+    <string name="chat_works_on_place_browser">Tarayıcı</string>
+    <string name="chat_works_on_place_off">Kapalı</string>
+    <string name="chat_works_on_where">%1$s nerede çalışır</string>
+    <string name="chat_works_on_busy">%1$s çalışıyor. Bitince nerede çalıştığını değiştirebilirsin.</string>
+    <string name="chat_works_on_other_places">Diğer yerler bilgisayarda değiştirilir.</string>
+    <string name="chat_works_on_whole_bot">Bu yalnızca bu sohbeti değil, botun tamamını değiştirir.</string>
     <string name="task_suggestions_title">Yardım edebileceğim görevler:</string>
     <string name="task_suggestions_hide">Gizle</string>
     <string name="task_suggestions_start">Başlat</string>

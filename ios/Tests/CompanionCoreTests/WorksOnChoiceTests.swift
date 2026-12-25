@@ -180,6 +180,112 @@ final class WorksOnChoiceTests: XCTestCase {
     }
 }
 
+final class WorksOnRowTests: XCTestCase {
+    private func config(_ json: String = #"{"phoneWorksOn":true,"vps":{"configured":true}}"#) throws -> ConfigStatus {
+        try JSONDecoder().decode(ConfigStatus.self, from: Data(json.utf8))
+    }
+
+    private func bot(_ computer: String?, _ backend: String? = nil, task: String = "") throws -> Bot {
+        let place = computer.map { "\"computer\":\"\($0)\"," } ?? ""
+        let cloud = backend.map { "\"cloudBackend\":\"\($0)\"," } ?? ""
+        let json = """
+        {"id":"bot-1","threadId":"t1","name":"Scout","title":"","description":"",
+         "notifications":true,"color":"green","unread":false,"createdAt":1,
+         "modelSelection":{"instanceId":"codex","model":"gpt-5"},\(place)\(cloud)
+         "tasks":[{"threadId":"t1","title":"One","createdAt":1\(task)},{"threadId":"t2","title":"Two","createdAt":1}]}
+        """
+        return try JSONDecoder().decode(Bot.self, from: Data(json.utf8))
+    }
+
+    private func row(_ bot: Bot, admin: Bool = true, editPending: Bool = false) throws -> WorksOnRow? {
+        WorksOnChoice.row(
+            bot: bot, threadId: "t1", canAdminister: admin, editPending: editPending, config: try config()
+        )
+    }
+
+    private func row(_ bot: Bot, config: ConfigStatus?) -> WorksOnRow? {
+        WorksOnChoice.row(bot: bot, threadId: "t1", canAdminister: true, editPending: false, config: config)
+    }
+
+    func testTheRowShowsEveryPlace() throws {
+        let expected: [(String?, WorksOnPlace)] = [
+            (nil, .auto), ("cloud", .cloudDesktop), ("vm", .privateDesktop),
+            ("local", .thisComputer), ("browser", .browser), ("off", .off),
+        ]
+        let backends: [String?] = [nil, "box", "vps"]
+        for backend in backends {
+            for (computer, place) in expected {
+                let shown: WorksOnPlace = computer == "cloud" && backend == "vps" ? .ownServer : place
+                XCTAssertEqual(
+                    try row(bot(computer, backend))?.place, shown, "\(computer ?? "none") \(backend ?? "none")"
+                )
+            }
+        }
+    }
+
+    func testAPlaceThisBuildDoesNotKnowHasNoRow() throws {
+        XCTAssertNil(try row(bot("hologram")))
+    }
+
+    func testAPhoneThatMayNotChangeItReadsTheValueOnly() throws {
+        let expected = WorksOnRow(
+            place: .cloudDesktop, canChange: false, working: false,
+            offer: WorksOnOffer(withoutComputer: false, ownServer: false)
+        )
+        let cloud = try bot("cloud")
+        XCTAssertEqual(try row(cloud, admin: false), expected)
+        XCTAssertEqual(row(cloud, config: nil), expected)
+        XCTAssertEqual(row(cloud, config: try config(#"{"vps":{"configured":true}}"#)), expected)
+        XCTAssertEqual(row(cloud, config: try config(#"{"phoneWorksOn":false,"vps":{"configured":true}}"#)), expected)
+    }
+
+    func testTheChoicesAreTheTwoThatAPhoneMaySet() throws {
+        XCTAssertEqual(try row(bot("vm"))?.offer, WorksOnOffer(withoutComputer: true, ownServer: true))
+        XCTAssertEqual(try row(bot("cloud", "vps"))?.offer, WorksOnOffer(withoutComputer: true, ownServer: false))
+        XCTAssertEqual(try row(bot("off"))?.offer, WorksOnOffer(withoutComputer: false, ownServer: true))
+        let off = row(try bot("off"), config: try config(#"{"phoneWorksOn":true}"#))
+        XCTAssertEqual(off?.offer, WorksOnOffer(withoutComputer: false, ownServer: false))
+        XCTAssertEqual(off?.canChange, true)
+    }
+
+    func testAWorkingBotKeepsItsChoicesInViewAndOff() throws {
+        var expected = WorksOnRow(
+            place: .auto, canChange: true, working: true, offer: WorksOnOffer(withoutComputer: true, ownServer: true)
+        )
+        var busy = try bot(nil)
+        busy.busy = true
+        XCTAssertEqual(try row(busy), expected)
+        XCTAssertEqual(try row(bot(nil), editPending: true), expected)
+        var otherThread = try bot(nil)
+        otherThread.tasks?[1].busy = true
+        XCTAssertEqual(try row(otherThread), expected)
+        expected.working = false
+        XCTAssertEqual(try row(bot(nil)), expected)
+    }
+
+    func testAPlacePinnedToTheThreadWinsUntilTheBotIsOff() throws {
+        let browser = #","surface":"browser""#
+        let pinned = try row(bot("cloud", "vps", task: browser))
+        XCTAssertEqual(pinned?.place, .browser)
+        XCTAssertEqual(pinned?.offer, WorksOnOffer(withoutComputer: true, ownServer: false))
+        XCTAssertEqual(try row(bot("off", task: browser))?.place, .off)
+        let cloud = try row(bot("local", "vps", task: #","surface":"cloud""#))
+        XCTAssertEqual(cloud?.place, .ownServer)
+        XCTAssertEqual(cloud?.offer, WorksOnOffer(withoutComputer: true, ownServer: false))
+        XCTAssertEqual(try row(bot(nil, task: #","surface":"vm","surfaceAuto":true"#))?.place, .auto)
+    }
+
+    func testTheRowFollowsTheBotOfTheAnswer() throws {
+        var state = CompanionState()
+        state.apply(.bot(try bot("cloud")))
+        XCTAssertEqual(try row(XCTUnwrap(state.bot("bot-1")))?.place, .cloudDesktop)
+        state.apply(.bot(try bot("off")))
+        XCTAssertEqual(try row(XCTUnwrap(state.bot("bot-1")))?.place, .off)
+        state.apply(.bot(try bot("cloud", "vps")))
+        XCTAssertEqual(try row(XCTUnwrap(state.bot("bot-1")))?.place, .ownServer)
+    }
+}
+
 final class WorksOnClientTests: XCTestCase {
     private var session: URLSession!
     private var client: CompanionClient!

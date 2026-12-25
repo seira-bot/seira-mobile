@@ -87,6 +87,16 @@
     <string name="chat_works_on_now_own_server">अब यह आपके अपने सर्वर पर काम करता है।</string>
     <string name="chat_works_on_failed">इस बॉट के काम करने की जगह नहीं बदली जा सकी। फिर से कोशिश करें।</string>
     <string name="chat_works_on_forbidden">इसे कंप्यूटर पर बदलें।</string>
+    <string name="chat_works_on_title">काम करता है</string>
+    <string name="chat_works_on_place_auto">ऑटो</string>
+    <string name="chat_works_on_place_own_server">आपका अपना सर्वर</string>
+    <string name="chat_works_on_place_private_desktop">निजी डेस्कटॉप</string>
+    <string name="chat_works_on_place_browser">ब्राउज़र</string>
+    <string name="chat_works_on_place_off">बंद</string>
+    <string name="chat_works_on_where">%1$s कहाँ काम करता है</string>
+    <string name="chat_works_on_busy">%1$s काम कर रहा है। काम पूरा होने पर आप जगह बदल सकते हैं।</string>
+    <string name="chat_works_on_other_places">बाकी जगहें कंप्यूटर पर बदली जाती हैं।</string>
+    <string name="chat_works_on_whole_bot">यह पूरे बॉट को बदलता है, सिर्फ़ इस चैट को नहीं।</string>
     <string name="task_suggestions_title">जिन कामों में मैं मदद कर सकता हूँ:</string>
     <string name="task_suggestions_hide">छिपाएँ</string>
     <string name="task_suggestions_start">शुरू करें</string>

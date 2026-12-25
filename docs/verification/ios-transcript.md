@@ -61,6 +61,21 @@ the card without Open.
 - By hand: ask for the Apps panel on a phone with an admin pairing, then on a
   phone without one. Only the first shows Open.
 
+## Works on in the + sheet
+
+With Advanced mode on, the + sheet of a direct chat has a **Works on** row
+between Teach a task and Before <bot> acts. It shows where the bot works. A place
+that was chosen for this chat only wins over the place of the bot.
+
+- `WorksOnRowTests` checks every value, the read-only row, a working bot, a place
+  chosen for one chat, and the new value after a change. `WorksOnChoiceTests` and
+  `WorksOnClientTests` check a 403 and a refusal in the server's words.
+  `AdvancedChatTests` checks the order, a group and Basic mode.
+- By hand, with a phone paired with `seira pair`: tap Works on, then Work
+  without a computer. The sheet and the row show Off. While the bot works, the
+  choices are off and the sheet says why. With `seira pair --client`, or with a
+  phone paired through the desktop app, the row shows the value and is no button.
+
 ## Burst card
 
 A line of kind `burst` shows a preview with Run, Edit and Cancel. After Run it

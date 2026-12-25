@@ -581,6 +581,10 @@ data class BotTask(
     val usage: TaskUsage? = null,
     /** Epoch ms when the running turn began. Absent when no turn runs and on older computers. */
     val turnStartedAt: Double? = null,
+    /** The place this thread works at instead of the bot's own. */
+    val surface: String? = null,
+    /** True when the computer picked [surface] by itself. */
+    val surfaceAuto: Boolean? = null,
 )
 
 /** The time the thread list sorts and stamps by. */
