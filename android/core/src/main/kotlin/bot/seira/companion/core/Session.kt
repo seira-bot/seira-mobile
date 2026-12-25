@@ -8,6 +8,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
@@ -1125,7 +1126,7 @@ class Session(
             saved == null -> null
             _connection.value?.id == id -> client
             else -> try {
-                (tokenStore.read(id) as? TokenStore.ReadResult.Found)?.let { clientOf(saved, it.token) }
+                (tokenStore.read(id) as? TokenStore.ReadResult.Found)?.let { clientOf(registry.connection(id) ?: saved, it.token) }
             } catch (cancellation: CancellationException) {
                 throw cancellation
             } catch (_: Exception) {
@@ -1405,8 +1406,16 @@ class Session(
     /** Update only the active record; never overwrite the other saved computers. */
     private suspend fun persistActiveConnectionLocked(updated: Connection) {
         val stored = updated.keepingTransportPin(registry.connection(updated.id))
+        val plain = client?.takeIf { it.transport == null && stored.needsEncryptedSession }
         registry = registry.upsert(stored, makeActive = false)
         _connections.value = registry.connections
+        if (plain != null) {
+            moveToEncryptedSessionLocked(plain, stored)
+            // The computer refuses the plain route from the first encrypted session on, so a phone that lost the pin
+            // here could not learn it again.
+            withContext(NonCancellable) { connectionStore.saveRegistry(registry) }
+            return
+        }
         _connection.value = stored
         client?.transport?.follow(stored)
         connectionStore.saveRegistry(registry)
@@ -1576,7 +1585,13 @@ class Session(
             val activeClient = synchronized(runtimeLock) {
                 if (generation != streamGeneration) return
                 _archiveAccess.value = null
-                client ?: return
+                val current = client ?: return
+                // Security invariant: a pinned pairing never streams outside the encrypted session.
+                if (_connection.value?.needsEncryptedSession == true && current.transport == null) {
+                    _status.value = Status.Offline(LOST_CONNECTION_MESSAGE)
+                    return
+                }
+                current
             }
             _status.value = Status.Connecting
             val streamScope = CoroutineScope(currentCoroutineContext())
@@ -1955,7 +1970,6 @@ class Session(
                     val updated = current.reconciling(metadata)
                     persistActiveConnectionLocked(updated)
                     rotation = CandidateRotation(liveRoutes(updated, workingEndpoint))
-                    if (source.transport == null) moveToEncryptedSessionLocked()
                 }
             } catch (cancellation: CancellationException) {
                 throw cancellation
@@ -1965,12 +1979,16 @@ class Session(
         }
     }
 
-    /** Security invariant: from the moment a pairing has its pin, nothing of it uses the plain route any more. */
-    private fun moveToEncryptedSessionLocked() {
-        val pinned = _connection.value?.takeIf { it.needsEncryptedSession } ?: return
-        val activeToken = token ?: return
-        client?.stop()
-        client = clientOf(pinned, activeToken)
+    /**
+     * Security invariant: a pairing shows its pin only together with a client that lives in the encrypted session, and
+     * [plain] starts no request after that. Nothing here suspends, so no failure or cancellation can come between.
+     */
+    private fun moveToEncryptedSessionLocked(plain: CompanionClient, pinned: Connection) {
+        plain.stop()
+        synchronized(runtimeLock) {
+            client = token?.let { clientOf(pinned, it) }
+            _connection.value = pinned
+        }
         restartStreamLocked()
     }
 
@@ -1998,16 +2016,7 @@ class Session(
             ?: return false
         val updated = current.resettingRoutePolicy(endpoint)
         scope.launch {
-            gate.withLock {
-                persistActiveConnectionLocked(updated)
-                rotation = CandidateRotation(liveRoutes(updated, endpoint))
-                val activeToken = token
-                if (activeToken != null) {
-                    client?.transport?.close()
-                    client = clientOf(_connection.value ?: updated, activeToken)
-                }
-                restartStreamLocked()
-            }
+            gate.withLock { changeAddressLocked(updated, endpoint) }
         }
         return true
     }
@@ -2019,17 +2028,19 @@ class Session(
             ?: CompanionEndpoint.direct(parsed.host, parsed.port, priority = 0)
             ?: return false
         val updated = current.resettingRoutePolicy(endpoint)
-        gate.withLock {
-            persistActiveConnectionLocked(updated)
-            rotation = CandidateRotation(liveRoutes(updated, endpoint))
-            val activeToken = token
-            if (activeToken != null) {
-                client?.transport?.close()
-                client = clientOf(_connection.value ?: updated, activeToken)
-            }
-            restartStreamLocked()
-        }
+        gate.withLock { changeAddressLocked(updated, endpoint) }
         return true
+    }
+
+    private suspend fun changeAddressLocked(updated: Connection, endpoint: CompanionEndpoint) {
+        persistActiveConnectionLocked(updated)
+        rotation = CandidateRotation(liveRoutes(updated, endpoint))
+        val activeToken = token
+        if (activeToken != null) {
+            client?.transport?.close()
+            client = clientOf(_connection.value ?: updated, activeToken)
+        }
+        restartStreamLocked()
     }
 
     // MARK: - Actions
@@ -2377,8 +2388,9 @@ class Session(
         if (_connection.value?.id == connectionId) {
             return withShareClient(connectionId, action)
         }
-        val saved = registry.connection(connectionId)
-            ?: throw APIError.Transport("This saved connection is no longer available on this phone. Remove it and pair again.")
+        if (registry.connection(connectionId) == null) {
+            throw APIError.Transport("This saved connection is no longer available on this phone. Remove it and pair again.")
+        }
         val pairedToken = when (val stored = tokenStore.read(connectionId)) {
             is TokenStore.ReadResult.Found -> stored.token
             is TokenStore.ReadResult.Unavailable -> throw APIError.Transport(
@@ -2392,6 +2404,9 @@ class Session(
                 "This saved connection is no longer available on this phone. Remove it and pair again.",
             )
         }
+        // Read after the token: the pairing can learn its pin while the store answers.
+        val saved = registry.connection(connectionId)
+            ?: throw APIError.Transport("This saved connection is no longer available on this phone. Remove it and pair again.")
         if (saved.needsEncryptedSession) {
             val candidate = clientOf(saved, pairedToken)
             try {
@@ -2408,6 +2423,7 @@ class Session(
         }
         var lastError: Throwable? = null
         for (endpoint in endpoints) {
+            if (registry.connection(connectionId)?.needsEncryptedSession == true) break
             val candidate = clientOf(saved.dialing(endpoint), pairedToken)
             try {
                 return action(candidate)

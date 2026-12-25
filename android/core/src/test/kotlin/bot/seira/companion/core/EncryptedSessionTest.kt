@@ -26,6 +26,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.buildJsonObject
 import okhttp3.Call
@@ -35,6 +36,11 @@ import okhttp3.OkHttpClient
 private const val TOKEN = "synthetic-device-token"
 private const val OTHER_TOKEN = "synthetic-other-token"
 private const val RELAY = "relay1.seira.bot"
+
+private const val MARK_READ = "/api/bots/b1/read"
+
+/** Shorter than one ping interval, so a link that only ended because nobody used it comes too late. */
+private const val BEFORE_IDLE_END_MS = TestWaits.ASYNC_MS / 6
 
 /** A session with a pinned computer: everything travels inside the encrypted session, and nothing beside it. */
 class EncryptedSessionTest {
@@ -68,12 +74,17 @@ class EncryptedSessionTest {
         override fun online(): Boolean? = isOnline
     }
 
-    private class Saved(@Volatile var registry: ConnectionRegistry) : ConnectionStore {
+    private class Saved(
+        @Volatile var registry: ConnectionRegistry,
+        /** Runs in each save that brings a pin, before it is written. */
+        private val onPin: suspend () -> Unit = {},
+    ) : ConnectionStore {
         override suspend fun load(): Connection? = registry.activeConnection
         override suspend fun save(connection: Connection) = error("the registry is written whole")
         override suspend fun clear() = error("the registry is written whole")
         override suspend fun loadRegistry() = ConnectionRegistryRestore(registry, migratedLegacyConnection = false)
         override suspend fun saveRegistry(registry: ConnectionRegistry) {
+            if (registry.activeConnection?.transportPublicKey != null) onPin()
             this.registry = registry
         }
     }
@@ -268,6 +279,175 @@ class EncryptedSessionTest {
         assertTrue(computer.inside.any { it.path == "/api/events" })
     }
 
+    private suspend fun Session.markRead() = withShareClient("c1") { it.markBotRead("b1") }
+
+    /** Requests of [markRead], which nothing else in the session makes. */
+    private fun marksInside(computer: FakeComputer) = computer.inside.count { it.path == MARK_READ }
+
+    /** The requests of [markRead] that left in plain, and each plain stream after the first one. */
+    private fun plainAfterThePin(computer: FakeComputer): List<String?> =
+        computer.plain.map { it.path }.filter { it == MARK_READ } +
+            computer.plain.map { it.path }.filter { it.orEmpty().startsWith("/api/events") }.drop(1)
+
+    @Test
+    fun aSaveThatFailsDoesNotKeepThePlainRoute() = runBlocking<Unit> {
+        val computer = computer().also { it.answers["POST $MARK_READ"] = "{}" }
+        val saved = Saved(registry(pairing(computer, pin = null)), onPin = { throw IOException("disk full") })
+        tokens.held["c1"] = TOKEN
+        val session = session(saved = saved)
+        session.connect()
+        eventually { session.connection.value?.transportPublicKey != null }
+        session.markRead()
+        eventually { computer.inside.any { it.path == "/api/events" } }
+        session.disconnect()
+        session.connect()
+        session.markRead()
+        eventually { computer.inside.count { it.path == "/api/events" } >= 2 }
+        assertEquals(2, marksInside(computer))
+        assertEquals(emptyList(), plainAfterThePin(computer))
+    }
+
+    @Test
+    fun aSaveThatIsSlowOrCancelledDoesNotKeepThePlainRoute() = runBlocking<Unit> {
+        val computer = computer().also { it.answers["POST $MARK_READ"] = "{}" }
+        val entered = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        val saved = Saved(registry(pairing(computer, pin = null)), onPin = {
+            entered.complete(Unit)
+            release.await()
+        })
+        tokens.held["c1"] = TOKEN
+        val session = session(saved = saved)
+        session.connect()
+        withTimeout(TestWaits.ASYNC_MS) { entered.await() }
+        session.markRead()
+        assertEquals(1, marksInside(computer))
+
+        session.disconnect()
+        release.complete(Unit)
+        eventually { saved.registry.activeConnection?.transportPublicKey == computer.pin }
+        session.connectLive()
+        session.markRead()
+        assertEquals(2, marksInside(computer))
+        assertEquals(emptyList(), plainAfterThePin(computer))
+    }
+
+    @Test
+    fun workThatHoldsThePlainClientStopsWhenThePairingLearnsItsKey() = runBlocking<Unit> {
+        val computer = computer().also { it.answers["POST $MARK_READ"] = "{}" }
+        tokens.held["c1"] = TOKEN
+        val session = session(saved = Saved(registry(pairing(computer, pin = null))))
+        session.awaitRestored()
+        val used = mutableListOf<CompanionClient>()
+        session.withShareClient("c1") { client ->
+            used += client
+            if (used.size == 1) {
+                session.connect()
+                eventually { session.connection.value?.transportPublicKey != null }
+            }
+            client.markBotRead("b1")
+        }
+        assertEquals(listOf(false, true), used.map { it.transport != null })
+        assertEquals(1, marksInside(computer))
+        assertEquals(emptyList(), plainAfterThePin(computer))
+    }
+
+    @Test
+    fun aPinnedPairingWithSeveralRoutesIsNotProbedInPlain() = runBlocking<Unit> {
+        val computer = computer()
+        val gone = computer().also { it.server.shutdown() }
+        val session = session(pairing(computer).copy(endpoints = listOf(computer.endpoint, gone.endpoint)))
+        assertEquals(2, session.also { it.awaitRestored() }.connection.value?.orderedEndpoints?.size)
+        session.connectLive()
+        assertNothingOutside(computer)
+    }
+
+    @Test
+    fun aCredentialTravelsInsideTheSessionOnTheLocalNetwork() = runBlocking<Unit> {
+        val computer = computer()
+        computer.answers["POST /api/bots/b1/secret-cards/m1/provide"] = """{"provided":true,"resumed":false}"""
+        val secretKey = P256.generate().publicKey.base64Url()
+        val session = session(pairing(computer).copy(activeEndpoint = computer.endpoint, secretPublicKey = secretKey))
+        session.connectLive()
+        assertEquals(CompanionEndpointKind.LAN, session.connection.value?.activeEndpoint?.kind)
+        session.provideCredential(session.prepareCredential("synthetic-credential", secretChat, secretCard))
+        val sent = computer.inside.single { it.path.endsWith("/provide") }
+        assertFalse("synthetic-credential" in sent.body.decodeToString())
+        assertNothingOutside(computer)
+
+        val unpinned = computer()
+        unpinned.answers["GET /api/companion/endpoints"] = """{"serverName":"Computer","endpoints":[]}"""
+        val plain = session(
+            pairing(unpinned, pin = null).copy(
+                activeEndpoint = unpinned.endpoint, secretPublicKey = secretKey, transportPinSettled = true,
+            ),
+        )
+        plain.connectLive()
+        val refused = assertFailsWith<PhoneSecretException> {
+            plain.prepareCredential("synthetic-credential", secretChat, secretCard)
+        }
+        assertEquals(PhoneSecretException.Reason.INSECURE_TRANSPORT, refused.reason)
+    }
+
+    private val secretChat = Chat.BotChat(
+        Bot(
+            id = "b1", threadId = "t1", name = "Mochi", title = "", description = "", notifications = true,
+            color = "green", unread = false, modelSelection = ModelSelection("i", "m"), createdAt = 0.0,
+        ),
+    )
+    private val secretCard = Message(
+        "m1", Message.Role.BOT, Message.Kind.SECRET, 1.0,
+        secret = SecretRequestCardData(target = "ttsKey", requestKey = "request-1", label = "Voice key"),
+    )
+
+    private suspend fun assertEndsAtOnce(computer: FakeComputer, action: suspend () -> Unit) {
+        val link = computer.sessions.single()
+        action()
+        val hasEnded = withContext(Dispatchers.IO) { link.closed.await(BEFORE_IDLE_END_MS, TimeUnit.MILLISECONDS) }
+        assertTrue(hasEnded, "the link stayed open")
+    }
+
+    @Test
+    fun removingAPairingEndsItsLinkAtOnce() = runBlocking<Unit> {
+        for (remove in listOf<suspend (Session) -> Unit>({ it.forgetConnection("c1") }, { it.signOutAndAwait() })) {
+            val computer = computer()
+            val session = session(pairing(computer))
+            session.connectLive()
+            assertEndsAtOnce(computer) { remove(session) }
+        }
+    }
+
+    @Test
+    fun anEditedAddressEndsTheOldLinkAtOnce() = runBlocking<Unit> {
+        val key = P256.generate()
+        val old = computer(pinned = key)
+        val new = computer(pinned = key)
+        val session = session(pairing(old))
+        session.connectLive()
+        assertEndsAtOnce(old) { assertTrue(session.updateAddressAndAwait("127.0.0.1:${new.server.port}")) }
+        eventually { new.inside.any { it.path == "/api/events" } }
+        assertNothingOutside(new)
+    }
+
+    @Test
+    fun aDialThatFinishesAfterTheTransportRetiredIsClosed() = runBlocking<Unit> {
+        val computer = computer()
+        val opened = CompletableDeferred<E2eLink>()
+        val release = CompletableDeferred<Unit>()
+        val transport = E2eTransport(pairing(computer), TOKEN) { connection, token ->
+            E2eLink.open(connection, token, "test 1.0").also {
+                opened.complete(it)
+                release.await()
+            }
+        }
+        val caller = async(Dispatchers.Default) { runCatching { transport.open() } }
+        val link = withTimeout(TestWaits.ASYNC_MS) { opened.await() }
+        transport.retire()
+        release.complete(Unit)
+        assertIs<IOException>(caller.await().exceptionOrNull())
+        assertFalse(link.isOpen)
+    }
+
     @Test
     fun aPairingWithoutAPinAndAServerPairingStayAsTheyAre() = runBlocking<Unit> {
         val computer = computer()
@@ -308,6 +488,7 @@ class EncryptedSessionTest {
         val plain = CompanionClient(pairing(computer, pin = null), TOKEN, http)
         plain.stop()
         assertFailsWith<APIError.Transport> { plain.fleet() }
+        assertFailsWith<APIError.Transport> { plain.events(null).first() }
         assertEquals(emptyList(), dialed.toList())
     }
 

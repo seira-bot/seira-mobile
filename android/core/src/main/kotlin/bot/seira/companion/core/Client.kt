@@ -1903,9 +1903,9 @@ class CompanionClient internal constructor(
             .header("Accept", "text/event-stream")
             .build()
         val stream = eventStream(request, streamingClient)
-        val route = transport ?: return stream
         return flow {
-            openSession(route)
+            if (isStopped) throw APIError.Transport("Lost the connection.")
+            transport?.let { openSession(it) }
             emitAll(stream)
         }
     }
