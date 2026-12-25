@@ -27,10 +27,6 @@ struct E2eHex: Decodable, Equatable, CustomStringConvertible {
     var description: String { data.map { String(format: "%02x", $0) }.joined() }
 }
 
-extension SymmetricKey {
-    var e2eBytes: Data { withUnsafeBytes { Data($0) } }
-}
-
 /// The parts of the shared vectors that belong to the direct route.
 struct E2eVectors: Decodable {
     struct Inputs: Decodable {
@@ -250,98 +246,6 @@ struct E2eVectors: Decodable {
 
     func computerSession() throws -> E2eSession {
         try XCTUnwrap(try computer(transport: V2.transport, psks: [V2.psk]).accept(V2.message1.data)).session
-    }
-}
-
-struct E2eTestFailure: Error {
-    let message: String
-}
-
-/// The responder, written from the wire spec for tests only. A nil answer is the close with 4001.
-struct E2eTestComputer {
-    struct Step {
-        let name: String
-        let hash: Data
-        let chainingKey: Data
-        let key: Data?
-    }
-
-    struct Accepted {
-        let message2: Data
-        let session: E2eSession
-        let steps: [Step]
-    }
-
-    private struct Payload1: Decodable {
-        let v: Int
-        let conn: String
-        let app: String?
-    }
-
-    let transport: P256.KeyAgreement.PrivateKey
-    let route: E2eRoute
-    let psks: [SymmetricKey]
-    var ephemeral = P256.KeyAgreement.PrivateKey()
-    var payload2: (String) -> String = { #"{"v":1,"conn":"\#($0)"}"# }
-
-    func accept(_ message1: Data) throws -> Accepted? {
-        guard (81...593).contains(message1.count) else { return nil }
-        for psk in psks {
-            do {
-                if let accepted = try answer(message1, psk: psk) { return accepted }
-            } catch is E2eError {
-                continue
-            }
-        }
-        return nil
-    }
-
-    private func answer(_ message1: Data, psk: SymmetricKey) throws -> Accepted? {
-        let remote = Data(message1.prefix(65))
-        let own = ephemeral.publicKey.x963Representation
-        var state = NoiseSymmetricState(route: route, responderStatic: transport.publicKey.x963Representation)
-        var steps = [Self.step("s", state)]
-        state.mixKeyAndHash(psk)
-        steps.append(Self.step("msg1.psk", state))
-        state.mixHash(remote)
-        state.mixKey(remote)
-        steps.append(Self.step("msg1.e", state))
-        state.mixKey(try E2eP256.dh(transport, remote))
-        steps.append(Self.step("msg1.es", state))
-        guard let conn = Self.conn(try state.decryptAndHash(Data(message1.dropFirst(65)))) else { return nil }
-        steps.append(Self.step("msg1.payload", state))
-        state.mixHash(own)
-        state.mixKey(own)
-        steps.append(Self.step("msg2.e", state))
-        state.mixKey(try E2eP256.dh(ephemeral, remote))
-        steps.append(Self.step("msg2.ee", state))
-        let message2 = try own + state.encryptAndHash(Data(payload2(conn).utf8))
-        steps.append(Self.step("msg2.payload", state))
-        let keys = state.split()
-        let session = E2eSession(
-            sending: NoiseCipherState(key: keys.computerToPhone),
-            receiving: NoiseCipherState(key: keys.phoneToComputer),
-            handshakeHash: state.handshakeHash
-        )
-        return Accepted(message2: message2, session: session, steps: steps)
-    }
-
-    private static func step(_ name: String, _ state: NoiseSymmetricState) -> Step {
-        Step(
-            name: name,
-            hash: state.handshakeHash,
-            chainingKey: state.chainingKey.e2eBytes,
-            key: state.cipher?.key.e2eBytes
-        )
-    }
-
-    private static func conn(_ payload1: Data) -> String? {
-        guard let payload = try? JSONDecoder().decode(Payload1.self, from: payload1),
-              payload.v == 1,
-              (payload.app ?? "").utf16.count <= 40,
-              PhoneSecretCrypto.decodeBase64URL(payload.conn)?.count == 16
-        else { return nil }
-        return payload.conn
     }
 }
 

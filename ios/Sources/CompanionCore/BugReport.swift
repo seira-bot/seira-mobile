@@ -162,18 +162,22 @@ public final class BugReportMutations {
 @MainActor
 public struct BugReportFlow {
     private let client: CompanionClient
+    private let route: @MainActor (CompanionClient) async throws -> CompanionClient
     private let offer: BugOffer
     private let mutations: BugReportMutations
     private let refused: @MainActor () -> Void
     private let current: @MainActor () -> Bool
     private var path: String { "/api/bug-reports/drafts/\(offer.id)" }
 
+    /// `route` gives the client for one request, right before that request.
     public init(
         client: CompanionClient, offer: BugOffer, mutations: BugReportMutations,
+        route: @escaping @MainActor (CompanionClient) async throws -> CompanionClient = { $0 },
         refused: @escaping @MainActor () -> Void,
         current: @escaping @MainActor () -> Bool
     ) {
         self.client = client
+        self.route = route
         self.offer = offer
         self.mutations = mutations
         self.refused = refused
@@ -184,10 +188,12 @@ public struct BugReportFlow {
         guard !Task.isCancelled, current() else { throw ReportFailure.unavailable }
     }
 
-    private func request<T>(_ operation: () async throws -> T) async throws -> T {
+    private func request<T>(_ operation: (CompanionClient) async throws -> T) async throws -> T {
         try check()
         do {
-            let value = try await operation()
+            let host = try await route(client)
+            try check()
+            let value = try await operation(host)
             try check()
             return value
         } catch let error as APIError where error.isUnauthorized {
@@ -199,14 +205,14 @@ public struct BugReportFlow {
 
     public func visible() async -> Bool {
         guard offer.visible(to: offer.reader), !Task.isCancelled, current(),
-              let reader = try? await request({ try await client.readReportIdentity() }) else { return false }
+              let reader = try? await request({ try await $0.readReportIdentity() }) else { return false }
         return !Task.isCancelled && current() && offer.visible(to: reader)
     }
 
     public func review() async throws -> BugDraft {
         guard offer.canReview, await visible() else { throw ReportFailure.unavailable }
         try check()
-        let data = try await request { try await client.reportRequest("GET", path) }
+        let data = try await request { try await $0.reportRequest("GET", path) }
         let draft = try JSONDecoder().decode(BugDraft.self, from: data)
         guard draft.matches(offer), await visible() else { throw ReportFailure.unavailable }
         switch draft.state {
@@ -234,7 +240,7 @@ public struct BugReportFlow {
         try check()
         switch action {
         case .dismiss:
-            _ = try await request { try await client.reportRequest("POST", path + "/dismiss", expected: 204) }
+            _ = try await request { try await $0.reportRequest("POST", path + "/dismiss", expected: 204) }
             try check()
             return .dismissed
         case .send:
@@ -246,7 +252,7 @@ public struct BugReportFlow {
             return .opened
         }
         try check()
-        let bytes = try await request { try await client.reportRequest("POST", path + "/send", digest: digest) }
+        let bytes = try await request { try await $0.reportRequest("POST", path + "/send", digest: digest) }
         try check()
         let result = try JSONDecoder().decode(BugDraft.self, from: bytes)
         guard result.matches(offer) else { throw ReportFailure.unavailable }

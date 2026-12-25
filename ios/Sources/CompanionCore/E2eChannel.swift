@@ -25,7 +25,12 @@ public enum E2eLinkError: LocalizedError, Equatable, Sendable {
     case closed
 
     public var errorDescription: String? {
-        String(localized: "Can't reach your computer.")
+        switch self {
+        case .noDirectRoute:
+            String(localized: "This phone has no encrypted route to your computer. Pair it again with a new QR code from your computer.")
+        default:
+            String(localized: "Can't reach your computer.")
+        }
     }
 }
 
@@ -100,11 +105,12 @@ final class E2eChannel: NSObject, URLSessionWebSocketDelegate, @unchecked Sendab
 
     // MARK: - From any thread
 
-    /// Returns when message 2 proved that the computer holds the pinned key.
-    func connect(to url: URL) async throws {
+    /// Returns when message 2 proved that the computer holds the pinned key. `limit` is in seconds and ends the whole
+    /// attempt, also when each of its steps is still in time.
+    func connect(to url: URL, within limit: Double? = nil) async throws {
         try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { continuation in
-                queue.async { self.start(url, continuation) }
+                queue.async { self.start(url, within: limit, continuation) }
             }
         } onCancel: {
             queue.async { self.end(code: Self.closeDeadline, cause: CancellationError()) }
@@ -218,7 +224,7 @@ final class E2eChannel: NSObject, URLSessionWebSocketDelegate, @unchecked Sendab
 
     // MARK: - The handshake
 
-    private func start(_ url: URL, _ continuation: CheckedContinuation<Void, Error>) {
+    private func start(_ url: URL, within limit: Double?, _ continuation: CheckedContinuation<Void, Error>) {
         guard state == .idle else {
             continuation.resume(throwing: endCause ?? E2eLinkError.closed)
             return
@@ -241,6 +247,12 @@ final class E2eChannel: NSObject, URLSessionWebSocketDelegate, @unchecked Sendab
         after(relayHello == nil ? Self.connectSeconds : Self.relayConnectSeconds) { channel in
             guard channel.state == .connecting || channel.state == .relay else { return }
             channel.end(code: Self.closeDeadline, cause: E2eLinkError.timedOut)
+        }
+        if let limit {
+            after(limit) { channel in
+                guard channel.state != .open else { return }
+                channel.end(code: Self.closeDeadline, cause: E2eLinkError.timedOut)
+            }
         }
     }
 

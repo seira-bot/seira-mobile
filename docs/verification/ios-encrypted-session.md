@@ -16,8 +16,12 @@ swift test --filter E2eLinkTests
 The fake computer and the fake relay come from the wire spec. The tests check that a route sends nothing before its
 session, that requests and streams share one session, that a lost session comes back, and that a computer without the
 pinned key gets nothing. They also run the requests of a widget action in one session, and check that no extension
-makes a client outside `ShortLivedComputer`, `EncryptedRoute` and `plainClient`. No test runs `Session`, a widget or the
-share extension itself with the switch on.
+makes a client outside `ShortLivedComputer`, `EncryptedRoute` and `plainClient`, and that `Session` makes no request
+around `ready`, `withClient` and `perform`.
+
+`SessionEncryptedTransportTests` runs `Session` in the app on a simulator with the switch on: the event stream, a
+request, an upload, a lost session, and a refused computer after a relaunch. No test runs a widget or the share
+extension itself with the switch on.
 
 ## By hand
 
@@ -55,6 +59,17 @@ Quit the app before each step except step 19, so that only the extension reaches
 20. Remove the phone on the computer, then share a link. The sheet asks for a new pairing.
 21. Capture the Wi-Fi traffic during steps 14 and 17. No request and no `Authorization` header is readable.
 
-On a Mac, the sandbox stops the listener on 127.0.0.1 that a session needs, unless the app and both extensions have the
-entitlement `com.apple.security.network.server`. The files in `ios/Entitlements/macCatalyst` do not have it yet. Check
-this on a Mac before the switch goes on.
+### Refusals, the first pin and the Mac
+
+22. Give the saved pairing the address of a test program that accepts the session and answers with a wrong message 2,
+    as the forged computer in `SessionEncryptedTransportTests` does. Another computer that runs Seira is not enough:
+    it refuses the phone before that message. The phone says that it could not verify the computer. Quit and open the
+    app, and change to another computer and back. The phone says the same each time, and the test program gets no new
+    connection. Pair again: the chats load.
+23. Pair with a released build, then install the local build and open the app, the live browser and a chat at once.
+    Capture the Wi-Fi traffic: after the first encrypted session, no request leaves outside it.
+24. Use a phone that has only the hosted route to its computer, without Seira Relay. The app and the share sheet say to
+    pair again with a new QR code.
+25. On a Mac, run the Mac Catalyst build and repeat steps 1, 3, 14 and 17. The sandbox allows the listener on 127.0.0.1
+    that a session needs only with the entitlement `com.apple.security.network.server`, which the app and both extensions
+    have.
