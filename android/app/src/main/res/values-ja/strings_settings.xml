@@ -131,4 +131,15 @@
     <string name="ai_settings_recovery">自動復旧</string>
     <string name="ai_settings_rotate">使用量の上限でアカウントを切り替える</string>
     <string name="ai_settings_load_failed">これらの設定を読み込めませんでした。</string>
+    <string name="ai_settings_provider">プロバイダー</string>
+    <string name="ai_settings_routing">振り分けと抽出</string>
+    <string name="ai_settings_helpers">高速な判定と抽出を使う</string>
+    <string name="ai_settings_room_routing">ルームで応答するボット</string>
+    <string name="ai_settings_custom">カスタムエンドポイント</string>
+    <string name="ai_settings_cloud_plan">Cloud プランに含まれています</string>
+    <string name="ai_settings_images">画像</string>
+    <string name="ai_settings_image_primary">基本のプロバイダー</string>
+    <string name="ai_settings_image_fallback">予備のプロバイダー</string>
+    <string name="ai_settings_image_none">なし</string>
+    <string name="ai_settings_images_per_turn">1 回の返信の画像数</string>
 </resources>

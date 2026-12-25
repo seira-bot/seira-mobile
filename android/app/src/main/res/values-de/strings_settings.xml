@@ -131,4 +131,15 @@
     <string name="ai_settings_recovery">Automatische Wiederherstellung</string>
     <string name="ai_settings_rotate">Konten beim Nutzungslimit wechseln</string>
     <string name="ai_settings_load_failed">Diese Einstellungen konnten nicht geladen werden.</string>
+    <string name="ai_settings_provider">Anbieter</string>
+    <string name="ai_settings_routing">Weiterleitung und Auslesen</string>
+    <string name="ai_settings_helpers">Schnelle Entscheidungen und Auslesen verwenden</string>
+    <string name="ai_settings_room_routing">Wer in Räumen antwortet</string>
+    <string name="ai_settings_custom">Eigener Endpunkt</string>
+    <string name="ai_settings_cloud_plan">In deinem Cloud-Plan enthalten</string>
+    <string name="ai_settings_images">Bilder</string>
+    <string name="ai_settings_image_primary">Hauptanbieter</string>
+    <string name="ai_settings_image_fallback">Ersatzanbieter</string>
+    <string name="ai_settings_image_none">Keiner</string>
+    <string name="ai_settings_images_per_turn">Bilder pro Antwort</string>
 </resources>

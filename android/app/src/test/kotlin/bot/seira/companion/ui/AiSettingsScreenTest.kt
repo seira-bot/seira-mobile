@@ -139,7 +139,13 @@ class AiSettingsScreenTest {
                 "automaticRecoveryLaterBackups":[{"instanceId":"gone","model":"older-model"}],
                 "aiPool":{"enabled":true,"mode":"inOrder","members":[{"instanceId":"codex","model":"large"}]},
                 "accountRotation":{"enabled":false},"continueAfterLimit":{"enabled":true},
-                "savedCodexResets":{"enabled":true,"keep":2}}""",
+                "savedCodexResets":{"enabled":true,"keep":2},
+                "decider":{"provider":"custom","model":"studio-decider","baseUrl":"https://gateway.example.com/v1",
+                 "configured":true,"enabled":true,"jobs":{"roomRouting":false}},
+                "helpers":{"workersAiAccountId":"0123456789abcdef0123456789abcdef"},
+                "imageGen":{"ready":true,"maxPerTurn":6,"codexPlan":"plus","customUrl":"https://gateway.example.com/v1",
+                 "customModel":"studio-painter","primary":{"provider":"openai","model":"gpt-image-2"},
+                 "fallback":{"provider":"custom","model":"studio-painter"}}}""",
         )
         instances = json(providers)
         mount()
@@ -165,10 +171,20 @@ class AiSettingsScreenTest {
             row("1. Claude", "Claude Large"),
             row("2. Other AI", "older-model"),
             row("Rotate accounts at the usage limit", "Turned off"),
+            compose.onNodeWithText("Routing and extraction"),
+            row("Use fast decisions and extraction", "Turned on"),
+            row("Provider", "Custom endpoint"),
+            row("Who answers in rooms", "Turned off"),
+            compose.onNodeWithText("Images"),
+            row("Status", "Ready"),
+            row("Base provider", "OpenAI"),
+            row("Model", "gpt-image-2"),
+            row("Backup provider", "Custom endpoint"),
+            row("Images per reply", "6"),
         )
         val tops = inOrder.map { it.fetchSemanticsNode().positionInRoot.y }
         assertEquals(tops.sorted().distinct(), tops)
-        for (secret in listOf("Zq9X", "example.com", "/opt/tools", "http")) {
+        for (secret in listOf("Zq9X", "example.com", "/opt/tools", "http", "studio-", "0123456789", "plus")) {
             compose.onAllNodesWithText(secret, substring = true).assertCountEquals(0)
         }
         compose.onAllNodes(hasClickAction()).assertCountEquals(1)
@@ -184,9 +200,44 @@ class AiSettingsScreenTest {
         mount()
         openPage()
         waitForRow("Codex", "Ready")
-        for (text in listOf("AI pool", "When a limit is reached", "Backup model", "Rotate accounts at the usage limit")) {
+        val groups = listOf(
+            "AI pool", "When a limit is reached", "Backup model", "Rotate accounts at the usage limit",
+            "Routing and extraction", "Images",
+        )
+        for (text in groups) {
             compose.onAllNodesWithText(text).assertCountEquals(0)
         }
+    }
+
+    @Test
+    fun `helpers and images that are not set up say so and name no default`() {
+        config = json(
+            """{"decider":{"provider":"jev","configured":false,"enabled":false,"jobs":{"roomRouting":true}},
+                "imageGen":{"ready":false,"primary":{"provider":"new-service","model":"studio-painter"},"fallback":null}}""",
+        )
+        instances = json(providers)
+        mount()
+        openPage()
+        waitForRow("Use fast decisions and extraction", "Not set up")
+        row("Who answers in rooms", "Turned off").assertExists()
+        compose.onAllNodesWithText("Provider").assertCountEquals(0)
+        row("Status", "Not set up").assertExists()
+        row("Base provider", "Other AI").assertExists()
+        row("Backup provider", "None").assertExists()
+        for (text in listOf("TypeSafe Jev", "new-service", "studio-painter", "Model", "Images per reply")) {
+            compose.onAllNodesWithText(text).assertCountEquals(0)
+        }
+    }
+
+    @Test
+    fun `decisions of the Cloud plan name the plan and not the service behind it`() {
+        config = json("""{"decider":{"provider":"jev","included":true,"configured":true,"enabled":true}}""")
+        instances = json(providers)
+        mount()
+        openPage()
+        waitForRow("Provider", "Included with your Cloud plan")
+        compose.onAllNodesWithText("TypeSafe Jev").assertCountEquals(0)
+        compose.onAllNodesWithText("Images").assertCountEquals(0)
     }
 
     @Test

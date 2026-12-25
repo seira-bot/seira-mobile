@@ -131,4 +131,15 @@
     <string name="ai_settings_recovery">自動恢復</string>
     <string name="ai_settings_rotate">達到用量上限時輪換帳號</string>
     <string name="ai_settings_load_failed">無法載入這些設定。</string>
+    <string name="ai_settings_provider">供應商</string>
+    <string name="ai_settings_routing">分派和擷取</string>
+    <string name="ai_settings_helpers">使用快速判斷與擷取</string>
+    <string name="ai_settings_room_routing">聊天室中由誰回應</string>
+    <string name="ai_settings_custom">自訂端點</string>
+    <string name="ai_settings_cloud_plan">已包含在你的 Cloud 方案中</string>
+    <string name="ai_settings_images">圖片</string>
+    <string name="ai_settings_image_primary">主要供應商</string>
+    <string name="ai_settings_image_fallback">備用供應商</string>
+    <string name="ai_settings_image_none">無</string>
+    <string name="ai_settings_images_per_turn">每則回覆的圖片數</string>
 </resources>

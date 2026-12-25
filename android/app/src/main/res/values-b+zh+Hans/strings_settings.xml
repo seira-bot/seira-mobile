@@ -131,4 +131,15 @@
     <string name="ai_settings_recovery">自动恢复</string>
     <string name="ai_settings_rotate">达到用量上限时轮换账号</string>
     <string name="ai_settings_load_failed">无法加载这些设置。</string>
+    <string name="ai_settings_provider">提供方</string>
+    <string name="ai_settings_routing">分配和提取</string>
+    <string name="ai_settings_helpers">使用快速判断与提取</string>
+    <string name="ai_settings_room_routing">群组聊天里由谁回应</string>
+    <string name="ai_settings_custom">自定义端点</string>
+    <string name="ai_settings_cloud_plan">已包含在你的 Cloud 方案中</string>
+    <string name="ai_settings_images">图片</string>
+    <string name="ai_settings_image_primary">基础提供方</string>
+    <string name="ai_settings_image_fallback">备用提供方</string>
+    <string name="ai_settings_image_none">无</string>
+    <string name="ai_settings_images_per_turn">每次回复的图片数</string>
 </resources>

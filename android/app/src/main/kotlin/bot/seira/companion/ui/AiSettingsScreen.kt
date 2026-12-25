@@ -27,8 +27,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import bot.seira.companion.R
 import bot.seira.companion.core.AiChoice
+import bot.seira.companion.core.AiHelperState
+import bot.seira.companion.core.AiImageChoice
 import bot.seira.companion.core.AiPoolMode
 import bot.seira.companion.core.AiProviderState
+import bot.seira.companion.core.AiService
 import bot.seira.companion.core.AiSettings
 import bot.seira.companion.core.Session
 import bot.seira.companion.ui.home.PageTopBar
@@ -144,7 +147,57 @@ private fun AiSettingsGroups(settings: AiSettings) {
             settings = listOf(ReadOnlySetting(stringResource(R.string.ai_settings_rotate), onOff(it))),
         )
     }
+    ReadOnlySettingsGroup(
+        stringResource(R.string.ai_settings_routing),
+        listOfNotNull(
+            settings.helpers?.let {
+                ReadOnlySetting(stringResource(R.string.ai_settings_helpers), stringResource(it.label))
+            },
+            settings.helperService?.let {
+                ReadOnlySetting(stringResource(R.string.ai_settings_provider), serviceName(it))
+            },
+            settings.roomRouting?.let {
+                ReadOnlySetting(stringResource(R.string.ai_settings_room_routing), onOff(it))
+            },
+        ),
+    )
+    ReadOnlySettingsGroup(
+        stringResource(R.string.ai_settings_images),
+        listOfNotNull(
+            settings.imagesReady?.let {
+                ReadOnlySetting(
+                    stringResource(R.string.mobile_settings_status_label),
+                    stringResource(if (it) R.string.ai_settings_ready else R.string.ai_settings_not_set_up),
+                )
+            },
+        ) + imageRows(stringResource(R.string.ai_settings_image_primary), settings.imagePrimary) +
+            imageRows(stringResource(R.string.ai_settings_image_fallback), settings.imageFallback) +
+            listOfNotNull(
+                settings.imagesPerTurn?.let {
+                    ReadOnlySetting(stringResource(R.string.ai_settings_images_per_turn), it.toString())
+                },
+            ),
+    )
 }
+
+@Composable
+private fun imageRows(title: String, choice: AiImageChoice?): List<ReadOnlySetting> {
+    if (choice == null) return emptyList()
+    val service = choice.service?.let { serviceName(it) } ?: stringResource(R.string.ai_settings_image_none)
+    return listOfNotNull(
+        ReadOnlySetting(title, service),
+        choice.model?.let { ReadOnlySetting(stringResource(R.string.mobile_model_68c2cc7f), it) },
+    )
+}
+
+@Composable
+private fun serviceName(service: AiService): String = service.product ?: stringResource(
+    when (service) {
+        AiService.CUSTOM -> R.string.ai_settings_custom
+        AiService.CLOUD_PLAN -> R.string.ai_settings_cloud_plan
+        else -> R.string.ai_settings_other
+    },
+)
 
 @Composable
 private fun numbered(index: Int, choice: AiChoice) = ReadOnlySetting("${index + 1}. ${aiName(choice.name)}", choice.model)
@@ -162,6 +215,13 @@ private val AiProviderState.label: Int
         AiProviderState.NEEDS_SIGN_IN -> R.string.ai_settings_needs_sign_in
         AiProviderState.NOT_SET_UP -> R.string.ai_settings_not_set_up
         AiProviderState.OFF -> R.string.desktop_settings_off
+    }
+
+private val AiHelperState.label: Int
+    get() = when (this) {
+        AiHelperState.NOT_SET_UP -> R.string.ai_settings_not_set_up
+        AiHelperState.ON -> R.string.desktop_settings_on
+        AiHelperState.OFF -> R.string.desktop_settings_off
     }
 
 private val AiPoolMode.label: Int

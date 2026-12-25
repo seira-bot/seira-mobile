@@ -131,4 +131,15 @@
     <string name="ai_settings_recovery">स्वचालित रिकवरी</string>
     <string name="ai_settings_rotate">उपयोग सीमा पर खाते बदलें</string>
     <string name="ai_settings_load_failed">ये सेटिंग लोड नहीं हो सकीं।</string>
+    <string name="ai_settings_provider">प्रोवाइडर</string>
+    <string name="ai_settings_routing">रूटिंग और निकालना</string>
+    <string name="ai_settings_helpers">तेज़ फ़ैसले और जानकारी निकालना इस्तेमाल करें</string>
+    <string name="ai_settings_room_routing">रूम में कौन जवाब देता है</string>
+    <string name="ai_settings_custom">कस्टम एंडपॉइंट</string>
+    <string name="ai_settings_cloud_plan">आपके Cloud प्लान में शामिल</string>
+    <string name="ai_settings_images">इमेज</string>
+    <string name="ai_settings_image_primary">मुख्य प्रोवाइडर</string>
+    <string name="ai_settings_image_fallback">बैकअप प्रोवाइडर</string>
+    <string name="ai_settings_image_none">कोई नहीं</string>
+    <string name="ai_settings_images_per_turn">हर जवाब में इमेज</string>
 </resources>

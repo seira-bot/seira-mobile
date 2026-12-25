@@ -131,4 +131,15 @@
     <string name="ai_settings_recovery">Автоматическое восстановление</string>
     <string name="ai_settings_rotate">Сменять аккаунты при достижении лимита</string>
     <string name="ai_settings_load_failed">Не удалось загрузить эти настройки.</string>
+    <string name="ai_settings_provider">Провайдер</string>
+    <string name="ai_settings_routing">Маршрутизация и извлечение</string>
+    <string name="ai_settings_helpers">Использовать быстрые решения и извлечение данных</string>
+    <string name="ai_settings_room_routing">Кто отвечает в комнатах</string>
+    <string name="ai_settings_custom">Своя конечная точка</string>
+    <string name="ai_settings_cloud_plan">Входит в ваш тариф Cloud</string>
+    <string name="ai_settings_images">Изображения</string>
+    <string name="ai_settings_image_primary">Основной провайдер</string>
+    <string name="ai_settings_image_fallback">Запасной провайдер</string>
+    <string name="ai_settings_image_none">Нет</string>
+    <string name="ai_settings_images_per_turn">Изображений в одном ответе</string>
 </resources>

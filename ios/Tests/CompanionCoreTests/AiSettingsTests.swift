@@ -96,6 +96,13 @@ final class AiSettingsTests: XCTestCase {
             AiChoice(name: nil, model: "older-model"),
         ]
         full.accountRotation = true
+        full.helpers = .on
+        full.helperService = .custom
+        full.roomRouting = true
+        full.imagesReady = true
+        full.imagePrimary = AiImageChoice(service: .openai, model: "gpt-image-2")
+        full.imageFallback = AiImageChoice(service: .custom, model: nil)
+        full.imagesPerTurn = 6
         return full
     }
 
@@ -115,7 +122,11 @@ final class AiSettingsTests: XCTestCase {
         dump(instancesAnswer, to: &kept)
         dump(AiSettings(config: configAnswer, instances: instancesAnswer), to: &kept)
         XCTAssertTrue(kept.contains("Studio server"))
-        for secret in ["Zq9X", "example.com", "/opt/tools", "http", "login"] {
+        let secrets = [
+            "Zq9X", "example.com", "/opt/tools", "http", "login",
+            "studio-decider", "studio-painter", "0123456789abcdef", "plus",
+        ]
+        for secret in secrets {
             XCTAssertTrue(sent.contains(secret), secret)
             XCTAssertFalse(kept.contains(secret), secret)
         }
@@ -135,8 +146,13 @@ final class AiSettingsTests: XCTestCase {
             ("savedCodexResets", #"{"enabled":false}"#),
             ("automaticRecovery", #"{"enabled":false}"#),
             ("accountRotation", #"{"enabled":false}"#),
+            ("decider", #"{"configured":false}"#),
+            ("imageGen", #"{"ready":false}"#),
         ]
-        let shapes = ["null", "true", "7", #""on""#, "[1]", "{}", #"{"enabled":"true"}"#, #"{"enabled":1}"#]
+        let shapes = [
+            "null", "true", "7", #""on""#, "[1]", "{}", #"{"enabled":"true"}"#, #"{"enabled":1}"#,
+            #"{"configured":"true"}"#, #"{"ready":1}"#,
+        ]
         for broken in good.map(\.field) {
             var expected = AiSettings()
             expected.pool = broken == "aiPool" ? nil : false
@@ -144,6 +160,8 @@ final class AiSettingsTests: XCTestCase {
             expected.savedResets = broken == "savedCodexResets" ? nil : false
             expected.recovery = broken == "automaticRecovery" ? nil : false
             expected.accountRotation = broken == "accountRotation" ? nil : false
+            expected.helpers = broken == "decider" ? nil : .notSetUp
+            expected.imagesReady = broken == "imageGen" ? nil : false
             for shape in shapes {
                 let fields = good.map { entry -> String in
                     let value = entry.field == broken ? shape : entry.value
@@ -275,12 +293,126 @@ final class AiSettingsTests: XCTestCase {
         XCTAssertTrue(try saved(#""enabled":true,"keep":2"#, driver: "claudeAgent").isEmpty)
     }
 
-    func testTheMacAppStoreDesktopHasNoBackupModelAndNoRotation() throws {
+    func testTheMacAppStoreDesktopHasNoSettingFromTheBackupModelOn() throws {
         let body = #""automaticRecovery":{"enabled":false},"accountRotation":{"enabled":false},"#
-            + #""continueAfterLimit":{"enabled":true}"#
+            + #""continueAfterLimit":{"enabled":true},"#
+            + #""decider":{"provider":"jev","configured":true,"enabled":true,"jobs":{"roomRouting":true}},"#
+            + #""imageGen":{"ready":true,"primary":{"provider":"openai","model":"one"},"fallback":null,"maxPerTurn":4}"#
         var expected = AiSettings()
         expected.continueAfterLimit = true
         XCTAssertEqual(try settings(#"{"macAppStore":true,\#(body)}"#), expected)
+    }
+
+    func testTheHelpersAreOnOnlyWithAServiceThatDecides() throws {
+        func decider(_ fields: String) throws -> AiSettings { try settings(#"{"decider":{\#(fields)}}"#) }
+        let rest = #""provider":"openrouter","jobs":{"roomRouting":true}"#
+
+        var on = AiSettings()
+        on.helpers = .on
+        on.helperService = .openrouter
+        on.roomRouting = true
+        XCTAssertEqual(try decider(#""configured":true,"enabled":true,\#(rest)"#), on)
+
+        var off = AiSettings()
+        off.helpers = .off
+        off.helperService = .openrouter
+        off.roomRouting = false
+        XCTAssertEqual(try decider(#""configured":true,"enabled":false,\#(rest)"#), off)
+
+        var notSetUp = AiSettings()
+        notSetUp.helpers = .notSetUp
+        notSetUp.roomRouting = false
+        XCTAssertEqual(try decider(#""configured":false,"enabled":true,\#(rest)"#), notSetUp)
+
+        var serviceOnly = AiSettings()
+        serviceOnly.helperService = .openrouter
+        XCTAssertEqual(try decider(#""configured":true,"enabled":"yes",\#(rest)"#), serviceOnly)
+        XCTAssertTrue(try decider(#""enabled":true,\#(rest)"#).isEmpty)
+
+        let start = #""configured":true,"enabled":true"#
+        XCTAssertEqual(try decider(start + #","jobs":{"roomRouting":false}"#).roomRouting, false)
+        var helpersOnly = AiSettings()
+        helpersOnly.helpers = .on
+        for jobs in ["null", "7", "[]", "{}", #"{"roomRouting":"true"}"#, #"{"roomRouting":1}"#] {
+            XCTAssertEqual(try decider(start + #","jobs":\#(jobs)"#), helpersOnly, jobs)
+        }
+    }
+
+    func testAServiceHasTheNameOfItsProductAndNeverAGuessedOne() throws {
+        func service(_ fields: String) throws -> AiService? {
+            try settings(#"{"decider":{"configured":true,\#(fields)}}"#).helperService
+        }
+        let known: [(id: String, name: String)] = [
+            ("jev", "TypeSafe Jev"), ("workersai", "Cloudflare Workers AI"), ("openrouter", "OpenRouter"),
+            ("gemini", "Gemini"), ("openai", "OpenAI"), ("codex", "Codex"), ("xai", "Grok (xAI)"),
+            ("elevenlabs", "ElevenLabs"),
+        ]
+        for (id, name) in known {
+            XCTAssertEqual(try service(#""provider":"\#(id)""#)?.product, name, id)
+            let images = try settings(#"{"imageGen":{"primary":{"provider":"\#(id)","model":"one"}}}"#)
+            XCTAssertEqual(images.imagePrimary?.service?.product, name, id)
+            XCTAssertEqual(images.imagePrimary?.model, "one", id)
+        }
+        XCTAssertEqual(try service(#""provider":"custom""#), .custom)
+        for id in ["new-service", "cloudPlan", "CLOUD_PLAN", "other", "OpenAI"] {
+            XCTAssertEqual(try service(#""provider":"\#(id)""#), .other, id)
+        }
+        XCTAssertNil(AiService.custom.product)
+        XCTAssertNil(AiService.other.product)
+        XCTAssertNil(AiService.cloudPlan.product)
+        for id in ["null", "7", "true", #"" ""#, "{}"] {
+            XCTAssertNil(try service(#""provider":\#(id)"#), id)
+        }
+        XCTAssertEqual(try service(#""provider":"jev","included":true"#), .cloudPlan)
+        XCTAssertEqual(try service(#""provider":"jev","included":false"#), .jev)
+        XCTAssertEqual(try service(#""provider":"jev","included":null"#), .jev)
+        XCTAssertNil(try service(#""provider":"jev","included":"yes""#))
+    }
+
+    func testAnImageProviderShowsItsModelOnlyWhenTheModelCanNameNothingPrivate() throws {
+        func images(_ fields: String) throws -> AiSettings { try settings(#"{"imageGen":{\#(fields)}}"#) }
+        let slot = #"{"provider":"gemini","model":"gemini-2.5-flash-image"}"#
+        let gemini = AiImageChoice(service: .gemini, model: "gemini-2.5-flash-image")
+        var primaryOnly = AiSettings()
+        primaryOnly.imagePrimary = gemini
+        var fallbackOnly = AiSettings()
+        fallbackOnly.imageFallback = gemini
+        var both = primaryOnly
+        both.imageFallback = gemini
+        XCTAssertEqual(try images(#""primary":\#(slot),"fallback":\#(slot)"#), both)
+        var none = AiSettings()
+        none.imageFallback = AiImageChoice(service: nil, model: nil)
+        XCTAssertEqual(try images(#""primary":null,"fallback":null"#), none)
+        let unknown = ["7", "true", #""openai""#, "[]", "{}", #"{"model":"one"}"#, #"{"provider":7,"model":"one"}"#]
+        for shape in unknown {
+            XCTAssertEqual(try images(#""primary":\#(slot),"fallback":\#(shape)"#), primaryOnly, shape)
+            XCTAssertEqual(try images(#""primary":\#(shape),"fallback":\#(slot)"#), fallbackOnly, shape)
+        }
+        func primary(_ provider: String, _ model: String) throws -> AiImageChoice? {
+            try images(#""primary":{"provider":"\#(provider)","model":\#(model)}"#).imagePrimary
+        }
+        let typed = #""studio-painter""#
+        XCTAssertEqual(try primary("custom", typed), AiImageChoice(service: .custom, model: nil))
+        XCTAssertEqual(try primary("new-service", typed), AiImageChoice(service: .other, model: nil))
+        let unsafe = ["null", "7", #""""#, #""sk-ant-abcdefgh12345678""#, #""https://gateway.example.com/v1""#]
+        for model in unsafe {
+            XCTAssertEqual(try primary("openai", model), AiImageChoice(service: .openai, model: nil), model)
+        }
+        let safe = ["google/gemini-2.5-flash-image", "grok-imagine-image-2.0", "black-forest-labs/flux-3-image"]
+        for model in safe {
+            XCTAssertEqual(try primary("openrouter", #""\#(model)""#)?.model, model)
+        }
+    }
+
+    func testTheNumberOfImagesIsAWholeNumberAboveZero() throws {
+        func count(_ value: String) throws -> Int? {
+            try settings(#"{"imageGen":{"maxPerTurn":\#(value)}}"#).imagesPerTurn
+        }
+        XCTAssertEqual(try count("1"), 1)
+        XCTAssertEqual(try count("10"), 10)
+        for value in ["0", "-1", "1.5", #""4""#, "true", "null", "1e300", "[]"] {
+            XCTAssertNil(try count(value), value)
+        }
     }
 
     func testTheClientReadsBothAnswersAndOneFailureFailsTheLoad() async throws {

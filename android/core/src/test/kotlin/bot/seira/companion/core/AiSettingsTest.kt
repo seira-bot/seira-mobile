@@ -25,7 +25,10 @@ import okhttp3.mockwebserver.RecordedRequest
 
 class AiSettingsTest {
     private lateinit var server: MockWebServer
-    private val secrets = listOf("Zq9X", "example.com", "/opt/tools", "http", "login")
+    private val secrets = listOf(
+        "Zq9X", "example.com", "/opt/tools", "http", "login",
+        "studio-decider", "studio-painter", "0123456789abcdef", "plus",
+    )
 
     @Volatile
     private var config = MockResponse().setResponseCode(500)
@@ -87,6 +90,13 @@ class AiSettingsTest {
             AiChoice(null, "older-model"),
         ),
         accountRotation = true,
+        helpers = AiHelperState.ON,
+        helperService = AiService.CUSTOM,
+        roomRouting = true,
+        imagesReady = true,
+        imagePrimary = AiImageChoice(AiService.OPENAI, "gpt-image-2"),
+        imageFallback = AiImageChoice(AiService.CUSTOM, null),
+        imagesPerTurn = 6,
     )
 
     @Test
@@ -119,6 +129,8 @@ class AiSettingsTest {
             "savedCodexResets" to """{"enabled":false}""",
             "automaticRecovery" to """{"enabled":false}""",
             "accountRotation" to """{"enabled":false}""",
+            "decider" to """{"configured":false}""",
+            "imageGen" to """{"ready":false}""",
         )
         for (broken in good.keys) {
             val expected = AiSettings(
@@ -127,8 +139,14 @@ class AiSettingsTest {
                 savedResets = false.takeUnless { broken == "savedCodexResets" },
                 recovery = false.takeUnless { broken == "automaticRecovery" },
                 accountRotation = false.takeUnless { broken == "accountRotation" },
+                helpers = AiHelperState.NOT_SET_UP.takeUnless { broken == "decider" },
+                imagesReady = false.takeUnless { broken == "imageGen" },
             )
-            for (shape in listOf("null", "true", "7", "\"on\"", "[1]", "{}", """{"enabled":"true"}""", """{"enabled":1}""")) {
+            val shapes = listOf(
+                "null", "true", "7", "\"on\"", "[1]", "{}", """{"enabled":"true"}""", """{"enabled":1}""",
+                """{"configured":"true"}""", """{"ready":1}""",
+            )
+            for (shape in shapes) {
                 val body = good.entries.joinToString(",", "{", "}") { (field, value) ->
                     "\"$field\":${if (field == broken) shape else value}"
                 }
@@ -248,9 +266,93 @@ class AiSettingsTest {
     }
 
     @Test
-    fun theMacAppStoreDesktopHasNoBackupModelAndNoRotation() {
-        val body = """"automaticRecovery":{"enabled":false},"accountRotation":{"enabled":false},"continueAfterLimit":{"enabled":true}"""
+    fun theMacAppStoreDesktopHasNoSettingFromTheBackupModelOn() {
+        val body = """"automaticRecovery":{"enabled":false},"accountRotation":{"enabled":false},"continueAfterLimit":{"enabled":true},
+            "decider":{"provider":"jev","configured":true,"enabled":true,"jobs":{"roomRouting":true}},
+            "imageGen":{"ready":true,"primary":{"provider":"openai","model":"one"},"fallback":null,"maxPerTurn":4}"""
         assertEquals(AiSettings(continueAfterLimit = true), settings("""{"macAppStore":true,$body}"""))
+    }
+
+    @Test
+    fun theHelpersAreOnOnlyWithAServiceThatDecides() {
+        fun decider(fields: String) = settings("""{"decider":{$fields}}""")
+        val rest = """"provider":"openrouter","jobs":{"roomRouting":true}"""
+        assertEquals(
+            AiSettings(helpers = AiHelperState.ON, helperService = AiService.OPENROUTER, roomRouting = true),
+            decider(""""configured":true,"enabled":true,$rest"""),
+        )
+        assertEquals(
+            AiSettings(helpers = AiHelperState.OFF, helperService = AiService.OPENROUTER, roomRouting = false),
+            decider(""""configured":true,"enabled":false,$rest"""),
+        )
+        assertEquals(
+            AiSettings(helpers = AiHelperState.NOT_SET_UP, roomRouting = false),
+            decider(""""configured":false,"enabled":true,$rest"""),
+        )
+        assertEquals(AiSettings(helperService = AiService.OPENROUTER), decider(""""configured":true,"enabled":"yes",$rest"""))
+        assertEquals(AiSettings(), decider(""""enabled":true,$rest"""))
+        val on = """"configured":true,"enabled":true"""
+        assertEquals(false, decider("""$on,"jobs":{"roomRouting":false}""").roomRouting)
+        for (jobs in listOf("null", "7", "[]", "{}", """{"roomRouting":"true"}""", """{"roomRouting":1}""")) {
+            assertEquals(AiSettings(helpers = AiHelperState.ON), decider("""$on,"jobs":$jobs"""), jobs)
+        }
+    }
+
+    @Test
+    fun aServiceHasTheNameOfItsProductAndNeverAGuessedOne() {
+        fun service(fields: String) = settings("""{"decider":{"configured":true,$fields}}""").helperService
+        val known = mapOf(
+            "jev" to "TypeSafe Jev", "workersai" to "Cloudflare Workers AI", "openrouter" to "OpenRouter", "gemini" to "Gemini",
+            "openai" to "OpenAI", "codex" to "Codex", "xai" to "Grok (xAI)", "elevenlabs" to "ElevenLabs",
+        )
+        for ((id, name) in known) {
+            assertEquals(name, service(""""provider":"$id"""")?.product, id)
+            val images = settings("""{"imageGen":{"primary":{"provider":"$id","model":"one"}}}""")
+            assertEquals(name, images.imagePrimary?.service?.product, id)
+            assertEquals("one", images.imagePrimary?.model, id)
+        }
+        assertEquals(AiService.CUSTOM, service(""""provider":"custom""""))
+        for (id in listOf("new-service", "cloudPlan", "CLOUD_PLAN", "other", "OpenAI")) {
+            assertEquals(AiService.OTHER, service(""""provider":"$id""""), id)
+        }
+        assertNull(AiService.CUSTOM.product)
+        assertNull(AiService.OTHER.product)
+        assertNull(AiService.CLOUD_PLAN.product)
+        for (id in listOf("null", "7", "true", "\" \"", "{}")) assertNull(service(""""provider":$id"""), id)
+        assertEquals(AiService.CLOUD_PLAN, service(""""provider":"jev","included":true"""))
+        assertEquals(AiService.JEV, service(""""provider":"jev","included":false"""))
+        assertEquals(AiService.JEV, service(""""provider":"jev","included":null"""))
+        assertNull(service(""""provider":"jev","included":"yes""""))
+    }
+
+    @Test
+    fun anImageProviderShowsItsModelOnlyWhenTheModelCanNameNothingPrivate() {
+        fun images(fields: String) = settings("""{"imageGen":{$fields}}""")
+        val slot = """{"provider":"gemini","model":"gemini-2.5-flash-image"}"""
+        val gemini = AiImageChoice(AiService.GEMINI, "gemini-2.5-flash-image")
+        assertEquals(AiSettings(imagePrimary = gemini, imageFallback = gemini), images(""""primary":$slot,"fallback":$slot"""))
+        assertEquals(AiSettings(imageFallback = AiImageChoice(null, null)), images(""""primary":null,"fallback":null"""))
+        for (shape in listOf("7", "true", "\"openai\"", "[]", "{}", """{"model":"one"}""", """{"provider":7,"model":"one"}""")) {
+            assertEquals(AiSettings(imagePrimary = gemini), images(""""primary":$slot,"fallback":$shape"""), shape)
+            assertEquals(AiSettings(imageFallback = gemini), images(""""primary":$shape,"fallback":$slot"""), shape)
+        }
+        fun primary(provider: String, model: String) = images(""""primary":{"provider":"$provider","model":$model}""").imagePrimary
+        assertEquals(AiImageChoice(AiService.CUSTOM, null), primary("custom", "\"studio-painter\""))
+        assertEquals(AiImageChoice(AiService.OTHER, null), primary("new-service", "\"studio-painter\""))
+        for (model in listOf("null", "7", "\"\"", "\"sk-ant-abcdefgh12345678\"", "\"https://gateway.example.com/v1\"")) {
+            assertEquals(AiImageChoice(AiService.OPENAI, null), primary("openai", model), model)
+        }
+        for (model in listOf("google/gemini-2.5-flash-image", "grok-imagine-image-2.0", "black-forest-labs/flux-3-image")) {
+            assertEquals(model, primary("openrouter", "\"$model\"")?.model)
+        }
+    }
+
+    @Test
+    fun theNumberOfImagesIsAWholeNumberAboveZero() {
+        fun count(value: String) = settings("""{"imageGen":{"maxPerTurn":$value}}""").imagesPerTurn
+        assertEquals(1, count("1"))
+        assertEquals(10, count("10"))
+        for (value in listOf("0", "-1", "1.5", "\"4\"", "true", "null", "1e300", "[]")) assertNull(count(value), value)
     }
 
     @Test

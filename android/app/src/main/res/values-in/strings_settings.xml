@@ -131,4 +131,15 @@
     <string name="ai_settings_recovery">Pemulihan otomatis</string>
     <string name="ai_settings_rotate">Ganti akun saat batas pemakaian tercapai</string>
     <string name="ai_settings_load_failed">Pengaturan ini tidak bisa dimuat.</string>
+    <string name="ai_settings_provider">Penyedia</string>
+    <string name="ai_settings_routing">Perutean dan ekstraksi</string>
+    <string name="ai_settings_helpers">Pakai keputusan dan ekstraksi cepat</string>
+    <string name="ai_settings_room_routing">Siapa yang menjawab di grup</string>
+    <string name="ai_settings_custom">Endpoint kustom</string>
+    <string name="ai_settings_cloud_plan">Termasuk dalam paket Cloud kamu</string>
+    <string name="ai_settings_images">Gambar</string>
+    <string name="ai_settings_image_primary">Penyedia utama</string>
+    <string name="ai_settings_image_fallback">Penyedia cadangan</string>
+    <string name="ai_settings_image_none">Tidak ada</string>
+    <string name="ai_settings_images_per_turn">Gambar per balasan</string>
 </resources>

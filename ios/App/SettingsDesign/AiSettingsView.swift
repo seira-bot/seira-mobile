@@ -80,6 +80,15 @@ private struct AiSettingsRows: View {
 
     private var hasLimit: Bool { settings.continueAfterLimit != nil || settings.savedResets != nil }
 
+    private var hasRouting: Bool {
+        settings.helpers != nil || settings.helperService != nil || settings.roomRouting != nil
+    }
+
+    private var hasImages: Bool {
+        settings.imagesReady != nil || settings.imagePrimary != nil || settings.imageFallback != nil
+            || settings.imagesPerTurn != nil
+    }
+
     var body: some View {
         Section {
             Text("These are changed on the computer.")
@@ -100,6 +109,12 @@ private struct AiSettingsRows: View {
         }
         if let on = settings.accountRotation {
             Section { ReadOnlySettingRow(title: "Rotate accounts at the usage limit", value: onOff(on)) }
+        }
+        if hasRouting {
+            Section("Routing and extraction") { routingRows }
+        }
+        if hasImages {
+            Section("Images") { imageRows }
         }
     }
 
@@ -142,6 +157,49 @@ private struct AiSettingsRows: View {
         }
     }
 
+    @ViewBuilder private var routingRows: some View {
+        if let state = settings.helpers {
+            ReadOnlySettingRow(title: "Use fast decisions and extraction", value: Text(state.label))
+        }
+        if let service = settings.helperService {
+            ReadOnlySettingRow(title: "Provider", value: serviceName(service))
+        }
+        if let on = settings.roomRouting {
+            ReadOnlySettingRow(title: "Who answers in rooms", value: onOff(on))
+        }
+    }
+
+    @ViewBuilder private var imageRows: some View {
+        if let ready = settings.imagesReady {
+            ReadOnlySettingRow(title: "Status", value: ready ? Text("Ready") : Text("Not set up"))
+        }
+        if let primary = settings.imagePrimary {
+            imageChoiceRows("Base provider", primary)
+        }
+        if let fallback = settings.imageFallback {
+            imageChoiceRows("Backup provider", fallback)
+        }
+        if let count = settings.imagesPerTurn {
+            ReadOnlySettingRow(title: "Images per reply", value: Text(verbatim: String(count)))
+        }
+    }
+
+    @ViewBuilder private func imageChoiceRows(_ title: LocalizedStringKey, _ choice: AiImageChoice) -> some View {
+        ReadOnlySettingRow(title: title, value: choice.service.map(serviceName) ?? Text("None"))
+        if let model = choice.model {
+            ReadOnlySettingRow(title: "Model", value: Text(verbatim: model))
+        }
+    }
+
+    private func serviceName(_ service: AiService) -> Text {
+        if let product = service.product { return Text(verbatim: product) }
+        switch service {
+        case .custom: return Text("Custom endpoint")
+        case .cloudPlan: return Text("Included with your Cloud plan")
+        default: return Text("Other AI")
+        }
+    }
+
     private func choiceRow(_ name: Text, _ choice: AiChoice) -> some View {
         LabeledContent {
             if let model = choice.model { Text(verbatim: model) }
@@ -161,6 +219,16 @@ private extension AiProviderState {
         case .ready: return "Ready"
         case .needsSignIn: return "Needs sign-in"
         case .notSetUp: return "Not set up"
+        case .off: return "Turned off"
+        }
+    }
+}
+
+private extension AiHelperState {
+    var label: LocalizedStringKey {
+        switch self {
+        case .notSetUp: return "Not set up"
+        case .on: return "Turned on"
         case .off: return "Turned off"
         }
     }
