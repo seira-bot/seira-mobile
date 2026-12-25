@@ -1234,17 +1234,12 @@ final class Session: ObservableObject {
     ) -> CompanionClient {
         encrypted?.retire()
         encrypted = nil
-        guard Self.encrypts(connection) else {
+        guard connection.usesEncryptedSession else {
             return CompanionClient(connection: endpoint.map(connection.dialing) ?? connection, token: token)
         }
-        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
-        let route = EncryptedRoute(connection: connection, token: token, app: String("ios \(version)".prefix(40)))
+        let route = EncryptedRoute(connection: connection, token: token, app: EncryptedRoute.appLabel)
         encrypted = route
         return route.client
-    }
-
-    private static func encrypts(_ connection: Connection) -> Bool {
-        EncryptedTransport.isOn && connection.needsEncryptedSession
     }
 
     private func dropClient() {
@@ -1920,7 +1915,7 @@ final class Session: ObservableObject {
                 }
                 updated.reconcile(metadata)
                 self.persistActiveConnection(updated)
-                if self.encrypted == nil, Self.encrypts(updated), let token = self.token {
+                if self.encrypted == nil, updated.usesEncryptedSession, let token = self.token {
                     self.client = self.makeClient(for: updated, dialing: nil, token: token)
                     self.restartStream()
                     return

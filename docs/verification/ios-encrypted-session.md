@@ -1,9 +1,9 @@
 # iOS encrypted session
 
 A pairing that pins the key of its computer sends everything inside one encrypted session. It is off in released
-builds: `EncryptedTransport.isOn` in `ios/Sources/CompanionCore/EncryptedRoute.swift`. The widgets and the share
-extension do not use the session yet, and the computer refuses the token of the phone outside a session after the
-first one. So a phone that ran these steps needs a new pairing before it goes back to a released build.
+builds: `EncryptedTransport.isOn` in `ios/Sources/CompanionCore/EncryptedRoute.swift`. The app, the widgets and the
+share extension each open their own session. The computer refuses the token of the phone outside a session after the
+first one, so a phone that ran these steps needs a new pairing before it goes back to a released build.
 
 ## Tests
 
@@ -15,7 +15,9 @@ swift test --filter E2eLinkTests
 
 The fake computer and the fake relay come from the wire spec. The tests check that a route sends nothing before its
 session, that requests and streams share one session, that a lost session comes back, and that a computer without the
-pinned key gets nothing. No test runs `Session` itself with the switch on.
+pinned key gets nothing. They also run the requests of a widget action in one session, and check that no extension
+makes a client outside `ShortLivedComputer`, `EncryptedRoute` and `plainClient`. No test runs `Session`, a widget or the
+share extension itself with the switch on.
 
 ## By hand
 
@@ -35,3 +37,24 @@ Use a computer and a phone that are not in daily use. Set `EncryptedTransport.is
 11. Turn on airplane mode. The phone says that it is offline.
 12. Remove the phone on the computer. The phone asks for a new pairing.
 13. Capture the Wi-Fi traffic during step 3. No request and no `Authorization` header is readable.
+
+### Widgets and the share extension
+
+Quit the app before each step, so that only the extension reaches the computer. Do the steps on Wi-Fi, and steps 14,
+15 and 17 again on mobile data with Tailscale off.
+
+14. Answer a question from the Needs You widget. The bot goes on, and the row leaves the widget.
+15. Send a saved prompt from the Quick task widget, and tap **Run now** in the Routines widget. The widgets say that
+    each one was sent or started, and the computer shows each one once.
+16. Leave the Crew widget alone until it reads the computer again. Its rows match the computer.
+17. Share a link, then a picture and a file, to a bot. The label next to the computer names the route, and the bot gets
+    each share once.
+18. Put the computer to sleep and share a link. The sheet says that it could not reach the computer. Wake the computer
+    and tap the button to try again. The link arrives once.
+19. Keep the app open with a chat, and use a widget and the share sheet. The chat stays connected.
+20. Remove the phone on the computer, then share a link. The sheet asks for a new pairing.
+21. Capture the Wi-Fi traffic during steps 14 and 17. No request and no `Authorization` header is readable.
+
+On a Mac, the sandbox stops the listener on 127.0.0.1 that a session needs, unless the app and both extensions have the
+entitlement `com.apple.security.network.server`. The files in `ios/Entitlements/macCatalyst` do not have it yet. Check
+this on a Mac before the switch goes on.

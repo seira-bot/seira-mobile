@@ -9,6 +9,27 @@ public enum EncryptedTransport {
 extension Connection {
     /// Whether this pairing pins the key of its computer. A server pairing never does.
     public var needsEncryptedSession: Bool { transportPublicKey != nil && !pairedWithServer }
+
+    /// Whether requests of this pairing go through the encrypted session now.
+    public var usesEncryptedSession: Bool { usesEncryptedSession(when: EncryptedTransport.isOn) }
+
+    func usesEncryptedSession(when isOn: Bool) -> Bool { isOn && needsEncryptedSession }
+
+    /// The client of one plain route, for a process that has no `Session`: a widget or the share extension.
+    ///
+    /// Security invariant: a pairing that uses the encrypted session gets none, so its bearer cannot leave outside it.
+    public func plainClient(
+        dialing endpoint: CompanionEndpoint, token: String, requestTimeout: TimeInterval
+    ) throws -> CompanionClient {
+        try plainClient(dialing: endpoint, token: token, requestTimeout: requestTimeout, isOn: EncryptedTransport.isOn)
+    }
+
+    func plainClient(
+        dialing endpoint: CompanionEndpoint, token: String, requestTimeout: TimeInterval, isOn: Bool
+    ) throws -> CompanionClient {
+        guard !usesEncryptedSession(when: isOn) else { throw E2eLinkError.closed }
+        return CompanionClient(connection: dialing(endpoint), token: token, requestTimeout: requestTimeout)
+    }
 }
 
 /// What to do after the event stream of an `EncryptedRoute` failed.
@@ -50,6 +71,18 @@ public final class EncryptedRoute {
         self.init(connection: connection, token: token) { connection, token in
             try await E2eLink.open(connection: connection, token: token, app: app)
         }
+    }
+
+    /// The route of a pairing that uses the encrypted session, or nil when plain routes carry it.
+    public static func ifUsed(by connection: Connection, token: String) -> EncryptedRoute? {
+        guard connection.usesEncryptedSession else { return nil }
+        return EncryptedRoute(connection: connection, token: token, app: appLabel)
+    }
+
+    /// The label of the running app or extension.
+    public nonisolated static var appLabel: String {
+        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
+        return String("ios \(version)".prefix(40))
     }
 
     init(connection: Connection, token: String, opener: @escaping Opener) {
@@ -130,6 +163,27 @@ public final class EncryptedRoute {
             try? await Task.sleep(nanoseconds: 100_000_000)
         }
         return client
+    }
+
+    /// Runs `operation` once in the session, and opens one first if there is none. After `limit` the session closes, so
+    /// that nothing of the request goes on, and this throws `E2eLinkError.timedOut`. The computer can still have done
+    /// what the request asked. Use it only when nothing else uses this route.
+    public func perform<T: Sendable>(
+        within limit: Duration,
+        requestTimeout: TimeInterval,
+        _ operation: @Sendable (CompanionClient) async throws -> T
+    ) async throws -> T {
+        let deadline = ContinuousClock.now.advanced(by: limit)
+        let watchdog = Task {
+            try? await Task.sleep(until: deadline, clock: .continuous)
+            if !Task.isCancelled { close() }
+        }
+        defer { watchdog.cancel() }
+        do {
+            return try await operation(try await open().limited(to: requestTimeout))
+        } catch {
+            throw ContinuousClock.now >= deadline ? E2eLinkError.timedOut : error
+        }
     }
 
     /// Ends the session, and any attempt to open one. The next `open` dials again.

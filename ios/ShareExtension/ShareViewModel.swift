@@ -69,7 +69,10 @@ final class ShareViewModel: ObservableObject {
     private let context: NSExtensionContext
     private var connection: Connection?
     private var token: String?
+    /// The plain route that worked last.
     private var client: CompanionClient?
+    /// Set while the selected pairing uses the encrypted session; every request then goes through it.
+    private var encrypted: EncryptedRoute?
     private var items: LoadedShareItems?
     private var pendingDelivery: PendingDelivery?
     private var loadTask: Task<Void, Never>?
@@ -188,6 +191,7 @@ final class ShareViewModel: ObservableObject {
         loadTask = nil
         sendTask?.cancel()
         sendTask = nil
+        encrypted?.close()
         pendingDelivery = nil
         ShareItemLoader.cleanUp(items)
         items = nil
@@ -385,6 +389,7 @@ final class ShareViewModel: ObservableObject {
                 )
             }
             try Task.checkCancellation()
+            encrypted?.close()
             if let connection {
                 SeiraSharedConfiguration.sharedDefaults?.set(
                     delivery.destination.id,
@@ -423,12 +428,15 @@ final class ShareViewModel: ObservableObject {
     }
 
     private func connect(to selectedConnection: Connection) async throws {
+        encrypted?.close()
+        encrypted = nil
         guard let pairedToken = try SeiraSharedKeychain.token(for: selectedConnection.id) else {
             throw ShareExtensionError.notPaired
         }
         connection = selectedConnection
         token = pairedToken
         client = nil
+        encrypted = EncryptedRoute.ifUsed(by: selectedConnection, token: pairedToken)
         let fleet = try await firstReachableFleet(
             connection: selectedConnection,
             token: pairedToken
@@ -472,6 +480,11 @@ final class ShareViewModel: ObservableObject {
         _ operation: @escaping @Sendable (CompanionClient) async throws -> T
     ) async throws -> T {
         guard let connection, let token else { throw ShareExtensionError.notPaired }
+        if let encrypted {
+            return try await inSession(
+                of: encrypted, name: connection.name, requestTimeout: requestTimeout, deadline: deadline, operation
+            )
+        }
         var endpoints = connection.automaticEndpoints
         if let working = client?.connection.activeEndpoint,
            let index = endpoints.firstIndex(where: { $0.url == working.url }) {
@@ -487,10 +500,8 @@ final class ShareViewModel: ObservableObject {
                 var lastError: Error?
                 for endpoint in endpoints {
                     try Task.checkCancellation()
-                    let candidate = CompanionClient(
-                        connection: connection.dialing(endpoint),
-                        token: token,
-                        requestTimeout: requestTimeout
+                    let candidate = try connection.plainClient(
+                        dialing: endpoint, token: token, requestTimeout: requestTimeout
                     )
                     do {
                         return ShareRouteSuccess(
@@ -519,6 +530,24 @@ final class ShareViewModel: ObservableObject {
         return outcome.value
     }
 
+    /// Runs `operation` once in the session of `route`.
+    private func inSession<T: Sendable>(
+        of route: EncryptedRoute,
+        name: String,
+        requestTimeout: TimeInterval,
+        deadline: Duration,
+        _ operation: @escaping @Sendable (CompanionClient) async throws -> T
+    ) async throws -> T {
+        let value: T
+        do {
+            value = try await route.perform(within: deadline, requestTimeout: requestTimeout, operation)
+        } catch is E2eLinkError {
+            throw ShareExtensionError.offline(name)
+        }
+        if let connection { showRoute(Self.routeLabel(for: route.endpoint?.kind), of: connection.id) }
+        return value
+    }
+
     /// Read-only hydration can safely race every credential-approved route.
     /// This bounds initial share-sheet loading to one seven-second window,
     /// rather than serially spending the extension's lifetime on dead routes.
@@ -526,15 +555,18 @@ final class ShareViewModel: ObservableObject {
         connection: Connection,
         token: String
     ) async throws -> Fleet {
+        if let encrypted {
+            return try await inSession(
+                of: encrypted, name: connection.name, requestTimeout: 7, deadline: .seconds(18)
+            ) { client in
+                try await client.fleet(messages: 1)
+            }
+        }
         let endpoints = connection.automaticEndpoints
         guard !endpoints.isEmpty else { throw ShareExtensionError.offline(connection.name) }
         return try await withThrowingTaskGroup(of: FleetAttempt.self) { group in
             for (index, endpoint) in endpoints.enumerated() {
-                let candidate = CompanionClient(
-                    connection: connection.dialing(endpoint),
-                    token: token,
-                    requestTimeout: 7
-                )
+                let candidate = try connection.plainClient(dialing: endpoint, token: token, requestTimeout: 7)
                 group.addTask {
                     do {
                         return FleetAttempt(
@@ -584,11 +616,13 @@ final class ShareViewModel: ObservableObject {
 
     private func setWorkingClient(_ client: CompanionClient) {
         self.client = client
-        guard let index = computers.firstIndex(where: { $0.id == client.connection.id }) else { return }
+        showRoute(Self.routeLabel(for: client.connection), of: client.connection.id)
+    }
+
+    private func showRoute(_ label: String, of connectionID: String) {
+        guard let index = computers.firstIndex(where: { $0.id == connectionID }) else { return }
         computers[index] = ShareComputer(
-            id: computers[index].id,
-            name: computers[index].name,
-            routeLabel: Self.routeLabel(for: client.connection)
+            id: computers[index].id, name: computers[index].name, routeLabel: label
         )
     }
 
@@ -624,10 +658,13 @@ final class ShareViewModel: ObservableObject {
     }
 
     private func friendlyMessage(for error: Error) -> String {
+        let expired = "This phone's pairing has expired. Open Seira and pair it again."
+        switch encrypted?.failure(after: error, isOffline: false) {
+        case .notVerified, .removed: return expired
+        case .retry, nil: break
+        }
         if let apiError = error as? APIError {
-            if apiError.isUnauthorized {
-                return "This phone's pairing has expired. Open Seira and pair it again."
-            }
+            if apiError.isUnauthorized { return expired }
             if isAmbiguousTransport(error) {
                 return "Couldn't reach your computer. Keep Seira open on the computer, then try again."
             }
@@ -701,7 +738,13 @@ final class ShareViewModel: ObservableObject {
         let kind = connection.activeEndpoint?.kind
             ?? connection.automaticEndpoints.first?.kind
             ?? CompanionEndpoint.inferredDirectKind(connection.host)
+        return routeLabel(for: kind)
+    }
+
+    /// Nil is a relay.
+    private static func routeLabel(for kind: CompanionEndpointKind?) -> String {
         switch kind {
+        case nil: return "Seira Relay"
         case .hosted: return "Secure HTTPS"
         case .tailnet: return "Tailscale"
         case .lan, .bonjour: return "Local network"
