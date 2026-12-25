@@ -75,10 +75,13 @@ final class DepartmentPauseModel: ObservableObject {
     /// One request at a time for one access. A request that still waits on another computer does not count.
     func change(_ target: Target, paused: Bool, session: Session) async {
         guard session.departmentPauseAccess == target.access else {
-            // The phone lost the connection while a question or a note was open.
-            if session.isServing(target.access), session.status != .live {
-                notice = Notice(note: paused ? .notPaused : .notResumed, target: target)
-            }
+            // The phone lost the connection while a question or a note was open. The alert that asked closes first,
+            // because a note that comes in the same update is not shown.
+            guard session.isServing(target.access), session.status != .live else { return }
+            try? await Task.sleep(nanoseconds: 400_000_000)
+            guard session.isServing(target.access) else { return }
+            let held = loaded.map { $0.access == target.access && DepartmentPauseRules.isPaused(target.name, $0.state) } ?? false
+            notice = Notice(note: !paused ? .notResumed : held ? .mayStillRun : .notPaused, target: target)
             return
         }
         guard running?.access != target.access else { return }

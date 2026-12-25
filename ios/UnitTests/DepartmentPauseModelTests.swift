@@ -182,6 +182,12 @@ final class DepartmentPauseModelTests: XCTestCase {
         await change(true)
         XCTAssertEqual(PauseReplies.seen, [])
         XCTAssertEqual(model.notice?.note, .notPaused)
+
+        session.setStatusForTesting(.live)
+        await load(paused)
+        session.setStatusForTesting(.offline("gone"))
+        await change(true)
+        XCTAssertEqual(model.notice?.note, .mayStillRun, "a department that is paused already stays paused")
     }
 
     func testA401EndsTheAccess() async {
