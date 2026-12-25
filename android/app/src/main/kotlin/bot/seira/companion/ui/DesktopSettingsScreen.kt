@@ -24,7 +24,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import bot.seira.companion.R
 import bot.seira.companion.core.BrowserNotice
@@ -32,13 +31,11 @@ import bot.seira.companion.core.DesktopSettings
 import bot.seira.companion.core.PrivateDesktops
 import bot.seira.companion.core.Session
 import bot.seira.companion.ui.home.PageTopBar
-import bot.seira.companion.ui.settings.GroupCard
 import bot.seira.companion.ui.settings.GroupNote
-import bot.seira.companion.ui.settings.GroupTitle
 import bot.seira.companion.ui.settings.PageActionPill
-import bot.seira.companion.ui.settings.RowDivider
+import bot.seira.companion.ui.settings.ReadOnlySetting
+import bot.seira.companion.ui.settings.ReadOnlySettingsGroup
 import bot.seira.companion.ui.theme.Seira
-import bot.seira.companion.ui.theme.SeiraType
 
 /** The desktop's Desktops & browser page, to read only: the computer changes these settings. */
 @Composable
@@ -98,53 +95,46 @@ private fun DesktopSettingsGroups(settings: DesktopSettings) {
     GroupNote(stringResource(R.string.desktop_settings_note))
 
     settings.builtInBrowser?.let { on ->
-        ReadOnlyGroup(R.string.desktop_settings_browser, listOf(stringResource(R.string.desktop_settings_built_in) to onOff(on)))
+        ReadOnlySettingsGroup(
+            stringResource(R.string.desktop_settings_browser),
+            listOf(ReadOnlySetting(stringResource(R.string.desktop_settings_built_in), onOff(on))),
+        )
         settings.browserNotice?.let { GroupNote(stringResource(it.label)) }
     }
 
-    val notSetUp = stringResource(R.string.desktop_settings_not_set_up)
-    val setUp = stringResource(R.string.desktop_settings_set_up)
-    val desktops = listOfNotNull(
-        settings.privateDesktops?.let { stringResource(R.string.desktop_settings_private) to stringResource(it.label) },
-        settings.ownServers?.let { stringResource(R.string.desktop_settings_own_servers) to if (it) setUp else notSetUp },
-        settings.cloudVm?.let { stringResource(R.string.mobile_cloud_vm_26ca291f) to if (it) setUp else notSetUp },
+    ReadOnlySettingsGroup(
+        stringResource(R.string.desktop_settings_desktops),
+        listOfNotNull(
+            settings.privateDesktops?.let {
+                ReadOnlySetting(stringResource(R.string.desktop_settings_private), stringResource(it.label))
+            },
+            settings.ownServers?.let {
+                ReadOnlySetting(stringResource(R.string.desktop_settings_own_servers), setUp(it))
+            },
+            settings.cloudVm?.let {
+                ReadOnlySetting(stringResource(R.string.mobile_cloud_vm_26ca291f), setUp(it))
+            },
+        ),
     )
-    if (desktops.isNotEmpty()) ReadOnlyGroup(R.string.desktop_settings_desktops, desktops)
 
     settings.browserProfiles?.let { names ->
-        ReadOnlyGroup(
-            R.string.desktop_settings_profiles,
-            names.ifEmpty { listOf(stringResource(R.string.desktop_settings_no_profiles)) }.map { it to null },
+        ReadOnlySettingsGroup(
+            stringResource(R.string.desktop_settings_profiles),
+            names.ifEmpty { listOf(stringResource(R.string.desktop_settings_no_profiles)) }.map { ReadOnlySetting(it) },
         )
     }
 
     settings.savedSteps?.let { on ->
-        ReadOnlyGroup(
-            R.string.desktop_settings_automation,
-            listOf(stringResource(R.string.desktop_settings_saved_steps) to onOff(on)),
+        ReadOnlySettingsGroup(
+            stringResource(R.string.desktop_settings_automation),
+            listOf(ReadOnlySetting(stringResource(R.string.desktop_settings_saved_steps), onOff(on))),
         )
     }
 }
 
-/** Each row is a name and, where there is one, its value. */
 @Composable
-private fun ReadOnlyGroup(title: Int, rows: List<Pair<String, String?>>) {
-    GroupTitle(stringResource(title))
-    GroupCard {
-        rows.forEachIndexed { index, (name, value) ->
-            if (index > 0) RowDivider()
-            DesignRow(
-                title = name,
-                modifier = Modifier.semantics(mergeDescendants = true) {},
-                trailing = if (value != null) {
-                    { Text(value, style = SeiraType.body, color = Seira.colors.ink2) }
-                } else {
-                    null
-                },
-            )
-        }
-    }
-}
+private fun setUp(configured: Boolean): String =
+    stringResource(if (configured) R.string.desktop_settings_set_up else R.string.desktop_settings_not_set_up)
 
 @Composable
 private fun onOff(on: Boolean): String =

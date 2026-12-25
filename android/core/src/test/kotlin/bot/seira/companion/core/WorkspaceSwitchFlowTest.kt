@@ -35,8 +35,16 @@ class WorkspaceSwitchFlowTest {
 
         override suspend fun workspaces() = listed.also { calls += "list" }
 
-        override suspend fun startWorkspaceSwitch(id: String): PhoneWorkspaceSwitchResponse {
-            calls += "start"
+        var cancelled: PhoneWorkspaceSwitchResponse? = null
+
+        override suspend fun cancelWorkspaceSwitch(operationId: String): PhoneWorkspaceSwitchResponse? {
+            calls += "cancel $operationId"
+            failure?.let { throw it }
+            return cancelled
+        }
+
+        override suspend fun startWorkspaceSwitch(id: String, now: Boolean): PhoneWorkspaceSwitchResponse {
+            calls += if (now) "start now" else "start"
             hold?.await()
             failure?.let { throw it }
             return PhoneWorkspaceSwitchResponse(listed.orEmpty(), accepted)
@@ -192,6 +200,88 @@ class WorkspaceSwitchFlowTest {
         assertEquals(rejected(Reason.PAIRING_CHANGED), flow.finish(other))
         assertTrue(other.calls.isEmpty())
         assertEquals(rejected(Reason.NO_PENDING_SWITCH), flow.finish(computer))
+    }
+
+    private val offered = switch("pending").copy(canCancel = true)
+
+    @Test
+    fun openNowReplacesTheSwitchThatWaitsAndStillNeedsItsOwnProof() = runBlocking<Unit> {
+        flow.start("trading", computer)
+        val hurried = switch("done").copy(id = "a".repeat(32))
+        computer.accepted = hurried
+        computer.listed = computer.listed.orEmpty().map { if (it.id == "trading") it.copy(state = "waiting") else it }
+        computer.calls.clear()
+        computer.proof = { null }
+        assertEquals(rejected(Reason.VERIFICATION_FAILED), flow.start("trading", computer, openNow = true))
+        assertEquals(listOf("list", "start now", "prove"), computer.calls)
+
+        computer.proof = { WorkspaceSwitchCompletion(it.id, "trading", NEW, authenticatedByPairing = true) }
+        assertEquals(WorkspaceSwitchResult.Switched(NEW), flow.start("trading", computer, openNow = true))
+        assertEquals(null, flow.target)
+    }
+
+    @Test
+    fun aCancelNamesTheSwitchOfThisPhoneAndEndsIt() = runBlocking<Unit> {
+        computer.accepted = offered
+        flow.start("trading", computer)
+        assertTrue(flow.canCancel)
+        computer.cancelled = PhoneWorkspaceSwitchResponse(computer.listed.orEmpty(), switch("cancelled"))
+        computer.calls.clear()
+        assertEquals(WorkspaceSwitchResult.Ended("cancelled"), flow.cancel("trading", computer))
+        assertEquals(listOf("cancel $OPERATION"), computer.calls)
+        assertEquals(null, flow.target)
+        assertEquals(false, flow.canCancel)
+    }
+
+    @Test
+    fun aCancelAfterTheSwitchFinishedCountsTheSwitchWithItsProof() = runBlocking<Unit> {
+        computer.accepted = offered
+        computer.cancelled = PhoneWorkspaceSwitchResponse(switch = switch("done"))
+        flow.start("trading", computer)
+        assertEquals(WorkspaceSwitchResult.Switched(NEW), flow.cancel("trading", computer))
+
+        flow.start("trading", computer)
+        computer.proof = { null }
+        assertEquals(rejected(Reason.VERIFICATION_FAILED), flow.cancel("trading", computer))
+    }
+
+    @Test
+    fun aSwitchThatIsNotOfThisPhoneOrNotOfferedIsNeverCancelled() = runBlocking<Unit> {
+        assertEquals(rejected(Reason.NO_PENDING_SWITCH), flow.cancel("trading", computer))
+        flow.start("trading", computer)
+        computer.calls.clear()
+        assertEquals(rejected(Reason.NO_PENDING_SWITCH), flow.cancel("trading", computer), "an older computer offers none")
+        computer.status = offered
+        flow.finish(computer)
+        assertTrue(flow.canCancel)
+        assertEquals(rejected(Reason.NO_PENDING_SWITCH), flow.cancel("default", computer))
+        val other = Computer().apply { pairing = "pairing-2" }
+        assertEquals(rejected(Reason.PAIRING_CHANGED), flow.cancel("trading", other))
+        assertTrue(other.calls.isEmpty())
+        assertEquals(listOf("status $OPERATION"), computer.calls)
+    }
+
+    @Test
+    fun aCancelThatFailsKeepsTheSwitchAndOneThatTheComputerForgotEndsIt() = runBlocking<Unit> {
+        computer.accepted = offered
+        flow.start("trading", computer)
+        computer.failure = IOException("offline")
+        assertFailsWith<IOException> { flow.cancel("trading", computer) }
+        assertEquals("trading", flow.target)
+        computer.failure = null
+        computer.cancelled = PhoneWorkspaceSwitchResponse(computer.listed.orEmpty(), switch("pending"))
+        assertEquals(WorkspaceSwitchResult.Waiting(computer.listed.orEmpty()), flow.cancel("trading", computer))
+        assertEquals(false, flow.canCancel, "the switch opens now")
+        computer.status = offered
+        flow.finish(computer)
+        computer.cancelled = null
+        assertEquals(WorkspaceSwitchResult.Ended("expired"), flow.cancel("trading", computer))
+        assertEquals(null, flow.target)
+
+        flow.start("trading", computer)
+        computer.failure = APIError.Status(403)
+        assertFailsWith<APIError.Status> { flow.cancel("trading", computer) }
+        assertEquals(null, flow.target)
     }
 
     @Test

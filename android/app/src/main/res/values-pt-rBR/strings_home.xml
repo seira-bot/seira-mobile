@@ -41,6 +41,9 @@
     <string name="workspace_status_waiting_generic">Aguardando o trabalho terminar</string>
     <string name="workspace_status_unavailable">Indisponível</string>
     <string name="workspace_status_opening">Abrindo…</string>
+    <string name="workspace_open_now">Abrir agora</string>
+    <string name="workspace_open_now_title">Abrir %1$s agora?</string>
+    <string name="workspace_open_now_info">O trabalho em andamento no computador será interrompido.</string>
     <string name="workspace_notice_not_allowed">Este celular não pode abrir outros espaços de trabalho. No computador, abra Configurações → Celular e dispositivos e ative “Pode abrir outros espaços de trabalho” para este celular.</string>
     <string name="workspace_notice_gone">Esse espaço de trabalho não está mais no computador.</string>
     <string name="workspace_notice_unavailable">Esse espaço de trabalho não pode ser aberto agora.</string>

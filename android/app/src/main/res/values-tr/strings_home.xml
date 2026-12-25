@@ -41,6 +41,9 @@
     <string name="workspace_status_waiting_generic">İşin bitmesi bekleniyor</string>
     <string name="workspace_status_unavailable">Kullanılamıyor</string>
     <string name="workspace_status_opening">Açılıyor…</string>
+    <string name="workspace_open_now">Şimdi aç</string>
+    <string name="workspace_open_now_title">%1$s şimdi açılsın mı?</string>
+    <string name="workspace_open_now_info">Bilgisayarda süren iş durur.</string>
     <string name="workspace_notice_not_allowed">Bu telefon başka çalışma alanlarını açamaz. Bilgisayarda Ayarlar → Telefon ve cihazlar bölümünü açın ve bu telefon için “Can open other workspaces” seçeneğini açın.</string>
     <string name="workspace_notice_gone">Bu çalışma alanı artık bilgisayarda yok.</string>
     <string name="workspace_notice_unavailable">Bu çalışma alanı şu anda açılamıyor.</string>

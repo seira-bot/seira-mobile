@@ -65,7 +65,7 @@ struct DesktopSettingsView: View {
     @ViewBuilder private func browserSection(_ settings: DesktopSettings) -> some View {
         if let on = settings.builtInBrowser {
             SettingsSectionHeader(title: "Browser")
-            SettingsCard { ReadOnlySettingRow(title: Text("Built-in browser"), value: onOff(on)) }
+            SettingsCard { DesktopSettingRow(title: Text("Built-in browser"), value: onOff(on)) }
             if let notice = settings.browserNotice { SettingsCaption(text: text(notice)) }
         }
     }
@@ -75,15 +75,15 @@ struct DesktopSettingsView: View {
             SettingsSectionHeader(title: "Desktops")
             SettingsCard {
                 if let mode = settings.privateDesktops {
-                    ReadOnlySettingRow(title: Text("Private desktops"), value: text(mode))
+                    DesktopSettingRow(title: Text("Private desktops"), value: text(mode))
                 }
                 if let configured = settings.ownServers {
                     if settings.privateDesktops != nil { SettingsDivider() }
-                    ReadOnlySettingRow(title: Text("Your own servers"), value: setUp(configured))
+                    DesktopSettingRow(title: Text("Your own servers"), value: setUp(configured))
                 }
                 if let configured = settings.cloudVm {
                     if settings.privateDesktops != nil || settings.ownServers != nil { SettingsDivider() }
-                    ReadOnlySettingRow(title: Text("Cloud VM"), value: setUp(configured))
+                    DesktopSettingRow(title: Text("Cloud VM"), value: setUp(configured))
                 }
             }
         }
@@ -93,10 +93,10 @@ struct DesktopSettingsView: View {
         if let names = settings.browserProfiles {
             SettingsSectionHeader(title: "Browser profiles")
             SettingsCard {
-                if names.isEmpty { ReadOnlySettingRow(title: Text("No shared profiles yet.")) }
+                if names.isEmpty { DesktopSettingRow(title: Text("No shared profiles yet.")) }
                 ForEach(Array(names.enumerated()), id: \.offset) { index, name in
                     if index > 0 { SettingsDivider() }
-                    ReadOnlySettingRow(title: Text(verbatim: name))
+                    DesktopSettingRow(title: Text(verbatim: name))
                 }
             }
         }
@@ -105,7 +105,7 @@ struct DesktopSettingsView: View {
     @ViewBuilder private func automationSection(_ settings: DesktopSettings) -> some View {
         if let on = settings.savedSteps {
             SettingsSectionHeader(title: "Automation")
-            SettingsCard { ReadOnlySettingRow(title: Text("Repeat computer tasks without AI"), value: onOff(on)) }
+            SettingsCard { DesktopSettingRow(title: Text("Repeat computer tasks without AI"), value: onOff(on)) }
         }
     }
 
@@ -141,7 +141,7 @@ struct DesktopSettingsView: View {
     }
 }
 
-private struct ReadOnlySettingRow: View {
+private struct DesktopSettingRow: View {
     let title: Text
     var value: Text?
 

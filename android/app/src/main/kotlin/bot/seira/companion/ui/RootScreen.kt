@@ -536,6 +536,7 @@ internal fun PairedScreen(
                     onOpenConnectedApps = { navigator.push(Destination.ConnectedApps) }.takeIf { canAdminister },
                     onOpenAiUsage = { navigator.push(Destination.AiUsage) }.takeIf { canAdminister },
                     onOpenComputers = { navigator.push(Destination.Computers) },
+                    onOpenYouAndBots = { navigator.push(Destination.YouAndBots) },
                     onOpenAnnouncements = { navigator.push(Destination.Announcements) },
                     onOpenDesktopSettings = { navigator.push(Destination.DesktopSettings) },
                 )
@@ -552,6 +553,7 @@ internal fun PairedScreen(
                 )
                 Destination.ConnectedApps -> ConnectedAppsScreen(onBack = navigator::pop)
                 Destination.AiUsage -> AiUsageScreen(onBack = navigator::pop)
+                Destination.YouAndBots -> YouAndBotsScreen(onBack = navigator::pop)
                 Destination.Announcements -> AnnouncementsScreen(onBack = navigator::pop)
                 Destination.DesktopSettings -> DesktopSettingsScreen(onBack = navigator::pop)
                 Destination.ArchivedBots -> ArchivedBotsScreen(onBack = navigator::pop)

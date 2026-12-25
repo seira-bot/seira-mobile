@@ -724,14 +724,33 @@ class CompanionClient internal constructor(
     )
 
     /**
-     * Starts a switch and keeps the operation the computer answers with. Only a pairing with a server gets the identity
+     * Starts a switch and keeps the operation the computer answers with. [now] opens a workspace that waits at once: the
+     * computer stops the work it waits for. Only a pairing with a server gets the identity
      * check of [perform]. [WorkspaceSwitchFlow] calls this inside an [E2eLink], which names the computer by its key.
      */
-    suspend fun startWorkspaceSwitch(id: String): PhoneWorkspaceSwitchResponse {
+    suspend fun startWorkspaceSwitch(id: String, now: Boolean = false): PhoneWorkspaceSwitchResponse {
+        val body = buildJsonObject {
+            put("id", id)
+            if (now) put("now", true)
+        }
         val answer = send<PhoneWorkspaceSwitchResponse>(
-            makeRequest("POST", "/api/phones/self/workspaces/switch", body = buildJsonObject { put("id", id) }),
+            makeRequest("POST", "/api/phones/self/workspaces/switch", body = body),
         )
         return answer.copy(workspaces = WorkspacePolicy.normalized(answer.workspaces))
+    }
+
+    /** Ends one switch of this phone while it waits, by the operation id. 404 (unknown or expired) gives null. */
+    suspend fun cancelWorkspaceSwitch(operationId: String): PhoneWorkspaceSwitchResponse? = try {
+        val answer = send<PhoneWorkspaceSwitchResponse>(
+            makeRequest(
+                "POST",
+                "/api/phones/self/workspaces/switch/${segment(operationId)}/cancel",
+                body = buildJsonObject {},
+            ),
+        )
+        answer.copy(workspaces = WorkspacePolicy.normalized(answer.workspaces))
+    } catch (error: APIError.Status) {
+        if (error.code == 404) null else throw error
     }
 
     /** Reads one switch by the operation id. 404 (unknown, expired or not this phone's) gives null. */

@@ -32,14 +32,19 @@ other workspaces" for the phone in Settings → Phone & devices.
 3. Start a long turn on the computer, then tap the first workspace. The picker
    says what the computer waits for. When the turn ends, the phone moves over by
    itself while the picker is open.
-4. Repeat step 1 with mobile data only.
-5. Put the phone in airplane mode directly after a tap. Turn it off. The phone
+   Repeat it and tap "Cancel": the phone says that the switch was cancelled, and the
+   turn goes on. Repeat it and tap "Open now": the phone asks first, then the turn
+   stops and the phone moves over.
+4. Start a long turn and pick another workspace on the computer itself. The phone
+   shows no "Cancel" on the row that waits.
+5. Repeat step 1 with mobile data only.
+6. Put the phone in airplane mode directly after a tap. Turn it off. The phone
    shows the workspace that is open on the computer.
-6. Turn "Can open other workspaces" off, then tap a workspace in a picker that
+7. Turn "Can open other workspaces" off, then tap a workspace in a picker that
    was already open. The phone says that the computer does not allow it.
-7. Tap a notification from the first workspace while the second one is open. No
+8. Tap a notification from the first workspace while the second one is open. No
    chat of the wrong workspace opens.
-8. Do "Change between two workspaces" in
+9. Do "Change between two workspaces" in
    [android-saved-copy.md](android-saved-copy.md).
 
 Write the app version, the phone, the Android version, the network and the
@@ -48,4 +53,5 @@ result of each step in the pull request or the issue.
 ## Limits
 
 - The steps above have not been done yet. Only the automated checks have run.
-- "Open now" and "Cancel" for a workspace that waits are not in the app yet.
+- "Cancel" shows only when the computer says that it can cancel that switch. A
+  computer with an older version of Seira does not say so.

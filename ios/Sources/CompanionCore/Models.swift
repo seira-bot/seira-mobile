@@ -1738,6 +1738,17 @@ public struct ConfigFlag: Codable, Hashable, Sendable {
 public struct Profile: Codable, Hashable, Sendable {
     public var name: String
     public var email: String
+
+    private enum CodingKeys: String, CodingKey {
+        case name, email
+    }
+
+    /// An unknown shape reads as empty, so it cannot fail the whole config.
+    public init(from decoder: Decoder) throws {
+        let values = try? decoder.container(keyedBy: CodingKeys.self)
+        name = (try? values?.decode(String.self, forKey: .name)) ?? ""
+        email = (try? values?.decode(String.self, forKey: .email)) ?? ""
+    }
 }
 
 public struct VpsStatus: Codable, Hashable, Sendable {
@@ -1761,6 +1772,13 @@ public struct ConfigStatus: Codable, Sendable {
     public var features: ConfigFeatures?
     /// The workspace's prompt-cache setting. Raw, so an unknown shape cannot fail the config; read it through `BotModelSettings`.
     public var cacheKeepWarm: JSONValue?
+    /// The values of the "You and your bots" page. Raw for the same reason; read them through `YouAndBotsSettings`.
+    public var newBots: JSONValue?
+    public var rooms: JSONValue?
+    public var mcp: JSONValue?
+    public var botMemory: JSONValue?
+    public var threads: JSONValue?
+    public var macAppStore: JSONValue?
     /// Present only on a Team Cloud.
     public var team: ConfigTeam?
     /// What Desktops & browser shows. Raw, so an unknown shape cannot fail the config; read them through `DesktopSettings`.

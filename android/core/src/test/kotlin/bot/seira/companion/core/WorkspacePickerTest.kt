@@ -45,8 +45,23 @@ class WorkspacePickerTest {
 
         override fun canOpen(pairingId: String) = isPinned
 
-        override suspend fun openWorkspace(pairingId: String, workspaceId: String): WorkspaceSwitchResult {
-            opened += workspaceId
+        val cancels = mutableListOf<String>()
+        var offersCancel = false
+        var cancelling: suspend () -> WorkspaceSwitchResult = { WorkspaceSwitchResult.Ended("cancelled") }
+
+        override fun canCancelSwitch(pairingId: String) = offersCancel && target != null
+
+        override suspend fun cancelSwitch(pairingId: String, workspaceId: String): WorkspaceSwitchResult {
+            cancels += workspaceId
+            return cancelling().also { if (it !is WorkspaceSwitchResult.Waiting) target = null }
+        }
+
+        override suspend fun openWorkspace(
+            pairingId: String,
+            workspaceId: String,
+            now: Boolean,
+        ): WorkspaceSwitchResult {
+            opened += if (now) "$workspaceId now" else workspaceId
             return opening().also { target = workspaceId.takeIf { _ -> it is WorkspaceSwitchResult.Waiting } }
         }
 
@@ -229,6 +244,67 @@ class WorkspacePickerTest {
         assertFalse(m.open("pentest"), "another workspace can take its place")
         assertEquals(listOf("trading", "pentest"), source.opened)
         assertEquals("trading", m.state.value.opening, "a request that fails keeps the switch that waits")
+    }
+
+    private fun WorkspacePickerModel.row(id: String) = state.value.rows.first { it.workspace.id == id }
+
+    @Test
+    fun onlyARowThatWaitsOpensNow() = runBlocking {
+        val source = FakeSource(listOf(home, trading, pentest, locked))
+        val m = model(source)
+        m.refresh()
+        assertEquals(listOf("pentest"), m.state.value.rows.filter(m.state.value::opensNow).map { it.workspace.id })
+        source.opening = { WorkspaceSwitchResult.Switched("env-pentest") }
+        assertTrue(m.open("pentest", now = true))
+        assertEquals(listOf("pentest now"), source.opened)
+        source.isPinned = false
+        m.refresh()
+        assertFalse(m.state.value.opensNow(m.row("pentest")), "a pairing without a pinned key only reads")
+    }
+
+    @Test
+    fun onlyTheSwitchOfThisPhoneThatTheComputerOffersToCancelIsCancelled() = runBlocking {
+        val source = FakeSource(listOf(home, trading, pentest))
+        val m = model(source)
+        source.offersCancel = true
+        m.refresh()
+        assertFalse(m.state.value.cancels(m.row("pentest")), "the switch of someone else")
+        assertFalse(m.cancel("pentest"))
+        source.target = "pentest"
+        source.offersCancel = false
+        m.refresh()
+        assertFalse(m.state.value.cancels(m.row("pentest")), "an older computer")
+        assertFalse(m.cancel("pentest"))
+        source.offersCancel = true
+        m.refresh()
+        assertTrue(m.state.value.cancels(m.row("pentest")))
+        assertFalse(m.cancel("trading"))
+        assertTrue(source.cancels.isEmpty())
+
+        source.list = listOf(home, trading, pentest.copy(state = "ready", waitingFor = null))
+        assertFalse(m.cancel("pentest"))
+        assertEquals(listOf("pentest"), source.cancels)
+        assertEquals(WorkspaceNotice.CANCELLED, m.state.value.notice)
+        assertNull(m.state.value.opening)
+        assertFalse(m.state.value.canCancel)
+        assertFalse(m.state.value.asking)
+    }
+
+    @Test
+    fun aCancelThatComesAfterTheSwitchFinishedShowsTheNewWorkspace() = runBlocking {
+        val source = FakeSource(listOf(home, work.copy(state = "waiting"))).also { it.offersCancel = true }
+        val m = model(source)
+        source.target = "trading"
+        m.refresh()
+        source.cancelling = { throw IOException("offline") }
+        assertFalse(m.cancel("trading"))
+        assertEquals(WorkspaceNotice.FAILED, m.state.value.notice)
+        assertEquals("trading", m.state.value.opening, "a cancel that fails keeps the switch")
+        source.cancelling = { WorkspaceSwitchResult.Switched("env-trading") }
+        assertTrue(m.cancel("trading"))
+        assertEquals("trading", m.state.value.current?.id)
+        assertEquals(1, m.state.value.finished)
+        assertNull(m.state.value.notice)
     }
 
     @Test

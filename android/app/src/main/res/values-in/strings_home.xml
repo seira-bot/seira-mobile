@@ -40,6 +40,9 @@
     <string name="workspace_status_waiting_generic">Menunggu pekerjaan selesai</string>
     <string name="workspace_status_unavailable">Tidak tersedia</string>
     <string name="workspace_status_opening">Membuka…</string>
+    <string name="workspace_open_now">Buka sekarang</string>
+    <string name="workspace_open_now_title">Buka %1$s sekarang?</string>
+    <string name="workspace_open_now_info">Pekerjaan yang sedang berjalan di komputer akan berhenti.</string>
     <string name="workspace_notice_not_allowed">Ponsel ini tidak bisa membuka ruang kerja lain. Di komputer, buka Pengaturan → Ponsel &amp; perangkat dan aktifkan “Bisa membuka ruang kerja lain” untuk ponsel ini.</string>
     <string name="workspace_notice_gone">Ruang kerja itu sudah tidak ada di komputer.</string>
     <string name="workspace_notice_unavailable">Ruang kerja itu sedang tidak bisa dibuka.</string>

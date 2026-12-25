@@ -425,9 +425,22 @@ struct SettingsView: View {
                         }
                         .buttonStyle(SettingsRowButtonStyle())
                     }
+                    youAndBotsRow
                     if advancedMode { desktopSettingsRow }
                 }
             }
+        }
+    }
+
+    @ViewBuilder private var youAndBotsRow: some View {
+        if advancedMode {
+            SettingsDivider()
+            NavigationLink {
+                YouAndBotsView()
+            } label: {
+                SettingsLinkLabel(symbol: "person.2", title: "You and your bots")
+            }
+            .buttonStyle(SettingsRowButtonStyle())
         }
     }
 

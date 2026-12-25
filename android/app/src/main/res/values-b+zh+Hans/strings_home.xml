@@ -40,6 +40,9 @@
     <string name="workspace_status_waiting_generic">正在等待工作完成</string>
     <string name="workspace_status_unavailable">不可用</string>
     <string name="workspace_status_opening">正在打开…</string>
+    <string name="workspace_open_now">立即打开</string>
+    <string name="workspace_open_now_title">立即打开 %1$s？</string>
+    <string name="workspace_open_now_info">电脑上正在进行的工作会停止。</string>
     <string name="workspace_notice_not_allowed">这部手机无法打开其他工作区。请在电脑上打开“设置”→“手机和设备”，为这部手机开启“Can open other workspaces”。</string>
     <string name="workspace_notice_gone">该工作区已不在电脑上。</string>
     <string name="workspace_notice_unavailable">现在无法打开该工作区。</string>

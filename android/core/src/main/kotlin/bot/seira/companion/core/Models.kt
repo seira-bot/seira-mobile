@@ -1104,8 +1104,33 @@ data class ConfigFlag(
     val provider: String? = null,
 )
 
-@Serializable
+@Serializable(with = ProfileSerializer::class)
 data class Profile(val name: String, val email: String)
+
+/** An unknown shape reads as empty, so it cannot fail the whole config. */
+object ProfileSerializer : KSerializer<Profile> {
+    override val descriptor: SerialDescriptor = buildClassSerialDescriptor("Profile") {
+        element<String>("name", isOptional = true)
+        element<String>("email", isOptional = true)
+    }
+
+    override fun deserialize(decoder: Decoder): Profile {
+        val input = decoder as? JsonDecoder ?: throw SerializationException("Profile can only be decoded from JSON")
+        val fields = input.decodeJsonElement() as? JsonObject
+        fun text(key: String) = (fields?.get(key) as? JsonPrimitive)?.takeIf { it.isString }?.content.orEmpty()
+        return Profile(name = text("name"), email = text("email"))
+    }
+
+    override fun serialize(encoder: Encoder, value: Profile) {
+        val output = encoder as? JsonEncoder ?: throw SerializationException("Profile can only be encoded as JSON")
+        output.encodeJsonElement(
+            buildJsonObject {
+                put("name", value.name)
+                put("email", value.email)
+            },
+        )
+    }
+}
 
 /**
  * The one Live call a paired computer runs — `LiveCallState` in
@@ -1246,6 +1271,13 @@ data class ConfigStatus(
     val reader: String? = null,
     /** The workspace's prompt-cache setting. Raw, so an unknown shape cannot fail the config; read it through [BotModelSettings]. */
     val cacheKeepWarm: JsonElement? = null,
+    /** The values of the "You and your bots" page. Raw for the same reason; read them through [YouAndBotsSettings]. */
+    val newBots: JsonElement? = null,
+    val rooms: JsonElement? = null,
+    val mcp: JsonElement? = null,
+    val botMemory: JsonElement? = null,
+    val threads: JsonElement? = null,
+    val macAppStore: JsonElement? = null,
     /** Present only on a Team Cloud. */
     val team: ConfigTeam? = null,
     /** What Desktops & browser shows. Raw, so an unknown shape cannot fail the config; read them through [DesktopSettings]. */

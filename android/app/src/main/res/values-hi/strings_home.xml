@@ -41,6 +41,9 @@
     <string name="workspace_status_waiting_generic">काम पूरा होने का इंतज़ार है</string>
     <string name="workspace_status_unavailable">उपलब्ध नहीं</string>
     <string name="workspace_status_opening">खुल रहा है…</string>
+    <string name="workspace_open_now">अभी खोलें</string>
+    <string name="workspace_open_now_title">%1$s अभी खोलें?</string>
+    <string name="workspace_open_now_info">कंप्यूटर पर चल रहा काम रुक जाएगा।</string>
     <string name="workspace_notice_not_allowed">यह फ़ोन दूसरे वर्कस्पेस नहीं खोल सकता। कंप्यूटर पर सेटिंग्स → फ़ोन और डिवाइस खोलें और इस फ़ोन के लिए “Can open other workspaces” चालू करें।</string>
     <string name="workspace_notice_gone">वह वर्कस्पेस अब कंप्यूटर पर नहीं है।</string>
     <string name="workspace_notice_unavailable">वह वर्कस्पेस अभी नहीं खोला जा सकता।</string>
