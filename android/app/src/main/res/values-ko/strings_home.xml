@@ -39,4 +39,14 @@
     <string name="workspace_status_waiting">%1$s의 작업이 끝나기를 기다리는 중</string>
     <string name="workspace_status_waiting_generic">작업이 끝나기를 기다리는 중</string>
     <string name="workspace_status_unavailable">사용할 수 없음</string>
+    <string name="workspace_status_opening">여는 중…</string>
+    <string name="workspace_notice_not_allowed">이 휴대폰에서는 다른 워크스페이스를 열 수 없습니다. 컴퓨터에서 설정 → 휴대폰 및 기기를 열고 이 휴대폰의 “Can open other workspaces”를 켜세요.</string>
+    <string name="workspace_notice_gone">그 워크스페이스는 더 이상 컴퓨터에 없습니다.</string>
+    <string name="workspace_notice_unavailable">지금은 그 워크스페이스를 열 수 없습니다.</string>
+    <string name="workspace_notice_not_started">먼저 컴퓨터에서 이 워크스페이스를 한 번 여세요. 그다음 이 휴대폰에서 열 수 있습니다.</string>
+    <string name="workspace_notice_cancelled">전환이 취소되었습니다.</string>
+    <string name="workspace_notice_superseded">대신 다른 워크스페이스가 열렸습니다.</string>
+    <string name="workspace_notice_ended">워크스페이스가 열리지 않았습니다. 다시 시도하세요.</string>
+    <string name="workspace_notice_unconfirmed">워크스페이스가 열렸는지 휴대폰에서 확인하지 못했습니다.</string>
+    <string name="workspace_notice_failed">컴퓨터에 연결할 수 없습니다. 다시 시도하세요.</string>
 </resources>

@@ -60,10 +60,21 @@ private class LinkSwitchTransport(private val link: E2eLink) : WorkspaceSwitchTr
  * Do not open a link for a switch alone: the rest of the phone must use the encrypted session too.
  */
 class WorkspaceSwitchFlow(private val now: () -> Long = System::currentTimeMillis) {
-    private class Attempt(val guard: WorkspaceSwitchGuard, val pairing: String, val operationId: String)
+    private class Attempt(
+        val guard: WorkspaceSwitchGuard,
+        val pairing: String,
+        val operationId: String,
+        val workspaceId: String,
+        val endsAt: Long,
+    )
 
     private val turn = Mutex()
+
+    @Volatile
     private var attempt: Attempt? = null
+
+    /** The workspace of an accepted switch of this phone that has no result yet. */
+    val target: String? get() = attempt?.workspaceId
 
     /** Opens [workspaceId]. An accepted switch replaces one of this phone that still waits. A request that fails throws. */
     suspend fun start(workspaceId: String, link: E2eLink): WorkspaceSwitchResult =
@@ -71,7 +82,8 @@ class WorkspaceSwitchFlow(private val now: () -> Long = System::currentTimeMilli
 
     /**
      * Reads the switch that waits, once. Call it again later while it answers [WorkspaceSwitchResult.Waiting]. A read that
-     * fails throws and keeps the switch, so a new link of the same pairing can finish it.
+     * fails throws and keeps the switch, so a new link of the same pairing can finish it. A computer that no longer lets
+     * this phone switch (403) ends it.
      */
     suspend fun finish(link: E2eLink): WorkspaceSwitchResult = finish(LinkSwitchTransport(link))
 
@@ -96,7 +108,7 @@ class WorkspaceSwitchFlow(private val now: () -> Long = System::currentTimeMilli
             ) {
                 return WorkspaceSwitchResult.Rejected(WorkspaceSwitchOutcome.Reason.WRONG_OPERATION)
             }
-            attempt = Attempt(guard, transport.pairing, accepted.id)
+            attempt = Attempt(guard, transport.pairing, accepted.id, workspaceId, now() + OPERATION_TTL_MILLIS)
             settle(accepted, response.workspaces, transport)
         }
 
@@ -107,7 +119,12 @@ class WorkspaceSwitchFlow(private val now: () -> Long = System::currentTimeMilli
             attempt = null
             return WorkspaceSwitchResult.Rejected(WorkspaceSwitchOutcome.Reason.PAIRING_CHANGED)
         }
-        val status = transport.workspaceSwitch(waiting.operationId)
+        val status = try {
+            transport.workspaceSwitch(waiting.operationId)
+        } catch (error: APIError.Status) {
+            if (error.code == 403) attempt = null
+            throw error
+        }
         if (status == null) {
             attempt = null
             return WorkspaceSwitchResult.Ended("expired")
@@ -122,8 +139,10 @@ class WorkspaceSwitchFlow(private val now: () -> Long = System::currentTimeMilli
         transport: WorkspaceSwitchTransport,
     ): WorkspaceSwitchResult {
         val current = checkNotNull(attempt)
-        if (!status.isDone && !status.isEnded) return WorkspaceSwitchResult.Waiting(workspaces)
+        val isPending = !status.isDone && !status.isEnded
+        if (isPending && now() < current.endsAt) return WorkspaceSwitchResult.Waiting(workspaces)
         attempt = null
+        if (isPending) return WorkspaceSwitchResult.Ended("expired")
         if (status.isEnded) return WorkspaceSwitchResult.Ended(status.state)
         return when (val outcome = current.guard.complete(transport.pairing, transport.prove(status, now))) {
             is WorkspaceSwitchOutcome.Rejected -> WorkspaceSwitchResult.Rejected(outcome.reason)

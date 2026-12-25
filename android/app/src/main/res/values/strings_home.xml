@@ -40,4 +40,14 @@
     <string name="workspace_status_waiting">Waiting for %1$s to finish</string>
     <string name="workspace_status_waiting_generic">Waiting for work to finish</string>
     <string name="workspace_status_unavailable">Not available</string>
+    <string name="workspace_status_opening">Opening…</string>
+    <string name="workspace_notice_not_allowed">This phone can\'t open other workspaces. On the computer, open Settings → Phone &amp; devices and turn on “Can open other workspaces” for this phone.</string>
+    <string name="workspace_notice_gone">That workspace is no longer on the computer.</string>
+    <string name="workspace_notice_unavailable">That workspace can\'t be opened right now.</string>
+    <string name="workspace_notice_not_started">Open this workspace once on the computer first. Then you can open it from this phone.</string>
+    <string name="workspace_notice_cancelled">The switch was cancelled.</string>
+    <string name="workspace_notice_superseded">Another workspace was opened instead.</string>
+    <string name="workspace_notice_ended">The workspace didn\'t open. Try again.</string>
+    <string name="workspace_notice_unconfirmed">The phone couldn\'t confirm that the workspace opened.</string>
+    <string name="workspace_notice_failed">Couldn\'t reach the computer. Try again.</string>
 </resources>

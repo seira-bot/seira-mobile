@@ -40,4 +40,14 @@
     <string name="workspace_status_waiting">Wartet, bis %1$s fertig ist</string>
     <string name="workspace_status_waiting_generic">Wartet, bis die Arbeit fertig ist</string>
     <string name="workspace_status_unavailable">Nicht verfügbar</string>
+    <string name="workspace_status_opening">Wird geöffnet…</string>
+    <string name="workspace_notice_not_allowed">Dieses Telefon kann keine anderen Arbeitsbereiche öffnen. Öffne auf dem Computer Einstellungen → Telefon &amp; Geräte und schalte „Can open other workspaces“ für dieses Telefon ein.</string>
+    <string name="workspace_notice_gone">Dieser Arbeitsbereich ist nicht mehr auf dem Computer.</string>
+    <string name="workspace_notice_unavailable">Dieser Arbeitsbereich lässt sich gerade nicht öffnen.</string>
+    <string name="workspace_notice_not_started">Öffne diesen Arbeitsbereich zuerst einmal auf dem Computer. Danach kannst du ihn von diesem Telefon aus öffnen.</string>
+    <string name="workspace_notice_cancelled">Der Wechsel wurde abgebrochen.</string>
+    <string name="workspace_notice_superseded">Stattdessen wurde ein anderer Arbeitsbereich geöffnet.</string>
+    <string name="workspace_notice_ended">Der Arbeitsbereich wurde nicht geöffnet. Versuch es noch einmal.</string>
+    <string name="workspace_notice_unconfirmed">Das Telefon konnte nicht bestätigen, dass der Arbeitsbereich geöffnet wurde.</string>
+    <string name="workspace_notice_failed">Der Computer ist nicht erreichbar. Versuch es noch einmal.</string>
 </resources>

@@ -40,4 +40,14 @@
     <string name="workspace_status_waiting">%1$s işini bitirene kadar bekleniyor</string>
     <string name="workspace_status_waiting_generic">İşin bitmesi bekleniyor</string>
     <string name="workspace_status_unavailable">Kullanılamıyor</string>
+    <string name="workspace_status_opening">Açılıyor…</string>
+    <string name="workspace_notice_not_allowed">Bu telefon başka çalışma alanlarını açamaz. Bilgisayarda Ayarlar → Telefon ve cihazlar bölümünü açın ve bu telefon için “Can open other workspaces” seçeneğini açın.</string>
+    <string name="workspace_notice_gone">Bu çalışma alanı artık bilgisayarda yok.</string>
+    <string name="workspace_notice_unavailable">Bu çalışma alanı şu anda açılamıyor.</string>
+    <string name="workspace_notice_not_started">Önce bu çalışma alanını bilgisayarda bir kez açın. Ardından bu telefondan açabilirsiniz.</string>
+    <string name="workspace_notice_cancelled">Geçiş iptal edildi.</string>
+    <string name="workspace_notice_superseded">Onun yerine başka bir çalışma alanı açıldı.</string>
+    <string name="workspace_notice_ended">Çalışma alanı açılmadı. Yeniden deneyin.</string>
+    <string name="workspace_notice_unconfirmed">Telefon, çalışma alanının açıldığını doğrulayamadı.</string>
+    <string name="workspace_notice_failed">Bilgisayara ulaşılamadı. Yeniden deneyin.</string>
 </resources>

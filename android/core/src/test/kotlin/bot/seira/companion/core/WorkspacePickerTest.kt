@@ -1,13 +1,21 @@
 package bot.seira.companion.core
 
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.yield
 import java.io.IOException
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** The state of the read-only workspace picker. The Swift twin is `WorkspacePickerTests.swift`. */
+/** The state of the workspace picker. The iOS picker is still read-only. The Swift twin is `WorkspacePickerTests.swift`. */
 class WorkspacePickerTest {
     private class FakeSource(var list: List<PhoneWorkspace>? = emptyList()) : WorkspaceSource {
         val reads = mutableListOf<String>()
@@ -18,6 +26,8 @@ class WorkspacePickerTest {
         var duringRead: () -> Unit = {}
 
         override suspend fun workspaces(pairingId: String): List<PhoneWorkspace>? {
+            // A real request ends when its caller is cancelled.
+            currentCoroutineContext().ensureActive()
             reads += pairingId
             duringRead()
             if (listFails) throw IOException("offline")
@@ -27,6 +37,24 @@ class WorkspacePickerTest {
         override suspend fun workspaceChanged(pairingId: String, environmentId: String?) {
             changes += pairingId
         }
+
+        var isPinned = true
+        val opened = mutableListOf<String>()
+        var opening: suspend () -> WorkspaceSwitchResult = { WorkspaceSwitchResult.Waiting(emptyList()) }
+        var finished: () -> WorkspaceSwitchResult = { WorkspaceSwitchResult.Waiting(emptyList()) }
+
+        override fun canOpen(pairingId: String) = isPinned
+
+        override suspend fun openWorkspace(pairingId: String, workspaceId: String): WorkspaceSwitchResult {
+            opened += workspaceId
+            return opening().also { target = workspaceId.takeIf { _ -> it is WorkspaceSwitchResult.Waiting } }
+        }
+
+        override suspend fun finishSwitch(pairingId: String) =
+            if (target == null) null else finished().also { if (it !is WorkspaceSwitchResult.Waiting) target = null }
+
+        var target: String? = null
+        override fun switchTarget(pairingId: String) = target
     }
 
     private val home = PhoneWorkspace(id = "home", name = "Home", current = true)
@@ -53,7 +81,7 @@ class WorkspacePickerTest {
     }
 
     @Test
-    fun noRowOffersAnAction() = runBlocking {
+    fun onlyAReadyRowOpens() = runBlocking {
         val m = model(FakeSource(listOf(home, trading, pentest, locked)))
         m.refresh()
 
@@ -64,14 +92,224 @@ class WorkspacePickerTest {
         assertEquals("Nadia", WorkspacePicker.waitingFor(rows.getValue("pentest").workspace))
         assertEquals(WorkspaceStatus.UNAVAILABLE, rows.getValue("locked").status)
         assertTrue(m.state.value.polling)
-        // The row type has no tap and no button: nothing here can start, hurry or cancel a switch.
-        assertEquals(setOf("workspace", "status"), WorkspaceRow::class.java.declaredFields.map { it.name }.toSet())
+        assertEquals(listOf("trading"), rows.values.filter(m.state.value::opens).map { it.workspace.id })
     }
 
     @Test
-    fun theModelHasNoWayToAskTheComputerForASwitch() {
-        val source = WorkspaceSource::class.java.declaredMethods.map { it.name }.toSet()
-        assertEquals(setOf("workspaces", "workspaceChanged"), source)
+    fun aPairingWithoutAPinnedKeyOpensNothing() = runBlocking {
+        val source = FakeSource(listOf(home, trading)).also { it.isPinned = false }
+        val m = model(source)
+        m.refresh()
+        assertTrue(m.state.value.rows.none(m.state.value::opens))
+        assertFalse(m.open("trading"))
+        assertTrue(source.opened.isEmpty())
+    }
+
+    private val work = trading.copy(environmentId = "env-trading")
+
+    @Test
+    fun aSwitchOfThisPhoneIsNotTakenAsAChangeAgain() = runBlocking {
+        val source = FakeSource(listOf(home, work))
+        val m = model(source)
+        m.refresh()
+        source.opening = { WorkspaceSwitchResult.Switched("env-trading") }
+        assertTrue(m.open("trading"))
+        assertEquals("trading", m.state.value.current?.id)
+        source.list = listOf(home.copy(current = false), work.copy(current = true))
+        m.refresh()
+        assertTrue(source.changes.isEmpty(), "the session reloaded already")
+        assertNull(m.state.value.notice)
+    }
+
+    @Test
+    fun aSwitchThatWaitsIsReadWithEachList() = runBlocking {
+        val source = FakeSource(listOf(home, work))
+        val m = model(source)
+        m.refresh()
+        assertFalse(m.state.value.polling)
+        assertFalse(m.open("trading"))
+        assertTrue(m.state.value.polling)
+        assertEquals("trading", m.state.value.opening)
+        assertTrue(m.state.value.rows.none(m.state.value::opens), "a second tap would ask again")
+        assertEquals(0, m.state.value.finished)
+        source.finished = { throw IOException("offline") }
+        m.refresh()
+        assertTrue(m.state.value.polling, "a read that fails keeps the switch")
+        source.finished = { WorkspaceSwitchResult.Switched("env-trading") }
+        source.list = listOf(home.copy(current = false), work.copy(current = true))
+        m.refresh()
+        assertEquals("trading", m.state.value.current?.id)
+        assertFalse(m.state.value.polling)
+        assertNull(m.state.value.opening)
+        assertEquals(1, m.state.value.finished, "the sheet closes")
+        assertTrue(source.changes.isEmpty())
+    }
+
+    @Test
+    fun aCallerThatIsCancelledByTheReloadStillKeepsTheResult() = runBlocking<Unit> {
+        val source = FakeSource(listOf(home, work))
+        val m = model(source)
+        m.refresh()
+        source.target = "trading"
+        val caller = Job()
+        source.finished = { WorkspaceSwitchResult.Switched("env-trading").also { caller.cancel() } }
+        launch(caller) { m.refresh() }.join()
+        assertEquals("trading", m.state.value.current?.id)
+    }
+
+    @Test
+    fun eachRefusalSaysWhy() = runBlocking {
+        fun rejected(reason: WorkspaceSwitchOutcome.Reason) = WorkspaceSwitchResult.Rejected(reason)
+        val cases = listOf<Pair<suspend () -> WorkspaceSwitchResult, WorkspaceNotice?>>(
+            suspend { throw APIError.Status(403) } to WorkspaceNotice.NOT_ALLOWED,
+            suspend { throw APIError.Status(404) } to WorkspaceNotice.GONE,
+            suspend { throw APIError.Status(409) } to WorkspaceNotice.UNAVAILABLE,
+            suspend { throw IOException("offline") } to WorkspaceNotice.FAILED,
+            suspend { WorkspaceSwitchResult.Ended("failed") } to WorkspaceNotice.ENDED,
+            suspend { WorkspaceSwitchResult.Ended("expired") } to WorkspaceNotice.ENDED,
+            suspend { WorkspaceSwitchResult.Ended("cancelled") } to WorkspaceNotice.CANCELLED,
+            suspend { WorkspaceSwitchResult.Ended("superseded") } to WorkspaceNotice.SUPERSEDED,
+            suspend { WorkspaceSwitchResult.NeedsPairing } to WorkspaceNotice.NOT_STARTED_YET,
+            suspend { rejected(WorkspaceSwitchOutcome.Reason.VERIFICATION_FAILED) } to WorkspaceNotice.UNCONFIRMED,
+            suspend { rejected(WorkspaceSwitchOutcome.Reason.WRONG_OPERATION) } to WorkspaceNotice.UNCONFIRMED,
+            suspend { rejected(WorkspaceSwitchOutcome.Reason.PAIRING_CHANGED) } to null,
+        )
+        val source = FakeSource(listOf(home, trading, locked))
+        val m = model(source)
+        m.refresh()
+        for ((answer, notice) in cases) {
+            source.opening = answer
+            assertFalse(m.open("trading"))
+            assertEquals(notice, m.state.value.notice)
+            assertNull(m.state.value.opening)
+            m.dismissNotice()
+            assertNull(m.state.value.notice)
+        }
+    }
+
+    @Test
+    fun aWorkspaceThatIsNotListedAnyMoreSaysWhy() = runBlocking {
+        val cases = listOf(
+            listOf(home) to WorkspaceNotice.NOT_ALLOWED,
+            null to WorkspaceNotice.NOT_ALLOWED,
+            listOf(home, locked) to WorkspaceNotice.GONE,
+            listOf(home, trading.copy(state = "unavailable")) to WorkspaceNotice.UNAVAILABLE,
+        )
+        for ((now, notice) in cases) {
+            val source = FakeSource(listOf(home, trading, locked))
+            val m = model(source)
+            m.refresh()
+            source.list = now
+            source.opening = { WorkspaceSwitchResult.Rejected(WorkspaceSwitchOutcome.Reason.WRONG_WORKSPACE) }
+            assertFalse(m.open("trading"))
+            assertEquals(notice, m.state.value.notice)
+            assertTrue(m.state.value.showsSheet, "the text stays readable without a list")
+        }
+    }
+
+    @Test
+    fun aSecondTapWhileOneIsOnItsWayAsksNothing() = runBlocking<Unit> {
+        val source = FakeSource(listOf(home, work, pentest.copy(state = "ready")))
+        val m = model(source)
+        m.refresh()
+        val gate = CompletableDeferred<Unit>()
+        source.opening = {
+            gate.await()
+            WorkspaceSwitchResult.Waiting(emptyList())
+        }
+        val first = launch(start = CoroutineStart.UNDISPATCHED) { m.open("trading") }
+        assertEquals("trading", m.state.value.opening)
+        assertTrue(m.state.value.rows.none(m.state.value::opens))
+        assertFalse(m.open("pentest"))
+        gate.complete(Unit)
+        first.join()
+        assertEquals(listOf("trading"), source.opened)
+        assertEquals("trading", m.state.value.opening)
+        source.opening = { throw IOException("offline") }
+        assertFalse(m.open("pentest"), "another workspace can take its place")
+        assertEquals(listOf("trading", "pentest"), source.opened)
+        assertEquals("trading", m.state.value.opening, "a request that fails keeps the switch that waits")
+    }
+
+    @Test
+    fun aTapKeepsItsResultWhenThePersonLeavesTheScreen() = runBlocking<Unit> {
+        val source = FakeSource(listOf(home, work))
+        val m = model(source)
+        m.refresh()
+        val caller = Job()
+        source.opening = {
+            caller.cancel()
+            yield()
+            WorkspaceSwitchResult.Switched("env-trading")
+        }
+        launch(caller) { m.open("trading") }.join()
+        assertEquals("trading", m.state.value.current?.id)
+        assertFalse(m.state.value.asking)
+    }
+
+    @Test
+    fun aNoticeGoesWhenTheComputerShowsAnotherWorkspace() = runBlocking {
+        val source = FakeSource(listOf(home, work))
+        val m = model(source)
+        m.refresh()
+        source.opening = { throw IOException("the answer was lost") }
+        m.open("trading")
+        assertEquals(WorkspaceNotice.FAILED, m.state.value.notice)
+        source.list = listOf(home.copy(current = false), work.copy(current = true))
+        m.refresh()
+        assertNull(m.state.value.notice)
+    }
+
+    @Test
+    fun aNoticeThatSaysWhyAnotherWorkspaceIsOpenStays() = runBlocking {
+        val source = FakeSource(listOf(home, work, pentest.copy(state = "ready")))
+        val m = model(source)
+        m.refresh()
+        m.open("trading")
+        source.finished = { WorkspaceSwitchResult.Ended("superseded") }
+        source.list = listOf(home.copy(current = false), work, pentest.copy(state = "ready", current = true))
+        m.refresh()
+        assertEquals("pentest", m.state.value.current?.id)
+        assertEquals(WorkspaceNotice.SUPERSEDED, m.state.value.notice)
+    }
+
+    @Test
+    fun aTapDuringAReadStillSaysThatItOpens() = runBlocking<Unit> {
+        val source = FakeSource(listOf(home, work))
+        val m = model(source)
+        m.refresh()
+        source.target = "pentest"
+        val answer = CompletableDeferred<Unit>()
+        source.opening = {
+            answer.await()
+            WorkspaceSwitchResult.Waiting(emptyList())
+        }
+        lateinit var tap: Job
+        source.finished = {
+            tap = launch(start = CoroutineStart.UNDISPATCHED) { m.open("trading") }
+            WorkspaceSwitchResult.Ended("cancelled")
+        }
+        m.refresh()
+        yield()
+        assertEquals("trading", m.state.value.opening)
+        assertNull(m.state.value.notice)
+        answer.complete(Unit)
+        tap.join()
+    }
+
+    @Test
+    fun aResultAfterThePairingChangedShowsNothing() = runBlocking {
+        var active: String? = "p1"
+        val source = FakeSource(listOf(home, work))
+        val m = model(source, active = { active })
+        m.refresh()
+        source.opening = {
+            active = "p2"
+            WorkspaceSwitchResult.Switched("env-trading")
+        }
+        assertFalse(m.open("trading"))
+        assertEquals("home", m.state.value.current?.id)
+        assertNull(m.state.value.notice)
     }
 
     @Test

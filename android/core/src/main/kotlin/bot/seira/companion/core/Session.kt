@@ -1504,7 +1504,12 @@ class Session(
     /** Counts the times the computer moved to another workspace; a screen that shows the old one leaves when it changes. */
     val workspaceEpoch: StateFlow<Int> = _workspaceEpoch.asStateFlow()
 
-    /** The picker reads through this and nothing else: it holds no pin, moves none, and starts no switch. */
+    private val workspaceSwitch = WorkspaceSwitchFlow()
+
+    /** The workspace of the last reload since this phone asked for a switch, so one switch reloads once. Guarded by [gate]. */
+    private var reloadedEnvironment: String? = null
+
+    /** The picker reads and opens workspaces through this and nothing else. It holds no pin and moves none. */
     val workspaceSource: WorkspaceSource = object : WorkspaceSource {
         override suspend fun workspaces(pairingId: String): List<PhoneWorkspace>? {
             val active = client?.takeIf { _connection.value?.id == pairingId } ?: throw StalePairing()
@@ -1516,6 +1521,40 @@ class Session(
 
         override suspend fun workspaceChanged(pairingId: String, environmentId: String?) =
             reloadAfterWorkspaceChange(pairingId, environmentId)
+
+        // The proof of a finished switch names the id of this phone.
+        override fun canOpen(pairingId: String): Boolean = _connection.value?.let {
+            it.id == pairingId && it.needsEncryptedSession && !it.companionDeviceId.isNullOrEmpty()
+        } == true
+
+        override suspend fun openWorkspace(pairingId: String, workspaceId: String): WorkspaceSwitchResult {
+            gate.withLock { reloadedEnvironment = null }
+            return switching(pairingId) { workspaceSwitch.start(workspaceId, it) }
+        }
+
+        override suspend fun finishSwitch(pairingId: String): WorkspaceSwitchResult? =
+            if (switchTarget(pairingId) != null) switching(pairingId, workspaceSwitch::finish) else null
+
+        override fun switchTarget(pairingId: String): String? = workspaceSwitch.target?.takeIf { canOpen(pairingId) }
+    }
+
+    /**
+     * Runs one step of a switch and shows the new workspace when the computer proved it.
+     *
+     * Security invariant: a step runs only in the encrypted session of the active pairing. A result that comes after the
+     * pairing changed touches nothing.
+     */
+    private suspend fun switching(
+        pairingId: String,
+        step: suspend (E2eLink) -> WorkspaceSwitchResult,
+    ): WorkspaceSwitchResult {
+        val active = client?.takeIf { _connection.value?.id == pairingId } ?: throw StalePairing()
+        val transport = active.transport ?: throw StalePairing()
+        val result = step(transport.open())
+        if (result is WorkspaceSwitchResult.Switched && !reload(pairingId, result.environmentId, active)) {
+            throw StalePairing()
+        }
+        return result
     }
 
     private class StalePairing : Exception("The computer changed while the list was read.")
@@ -1525,9 +1564,24 @@ class Session(
      * one, read the new one from the start, and tell the screens through [workspaceEpoch].
      */
     suspend fun reloadAfterWorkspaceChange(pairingId: String, environmentId: String? = null) {
+        reload(pairingId, environmentId, switchedOn = null)
+    }
+
+    /**
+     * [switchedOn] is the client that a switch of this phone finished on, or null for a change that the list showed.
+     * False means that the pairing changed since, and nothing was reloaded.
+     */
+    private suspend fun reload(pairingId: String, environmentId: String?, switchedOn: CompanionClient?): Boolean =
         gate.withLock {
             // Only the pairing that saw the change may reload: a stale picker never resets another computer.
-            if (client == null || _connection.value?.id != pairingId) return@withLock
+            if (client == null || _connection.value?.id != pairingId) return false
+            if (switchedOn != null) {
+                if (client !== switchedOn) return false
+                if (reloadedEnvironment == environmentId) return true
+            }
+            reloadedEnvironment = environmentId
+            // Without a stream the app is not on the screen: the next connect starts it.
+            val isStreaming = streamJob != null
             forgetPreparedCredentials { true }
             _credentialResetGeneration.update { it + 1 }
             attachmentDownloads.clear()
@@ -1543,17 +1597,17 @@ class Session(
             reconnectDelaySeconds = 0
             streamGeneration += 1
             val generation = streamGeneration
-            _status.value = Status.Connecting
+            if (isStreaming) _status.value = Status.Connecting
             savedCopies?.let {
                 // Security invariant: from here on a copy of the old workspace does not open for this pairing.
                 it.showWorkspace(pairingId, environmentId)
                 showSavedCopyLocked()
                 // The app left the screen while the disk was read: the next connect starts the stream.
-                if (streamGeneration != generation) return@withLock
+                if (streamGeneration != generation) return true
             }
-            streamJob = launchStream(generation)
+            if (isStreaming) streamJob = launchStream(generation)
+            true
         }
-    }
 
     private fun restartStream() {
         scope.launch {

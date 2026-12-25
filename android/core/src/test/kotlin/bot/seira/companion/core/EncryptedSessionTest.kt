@@ -43,6 +43,8 @@ private const val OTHER_TOKEN = "synthetic-other-token"
 private const val RELAY = "relay1.seira.bot"
 
 private const val MARK_READ = "/api/bots/b1/read"
+private const val ROUTE = "/api/phones/self/workspaces"
+private const val OPERATION = "0123456789abcdef0123456789abcdef"
 
 /** Shorter than one ping interval, so a link that only ended because nobody used it comes too late. */
 private const val BEFORE_IDLE_END_MS = TestWaits.ASYNC_MS / 6
@@ -787,6 +789,228 @@ class EncryptedSessionTest {
         assertTrue(transport.open().isOpen)
         assertEquals(2, computer.sessionCount)
         transport.close()
+    }
+
+    /** The workspaces of [computer]. The switch that a phone starts ends when [isDone] says so. */
+    private class Workspaces(private val computer: FakeComputer, private val key: E2eKeyPair) {
+        @Volatile var isDone = true
+        @Volatile var isStarted = false
+        @Volatile var signer = key
+        @Volatile var isAllowed = true
+
+        /** Runs when the phone asks for the switch, before the answer. */
+        @Volatile var onStart: () -> Unit = {}
+
+        /** The person picks the first workspace on the computer. */
+        fun goHome() {
+            isStarted = false
+        }
+
+        private val isOpen get() = isStarted && isDone
+        private val list get() = """[{"id":"home","environmentId":"env-home","current":${!isOpen}},""" +
+            """{"id":"work","environmentId":"env-work","current":$isOpen}]"""
+        private val switch get() =
+            """{"id":"$OPERATION","workspaceId":"work","environmentId":"env-work","state":"${if (isDone) "done" else "pending"}"}"""
+
+        fun answer(request: FakeComputer.Seen): Pair<Int, String>? = when ("${request.method} ${request.path}") {
+            "GET /api/bots" -> 200 to """{"bots":[${bot(if (isOpen) "work-bot" else "home-bot")}],"groups":[]}"""
+            "GET $ROUTE" -> 200 to """{"workspaces":$list}"""
+            "POST $ROUTE/switch" -> {
+                isStarted = true
+                onStart()
+                200 to """{"workspaces":$list,"switch":$switch}"""
+            }
+            "GET $ROUTE/switch/$OPERATION" -> if (!isAllowed) 403 to "{}" else 200 to """{"switch":$switch}"""
+            "POST $ROUTE/switch/$OPERATION/proof" -> 200 to proof(request)
+            else -> null
+        }
+
+        private fun proof(request: FakeComputer.Seen): String {
+            val nonce = CompanionJson.decodeFromString<Map<String, String>>(request.body.decodeToString()).getValue("nonce")
+            val bytes = checkNotNull(PhoneSecretCrypto.canonicalBase64Url(nonce))
+            val hash = computer.sessions.last().handshakeHash
+            val challenge = E2eSwitchChallenge(key.publicKey, hash, "device-1", { 0 }, bytes)
+            val fields =
+                PhoneWorkspaceSwitchProof(1, OPERATION, "home", "env-home", "work", "env-work", 1_000, 121_000, "")
+            return CompanionJson.encodeToString(PhoneWorkspaceSwitchProofAnswer(challenge.signed(fields, signer.privateKey)))
+        }
+
+        private fun bot(id: String): String = CompanionJson.encodeToString(
+            Bot(
+                id = id, threadId = "t-$id", name = id, title = "", description = "", notifications = true,
+                color = "green", unread = false, modelSelection = ModelSelection("i", "m"), createdAt = 0.0,
+            ),
+        )
+    }
+
+    private fun picker(session: Session) = WorkspacePickerModel("c1", session.workspaceSource) { session.connection.value?.id }
+
+    private fun Session.botIds() = state.value.bots.map { it.id }
+
+    @Test
+    fun aTapOpensAWorkspaceAndTheChatsOfTheOldOneAreGone() = runBlocking<Unit> {
+        val key = P256.generate()
+        val computer = computer(pinned = key)
+        computer.reply = Workspaces(computer, key)::answer
+        val session = session(pairing(computer))
+        session.connectLive()
+        assertEquals(listOf("home-bot"), session.botIds())
+        val picker = picker(session)
+        picker.refresh()
+        assertTrue(picker.state.value.canOpen)
+
+        assertTrue(picker.open("work"))
+        assertEquals("work", picker.state.value.current?.id)
+        assertFalse("home-bot" in session.botIds())
+        eventually { session.botIds() == listOf("work-bot") }
+        session.await { it is Session.Status.Live }
+        picker.refresh()
+        assertEquals(1, session.workspaceEpoch.value)
+        assertEquals(1, computer.sessionCount, "the link stays open")
+        assertTrue(computer.inside.single { it.path.endsWith("/proof") }.authorization == null)
+        assertNothingOutside(computer)
+    }
+
+    @Test
+    fun aSwitchThatWaitsOpensOnceAlsoAfterTheScreenWasLeft() = runBlocking<Unit> {
+        val key = P256.generate()
+        val computer = computer(pinned = key)
+        val workspaces = Workspaces(computer, key).also { it.isDone = false }
+        computer.reply = workspaces::answer
+        val session = session(pairing(computer))
+        session.connectLive()
+        val left = picker(session)
+        left.refresh()
+        assertFalse(left.open("work"))
+        assertTrue(left.state.value.polling)
+        assertEquals(0, session.workspaceEpoch.value)
+
+        val next = picker(session)
+        next.refresh()
+        assertTrue(next.state.value.polling, "a new screen follows the switch too")
+        assertEquals(listOf("home-bot"), session.botIds())
+        workspaces.isDone = true
+        next.refresh()
+        assertEquals("work", next.state.value.current?.id)
+        assertFalse(next.state.value.polling)
+        eventually { session.botIds() == listOf("work-bot") }
+        next.refresh()
+        assertEquals(1, session.workspaceEpoch.value)
+        assertNothingOutside(computer)
+    }
+
+    @Test
+    fun aSwitchThatWaitsEndsWhenTheComputerTakesThePermissionAway() = runBlocking<Unit> {
+        val key = P256.generate()
+        val computer = computer(pinned = key)
+        val workspaces = Workspaces(computer, key).also { it.isDone = false }
+        computer.reply = workspaces::answer
+        val session = session(pairing(computer))
+        session.connectLive()
+        val picker = picker(session)
+        picker.refresh()
+        picker.open("work")
+        assertEquals("work", picker.state.value.opening)
+        workspaces.isAllowed = false
+        picker.refresh()
+        assertEquals(WorkspaceNotice.NOT_ALLOWED, picker.state.value.notice)
+        assertFalse(picker.state.value.polling)
+    }
+
+    @Test
+    fun aSecondSwitchToTheSameWorkspaceReloadsAgain() = runBlocking<Unit> {
+        val key = P256.generate()
+        val computer = computer(pinned = key)
+        val workspaces = Workspaces(computer, key)
+        computer.reply = workspaces::answer
+        val session = session(pairing(computer))
+        session.connectLive()
+        val source = session.workspaceSource
+        assertEquals(WorkspaceSwitchResult.Switched("env-work"), source.openWorkspace("c1", "work"))
+        assertEquals(1, session.workspaceEpoch.value)
+        workspaces.goHome()
+        assertEquals(WorkspaceSwitchResult.Switched("env-work"), source.openWorkspace("c1", "work"))
+        assertEquals(2, session.workspaceEpoch.value)
+    }
+
+    @Test
+    fun aSwitchThatFinishesAfterTheAppLeftTheScreenStartsNoStream() = runBlocking<Unit> {
+        val key = P256.generate()
+        val computer = computer(pinned = key)
+        val workspaces = Workspaces(computer, key)
+        computer.reply = workspaces::answer
+        val session = session(pairing(computer))
+        session.connectLive()
+        workspaces.onStart = session::disconnect
+        assertEquals(WorkspaceSwitchResult.Switched("env-work"), session.workspaceSource.openWorkspace("c1", "work"))
+        assertIs<Session.Status.Offline>(session.status.value)
+        assertTrue(session.botIds().isEmpty())
+        assertEquals(1, computer.inside.count { it.path == "/api/events" })
+        session.connectLive()
+        eventually { session.botIds() == listOf("work-bot") }
+    }
+
+    @Test
+    fun aChangeThatTheListShowedFirstReloadsOnce() = runBlocking<Unit> {
+        val key = P256.generate()
+        val computer = computer(pinned = key)
+        val workspaces = Workspaces(computer, key).also { it.isDone = false }
+        computer.reply = workspaces::answer
+        val session = session(pairing(computer))
+        session.connectLive()
+        assertIs<WorkspaceSwitchResult.Waiting>(session.workspaceSource.openWorkspace("c1", "work"))
+        session.workspaceSource.workspaceChanged("c1", "env-work")
+        workspaces.isDone = true
+        assertEquals(WorkspaceSwitchResult.Switched("env-work"), session.workspaceSource.finishSwitch("c1"))
+        assertNull(session.workspaceSource.finishSwitch("c1"))
+        assertEquals(1, session.workspaceEpoch.value)
+    }
+
+    @Test
+    fun aSwitchWithoutAValidProofReloadsNothingByItself() = runBlocking<Unit> {
+        val key = P256.generate()
+        val computer = computer(pinned = key)
+        computer.reply = Workspaces(computer, key).also { it.signer = P256.generate() }::answer
+        val session = session(pairing(computer))
+        session.connectLive()
+        assertEquals(
+            WorkspaceSwitchResult.Rejected(WorkspaceSwitchOutcome.Reason.VERIFICATION_FAILED),
+            session.workspaceSource.openWorkspace("c1", "work"),
+        )
+        assertEquals(0, session.workspaceEpoch.value)
+    }
+
+    @Test
+    fun aPairingWithoutAPinnedKeyOnlyShowsItsWorkspaces() = runBlocking<Unit> {
+        val computer = computer()
+        computer.answers["GET $ROUTE"] =
+            """{"workspaces":[{"id":"home","environmentId":"env-home","current":true},{"id":"work","environmentId":"env-work"}]}"""
+        computer.answers["GET /api/companion/endpoints"] = """{"serverName":"Computer","endpoints":[]}"""
+        val session = session(pairing(computer, pin = null).copy(transportPinSettled = true))
+        session.connectLive()
+        val picker = picker(session)
+        picker.refresh()
+        val state = picker.state.value
+        assertEquals(2, state.rows.size)
+        assertTrue(state.rows.none(state::opens))
+        assertFalse(picker.open("work"))
+        assertTrue(runCatching { session.workspaceSource.openWorkspace("c1", "work") }.isFailure)
+        assertTrue(computer.plain.none { it.method == "POST" && it.path.orEmpty().startsWith(ROUTE) })
+    }
+
+    @Test
+    fun aWorkspaceOfAComputerThatIsNotActiveDoesNotOpen() = runBlocking<Unit> {
+        val key = P256.generate()
+        val first = computer(pinned = key)
+        first.reply = Workspaces(first, key)::answer
+        val second = computer(token = OTHER_TOKEN)
+        val session = session(pairing(first), pairing(second, id = "c2"))
+        session.connectLive()
+        session.activateComputer("c2")
+        eventually { session.connection.value?.id == "c2" }
+        assertTrue(runCatching { session.workspaceSource.openWorkspace("c1", "work") }.isFailure)
+        assertTrue((first.inside + second.inside).none { it.path == "$ROUTE/switch" })
+        assertEquals(0, session.workspaceEpoch.value)
     }
 
     /** Coroutines can copy an exception to add a stack trace. The first one is then its cause. */
