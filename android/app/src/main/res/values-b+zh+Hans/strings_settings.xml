@@ -68,4 +68,25 @@
     <string name="announcements_new">新公告</string>
     <string name="announcements_empty">这里还没有公告。</string>
     <string name="announcements_load_failed">无法加载公告。</string>
+    <string name="you_and_bots_title">你和你的机器人</string>
+    <string name="you_and_bots_note">这些设置请在电脑上更改。</string>
+    <string name="you_and_bots_load_failed">无法加载这些设置。</string>
+    <string name="you_and_bots_about_you">关于你</string>
+    <string name="you_and_bots_name">你的名字</string>
+    <string name="you_and_bots_new_bots">新机器人</string>
+    <string name="you_and_bots_effort">新机器人的推理强度</string>
+    <string name="you_and_bots_effort_default">提供方默认</string>
+    <string name="you_and_bots_effort_none">无</string>
+    <string name="you_and_bots_effort_low">低</string>
+    <string name="you_and_bots_effort_medium">中</string>
+    <string name="you_and_bots_effort_high">高</string>
+    <string name="you_and_bots_effort_xhigh">超高</string>
+    <string name="you_and_bots_effort_max">最高</string>
+    <string name="you_and_bots_limits">限额</string>
+    <string name="you_and_bots_group_turn">多久后停止群组轮次</string>
+    <string name="you_and_bots_tool_time">工具时间上限</string>
+    <string name="you_and_bots_memory">机器人内存</string>
+    <string name="you_and_bots_memory_auto">自动（%1$s GB）</string>
+    <string name="you_and_bots_memory_gb">%1$s GB</string>
+    <string name="you_and_bots_threads">平行对话</string>
 </resources>

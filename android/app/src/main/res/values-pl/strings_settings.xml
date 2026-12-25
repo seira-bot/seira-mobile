@@ -68,4 +68,25 @@
     <string name="announcements_new">Nowe ogłoszenia</string>
     <string name="announcements_empty">Nic tu jeszcze nie ogłoszono.</string>
     <string name="announcements_load_failed">Nie udało się wczytać ogłoszeń.</string>
+    <string name="you_and_bots_title">Ty i Twoje boty</string>
+    <string name="you_and_bots_note">Te ustawienia zmienia się na komputerze.</string>
+    <string name="you_and_bots_load_failed">Nie udało się wczytać tych ustawień.</string>
+    <string name="you_and_bots_about_you">O Tobie</string>
+    <string name="you_and_bots_name">Twoje imię</string>
+    <string name="you_and_bots_new_bots">Nowe boty</string>
+    <string name="you_and_bots_effort">Wysiłek nowych botów</string>
+    <string name="you_and_bots_effort_default">Domyślne dostawcy</string>
+    <string name="you_and_bots_effort_none">Brak</string>
+    <string name="you_and_bots_effort_low">Niski</string>
+    <string name="you_and_bots_effort_medium">Średni</string>
+    <string name="you_and_bots_effort_high">Wysoki</string>
+    <string name="you_and_bots_effort_xhigh">Bardzo wysoki</string>
+    <string name="you_and_bots_effort_max">Maksymalny</string>
+    <string name="you_and_bots_limits">Limity</string>
+    <string name="you_and_bots_group_turn">Zatrzymaj turę grupy po</string>
+    <string name="you_and_bots_tool_time">Limit czasu narzędzi</string>
+    <string name="you_and_bots_memory">Pamięć dla botów</string>
+    <string name="you_and_bots_memory_auto">Auto (%1$s GB)</string>
+    <string name="you_and_bots_memory_gb">%1$s GB</string>
+    <string name="you_and_bots_threads">Równoległe wątki</string>
 </resources>

@@ -44,6 +44,9 @@ sealed interface Destination {
     /** Settings → Workspace → AI usage. */
     data object AiUsage : Destination
 
+    /** Settings → Workspace → You and your bots, in Advanced mode. */
+    data object YouAndBots : Destination
+
     /** Settings → Help → Announcements, in Advanced mode. */
     data object Announcements : Destination
 
@@ -145,6 +148,7 @@ internal val Destination.namesOneComputer: Boolean
         Destination.Calendar,
         Destination.ConnectedApps,
         Destination.AiUsage,
+        Destination.YouAndBots,
         Destination.Announcements,
         Destination.ArchivedBots,
         Destination.Search,
@@ -359,6 +363,7 @@ class CompanionNavigator(
         private const val CALENDAR = "calendar"
         private const val CONNECTED_APPS = "connected-apps"
         private const val AI_USAGE = "ai-usage"
+        private const val YOU_AND_BOTS = "you-and-bots"
         private const val ANNOUNCEMENTS = "announcements"
         private const val ARCHIVED_BOTS = "archived-bots"
         private const val SEARCH = "search"
@@ -395,6 +400,7 @@ class CompanionNavigator(
                 Destination.Calendar -> CALENDAR
                 Destination.ConnectedApps -> CONNECTED_APPS
                 Destination.AiUsage -> AI_USAGE
+                Destination.YouAndBots -> YOU_AND_BOTS
                 Destination.Announcements -> ANNOUNCEMENTS
                 Destination.ArchivedBots -> ARCHIVED_BOTS
                 Destination.Search -> SEARCH
@@ -430,6 +436,7 @@ class CompanionNavigator(
                 it == CALENDAR -> Destination.Calendar
                 it == CONNECTED_APPS -> Destination.ConnectedApps
                 it == AI_USAGE -> Destination.AiUsage
+                it == YOU_AND_BOTS -> Destination.YouAndBots
                 it == ANNOUNCEMENTS -> Destination.Announcements
                 it == ARCHIVED_BOTS -> Destination.ArchivedBots
                 it == SEARCH -> Destination.Search

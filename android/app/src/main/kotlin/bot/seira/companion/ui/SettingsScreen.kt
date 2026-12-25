@@ -94,6 +94,7 @@ internal fun SettingsScreen(
     callsEnabled: Boolean = BuildConfig.LIVE_CALLS,
     alwaysOnAvailable: Boolean = BuildConfig.ALWAYS_ON,
     onOpenComputers: (() -> Unit)? = null,
+    onOpenYouAndBots: (() -> Unit)? = null,
     onOpenAnnouncements: (() -> Unit)? = null,
 ) {
     val environment = LocalCompanion.current
@@ -176,6 +177,7 @@ internal fun SettingsScreen(
         }
     }
 
+    val showsYouAndBots = onOpenYouAndBots != null && connection != null && advancedMode
     val announcements = announcementsRow(shown = onOpenAnnouncements != null && advancedMode)
 
     val version = remember {
@@ -209,7 +211,7 @@ internal fun SettingsScreen(
             val groups = SettingsLayout.groups(
                 showsComputer = bound != null || onConnect != null,
                 paired = bound != null,
-                showsWorkspace = onOpenRoutines != null || showsAiUsage,
+                showsWorkspace = onOpenRoutines != null || showsAiUsage || showsYouAndBots,
                 showsPrivacy = showsApps,
                 updatesAvailable = updatesAvailable,
                 showsPhoneApps = bound != null && environment.phoneApps != null,
@@ -445,6 +447,15 @@ internal fun SettingsScreen(
                                     title = stringResource(R.string.ai_usage_title),
                                     icon = SeiraIcons.Gauge,
                                     onClick = onOpenAiUsage,
+                                    trailing = { Chevron() },
+                                )
+                            }
+                            if (showsYouAndBots) {
+                                if (onOpenRoutines != null || showsAiUsage) RowDivider(50.dp)
+                                DesignRow(
+                                    title = stringResource(R.string.you_and_bots_title),
+                                    icon = SeiraIcons.Users,
+                                    onClick = onOpenYouAndBots,
                                     trailing = { Chevron() },
                                 )
                             }

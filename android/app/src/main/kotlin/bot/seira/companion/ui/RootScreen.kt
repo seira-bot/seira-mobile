@@ -536,6 +536,7 @@ internal fun PairedScreen(
                     onOpenConnectedApps = { navigator.push(Destination.ConnectedApps) }.takeIf { canAdminister },
                     onOpenAiUsage = { navigator.push(Destination.AiUsage) }.takeIf { canAdminister },
                     onOpenComputers = { navigator.push(Destination.Computers) },
+                    onOpenYouAndBots = { navigator.push(Destination.YouAndBots) },
                     onOpenAnnouncements = { navigator.push(Destination.Announcements) },
                 )
                 Destination.Routines -> TasksRoutinesScreen(
@@ -551,6 +552,7 @@ internal fun PairedScreen(
                 )
                 Destination.ConnectedApps -> ConnectedAppsScreen(onBack = navigator::pop)
                 Destination.AiUsage -> AiUsageScreen(onBack = navigator::pop)
+                Destination.YouAndBots -> YouAndBotsScreen(onBack = navigator::pop)
                 Destination.Announcements -> AnnouncementsScreen(onBack = navigator::pop)
                 Destination.ArchivedBots -> ArchivedBotsScreen(onBack = navigator::pop)
                 // One branch for both shapes of chat address, so a notification's thread

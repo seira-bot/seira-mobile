@@ -116,6 +116,20 @@ struct SettingsLinkLabel: View {
     }
 }
 
+/// A value in a `List` that the phone shows and only the computer changes.
+struct ReadOnlySettingRow: View {
+    let title: LocalizedStringKey
+    let value: Text
+
+    var body: some View {
+        LabeledContent {
+            value
+        } label: {
+            Text(title)
+        }
+    }
+}
+
 struct SettingsMenuRow<Options: View>: View {
     let symbol: String
     let title: LocalizedStringKey

@@ -68,4 +68,25 @@
     <string name="announcements_new">New announcements</string>
     <string name="announcements_empty">Nothing has been announced here yet.</string>
     <string name="announcements_load_failed">Announcements could not be loaded.</string>
+    <string name="you_and_bots_title">You and your bots</string>
+    <string name="you_and_bots_note">These are changed on the computer.</string>
+    <string name="you_and_bots_load_failed">These settings could not be loaded.</string>
+    <string name="you_and_bots_about_you">About you</string>
+    <string name="you_and_bots_name">Your name</string>
+    <string name="you_and_bots_new_bots">New bots</string>
+    <string name="you_and_bots_effort">Effort for new bots</string>
+    <string name="you_and_bots_effort_default">Provider default</string>
+    <string name="you_and_bots_effort_none">None</string>
+    <string name="you_and_bots_effort_low">Low</string>
+    <string name="you_and_bots_effort_medium">Medium</string>
+    <string name="you_and_bots_effort_high">High</string>
+    <string name="you_and_bots_effort_xhigh">X-High</string>
+    <string name="you_and_bots_effort_max">Max</string>
+    <string name="you_and_bots_limits">Limits</string>
+    <string name="you_and_bots_group_turn">Stop a group turn after</string>
+    <string name="you_and_bots_tool_time">Tool time limit</string>
+    <string name="you_and_bots_memory">Memory for bots</string>
+    <string name="you_and_bots_memory_auto">Auto (%1$s GB)</string>
+    <string name="you_and_bots_memory_gb">%1$s GB</string>
+    <string name="you_and_bots_threads">Parallel threads</string>
 </resources>

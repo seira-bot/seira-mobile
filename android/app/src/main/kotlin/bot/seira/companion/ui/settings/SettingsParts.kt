@@ -117,6 +117,50 @@ internal fun ValueWithChevron(value: String) {
     }
 }
 
+/** A value that the phone shows and only the computer changes. */
+internal data class ReadOnlySetting(val title: String, val value: String)
+
+/** A group of values with no control. Without a value it draws nothing. */
+@Composable
+internal fun ReadOnlySettingsGroup(title: String, settings: List<ReadOnlySetting>) {
+    if (settings.isEmpty()) return
+    GroupTitle(title)
+    GroupCard {
+        settings.forEachIndexed { index, setting ->
+            if (index > 0) RowDivider()
+            ReadOnlySettingRow(setting)
+        }
+    }
+}
+
+@Composable
+private fun ReadOnlySettingRow(setting: ReadOnlySetting) {
+    val colors = Seira.colors
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 56.dp)
+            .semantics(mergeDescendants = true) {}
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            setting.title,
+            style = SeiraType.bodyMedium.copy(fontSize = 16.sp),
+            color = colors.ink,
+            modifier = Modifier.weight(3f),
+        )
+        Text(
+            setting.value,
+            style = SeiraType.body,
+            color = colors.ink2,
+            textAlign = TextAlign.End,
+            modifier = Modifier.weight(2f),
+        )
+    }
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun ChipChoiceRow(

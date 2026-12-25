@@ -213,6 +213,7 @@ class NavigationTest {
             Destination.Routines,
             Destination.Calendar,
             Destination.ConnectedApps,
+            Destination.YouAndBots,
             Destination.Announcements,
             Destination.ArchivedBots,
             Destination.Thread("thread:with:colons"),

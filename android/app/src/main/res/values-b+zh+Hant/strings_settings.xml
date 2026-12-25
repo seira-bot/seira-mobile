@@ -68,4 +68,25 @@
     <string name="announcements_new">新公告</string>
     <string name="announcements_empty">這裡還沒有公告。</string>
     <string name="announcements_load_failed">無法載入公告。</string>
+    <string name="you_and_bots_title">你和你的機器人</string>
+    <string name="you_and_bots_note">這些設定請在電腦上變更。</string>
+    <string name="you_and_bots_load_failed">無法載入這些設定。</string>
+    <string name="you_and_bots_about_you">關於你</string>
+    <string name="you_and_bots_name">你的名稱</string>
+    <string name="you_and_bots_new_bots">新機器人</string>
+    <string name="you_and_bots_effort">新機器人的推理強度</string>
+    <string name="you_and_bots_effort_default">供應商預設</string>
+    <string name="you_and_bots_effort_none">無</string>
+    <string name="you_and_bots_effort_low">低</string>
+    <string name="you_and_bots_effort_medium">中</string>
+    <string name="you_and_bots_effort_high">高</string>
+    <string name="you_and_bots_effort_xhigh">超高</string>
+    <string name="you_and_bots_effort_max">最大</string>
+    <string name="you_and_bots_limits">上限</string>
+    <string name="you_and_bots_group_turn">多久後停止群組輪次</string>
+    <string name="you_and_bots_tool_time">工具時間上限</string>
+    <string name="you_and_bots_memory">機器人記憶體</string>
+    <string name="you_and_bots_memory_auto">自動（%1$s GB）</string>
+    <string name="you_and_bots_memory_gb">%1$s GB</string>
+    <string name="you_and_bots_threads">平行對話</string>
 </resources>
