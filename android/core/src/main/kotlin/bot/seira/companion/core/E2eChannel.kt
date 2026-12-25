@@ -41,6 +41,9 @@ internal class E2eChannel(
 
     val subprotocol: String = if (relayHello == null) SUBPROTOCOL else E2eRelay.SUBPROTOCOL
 
+    /** Completes when the WebSocket is open, to the computer or to a relay. */
+    val opened = CompletableDeferred<Unit>()
+
     /** Completes when the WebSocket reaches the computer and message 1 is sent. */
     val connected = CompletableDeferred<Unit>()
 
@@ -125,6 +128,7 @@ internal class E2eChannel(
         mux.closeAll()
         session?.close()
         socket?.let { if (!it.close(reason.code, null)) it.cancel() }
+        opened.completeExceptionally(reason.cause)
         connected.completeExceptionally(reason.cause)
         verified.completeExceptionally(reason.cause)
     }
@@ -140,8 +144,10 @@ internal class E2eChannel(
         } else if (relayHello != null) {
             state = State.RELAY
             webSocket.send(relayHello)
+            opened.complete(Unit)
         } else {
             startHandshake(webSocket)
+            opened.complete(Unit)
         }
     }
 

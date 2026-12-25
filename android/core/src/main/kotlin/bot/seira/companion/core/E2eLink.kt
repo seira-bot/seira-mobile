@@ -87,6 +87,9 @@ class E2eLink private constructor(
         internal const val PATH = "/v1/e2e"
         private const val CONNECT_SECONDS = 5L
         private const val RELAY_CONNECT_SECONDS = 10L
+
+        /** A relay waits 10 seconds for the computer, then closes with a code that asks for a second try. */
+        private const val RELAY_READY_SECONDS = 15L
         private const val HANDSHAKE_SECONDS = 10L
         private const val MAX_RESTART_WAIT_MILLIS = 15_000L
         private const val IDLE_CONNECTION_SECONDS = 30L
@@ -305,8 +308,10 @@ class E2eLink private constructor(
             val socket = outer.newWebSocket(request, channel)
             var isVerified = false
             try {
-                withTimeoutOrNull(TimeUnit.SECONDS.toMillis(connectSeconds)) { channel.connected.await() }
+                withTimeoutOrNull(TimeUnit.SECONDS.toMillis(connectSeconds)) { channel.opened.await() }
                     ?: throw SocketTimeoutException("The computer did not answer on this route")
+                withTimeoutOrNull(TimeUnit.SECONDS.toMillis(RELAY_READY_SECONDS)) { channel.connected.await() }
+                    ?: throw SocketTimeoutException("The relay did not reach the computer")
                 withTimeoutOrNull(TimeUnit.SECONDS.toMillis(HANDSHAKE_SECONDS)) { channel.verified.await() }
                     ?: throw SocketTimeoutException("The computer did not finish the handshake")
                 isVerified = true

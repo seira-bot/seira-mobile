@@ -12,6 +12,8 @@ private let newEnvironment = "env-new"
 private let ready = #"{"t":"ready"}"#
 private let relay1 = "relay1.seira.bot"
 private let relay2 = "relay2.seira.bot"
+/// How long a relay waits for the computer before it closes with 4408.
+private let relayOpenSeconds = 10.0
 
 /// The phone's direct and relay routes against a computer and a relay that are written from the wire spec.
 final class E2eLinkTests: XCTestCase {
@@ -427,6 +429,33 @@ final class E2eLinkTests: XCTestCase {
         let next = try await computer(relay: FakeRelay())
         let link = try await openThrough(both, [relay1: restarting, relay2: next])
         withExtendedLifetime(link) {}
+    }
+
+    func testARelayThatGivesUpOnTheComputerGetsASecondTry() async throws {
+        let isSecond = Kept(false)
+        let computer = try await self.computer(relay: FakeRelay(answer: { computer in
+            if isSecond.value {
+                computer.sendText(ready)
+            } else {
+                isSecond.value = true
+                computer.later(relayOpenSeconds + 0.5) { $0.close(4408) }
+            }
+        }))
+        let link = try await openThrough(away([relay1]), [relay1: computer])
+        _ = try await get(link)
+        XCTAssertEqual(computer.offered.count, 2)
+        withExtendedLifetime(link) {}
+    }
+
+    func testARelayThatSaysNothingEndsTheTry() async throws {
+        let silent = try await computer(relay: FakeRelay(answer: { _ in }))
+        let start = ProcessInfo.processInfo.systemUptime
+        let error = await errorThrough(try away([relay1]), [relay1: silent])
+        let seconds = ProcessInfo.processInfo.systemUptime - start
+        XCTAssertEqual((error as? RelayError)?.reason, .unreachable)
+        XCTAssertGreaterThan(seconds, relayOpenSeconds)
+        XCTAssertLessThan(seconds, relayOpenSeconds * 2)
+        XCTAssertEqual(silent.offered.count, 1)
     }
 
     func testARelayCannotSayThatThePhoneWasRemoved() async throws {

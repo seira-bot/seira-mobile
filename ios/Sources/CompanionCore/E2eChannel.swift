@@ -57,6 +57,8 @@ final class E2eChannel: NSObject, URLSessionWebSocketDelegate, @unchecked Sendab
 
     private static let connectSeconds = 5.0
     private static let relayConnectSeconds = 10.0
+    /// A relay waits 10 seconds for the computer, then closes with a code that asks for a second try.
+    private static let relayReadySeconds = 15.0
     private static let handshakeSeconds = 10.0
     private static let pingSeconds = 20.0
     private static let pongSeconds = 10.0
@@ -245,8 +247,7 @@ final class E2eChannel: NSObject, URLSessionWebSocketDelegate, @unchecked Sendab
         self.task = task
         task.resume()
         after(relayHello == nil ? Self.connectSeconds : Self.relayConnectSeconds) { channel in
-            guard channel.state == .connecting || channel.state == .relay else { return }
-            channel.end(code: Self.closeDeadline, cause: E2eLinkError.timedOut)
+            if channel.state == .connecting { channel.end(code: Self.closeDeadline, cause: E2eLinkError.timedOut) }
         }
         if let limit {
             after(limit) { channel in
@@ -265,6 +266,9 @@ final class E2eChannel: NSObject, URLSessionWebSocketDelegate, @unchecked Sendab
         if let relayHello {
             state = .relay
             sendMessage(.string(relayHello), relayHello.utf8.count)
+            after(Self.relayReadySeconds) { channel in
+                if channel.state == .relay { channel.end(code: Self.closeDeadline, cause: E2eLinkError.timedOut) }
+            }
         } else {
             startHandshake()
         }
