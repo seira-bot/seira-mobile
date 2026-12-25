@@ -13,7 +13,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import bot.seira.companion.core.DepartmentPauseNote
 import bot.seira.companion.core.DepartmentPauseView
-import bot.seira.companion.ui.theme.CompanionTheme
+import bot.seira.companion.ui.CompanionTheme
 import kotlin.test.assertEquals
 import org.junit.Rule
 import org.junit.Test
