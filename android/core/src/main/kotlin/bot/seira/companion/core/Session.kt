@@ -242,6 +242,11 @@ class Session(
     /** The Board of the active computer. A change of runtime starts it over. */
     val board: StateFlow<BoardState> = _board.asStateFlow()
 
+    private val _needsYouSignals = MutableStateFlow(0)
+
+    /** Counts the live frames after which the Board can hold other work that needs the person. */
+    val needsYouSignals: StateFlow<Int> = _needsYouSignals.asStateFlow()
+
     /** Numbers the Board reads, so an older read that ends late does not replace a newer one. Guarded by [runtimeLock]. */
     private var boardReads = 0
     private var boardCommitted = 0
@@ -1002,8 +1007,8 @@ class Session(
             retireRuntimeLocked()
             client = null
             _state.value = CompanionState()
+            notificationSink.setBadge(0)
         }
-        notificationSink.setBadge(0)
     }
 
     /**
@@ -1451,8 +1456,8 @@ class Session(
             synchronized(runtimeLock) {
                 retireRuntimeLocked()
                 _state.value = CompanionState()
+                notificationSink.setBadge(0)
             }
-            notificationSink.setBadge(0)
             _workspaceEpoch.update { it + 1 }
             streamJob?.cancel()
             reconnectDelaySeconds = 0
@@ -1588,7 +1593,7 @@ class Session(
                                             } else current
                                         }
                                     },
-                                    refreshBadge = { notificationSink.setBadge(_state.value.unreadCount) },
+                                    refreshBadge = ::refreshBadge,
                                 )
                             }
                             _routeAdvice.value = null
@@ -1603,14 +1608,14 @@ class Session(
                             batch.forEach {
                                 recovery.observe(it.frame)
                                 if (it.frame is Frame.Config) _reportContext.update { generation -> generation + 1 }
+                                if (it.frame.changesNeedsYou) _needsYouSignals.update { signals -> signals + 1 }
                             }
                             _state.update { state -> batch.fold(state) { next, frame -> next.apply(frame).advance(frame.seq) } }
+                            // A notification carries the number, so the number comes first.
+                            refreshBadge()
                             batch.forEach { frame ->
-                                (frame.frame as? Frame.Notify)?.let {
-                                    notificationSink.deliver(it.notification, frame.seq)
-                                }
+                                (frame.frame as? Frame.Notify)?.let { deliver(it.notification, frame.seq) }
                             }
-                            notificationSink.setBadge(_state.value.unreadCount)
                         }
                     }
                 // A live stream may close normally and should reopen on the working route.
@@ -1660,7 +1665,7 @@ class Session(
         }
         // A computer that does not say whose answer it gave gets no copy, and keeps none from before.
         if (fleet.servedFor == null && servedConnection != null) savedCopies?.remove(servedConnection)
-        notificationSink.setBadge(_state.value.unreadCount)
+        refreshBadge()
         // Deliberately off hydrate's critical path: this only words the
         // composer, and the cursor commit — and with it the whole stream —
         // must not wait on a request that says nothing about the transcript.
@@ -3169,7 +3174,7 @@ class Session(
                 }
             }
             if (!committed) return@withLock false
-            notificationSink.setBadge(_state.value.unreadCount)
+            refreshBadge()
             true
         }
     }
@@ -4057,6 +4062,7 @@ class Session(
     suspend fun loadBoard() {
         val (activeClient, binding) = bound() ?: return
         val read = synchronized(runtimeLock) { ++boardReads }
+        val waiting = waitingThreads()
         val answer = try {
             BoardAnswer.View(activeClient.board())
         } catch (error: Throwable) {
@@ -4068,7 +4074,34 @@ class Session(
         synchronized(runtimeLock) {
             if (!binding.isCurrentLocked() || read < boardCommitted) return
             boardCommitted = read
-            _board.update { it.after(answer) }
+            _board.update { it.after(answer, waiting + waitingThreads()) }
+        }
+        refreshBadge()
+    }
+
+    private fun waitingThreads(): Set<String> = _state.value.waitingChats().mapTo(HashSet()) { it.threadId }
+
+    /** Puts the number of things that need the person on the app icon. The lock keeps an older number from landing last. */
+    private fun refreshBadge() = synchronized(runtimeLock) {
+        notificationSink.setBadge(_state.value.needsYou(_board.value).count)
+    }
+
+    /**
+     * A failure is only on the Board, not in the stream, so its notification waits a moment for the Board to carry a
+     * number that includes it. The stream does not wait.
+     */
+    private fun deliver(notification: NotificationFrame, sequence: Int?) {
+        val board = _board.value
+        val binding = runtimeBinding()
+        val asksBoard = notification.kind in BOARD_FAILURE_KINDS &&
+            board.isOffered && board.problem != BoardState.Problem.REFUSED
+        if (!asksBoard || binding == null) {
+            notificationSink.deliver(notification, sequence)
+            return
+        }
+        scope.launch {
+            withTimeoutOrNull(NOTIFICATION_BOARD_WAIT_MILLIS) { loadBoard() }
+            if (binding.stillCurrent()) notificationSink.deliver(notification, sequence)
         }
     }
 

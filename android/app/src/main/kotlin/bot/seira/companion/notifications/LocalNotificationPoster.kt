@@ -368,7 +368,7 @@ class LocalNotificationPoster(
     }
 
     override fun setBadge(count: Int) {
-        // No universal launcher-badge API without a posted notification. Unread
+        // No universal launcher-badge API without a posted notification. The
         // count is attached via setNumber on real notify posts; badge-only updates
         // are a no-op so we never leave a phantom notification in the shade.
         lastBadge = maxOf(0, count)
