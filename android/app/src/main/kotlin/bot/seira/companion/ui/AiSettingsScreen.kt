@@ -25,13 +25,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import bot.seira.companion.LocalCompanion
 import bot.seira.companion.R
 import bot.seira.companion.core.AiChoice
 import bot.seira.companion.core.AiPoolMode
 import bot.seira.companion.core.AiProviderState
 import bot.seira.companion.core.AiSettings
 import bot.seira.companion.core.Session
+import bot.seira.companion.ui.home.PageTopBar
 import bot.seira.companion.ui.settings.GroupNote
 import bot.seira.companion.ui.settings.PageActionPill
 import bot.seira.companion.ui.settings.ReadOnlySetting
