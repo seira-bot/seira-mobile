@@ -20,7 +20,7 @@
     <string name="walkie_send_to">Kirim ke %1$s</string>
     <string name="walkie_discard">Buang</string>
     <string name="walkie_replay">Putar ulang</string>
-    <string name="walkie_stop">Berhenti</string>
+    <string name="walkie_stop">Hentikan</string>
     <string name="walkie_voice_on">Suara aktif</string>
     <string name="walkie_voice_off">Suara mati</string>
     <string name="walkie_open_chat">Buka chat</string>
@@ -32,10 +32,10 @@
     <string name="walkie_pick_first">Pilih dulu bot yang mau diajak bicara.</string>
     <string name="walkie_target_gone">%1$s sedang tidak tersedia. Pilih siapa yang menerima kata-kata ini.</string>
     <string name="walkie_choose">Pilih %1$s</string>
-    <string name="walkie_network_ask">Ponsel ini tidak bisa mengenali ucapanmu sendiri. Layanan ucapan bisa melakukannya dan bisa mengirim suaramu lewat jaringan.</string>
+    <string name="walkie_network_ask">Ponsel ini tidak bisa mengenali ucapanmu tanpa bantuan layanan lain. Layanan ucapan bisa melakukannya dan bisa mengirim suaramu lewat jaringan.</string>
     <string name="walkie_network_allow">Izinkan</string>
     <string name="settings_network_speech_title">Layanan ucapan untuk Walkie</string>
-    <string name="settings_network_speech_body">Layanan ucapan bisa mengirim suaramu lewat jaringan. Walkie dan panel asisten memakainya hanya saat ponsel tidak bisa mengenali ucapan sendiri.</string>
+    <string name="settings_network_speech_body">Layanan ucapan bisa mengirim suaramu lewat jaringan. Walkie dan panel asisten memakainya hanya saat ponsel tidak bisa mengenali ucapan tanpa layanan itu.</string>
     <string name="walkie_still_working">%1$s masih mengerjakannya. Jawabannya akan ada di chat.</string>
     <string name="walkie_stopped">%1$s dihentikan.</string>
     <string name="walkie_cannot_speak">Ponsel tidak bisa membacakan ini. Periksa Text-to-speech di Pengaturan Android.</string>

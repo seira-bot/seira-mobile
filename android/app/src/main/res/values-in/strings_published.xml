@@ -12,7 +12,7 @@
     <string name="published_apps_delete_title">Hapus “%1$s”?</string>
     <string name="published_apps_delete_body">Tautannya tidak akan berfungsi lagi untuk siapa pun. Tindakan ini tidak bisa dibatalkan.</string>
     <string name="published_apps_delete_failed">Aplikasi ini tidak bisa dihapus. Coba lagi.</string>
-    <string name="published_apps_delete_forbidden">Aplikasi ini bukan milikmu untuk dihapus.</string>
+    <string name="published_apps_delete_forbidden">Kamu tidak bisa menghapus aplikasi ini karena bukan milikmu.</string>
     <string name="published_apps_delete_no_token">Aplikasi ini tidak bisa dihapus dari sini: tidak ada token Netlify tersimpan yang bisa dipakai. Hapus di Netlify.</string>
     <string name="published_apps_delete_token_refused">Aplikasi ini tidak bisa dihapus dari sini: Netlify menolak token yang tersimpan. Hapus di Netlify.</string>
     <string name="published_apps_source_included">Hosting bawaan paket</string>

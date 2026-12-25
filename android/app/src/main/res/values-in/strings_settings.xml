@@ -3,7 +3,7 @@
     <string name="settings_your_computer">Komputermu</string>
     <string name="settings_appearance_caption">Otomatis mengikuti pengaturan ponselmu.</string>
     <string name="settings_appearance_computer_note">Tema, lebar chat, font, dan tata letak diatur di komputer.</string>
-    <string name="settings_bubble_bot_color_title">Gunakan warna bot untuk pesan saya</string>
+    <string name="settings_bubble_bot_color_title">Gunakan warna bot untuk pesanku</string>
     <string name="settings_bubble_bot_color_body">Di chat satu lawan satu, pesanmu diisi gradasi warna bot itu. Grup tetap memakai gelembung netral.</string>
     <string name="settings_text_size_title">Ukuran teks</string>
     <string name="settings_text_size_body">Memperbesar atau memperkecil teks dan kontrol di perangkat ini.</string>

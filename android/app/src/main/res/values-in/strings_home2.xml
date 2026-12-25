@@ -8,7 +8,7 @@
     <string name="home2_show_all">Tampilkan semua chat</string>
     <string name="home2_department_actions">Aksi untuk departemen %1$s</string>
     <string name="home2_department_add_bots_label">Tambah atau hapus bot di %1$s</string>
-    <string name="home2_fold_open">Buka</string>
+    <string name="home2_fold_open">Terbuka</string>
     <string name="home2_fold_folded">Dilipat</string>
     <string name="home2_chief">Kepala Staf</string>
     <string name="home2_waiting">Menunggu kamu</string>
@@ -27,7 +27,7 @@
     <string name="home2_department_paused">Departemen dijeda</string>
     <string name="home2_department_may_still_run">Dijeda. Sebagian pekerjaan mungkin masih berjalan.</string>
     <string name="home2_department_resumed">Departemen dilanjutkan</string>
-    <string name="home2_department_resumed_some_held">%1$s sudah dilanjutkan. Bot yang masih dijeda sendiri: %2$d.</string>
+    <string name="home2_department_resumed_some_held">%1$s sudah dilanjutkan. Bot yang masih dijeda secara terpisah: %2$d.</string>
     <string name="home2_department_resumed_all_held">%1$s sudah dilanjutkan, tetapi semua bot masih dijeda.</string>
     <string name="home2_department_pause_failed">Tidak bisa menjeda departemen.</string>
     <string name="home2_department_resume_failed">Tidak bisa melanjutkan departemen.</string>
@@ -56,7 +56,7 @@
     <string name="home2_department_add">Tambah</string>
     <string name="home2_department_adding">Menambahkan</string>
     <string name="home2_add_bots_partial">Beberapa perubahan tidak tersimpan. Coba lagi.</string>
-    <string name="home2_new_bot_not_filed">%1$s sudah dibuat, tapi tidak ada di %2$s.</string>
+    <string name="home2_new_bot_not_filed">%1$s sudah dibuat, tetapi tidak ada di %2$s.</string>
     <string name="home2_try_again">Coba lagi</string>
     <string name="home2_not_now">Nanti saja</string>
     <string name="home2_waiting_count">%1$d menunggu</string>

@@ -35,7 +35,7 @@
     <string name="workspace_sheet_title">Ruang kerja</string>
     <string name="workspace_chip_description">Ruang kerja. Saat ini: %1$s</string>
     <string name="workspace_unnamed">Ruang kerja tanpa nama</string>
-    <string name="workspace_status_open">Buka</string>
+    <string name="workspace_status_open">Sedang dibuka</string>
     <string name="workspace_status_waiting">Menunggu %1$s selesai</string>
     <string name="workspace_status_waiting_generic">Menunggu pekerjaan selesai</string>
     <string name="workspace_status_unavailable">Tidak tersedia</string>

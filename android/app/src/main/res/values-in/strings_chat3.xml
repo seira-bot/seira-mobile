@@ -6,7 +6,7 @@
     <string name="chat3_menu_activity">Aktivitas</string>
     <string name="chat3_copied">Disalin</string>
     <string name="chat3_rename_heading">Ganti nama utas</string>
-    <string name="chat3_rename_label">Jabatan</string>
+    <string name="chat3_rename_label">Judul</string>
     <string name="chat3_rename_save">Simpan</string>
     <string name="chat3_rename_cancel">Batal</string>
     <string name="chat3_rename_failed">Tidak bisa mengganti nama utas ini. Coba lagi.</string>
@@ -29,13 +29,13 @@
     <string name="chat3_context_system_prompt">Prompt sistem</string>
     <string name="chat3_context_memory_files">File memori</string>
     <string name="chat3_context_tools">Alat</string>
-    <string name="chat3_context_skills">Keahlian dan subagen</string>
+    <string name="chat3_context_skills">Skill dan subagen</string>
     <string name="chat3_context_tool_calls">Panggilan alat dan hasilnya</string>
     <string name="chat3_context_messages">Pesan</string>
     <string name="chat3_context_other">Lainnya</string>
-    <string name="chat3_context_reserved">Cadangan untuk pemadatan</string>
+    <string name="chat3_context_reserved">Cadangan untuk peringkasan</string>
     <string name="chat3_context_free">Ruang kosong</string>
-    <string name="chat3_context_provider">Penyedia memadatkan percakapan ini secara otomatis.</string>
+    <string name="chat3_context_provider">Penyedia meringkas percakapan ini secara otomatis.</string>
     <string name="chat3_context_fresh">Mulai baru</string>
     <string name="chat3_context_fresh_hint">Memulai sesi baru untuk chat ini. Semua pesan tetap terlihat, dan instruksi, skill, serta memori bot tidak berubah.</string>
     <string name="chat3_context_divider">Sesi baru</string>

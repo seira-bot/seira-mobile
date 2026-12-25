@@ -37,7 +37,7 @@
     <string name="chat_goal_group_goal">Tujuan grup</string>
     <string name="chat_goal_coordinating">%1$s mengoordinasi · %2$s</string>
     <string name="chat_goal_solo">%1$s · %2$s</string>
-    <string name="chat_goal_stop">Berhenti</string>
+    <string name="chat_goal_stop">Hentikan</string>
     <string name="chat_burst_title">Burst: %1$s</string>
     <string name="chat_burst_plan">%1$d tugas · %2$s · %3$d sekaligus · sekitar %4$d mnt</string>
     <string name="chat_burst_more_items">+%1$d lagi</string>
@@ -98,7 +98,7 @@
     <string name="chat_works_on_other_places">Tempat lain diubah di komputer.</string>
     <string name="chat_works_on_whole_bot">Ini mengubah bot-nya, bukan hanya chat ini.</string>
     <string name="chat_works_on_keeps_place">Chat ini tetap memakai tempat yang dipilih untuknya, kecuali saat bot mati.</string>
-    <string name="task_suggestions_title">Tugas yang bisa saya bantu:</string>
+    <string name="task_suggestions_title">Tugas yang bisa aku bantu:</string>
     <string name="task_suggestions_hide">Sembunyikan</string>
     <string name="task_suggestions_start">Mulai</string>
     <string name="task_suggestions_hidden_row">Disembunyikan · %1$s</string>

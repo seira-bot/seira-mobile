@@ -2,7 +2,7 @@
 <resources>
     <string name="board_title">Papan</string>
     <string name="board_column_todo">Akan dikerjakan</string>
-    <string name="board_column_working">Bekerja</string>
+    <string name="board_column_working">Sedang dikerjakan</string>
     <string name="board_column_needs_you">Perlu kamu</string>
     <string name="board_column_done">Selesai</string>
     <string name="board_column_empty">Tidak ada apa-apa di sini</string>
@@ -19,7 +19,7 @@
     <string name="board_state_open">Menunggu bot</string>
     <string name="board_state_scheduled">Terjadwal</string>
     <string name="board_state_unassigned">Perlu bot</string>
-    <string name="board_state_stuck">Tidak ada kemajuan beberapa lama</string>
+    <string name="board_state_stuck">Sudah beberapa lama tidak ada kemajuan</string>
     <string name="board_goal_done">%1$d dari %2$d selesai</string>
     <plurals name="board_goal_needs_you">
         <item quantity="other">%1$d perlu kamu</item>

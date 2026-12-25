@@ -49,12 +49,13 @@ class AppLanguageTest {
             assertEquals("Bahasa", settings(phoneSetTo(Locale.forLanguageTag(tag))), tag)
         }
         assertEquals("Bahasa", settings(phoneSetTo(Locale("in", "ID"))))
+        assertEquals("Bahasa", settings(phoneSetTo(Locale.forLanguageTag("id-ID"), Locale.US)))
         assertEquals("Language", settings(phoneSetTo(Locale.forLanguageTag("nl-NL"))))
     }
 
-    private fun phoneSetTo(locale: Locale): Context {
+    private fun phoneSetTo(vararg locales: Locale): Context {
         val configuration = Configuration(context.resources.configuration)
-        configuration.setLocales(LocaleList(locale))
+        configuration.setLocales(LocaleList(*locales))
         return context.createConfigurationContext(configuration)
     }
 

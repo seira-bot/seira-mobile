@@ -4,7 +4,7 @@
     <string name="chats_filter_empty">Tidak ada chat di sini.</string>
     <string name="chats_hero_waiting">%1$s: %2$s</string>
     <string name="chats_hero_waiting_bare">%1$s perlu kamu.</string>
-    <string name="chats_hero_quiet">Semua tenang. Tidak ada yang perlu kamu.</string>
+    <string name="chats_hero_quiet">Tidak ada yang membutuhkanmu</string>
     <string name="search_placeholder">Cari</string>
     <string name="search_clear">Hapus pencarian</string>
     <string name="search_filter_routines">Rutinitas</string>

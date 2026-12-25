@@ -19,7 +19,7 @@
     <string name="templates_row_routines">Rutinitas (dijeda)</string>
     <string name="templates_row_apps">Aplikasi yang perlu dihubungkan</string>
     <string name="templates_row_group_chats">Chat grup</string>
-    <string name="templates_row_brief">Ringkasan departemen</string>
+    <string name="templates_row_brief">Arahan departemen</string>
     <string name="templates_arrives">Rutinitas masuk dalam keadaan dijeda. Aplikasi terhubung dengan akunmu sendiri.</string>
     <string name="templates_added_one">1 bot ditambahkan · bot dan chat yang ada tetap disimpan</string>
     <string name="templates_added_many">%1$d bot ditambahkan · bot dan chat yang ada tetap disimpan</string>

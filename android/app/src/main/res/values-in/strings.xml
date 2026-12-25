@@ -116,7 +116,7 @@
     <string name="mobile_hide_full_address_63c5e519">Sembunyikan alamat lengkap</string>
     <string name="mobile_icon_716f63b9">Ikon</string>
     <string name="mobile_instruction_optional_3c5a084f">Instruksi (opsional)</string>
-    <string name="mobile_interrupt_d5db4549">Sela</string>
+    <string name="mobile_interrupt_d5db4549">Hentikan</string>
     <string name="mobile_last_used_ac909777">TERAKHIR DIPAKAI</string>
     <string name="mobile_label_74341e3c">Label</string>
     <string name="mobile_load_earlier_messages_4ac08d16">Muat pesan sebelumnya</string>
@@ -352,7 +352,7 @@
     <string name="mobile_settings_notifications_footer">Persetujuan dan pekerjaan yang selesai muncul selama Seira terhubung, termasuk yang dikirim ulang setelah jeda singkat di latar belakang. Notifikasi saat aplikasi ditutup butuh rilis relay push terpisah yang belum ada.</string>
     <string name="mobile_settings_workspace_footer">Jadwal rutinitas aman dikelola di sini. Key penyedia, rahasia webhook, pemasangan, pencabutan, VM lokal, dan kebijakan eksekusi agen tetap ada di komputermu.</string>
     <string name="mobile_settings_unpair_footer">Hanya menghapus pemasangan dari ponsel ini. Agar ponsel ini sama sekali tidak bisa menjangkau komputer, hapus perangkatnya di Seira → Pengaturan → Ponsel &amp; perangkat.</string>
-    <string name="mobile_settings_not_here_body">Key API, pemasangan, dan VM lokal dikelola di komputer. Ponsel ini sengaja tidak diizinkan mengubahnya.</string>
+    <string name="mobile_settings_not_here_body">API key, pemasangan, dan VM lokal dikelola di komputer. Ponsel ini sengaja tidak diizinkan mengubahnya.</string>
     <string name="mobile_settings_unpair_confirm_title">Lepas pasangan ponsel ini?</string>
     <string name="mobile_settings_unpair_confirm_message">Kamu perlu kode pemasangan baru untuk terhubung lagi.</string>
     <string name="mobile_settings_edit_address_message">Masukkan yang ditampilkan pengaturan Ponsel di komputermu. Pemasangannya sendiri tetap disimpan.</string>
@@ -521,7 +521,7 @@
     <string name="mobile_no_changes_recorded_yet_2eab95e9">Belum ada perubahan tercatat.</string>
     <string name="mobile_no_model_providers_are_available_a224e94c">Tidak ada penyedia model</string>
     <string name="mobile_no_routines_1cd3f572">Tidak ada rutinitas</string>
-    <string name="mobile_nothing_needs_you_c7649c9b">Tidak ada yang perlu kamu</string>
+    <string name="mobile_nothing_needs_you_c7649c9b">Tidak ada yang membutuhkanmu</string>
     <string name="mobile_nothing_scheduled_or_learned_yet_a497b19f">Belum ada yang dijadwalkan atau dipelajari.</string>
     <string name="mobile_nothing_to_show_yet_95f8d609">Belum ada yang ditampilkan</string>
     <string name="mobile_open_task_a1f1752a">Buka tugas</string>
@@ -564,7 +564,7 @@
     <string name="mobile_where_does_it_run_6e4a5297">Berjalan di mana?</string>
     <string name="mobile_who_7d531617">Siapa</string>
     <string name="mobile_won_t_f51153fe">Tidak akan</string>
-    <string name="mobile_work_00040bab">Kerja</string>
+    <string name="mobile_work_00040bab">Pekerjaan</string>
     <string name="mobile_yesterday_da24830f">Kemarin</string>
     <string name="mobile_model_settings_footer">Akun penyedia dan API key tetap di komputermu. Default tidak mengirim tingkat penalaran dan menyerahkannya ke penyedia.</string>
     <string name="mobile_model_none_available">Tidak ada penyedia model</string>
@@ -577,7 +577,7 @@
     <string name="mobile_profile_system_voice_unconfigured_footer">Suara bawaan komputermu tidak butuh key, dan komputer melaporkan tidak ada yang bisa dipakai. Ganti mesin suara di Seira di komputer untuk mengaktifkan ucapan lagi.</string>
     <string name="mobile_profile_elevenlabs_no_default_footer">Belum ada suara default ruang kerja yang dipilih. Pilih suara khusus agen di atas; sintesis tetap memakai key ElevenLabs bersama di komputermu.</string>
     <string name="mobile_profile_fish_unconfigured">Fish Audio belum diatur</string>
-    <string name="mobile_profile_fish_voice_unconfigured_footer">Tambahkan key API Fish Audio bersama di Seira di komputer. Key itu tidak pernah dikirim balik ke ponsel ini.</string>
+    <string name="mobile_profile_fish_voice_unconfigured_footer">Tambahkan API key Fish Audio bersama di Seira di komputer. Key itu tidak pernah dikirim balik ke ponsel ini.</string>
     <string name="mobile_profile_fish_no_default_footer">Suara default ruang kerja belum dipilih. Pilih suara khusus agen di atas; sintesisnya tetap memakai Fish Audio di komputermu.</string>
     <string name="mobile_profile_system_no_default_footer">Suara default ruang kerja belum dipilih. Pilih suara khusus agen di atas; sintesisnya tetap memakai suara bawaan komputermu.</string>
     <string name="mobile_profile_chatterbox_unconfigured">Server Chatterbox tidak terhubung</string>
@@ -628,7 +628,7 @@
     <string name="mobile_chat_attachment_unsupported">%1$s bukan lampiran yang didukung. Coba file gambar, PDF, teks, Word, Excel, atau PowerPoint.</string>
     <string name="mobile_connected_apps_no_browser">Ponsel ini tidak punya browser untuk membuka halaman otorisasi.</string>
     <string name="mobile_connected_apps_auth_page_failed">Halaman otorisasi tidak bisa dibuka. Periksa pembatasan browser-mu, lalu coba lagi.</string>
-    <string name="mobile_file_open_other_computer">Buka tautan ke file komputer lain dari pesan aslinya.</string>
+    <string name="mobile_file_open_other_computer">Untuk membuka file lain di komputer, buka tautannya dari pesan asli.</string>
     <string name="mobile_file_open_link_failed">Tautan itu tidak bisa dibuka di ponsel ini.</string>
     <string name="mobile_image_unavailable">Gambar tidak tersedia</string>
     <string name="mobile_needs_pairing">Perlu dipasangkan</string>
@@ -745,7 +745,7 @@
     <string name="mobile_density_comfortable_caption">Wajah lebih besar, dengan pesan terbaru setiap bot di bawah namanya.</string>
     <string name="mobile_density_compact_caption">Satu baris per bot. Bot dengan lebih dari satu utas aktif menampilkan jumlahnya; ketuk angkanya untuk melihat daftarnya.</string>
     <string name="mobile_mention_someone">Sebut seseorang</string>
-    <string name="mobile_mention_everyone">Semua orang di ruangan ini</string>
+    <string name="mobile_mention_everyone">Semua di grup ini</string>
     <plurals name="mobile_mention_bot_count">
         <item quantity="other">%1$d bot</item>
     </plurals>
@@ -781,7 +781,7 @@
     <string name="mobile_could_not_start_the_call_cf866fcf">Tidak bisa memulai panggilan.</string>
     <string name="mobile_your_last_call_is_still_ending_0f314cd5">Panggilan terakhirmu masih diakhiri di komputermu. Coba lagi sebentar lagi.</string>
     <string name="mobile_call_ended_another_app_took_the_8cd6de6b">Panggilan berakhir: aplikasi lain mengambil alih audio.</string>
-    <string name="mobile_call_ended_you_were_signed_out_284d3e4c">Panggilan berakhir: kamu telah keluar.</string>
+    <string name="mobile_call_ended_you_were_signed_out_284d3e4c">Panggilan berakhir: sesi masukmu sudah diakhiri.</string>
     <string name="mobile_hanging_up_4fdb4594">Mengakhiri…</string>
     <string name="mobile_call_ended_ad3bb04c">Panggilan berakhir.</string>
     <string name="mobile_call_dropped_81b41938">Panggilan terputus.</string>
@@ -890,8 +890,8 @@
     <string name="settings_language_follow_phone">Ikuti ponsel</string>
     <string name="settings_voice_language_title">Bahasa suara</string>
     <string name="settings_voice_language_body">Dikte mendengarkan dalam bahasa ini lebih dulu</string>
-    <string name="file_preview_wrap_lines">Bungkus baris</string>
-    <string name="threads_filter_waiting">Menunggu saya</string>
+    <string name="file_preview_wrap_lines">Lipat baris panjang</string>
+    <string name="threads_filter_waiting">Menunggu aku</string>
     <string name="thread_status_failed">Gagal</string>
     <string name="threads_empty">Tidak ada utas di sini</string>
     <string name="room_thread_title">Utas</string>

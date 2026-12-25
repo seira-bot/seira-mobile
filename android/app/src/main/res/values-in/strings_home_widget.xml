@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="widget_updates_label">Pembaruan</string>
-    <string name="widget_updates_description">Semua yang ditampilkan pil Pembaruan, dengan chat yang perlu kamu di urutan pertama.</string>
+    <string name="widget_updates_description">Semua yang ditampilkan pil Pembaruan, dengan chat yang membutuhkanmu di urutan pertama.</string>
     <string name="widget_all_quiet">Semua tenang</string>
     <string name="widget_open_to_pair">Buka Seira untuk memasangkan</string>
     <string name="widget_open_to_answer">Buka Seira untuk menjawab</string>

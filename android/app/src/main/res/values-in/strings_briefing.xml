@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="briefing_title">Pagimu</string>
-    <string name="briefing_entry_text">Ada beberapa hal yang perlu kamu hari ini.</string>
+    <string name="briefing_entry_text">Ada beberapa hal yang menunggumu hari ini.</string>
     <string name="briefing_skip">Lewati</string>
     <string name="briefing_later">Nanti</string>
     <string name="briefing_open">Buka</string>
@@ -14,5 +14,5 @@
     <string name="morning_channel_name">Pagimu</string>
     <string name="morning_channel_description">Pengingat saat ringkasan pagimu siap.</string>
     <string name="morning_ready_title">Pagimu sudah siap</string>
-    <string name="morning_ready_text">Buka untuk melihat apa yang perlu kamu.</string>
+    <string name="morning_ready_text">Buka untuk melihat apa saja yang menunggumu.</string>
 </resources>

@@ -7,7 +7,7 @@
     <string name="profile_activity_today">Hari ini</string>
     <string name="profile_activity_today_empty">Tidak ada apa-apa hari ini.</string>
     <string name="profile_activity_failed">Tidak bisa memuat aktivitas.</string>
-    <string name="profile_activity_admin_only">Aktivitas butuh akses admin pada pairing ini.</string>
+    <string name="profile_activity_admin_only">Aktivitas butuh akses admin pada pemasangan ini.</string>
     <string name="profile_activity_more">Tampilkan lebih banyak</string>
     <string name="profile_outcome_ran">Dijalankan</string>
     <string name="profile_outcome_allowed">Diizinkan</string>
@@ -32,7 +32,7 @@
     <plurals name="profile_apps_tools">
         <item quantity="other">%1$d alat</item>
     </plurals>
-    <string name="profile_model_note">Akun penyedia dan key API tetap di komputermu. Default membiarkan model yang memilih.</string>
+    <string name="profile_model_note">Akun penyedia dan API key tetap di komputermu. Default membiarkan model yang memilih.</string>
     <string name="profile_backup_models">Model cadangan untuk bot ini</string>
     <string name="profile_backup_models_none">Tidak ada</string>
     <string name="profile_keep_warm">Jaga cache prompt tetap hangat</string>
@@ -105,7 +105,7 @@
     <string name="overview_setup_folder">Pilih folder kerja</string>
     <string name="overview_setup_apps">Hubungkan aplikasi yang diperlukan</string>
     <string name="overview_setup_schedule">Tambahkan jadwal atau pemicu</string>
-    <string name="overview_prompt_open">Buka</string>
+    <string name="overview_prompt_open">Terbuka</string>
     <string name="overview_prompt_closed">Ditutup</string>
     <string name="overview_view_all">Lihat semua</string>
     <string name="history_title">Perubahan terbaru</string>

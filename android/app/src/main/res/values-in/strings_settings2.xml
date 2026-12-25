@@ -6,7 +6,7 @@
     <string name="settings2_sign_out_note">Hanya menghapus pemasangan dari ponsel ini. Pasangkan lagi dengan kode di komputermu.</string>
     <string name="settings2_sign_out_footer">Hanya menghapus pemasangan dari ponsel ini. Agar ponsel ini sama sekali tidak bisa menjangkau komputer, hapus ponselnya di komputermu.</string>
     <string name="settings2_apps_remove_title">Hapus %1$s dari %2$s?</string>
-    <string name="settings2_apps_remove_note">Botmu kehilangan akses ke akun ini. Kamu bisa menambahkannya lagi nanti.</string>
+    <string name="settings2_apps_remove_note">Bot-mu kehilangan akses ke akun ini. Kamu bisa menambahkannya lagi nanti.</string>
     <string name="settings2_apps_remove_content">Hapus %1$s dari %2$s</string>
     <string name="settings2_apps_remove_failed">Tidak bisa menghapus akun. Coba lagi.</string>
     <string name="settings2_apps_no_match">Tidak ada aplikasi yang cocok dengan pencarianmu.</string>
