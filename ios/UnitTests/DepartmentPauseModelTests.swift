@@ -150,6 +150,40 @@ final class DepartmentPauseModelTests: XCTestCase {
         XCTAssertEqual(session.status, .live)
     }
 
+    func testAReadThatStartedBeforeAPauseDoesNotUndoIt() async {
+        await load(resumed)
+        PauseReplies.hold = true
+        PauseReplies.add(200, resumed)
+        let read = Task { await model.load(session: session) }
+        await until { PauseReplies.seen == ["GET"] }
+        PauseReplies.hold = false
+        PauseReplies.add(200, paused)
+        await change(true)
+        XCTAssertEqual(row?.paused, true)
+
+        PauseReplies.release()
+        await read.value
+        XCTAssertEqual(row?.paused, true)
+    }
+
+    func testARenameNeedsANewRead() async {
+        let before = DepartmentPauseModel.subject(session)
+        XCTAssertNotNil(before)
+        XCTAssertEqual(DepartmentPauseModel.subject(session), before)
+        PauseReplies.add(200, #"{"sections":["Lab"]}"#)
+        let renamed = await session.renameSection(name: "Work", to: "Lab")
+        XCTAssertEqual(renamed, .renamed)
+        XCTAssertNotEqual(DepartmentPauseModel.subject(session), before)
+    }
+
+    func testAChangeWithoutAConnectionSaysThatItDidNotWork() async {
+        await load(resumed)
+        session.setStatusForTesting(.offline("gone"))
+        await change(true)
+        XCTAssertEqual(PauseReplies.seen, [])
+        XCTAssertEqual(model.notice?.note, .notPaused)
+    }
+
     func testA401EndsTheAccess() async {
         await load(resumed)
         PauseReplies.add(401, #"{"error":"revoked"}"#)

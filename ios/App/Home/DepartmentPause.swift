@@ -54,6 +54,16 @@ final class DepartmentPauseModel: ObservableObject {
         }
     }
 
+    /// What the held state depends on. A rename moves a pause to the new name, so a change of the names needs a new read.
+    struct Subject: Equatable {
+        let access: AccessBinding
+        let departments: [String]
+    }
+
+    static func subject(_ session: Session) -> Subject? {
+        session.departmentPauseAccess.map { Subject(access: $0, departments: session.state.declaredSections) }
+    }
+
     func load(session: Session) async {
         guard let access = session.departmentPauseAccess, running?.access != access else { return }
         let started = changes
@@ -64,7 +74,14 @@ final class DepartmentPauseModel: ObservableObject {
 
     /// One request at a time for one access. A request that still waits on another computer does not count.
     func change(_ target: Target, paused: Bool, session: Session) async {
-        guard session.departmentPauseAccess == target.access, running?.access != target.access else { return }
+        guard session.departmentPauseAccess == target.access else {
+            // The phone lost the connection while a question or a note was open.
+            if session.isServing(target.access), session.status != .live {
+                notice = Notice(note: paused ? .notPaused : .notResumed, target: target)
+            }
+            return
+        }
+        guard running?.access != target.access else { return }
         let request = Running(access: target.access)
         changes += 1
         running = request
@@ -113,9 +130,8 @@ struct DepartmentPauseDialogs: ViewModifier {
     @EnvironmentObject private var session: Session
     @Environment(\.scenePhase) private var scenePhase
 
-    private var loadKey: String? {
-        guard !covered, scenePhase == .active else { return nil }
-        return session.departmentPauseAccess?.identity
+    private var loadKey: DepartmentPauseModel.Subject? {
+        !covered && scenePhase == .active ? DepartmentPauseModel.subject(session) : nil
     }
 
     func body(content: Content) -> some View {
