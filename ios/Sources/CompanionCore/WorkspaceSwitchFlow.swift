@@ -30,13 +30,16 @@ protocol WorkspaceSwitchTransport: Sendable {
     ) async -> WorkspaceSwitchCompletion?
 }
 
+extension Connection {
+    /// Differs for each computer key and for each time the phone paired, also when the phone keeps the id of the
+    /// connection.
+    var switchPairing: String { "\(id) \(transportPublicKey ?? "") \(companionDeviceId ?? "")" }
+}
+
 private struct LinkSwitchTransport: WorkspaceSwitchTransport {
     let link: E2eLink
 
-    var pairing: String {
-        let connection = link.client.connection
-        return "\(connection.id) \(connection.transportPublicKey ?? "") \(connection.companionDeviceId ?? "")"
-    }
+    var pairing: String { link.client.connection.switchPairing }
 
     func workspaces() async throws -> [PhoneWorkspace]? {
         try await link.client.workspaces()
@@ -67,16 +70,10 @@ private struct LinkSwitchTransport: WorkspaceSwitchTransport {
 /// on. Do not open a link for a switch alone: the rest of the phone must use the encrypted session too.
 @MainActor
 public final class WorkspaceSwitchFlow {
-    private final class Attempt {
+    private struct Attempt {
         let pinGuard: WorkspaceSwitchGuard
         let pairing: String
         let operationId: String
-
-        init(pinGuard: WorkspaceSwitchGuard, pairing: String, operationId: String) {
-            self.pinGuard = pinGuard
-            self.pairing = pairing
-            self.operationId = operationId
-        }
     }
 
     /// The computer forgets a switch after 30 minutes. A switch can wait that long for a bot.
@@ -84,6 +81,8 @@ public final class WorkspaceSwitchFlow {
 
     private let now: @Sendable () -> Int64
     private var attempt: Attempt?
+    private var isBusy = false
+    private var line: [CheckedContinuation<Void, Never>] = []
 
     public init(now: @escaping @Sendable () -> Int64 = { Int64(Date().timeIntervalSince1970 * 1000) }) {
         self.now = now
@@ -100,7 +99,27 @@ public final class WorkspaceSwitchFlow {
         try await finish(transport: LinkSwitchTransport(link: link))
     }
 
+    /// One call runs at a time, in the order they came. The main actor alone lets another call in at each `await`, and
+    /// then the late answer to an old request could replace the newer switch.
+    private func takeTurn() async {
+        if isBusy {
+            await withCheckedContinuation { line.append($0) }
+        } else {
+            isBusy = true
+        }
+    }
+
+    private func endTurn() {
+        if line.isEmpty {
+            isBusy = false
+        } else {
+            line.removeFirst().resume()
+        }
+    }
+
     func start(workspaceId: String, transport: any WorkspaceSwitchTransport) async throws -> WorkspaceSwitchResult {
+        await takeTurn()
+        defer { endTurn() }
         guard let listed = try await transport.workspaces() else { return .needsPairing }
         // The computer reads a request for the open workspace as a cancel of the switch that waits.
         guard let target = listed.first(where: { $0.id == workspaceId }), WorkspacePolicy.canSwitch(target) else {
@@ -129,14 +148,14 @@ public final class WorkspaceSwitchFlow {
     }
 
     func finish(transport: any WorkspaceSwitchTransport) async throws -> WorkspaceSwitchResult {
+        await takeTurn()
+        defer { endTurn() }
         guard let waiting = attempt else { return .rejected(.noPendingSwitch) }
         guard waiting.pairing == transport.pairing else {
             attempt = nil
             return .rejected(.pairingChanged)
         }
         let status = try await transport.workspaceSwitch(waiting.operationId)
-        // Another call can settle or replace the switch while this one reads it.
-        guard attempt === waiting else { return .rejected(.noPendingSwitch) }
         guard let status else {
             attempt = nil
             return .ended("expired")

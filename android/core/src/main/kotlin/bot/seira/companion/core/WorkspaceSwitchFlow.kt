@@ -37,9 +37,12 @@ internal interface WorkspaceSwitchTransport {
     suspend fun prove(finished: PhoneWorkspaceSwitch, now: () -> Long): WorkspaceSwitchCompletion?
 }
 
+/** Differs for each computer key and for each time the phone paired, also when the phone keeps the id of the connection. */
+internal val Connection.switchPairing: String
+    get() = "$id $transportPublicKey $companionDeviceId"
+
 private class LinkSwitchTransport(private val link: E2eLink) : WorkspaceSwitchTransport {
-    override val pairing: String
-        get() = link.client.connection.run { "$id $transportPublicKey $companionDeviceId" }
+    override val pairing: String get() = link.client.connection.switchPairing
 
     override suspend fun workspaces() = link.client.workspaces()
     override suspend fun startWorkspaceSwitch(id: String) = link.client.startWorkspaceSwitch(id)

@@ -712,7 +712,7 @@ final class E2eLinkTests: XCTestCase {
     }
 
     @MainActor
-    func testAServerThatCopiesTheAnswersWithoutThePinnedKeyGetsNoSwitch() async throws {
+    func testAProofThatAnotherKeySignedGivesNoSwitch() async throws {
         let stranger = P256.KeyAgreement.PrivateKey()
         let computer = try await switching(["pending", "pending", "done"], signer: stranger)
         let link = try await open(try computer.endpoint())

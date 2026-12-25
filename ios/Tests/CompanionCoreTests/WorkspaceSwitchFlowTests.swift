@@ -29,6 +29,8 @@ final class WorkspaceSwitchFlowTests: XCTestCase {
                 authenticatedByPairing: true
             )
         }
+        /// Holds the answer to a start and to a status read.
+        var gate: Gate?
         var calls: [String] = []
 
         func workspaces() async throws -> [PhoneWorkspace]? {
@@ -38,12 +40,14 @@ final class WorkspaceSwitchFlowTests: XCTestCase {
 
         func startWorkspaceSwitch(_ id: String) async throws -> PhoneWorkspaceSwitchResponse {
             calls.append("start")
+            await gate?.pass()
             if let failure { throw failure }
             return PhoneWorkspaceSwitchResponse(workspaces: listed ?? [], switchInFlight: accepted)
         }
 
         func workspaceSwitch(_ operationId: String) async throws -> PhoneWorkspaceSwitch? {
             calls.append("status \(operationId)")
+            await gate?.pass()
             if let failure { throw failure }
             return status
         }
@@ -53,6 +57,23 @@ final class WorkspaceSwitchFlowTests: XCTestCase {
         ) async -> WorkspaceSwitchCompletion? {
             calls.append("prove")
             return proof(finished)
+        }
+    }
+
+    @MainActor
+    private final class Gate {
+        private(set) var isReached = false
+        var isOpen = false
+
+        func pass() async {
+            isReached = true
+            while !isOpen { await Task.yield() }
+        }
+
+        /// Returns once a request waits here and every other call had time to go on.
+        func settle() async {
+            while !isReached { await Task.yield() }
+            for _ in 0..<100 { await Task.yield() }
         }
     }
 
@@ -222,5 +243,50 @@ final class WorkspaceSwitchFlowTests: XCTestCase {
         XCTAssertEqual(other.calls, [])
         let again = try await finish()
         XCTAssertEqual(again, .rejected(.noPendingSwitch))
+    }
+
+    func testACallWaitsForTheOneBeforeIt() async throws {
+        let answers = Gate()
+        computer.gate = answers
+        let first = Task { try await self.start() }
+        await answers.settle()
+        let second = Task { try await self.start() }
+        await answers.settle()
+        let third = Task { try await self.finish() }
+        await answers.settle()
+        XCTAssertEqual(computer.calls, ["list", "start"])
+        answers.isOpen = true
+        _ = try await first.value
+        _ = try await second.value
+        let waiting = try await third.value
+        XCTAssertEqual(waiting, .waiting([]))
+        XCTAssertEqual(computer.calls, ["list", "start", "list", "start", "status \(operation)"])
+
+        computer.calls = []
+        let status = Gate()
+        computer.gate = status
+        let read = Task { try await self.finish() }
+        await status.settle()
+        let next = Task { try await self.start() }
+        await status.settle()
+        XCTAssertEqual(computer.calls, ["status \(operation)"])
+        status.isOpen = true
+        _ = try await read.value
+        _ = try await next.value
+        XCTAssertEqual(computer.calls, ["status \(operation)", "list", "start"])
+    }
+
+    func testEachPartOfAPairingCounts() {
+        func pairing(
+            id: String = "connection-1", device: String = "device-1", key: String = "key-1", host: String = "192.0.2.1"
+        ) -> String {
+            var connection = Connection(id: id, name: "Computer", host: host, port: 8810, companionDeviceId: device)
+            connection.transportPublicKey = key
+            return connection.switchPairing
+        }
+        XCTAssertNotEqual(pairing(), pairing(id: "connection-2"))
+        XCTAssertNotEqual(pairing(), pairing(device: "device-2"))
+        XCTAssertNotEqual(pairing(), pairing(key: "key-2"))
+        XCTAssertEqual(pairing(), pairing(host: "192.0.2.2"))
     }
 }

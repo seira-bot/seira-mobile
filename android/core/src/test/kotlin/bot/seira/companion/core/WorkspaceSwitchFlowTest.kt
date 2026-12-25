@@ -4,7 +4,11 @@ import java.io.IOException
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
 
 private typealias Reason = WorkspaceSwitchOutcome.Reason
@@ -25,18 +29,22 @@ class WorkspaceSwitchFlowTest {
         var proof: (PhoneWorkspaceSwitch) -> WorkspaceSwitchCompletion? = {
             WorkspaceSwitchCompletion(it.id, it.workspaceId, it.environmentId.orEmpty(), authenticatedByPairing = true)
         }
+        /** Holds the answer to a start and to a status read. */
+        var hold: CompletableDeferred<Unit>? = null
         val calls = mutableListOf<String>()
 
         override suspend fun workspaces() = listed.also { calls += "list" }
 
         override suspend fun startWorkspaceSwitch(id: String): PhoneWorkspaceSwitchResponse {
             calls += "start"
+            hold?.await()
             failure?.let { throw it }
             return PhoneWorkspaceSwitchResponse(listed.orEmpty(), accepted)
         }
 
         override suspend fun workspaceSwitch(operationId: String): PhoneWorkspaceSwitch? {
             calls += "status $operationId"
+            hold?.await()
             failure?.let { throw it }
             return status
         }
@@ -166,6 +174,46 @@ class WorkspaceSwitchFlowTest {
         assertEquals(rejected(Reason.PAIRING_CHANGED), flow.finish(other))
         assertTrue(other.calls.isEmpty())
         assertEquals(rejected(Reason.NO_PENDING_SWITCH), flow.finish(computer))
+    }
+
+    @Test
+    fun aCallWaitsForTheOneBeforeIt() = runBlocking<Unit> {
+        var gate = CompletableDeferred<Unit>()
+        computer.hold = gate
+        val first = async(start = CoroutineStart.UNDISPATCHED) { flow.start("trading", computer) }
+        val second = async(start = CoroutineStart.UNDISPATCHED) { flow.start("trading", computer) }
+        val third = async(start = CoroutineStart.UNDISPATCHED) { flow.finish(computer) }
+        assertEquals(listOf("list", "start"), computer.calls)
+        gate.complete(Unit)
+        first.await()
+        second.await()
+        assertEquals(WorkspaceSwitchResult.Waiting(emptyList()), third.await())
+        assertEquals(listOf("list", "start", "list", "start", "status $OPERATION"), computer.calls)
+
+        computer.calls.clear()
+        gate = CompletableDeferred()
+        computer.hold = gate
+        val read = async(start = CoroutineStart.UNDISPATCHED) { flow.finish(computer) }
+        val next = async(start = CoroutineStart.UNDISPATCHED) { flow.start("trading", computer) }
+        assertEquals(listOf("status $OPERATION"), computer.calls)
+        gate.complete(Unit)
+        read.await()
+        next.await()
+        assertEquals(listOf("status $OPERATION", "list", "start"), computer.calls)
+    }
+
+    @Test
+    fun eachPartOfAPairingCounts() {
+        val pairing = Connection(
+            name = "Computer", host = "192.0.2.1", port = 8810, id = "connection-1", companionDeviceId = "device-1",
+            transportPublicKey = "key-1",
+        )
+        val others = listOf(
+            pairing.copy(id = "connection-2"), pairing.copy(companionDeviceId = "device-2"),
+            pairing.copy(transportPublicKey = "key-2"),
+        )
+        for (other in others) assertNotEquals(pairing.switchPairing, other.switchPairing)
+        assertEquals(pairing.switchPairing, pairing.copy(host = "192.0.2.2", port = 8811).switchPairing)
     }
 
     private companion object {
