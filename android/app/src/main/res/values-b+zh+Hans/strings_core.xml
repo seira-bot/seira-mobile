@@ -36,4 +36,12 @@
     <string name="core_update_for_images">发送图片前，请先更新这台电脑上的 Seira。</string>
     <string name="core_cannot_send">无法发送此消息。请重试。</string>
     <string name="core_unreadable_response">电脑发送了此应用无法读取的内容。</string>
+    <string name="core_session_asleep">你的电脑处于睡眠或离线状态。</string>
+    <string name="core_session_relay_unconfirmed">无法通过 Seira Relay 连接你的电脑。正在重试…</string>
+    <string name="core_session_relay_busy">Seira Relay 正忙。正在重试…</string>
+    <string name="core_session_relay_unreachable">目前无法连接 Seira Relay。正在重试…</string>
+    <string name="core_session_local_only">此手机仅可使用 Wi-Fi 和 Tailscale。</string>
+    <string name="core_session_no_route">此手机没有连接你的电脑的加密途径。请在与电脑相同的 Wi-Fi 上重新配对。</string>
+    <string name="core_session_removed">此手机已从你的电脑中移除。请重新配对。</string>
+    <string name="core_session_update_app">请更新 Seira 应用以连接这台电脑。</string>
 </resources>
