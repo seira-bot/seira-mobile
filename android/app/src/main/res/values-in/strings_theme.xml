@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="theme_mode_title">Tampilan</string>
+    <string name="theme_mode_choose">Pilih tampilan</string>
+    <string name="theme_mode_light">Terang</string>
+    <string name="theme_mode_dark">Gelap</string>
+    <string name="theme_mode_auto">Otomatis</string>
+</resources>

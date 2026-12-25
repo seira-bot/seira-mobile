@@ -19,6 +19,8 @@ test("folders and codes map both ways", () => {
   assert.equal(folderFor("pt-br"), "values-pt-rBR");
   assert.equal(folderFor("zh-hans"), "values-b+zh+Hans");
   assert.equal(folderFor("de"), "values-de");
+  assert.equal(folderFor("id"), "values-in");
+  assert.equal(codeFor("values-in"), "id");
   assert.equal(codeFor("values-pt-rBR"), "pt-BR");
   assert.equal(codeFor("values-b+zh+Hant"), "zh-Hant");
 });

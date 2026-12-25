@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="inbox_kind_approval">Persetujuan</string>
+    <string name="inbox_kind_question">Pertanyaan</string>
+    <string name="inbox_kind_with_bot">%1$s · %2$s</string>
+    <string name="inbox_answer_in_chat">Jawab di chat</string>
+    <string name="inbox_open_in_chat">Buka di chat</string>
+    <string name="inbox_open_chat_with">Buka chat dengan %1$s</string>
+    <string name="inbox_needs_decision">Perlu keputusanmu</string>
+    <string name="inbox_news">Kabar</string>
+    <string name="inbox_news_finished">%1$s menyelesaikan tugas</string>
+    <string name="inbox_news_routine_failed">Masalah rutinitas: %1$s gagal. Ketuk untuk mencoba lagi.</string>
+    <string name="inbox_empty_title">Semua beres</string>
+    <string name="inbox_empty_body">Tidak ada yang menunggu jawabanmu saat ini.</string>
+    <string name="automations_list">Daftar</string>
+    <string name="automations_calendar">Kalender</string>
+    <string name="automations_intro">Utas adalah satu percakapan beserta hasilnya. Rutinitas adalah pekerjaan terjadwal dengan satu utas hasil.</string>
+    <string name="automations_pause_named">Jeda %1$s</string>
+    <string name="automations_resume_named">Lanjutkan %1$s</string>
+    <string name="automations_switch_finished">%1$s, selesai</string>
+    <string name="automations_open_results">Buka utas hasil</string>
+    <string name="automations_status_failed">Gagal</string>
+    <string name="inbox_review_skill_in_chat">Buka chat untuk meninjau skill ini.</string>
+    <string name="routines_header_footer">Setiap eksekusi memakai model, alat, izin, komputer, dan aplikasi terhubung milik agen. Waktu mengikuti zona waktu lokal komputer yang dipasangkan.</string>
+    <string name="inbox_decided">Sudah diputuskan</string>
+    <string name="inbox_decided_allowed">Diizinkan</string>
+    <string name="inbox_decided_denied">Ditolak</string>
+    <string name="inbox_decided_by">oleh %1$s</string>
+</resources>
