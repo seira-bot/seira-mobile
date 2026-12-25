@@ -188,8 +188,6 @@ public enum AnnouncementRules {
         return parts.count == 3 && isPlain ? parts.compactMap { Int($0) } : nil
     }
 
-    /// The keys of a text that suit `tag`, the best one first. The cards write
-    /// Traditional Chinese as `zh-tw`.
     /// The desktop's language for this person: English for a language that it
     /// does not have.
     private static func desktopLanguage(_ tag: String) -> String {
@@ -203,6 +201,8 @@ public enum AnnouncementRules {
         }
     }
 
+    /// The keys of a text that suit `tag`, the best one first. The cards write
+    /// Traditional Chinese as `zh-tw`.
     private static func languages(_ tag: String) -> [String] {
         let language = desktopLanguage(tag)
         let base = tag.lowercased().split(whereSeparator: { $0 == "-" || $0 == "_" }).first.map(String.init)

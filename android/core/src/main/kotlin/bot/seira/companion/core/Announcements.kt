@@ -160,7 +160,6 @@ object AnnouncementRules {
     private fun version(text: String?): List<Int>? =
         text?.trim()?.let(VERSION::matchEntire)?.groupValues?.subList(1, 4)?.map(String::toInt)
 
-    /** The keys of a text that suit [tag], the best one first. The cards write Traditional Chinese as `zh-tw`. */
     /** The desktop's language for this person: English for a language that it does not have. */
     private fun desktopLanguage(tag: String): String {
         val parts = tag.lowercase().replace('_', '-').split('-')
@@ -173,6 +172,7 @@ object AnnouncementRules {
         }
     }
 
+    /** The keys of a text that suit [tag], the best one first. The cards write Traditional Chinese as `zh-tw`. */
     private fun languages(tag: String): List<String> =
         listOf(desktopLanguage(tag).takeIf { it != "en" }, tag.lowercase().split('-', '_').first(), "en").filterNotNull()
 

@@ -58,6 +58,7 @@ struct AnnouncementsView: View {
 struct AnnouncementCardView: View {
     let card: Announcement
     @Environment(\.openURL) private var openURL
+    @Environment(\.locale) private var locale
 
     private var symbol: String {
         switch card.kind {
@@ -68,21 +69,17 @@ struct AnnouncementCardView: View {
     }
 
     /// The desktop dates a card in UTC too, so both show the same day.
-    private var date: Text {
-        var style = Date.FormatStyle.dateTime.year().month().day()
+    private var date: String {
+        var style = Date.FormatStyle.dateTime.year().month().day().locale(locale)
         style.timeZone = .gmt
-        return Text(card.at, format: style)
+        return card.at.formatted(style)
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 6) {
                 Image(systemName: symbol).accessibilityHidden(true)
-                if let label = card.label {
-                    Text(verbatim: label) + Text(verbatim: " · ") + date
-                } else {
-                    date
-                }
+                Text(verbatim: [card.label, date].compactMap { $0 }.joined(separator: " · "))
             }
             .font(.footnote)
             .foregroundStyle(.secondary)
