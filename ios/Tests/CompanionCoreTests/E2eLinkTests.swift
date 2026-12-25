@@ -1304,10 +1304,12 @@ final class E2eLinkTests: XCTestCase {
 
         network.setSpeed(.infinity)
         await fulfillment(of: [upload.written], timeout: 10)
+        // URLSession can drop what it still holds when the socket closes.
+        for _ in 0..<100 where computer.received.count < size { try await Task.sleep(nanoseconds: 100_000_000) }
+        XCTAssertEqual(computer.received.count, size)
         channel.shutdown()
         await fulfillment(of: [computer.closed], timeout: 10)
         XCTAssertEqual(computer.closeCode, 1000)
-        XCTAssertEqual(computer.received.count, size)
     }
 
     func testANetworkThatDiesDuringAnUploadEndsTheSession() async throws {
