@@ -39,6 +39,7 @@ import bot.seira.companion.core.Bot
 import bot.seira.companion.core.Chat
 import bot.seira.companion.core.ChatSummary
 import bot.seira.companion.core.ChatTarget
+import bot.seira.companion.core.DepartmentPause
 import bot.seira.companion.core.DepartmentRules
 import bot.seira.companion.core.FoldRules
 import bot.seira.companion.core.HomeDot
@@ -124,6 +125,15 @@ internal fun ChatsScreen(
     var showingWorkspaces by remember { mutableStateOf(false) }
     var menuFor by rememberSaveable { mutableStateOf<String?>(null) }
     var menuAccess by remember(runtimeEpoch) { mutableStateOf<Session.AccessBinding?>(null) }
+    val departmentPause = remember(runtimeEpoch) {
+        DepartmentPause(
+            load = { menuAccess?.let { session.loadDepartmentPauseState(it) } },
+            change = { name, paused -> menuAccess?.let { session.setDepartmentPaused(name, paused, it) } },
+            botIdsOf = { name -> session.state.value.bots.filter { it.section == name }.map(Bot::id) },
+        )
+    }
+    val pauseView by departmentPause.view.collectAsState()
+    var pausingDepartment by remember(runtimeEpoch) { mutableStateOf<String?>(null) }
     var deletingDepartment by remember(runtimeEpoch) { mutableStateOf<String?>(null) }
     var deletionInProgress by remember(runtimeEpoch) { mutableStateOf(false) }
     var renamingDepartment by remember(runtimeEpoch) { mutableStateOf<String?>(null) }
@@ -252,6 +262,7 @@ internal fun ChatsScreen(
         haptics.play(HapticCue.SELECT)
         menuAccess = session.accessBinding()
         menuFor = name
+        scope.launch { departmentPause.open(name) }
     }
     val openAddBots: (String) -> Unit = { name ->
         haptics.play(HapticCue.SELECT)
@@ -532,6 +543,14 @@ internal fun ChatsScreen(
         menuAccess?.let(session::isServing) == true
     val canDeleteDepartment = connection?.canDeleteDepartment == true && status == Session.Status.Live &&
         menuAccess?.let(session::isServing) == true
+    val canPauseDepartment = connection?.canAdminister == true && status == Session.Status.Live &&
+        menuAccess?.let(session::isServing) == true
+    val setDepartmentPaused: (String, Boolean) -> Unit = { name, paused ->
+        scope.launch {
+            departmentPause.set(name, paused)
+            if (departmentPause.view.value.note?.failed == false) haptics.play(HapticCue.SUCCESS)
+        }
+    }
     menuFor?.let { department ->
         DepartmentMenuSheet(
             department = department,
@@ -558,6 +577,22 @@ internal fun ChatsScreen(
                 }
             } else null,
             onDismiss = { menuFor = null },
+            pause = pauseView.takeIf { canPauseDepartment && it.department == department },
+            onPause = { pausingDepartment = department },
+            onResume = { setDepartmentPaused(department, false) },
+            onPauseAgain = { setDepartmentPaused(department, true) },
+        )
+    }
+
+    pausingDepartment?.let { department ->
+        PauseDepartmentDialog(
+            department = department,
+            enabled = canPauseDepartment,
+            onPause = {
+                pausingDepartment = null
+                setDepartmentPaused(department, true)
+            },
+            onDismiss = { pausingDepartment = null },
         )
     }
 

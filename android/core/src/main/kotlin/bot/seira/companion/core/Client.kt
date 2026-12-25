@@ -1291,6 +1291,26 @@ class CompanionClient internal constructor(
         sendUnit(makeRequest("DELETE", "/api/routines/${segment(id)}"))
     }
 
+    /**
+     * What is paused, as far as this person may see it. Through the companion a phone reaches this route and not
+     * `/api/paused`. An older computer answers 404.
+     */
+    suspend fun departmentPauseState(): PauseState =
+        send(makeRequest("GET", DEPARTMENT_PAUSE_PATH).newBuilder().header(PAIRED_DEVICE_HEADER, "1").build())
+
+    /** Pauses or resumes one department. A pause also stops the work that its bots do now. */
+    suspend fun setDepartmentPaused(name: String, paused: Boolean): PauseState =
+        send(
+            makeRequest(
+                "POST",
+                DEPARTMENT_PAUSE_PATH,
+                body = buildJsonObject {
+                    put("name", name)
+                    put("paused", paused)
+                },
+            ).newBuilder().header(PAIRED_DEVICE_HEADER, "1").build(),
+        )
+
     suspend fun createRoom(name: String?, memberIds: List<String>): Room {
         val body = buildJsonObject {
             put("memberIds", JsonArray(memberIds.map(::JsonPrimitive)))
@@ -2081,6 +2101,7 @@ class CompanionClient internal constructor(
 
         /** The server narrows a request that carries it to what a paired phone may change. */
         private const val PAIRED_DEVICE_HEADER = "x-seira-companion"
+        private const val DEPARTMENT_PAUSE_PATH = "/api/sidebar-sections/paused"
         private val EMPTY_BODY: RequestBody = ByteArray(0).toRequestBody(null)
         private const val HEX_DIGITS = "0123456789ABCDEF"
 

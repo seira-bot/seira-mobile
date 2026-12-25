@@ -67,6 +67,34 @@ class PauseClientTest {
     }
 
     @Test
+    fun readsThePauseStateOfDepartmentsOnThePhoneRoute() = runBlocking {
+        server.enqueue(json("""{"departments":["Sales"],"bots":[],"heldBots":["b1"],"all":false}"""))
+
+        val state = client.departmentPauseState()
+
+        assertEquals(listOf("Sales"), state.departments)
+        assertFalse(state.everyBotPaused)
+        val request = server.takeRequest()
+        assertEquals("GET", request.method)
+        assertEquals("/api/sidebar-sections/paused", request.path)
+        assertEquals("1", request.getHeader("x-seira-companion"))
+    }
+
+    @Test
+    fun pausesOneDepartmentInOneRequest() = runBlocking {
+        server.enqueue(json("""{"departments":["R+D & Ops"],"bots":[],"heldBots":["b1"],"all":false,"stopped":2,"mayStillRun":1}"""))
+
+        val state = client.setDepartmentPaused("R+D & Ops", paused = true)
+
+        assertEquals(1, state.mayStillRun)
+        val request = server.takeRequest()
+        assertEquals("POST", request.method)
+        assertEquals("/api/sidebar-sections/paused", request.path)
+        assertEquals("1", request.getHeader("x-seira-companion"))
+        assertEquals("""{"name":"R+D & Ops","paused":true}""", request.body.readUtf8())
+    }
+
+    @Test
     fun deletesThreadsInOneRequestAndReadsWhatWasKept() = runBlocking {
         server.enqueue(
             json(

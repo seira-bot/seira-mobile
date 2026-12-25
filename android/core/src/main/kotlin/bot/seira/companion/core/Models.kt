@@ -1213,6 +1213,8 @@ data class PauseState(
     val departments: List<String> = emptyList(),
     val all: Boolean? = null,
     val heldBots: List<String> = emptyList(),
+    /** After a pause: how many bots may still be working because a stop failed. */
+    val mayStillRun: Int = 0,
 ) {
     /** Paused by itself, not only with its department or with every bot. */
     fun pausedHere(botId: String): Boolean = botId in bots
