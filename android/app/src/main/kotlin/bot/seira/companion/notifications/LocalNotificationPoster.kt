@@ -23,6 +23,7 @@ import bot.seira.companion.core.PushAlert
 import bot.seira.companion.core.Session
 import bot.seira.companion.shortcuts.BotIdentity
 import bot.seira.companion.shortcuts.BotShortcuts
+import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.conflate
@@ -64,6 +65,14 @@ class LocalNotificationPoster(
         }
     }
 
+    /** The notifications whose own button answered them: each shows what became of the answer, so it is not cleared. */
+    private val answered = ConcurrentHashMap.newKeySet<String>()
+
+    /** Call before the answer leaves, because the answer settles the request at once. */
+    fun keepForOutcome(tag: String) {
+        answered.add(tag)
+    }
+
     /** An approval or a question that was answered on any device must not stay in the shade. */
     private fun clearClosedAsks(session: Session) {
         val pairing = session.connection.value?.id ?: return
@@ -74,13 +83,14 @@ class LocalNotificationPoster(
         }
         for (entry in posted) {
             val extras = entry.notification.extras ?: continue
+            val tag = entry.tag ?: continue
             if (extras.getString(EXTRA_PAIRING) != pairing) continue
             val ask = PostedAsk(
                 requestId = extras.getString(EXTRA_REQUEST_ID) ?: continue,
                 threadId = extras.getString(EXTRA_THREAD_ID) ?: continue,
                 postedAt = entry.postTime,
             )
-            if (ClosedAsks.isClosed(session.state.value, ask)) manager.cancel(entry.tag, entry.id)
+            if (ClosedAsks.isClosed(session.state.value, ask) && tag !in answered) manager.cancel(tag, entry.id)
         }
     }
 
