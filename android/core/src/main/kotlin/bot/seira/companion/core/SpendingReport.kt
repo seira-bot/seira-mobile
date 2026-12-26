@@ -184,8 +184,8 @@ data class SpendingReport(
         private const val MAX_ROWS = 8
         private const val MAX_PERCENT = 1_000_000.0
 
-        /** Sums of thousands of such numbers still fit in a Long. */
-        private const val MAX_AMOUNT = 1_000_000_000_000_000.0
+        /** Sums of millions of such numbers still fit in a Long. */
+        private const val MAX_AMOUNT = 1_000_000_000_000.0
     }
 }
 

@@ -16,6 +16,8 @@ Check on each phone against a real computer:
    A pairing without the admin scope has no row.
 2. Open the page. It shows "This month". Compare Cost and Tokens with the summary of Settings > Spending on the
    desktop, and the two lists with "Where it went" by bot and by model: the same names, order and numbers.
+   The desktop counts whole runs that you may see, and the phone counts the work inside the period. So a run that
+   crosses midnight UTC at an end of the period, or a chat that is hidden from you, gives a small difference.
 3. Choose each period on both. The numbers match. While a period loads, the page shows no numbers of another one.
 4. With an AI signed in with a subscription, a line below the summary says which part is not billed.
    With a model that has no price, a line says how many turns the total leaves out.

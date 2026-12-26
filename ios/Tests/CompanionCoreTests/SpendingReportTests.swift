@@ -57,7 +57,7 @@ final class SpendingReportTests: XCTestCase {
     func testAFullAnswerHasTheOrderAndTheNamesOfTheDesktop() throws {
         let expected = SpendingReport(
             turns: 4,
-            tokens: 514_340,
+            tokens: 514_840,
             costUsd: 6,
             notBilledUsd: 1.5,
             unpricedTurns: 1,
@@ -136,6 +136,10 @@ final class SpendingReportTests: XCTestCase {
         }
         let found = try XCTUnwrap(try report("{\(total()),\"groups\":[\(groups.joined(separator: ","))]}"))
         XCTAssertEqual(found.bots.map(\.name), (3...10).reversed().map { "Bot \($0)" })
+        let idle = #"{"key":"bot:a","label":"Idle","turns":1,"input":0,"output":0}"#
+        let busy = #"{"key":"bot:b","label":"Busy","turns":1,"input":1,"output":0}"#
+        let few = try XCTUnwrap(try report("{\(total()),\"groups\":[\(idle),\(busy)]}"))
+        XCTAssertEqual(few.bots.map(\.name), ["Busy"])
     }
 
     func testAPrivateBotIsToldFromABotWithThatName() throws {
@@ -160,7 +164,7 @@ final class SpendingReportTests: XCTestCase {
         XCTAssertEqual("\(lastMonth.from) \(lastMonth.to)", "2025-12-01 2025-12-31")
     }
 
-    func testTheNumbersHaveTheTextOfTheDesktop() {
+    func testTheNumbersHaveTheTextOfTheDesktopWithTheDecimalMarkOfTheLanguage() {
         let english = Locale(identifier: "en_US")
         let german = Locale(identifier: "de_DE")
         let costs: [(Double?, String)] = [

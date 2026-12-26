@@ -15,6 +15,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import bot.seira.companion.TestWaits
 import bot.seira.companion.core.Connection
 import bot.seira.companion.core.Frame
 import bot.seira.companion.core.Session
@@ -174,7 +175,7 @@ class SpendingScreenTest {
         assertEquals(tops.sorted().distinct(), tops)
         compose.onAllNodes(isToggleable()).assertCountEquals(0)
         compose.onAllNodes(hasSetTextAction()).assertCountEquals(0)
-        val asked = generateSequence { server.takeRequest(0, TimeUnit.SECONDS) }.filter { "/api/usage" in it.path.orEmpty() }
+        val asked = generateSequence { server.takeRequest(TestWaits.QUIET_MS, TimeUnit.MILLISECONDS) }.filter { "/api/usage" in it.path.orEmpty() }
         assertEquals(setOf("GET"), asked.map { it.method }.toSet())
     }
 

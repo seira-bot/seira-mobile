@@ -82,11 +82,13 @@ private fun LoadedSpending(session: Session, live: Boolean) {
     var attempt by remember { mutableIntStateOf(0) }
 
     LaunchedEffect(period, attempt, live) {
-        val known = loaded?.takeIf { it.period == period }?.result
+        // `period` is live state: a tap during the request must not relabel the answer.
+        val asked = period
+        val known = loaded?.takeIf { it.period == asked }?.result
         if (known !is SpendingResult.Report) loaded = null
-        val result = session.loadSpending(period)
+        val result = session.loadSpending(asked)
         // A phone that lost its connection keeps the numbers that it has.
-        if (result is SpendingResult.Report || known !is SpendingResult.Report) loaded = LoadedPeriod(period, result)
+        if (result is SpendingResult.Report || known !is SpendingResult.Report) loaded = LoadedPeriod(asked, result)
     }
 
     // A late answer of another period never shows under the period that is chosen now.

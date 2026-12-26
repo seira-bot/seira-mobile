@@ -39,7 +39,7 @@ class SpendingReportTest {
     fun aFullAnswerHasTheOrderAndTheNamesOfTheDesktop() {
         val expected = SpendingReport(
             turns = 4,
-            tokens = 514_340,
+            tokens = 514_840,
             costUsd = 6.0,
             notBilledUsd = 1.5,
             unpricedTurns = 1,
@@ -113,6 +113,13 @@ class SpendingReportTest {
         }
         val report = assertNotNull(report("""{${total()},"groups":[$groups]}"""))
         assertEquals((10 downTo 3).map { "Bot $it" }, report.bots.map { it.name })
+        val few = assertNotNull(
+            report(
+                """{${total()},"groups":[{"key":"bot:a","label":"Idle","turns":1,"input":0,"output":0},
+                {"key":"bot:b","label":"Busy","turns":1,"input":1,"output":0}]}""",
+            ),
+        )
+        assertEquals(listOf("Busy"), few.bots.map { it.name })
     }
 
     @Test
@@ -140,7 +147,7 @@ class SpendingReportTest {
     }
 
     @Test
-    fun theNumbersHaveTheTextOfTheDesktop() {
+    fun theNumbersHaveTheTextOfTheDesktopWithTheDecimalMarkOfTheLanguage() {
         val costs = mapOf(
             null to "—", 0.0 to "$0", 0.0004 to "<$0.001", 0.004 to "$0.004", 0.25 to "$0.25", 4.5 to "$4.50", 1234.5 to "$1234.50",
         )

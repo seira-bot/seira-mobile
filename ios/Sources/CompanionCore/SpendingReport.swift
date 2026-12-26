@@ -79,8 +79,8 @@ public struct SpendingReport: Hashable, Sendable {
     private static let privateBot = "bot:private"
     private static let maxRows = 8
     private static let maxPercent = 1_000_000.0
-    /// Sums of thousands of such numbers still fit in an Int.
-    private static let maxAmount = 1_000_000_000_000_000.0
+    /// Sums of millions of such numbers still fit in an Int.
+    private static let maxAmount = 1_000_000_000_000.0
 
     public init(
         turns: Int, tokens: Int, costUsd: Double?, notBilledUsd: Double, unpricedTurns: Int,
