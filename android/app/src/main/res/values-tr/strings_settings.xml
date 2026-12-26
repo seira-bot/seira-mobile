@@ -142,4 +142,6 @@
     <string name="ai_settings_image_fallback">Yedek sağlayıcı</string>
     <string name="ai_settings_image_none">Yok</string>
     <string name="ai_settings_images_per_turn">Yanıt başına görsel</string>
+    <string name="ai_settings_images_backup_only">Yalnızca yedekle hazır</string>
+    <string name="ai_settings_image_detail">Ayrıntı düzeyi</string>
 </resources>

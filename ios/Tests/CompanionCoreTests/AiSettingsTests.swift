@@ -99,7 +99,7 @@ final class AiSettingsTests: XCTestCase {
         full.helpers = .on
         full.helperService = .custom
         full.roomRouting = true
-        full.imagesReady = true
+        full.images = .ready
         full.imagePrimary = AiImageChoice(service: .openai, model: "gpt-image-2")
         full.imageFallback = AiImageChoice(service: .custom, model: nil)
         full.imagesPerTurn = 6
@@ -161,7 +161,7 @@ final class AiSettingsTests: XCTestCase {
             expected.recovery = broken == "automaticRecovery" ? nil : false
             expected.accountRotation = broken == "accountRotation" ? nil : false
             expected.helpers = broken == "decider" ? nil : .notSetUp
-            expected.imagesReady = broken == "imageGen" ? nil : false
+            expected.images = broken == "imageGen" ? nil : .notSetUp
             for shape in shapes {
                 let fields = good.map { entry -> String in
                     let value = entry.field == broken ? shape : entry.value
@@ -410,8 +410,58 @@ final class AiSettingsTests: XCTestCase {
         }
         XCTAssertEqual(try count("1"), 1)
         XCTAssertEqual(try count("10"), 10)
-        for value in ["0", "-1", "1.5", #""4""#, "true", "null", "1e300", "[]"] {
+        XCTAssertEqual(try count("100"), 100)
+        for value in ["0", "101", "-1", "1.5", #""4""#, "true", "null", "1e300", "[]"] {
             XCTAssertNil(try count(value), value)
+        }
+    }
+
+    func testImagesAreReadyWithTheBackupOnlyWhileTheBaseProviderHasNoKey() throws {
+        func state(_ fields: String) throws -> AiImagesState? {
+            try settings(#"{"imageGen":{\#(fields)}}"#).images
+        }
+        func ready(_ primary: String) throws -> AiImagesState? {
+            try state(#""ready":true,"primary":\#(primary)"#)
+        }
+        XCTAssertEqual(try ready(#"{"provider":"openai","configured":true}"#), .ready)
+        XCTAssertEqual(try ready(#"{"provider":"openai","configured":false}"#), .backupOnly)
+        XCTAssertEqual(try ready(#"{"provider":"custom","model":"","configured":false}"#), .backupOnly)
+        XCTAssertEqual(
+            try state(#""ready":false,"primary":{"provider":"openai","configured":false}"#), .notSetUp
+        )
+        let unknown = [
+            "null", "7", "[]", "{}", #"{"configured":null}"#, #"{"configured":"false"}"#, #"{"configured":0}"#,
+        ]
+        for primary in unknown {
+            XCTAssertEqual(try ready(primary), .ready, primary)
+        }
+        XCTAssertEqual(try state(#""ready":true"#), .ready)
+        XCTAssertNil(try state(#""primary":{"provider":"openai","configured":false}"#))
+    }
+
+    func testTheDetailLevelShowsOnlyForAModelThatTakesOne() throws {
+        func detail(_ fields: String) throws -> AiImageDetail? {
+            try settings(#"{"imageGen":{\#(fields)}}"#).imageDetail
+        }
+        let detailed = #"{"provider":"openai","model":"gpt-image-2.6-sunburst"}"#
+        let plain = #"{"provider":"openai","model":"gpt-image-2"}"#
+        let levels: [(wire: String, level: AiImageDetail)] = [("low", .low), ("medium", .medium), ("high", .high)]
+        for (wire, level) in levels {
+            XCTAssertEqual(
+                try detail(#""primary":\#(detailed),"fallback":null,"complexity":"\#(wire)""#), level, wire
+            )
+        }
+        XCTAssertEqual(try detail(#""primary":\#(plain),"fallback":\#(detailed),"complexity":"low""#), .low)
+        XCTAssertEqual(try detail(#""primary":\#(detailed)"#), .high)
+        XCTAssertEqual(try detail(#""primary":\#(detailed),"complexity":null"#), .high)
+        for level in ["7", "true", #""""#, #""extreme""#, #""LOW""#, "{}", "[]"] {
+            XCTAssertNil(try detail(#""primary":\#(detailed),"complexity":\#(level)"#), level)
+        }
+        XCTAssertNil(try detail(#""primary":\#(plain),"fallback":null,"complexity":"low""#))
+        XCTAssertNil(try detail(#""complexity":"low""#))
+        for provider in ["codex", "openrouter", "custom", "new-service"] {
+            let slot = #"{"provider":"\#(provider)","model":"gpt-image-2.6-sunburst"}"#
+            XCTAssertNil(try detail(#""primary":\#(slot),"complexity":"low""#), provider)
         }
     }
 

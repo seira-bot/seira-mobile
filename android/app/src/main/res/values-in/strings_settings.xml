@@ -142,4 +142,6 @@
     <string name="ai_settings_image_fallback">Penyedia cadangan</string>
     <string name="ai_settings_image_none">Tidak ada</string>
     <string name="ai_settings_images_per_turn">Gambar per balasan</string>
+    <string name="ai_settings_images_backup_only">Siap hanya dengan cadangan</string>
+    <string name="ai_settings_image_detail">Tingkat detail</string>
 </resources>

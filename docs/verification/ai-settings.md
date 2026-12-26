@@ -28,6 +28,9 @@ Check on each phone against a real computer:
    decides. Without a key the page reads "Not set up" and names no provider.
 6. In Images, set a custom backup provider. The page reads "Custom endpoint" and shows neither its
    address nor its model. Set the backup to None. The page reads "None".
+   Remove the key of the base provider while the backup has one. Status reads "Ready with the backup
+   only". Pick a GPT-Image-2.6 model of OpenAI. Detail level shows below Images per reply, with the
+   desktop's value. With another model the row is absent.
 7. Connect to an older computer that sends neither group. The page ends at Rotate accounts at the
    usage limit.
 8. Tap the rows. Nothing changes: the page has no control that saves.

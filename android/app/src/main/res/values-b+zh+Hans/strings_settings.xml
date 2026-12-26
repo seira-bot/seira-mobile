@@ -142,4 +142,6 @@
     <string name="ai_settings_image_fallback">备用提供方</string>
     <string name="ai_settings_image_none">无</string>
     <string name="ai_settings_images_per_turn">每次回复的图片数</string>
+    <string name="ai_settings_images_backup_only">仅备用可用</string>
+    <string name="ai_settings_image_detail">细节级别</string>
 </resources>

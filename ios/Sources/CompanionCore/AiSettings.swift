@@ -62,6 +62,16 @@ public enum AiHelperState: Hashable, Sendable {
     case notSetUp, on, off
 }
 
+/// `backupOnly` means that the backup provider makes the images, because the base one has no key.
+public enum AiImagesState: Hashable, Sendable {
+    case notSetUp, ready, backupOnly
+}
+
+/// How detailed the images of a model that takes a detail level are.
+public enum AiImageDetail: String, Hashable, Sendable {
+    case low, medium, high
+}
+
 /// A nil `service` means that the person set none. A nil `model` has no text that is safe to show.
 public struct AiImageChoice: Hashable, Sendable {
     public let service: AiService?
@@ -98,10 +108,12 @@ public struct AiSettings: Hashable, Sendable {
     public var helperService: AiService?
     /// As it takes effect: false while `helpers` is not on.
     public var roomRouting: Bool?
-    public var imagesReady: Bool?
+    public var images: AiImagesState?
     public var imagePrimary: AiImageChoice?
     public var imageFallback: AiImageChoice?
     public var imagesPerTurn: Int?
+    /// Nil while no image provider uses a model that takes a detail level.
+    public var imageDetail: AiImageDetail?
 
     public init() {}
 
@@ -142,10 +154,11 @@ public struct AiSettings: Hashable, Sendable {
             helpers = config.helpers
             helperService = config.helperService
             roomRouting = config.roomRouting
-            imagesReady = config.imagesReady
+            images = config.images
             imagePrimary = config.imagePrimary
             imageFallback = config.imageFallback
             imagesPerTurn = config.imagesPerTurn
+            imageDetail = config.imageDetail
         }
     }
 
@@ -232,10 +245,11 @@ struct AiConfigAnswer: Decodable {
     let helpers: AiHelperState?
     let helperService: AiService?
     let roomRouting: Bool?
-    let imagesReady: Bool?
+    let images: AiImagesState?
     let imagePrimary: AiImageChoice?
     let imageFallback: AiImageChoice?
     let imagesPerTurn: Int?
+    let imageDetail: AiImageDetail?
 
     private enum CodingKeys: String, CodingKey {
         case macAppStore, aiPool, continueAfterLimit, savedCodexResets
@@ -250,8 +264,8 @@ struct AiConfigAnswer: Decodable {
     private enum RotationKeys: String, CodingKey { case enabled, accepted }
     private enum DeciderKeys: String, CodingKey { case configured, enabled, provider, included, jobs }
     private enum JobKeys: String, CodingKey { case roomRouting }
-    private enum ImageKeys: String, CodingKey { case ready, primary, fallback, maxPerTurn }
-    private enum ImageChoiceKeys: String, CodingKey { case provider, model }
+    private enum ImageKeys: String, CodingKey { case ready, primary, fallback, maxPerTurn, complexity }
+    private enum ImageChoiceKeys: String, CodingKey { case provider, model, configured }
 
     /// The version of the desktop's rotation warning that this app knows.
     private static let rotationWarning = 1.0
@@ -277,9 +291,13 @@ struct AiConfigAnswer: Decodable {
         let routing = decider?.object(.jobs, JobKeys.self)?.lenient(Bool.self, .roomRouting)
         roomRouting = routing == true ? helpers.map { $0 == .on } : routing
         let images = values.object(.imageGen, ImageKeys.self)
-        imagesReady = images?.lenient(Bool.self, .ready)
-        imagePrimary = images.flatMap { Self.imageChoice($0, .primary) }
-        imageFallback = images.flatMap(Self.imageFallback)
+        self.images = images.flatMap(Self.imagesState)
+        let primary = images.flatMap { Self.imageChoice($0, .primary) }
+        let fallback = images.flatMap(Self.imageFallback)
+        imagePrimary = primary
+        imageFallback = fallback
+        let takesDetail = [primary, fallback].contains { Self.takesDetail($0) }
+        imageDetail = takesDetail ? images.flatMap(Self.imageDetail) : nil
         imagesPerTurn = images?.whole(.maxPerTurn, in: 1...100)
     }
 
@@ -296,6 +314,25 @@ struct AiConfigAnswer: Decodable {
         if included == nil, decider.sends(.included) { return nil }
         // The Cloud plan decides through a provider that the person has no account with.
         return included == true ? .cloudPlan : decider.text(.provider).map(AiService.init(id:))
+    }
+
+    private static func imagesState(_ images: KeyedDecodingContainer<ImageKeys>) -> AiImagesState? {
+        guard let ready = images.lenient(Bool.self, .ready) else { return nil }
+        guard ready else { return .notSetUp }
+        let base = images.object(.primary, ImageChoiceKeys.self)?.lenient(Bool.self, .configured)
+        return base == false ? .backupOnly : .ready
+    }
+
+    /// Only the GPT-Image-2.6 models of OpenAI take a detail level.
+    private static func takesDetail(_ choice: AiImageChoice?) -> Bool {
+        guard let choice, choice.service == .openai, let model = choice.model else { return false }
+        return model.hasPrefix("gpt-image-2.6-")
+    }
+
+    /// The computer leaves the level out until a person picks one, and then uses the highest.
+    private static func imageDetail(_ images: KeyedDecodingContainer<ImageKeys>) -> AiImageDetail? {
+        guard images.sends(.complexity) else { return .high }
+        return images.text(.complexity).flatMap(AiImageDetail.init(rawValue:))
     }
 
     private static func imageFallback(_ images: KeyedDecodingContainer<ImageKeys>) -> AiImageChoice? {

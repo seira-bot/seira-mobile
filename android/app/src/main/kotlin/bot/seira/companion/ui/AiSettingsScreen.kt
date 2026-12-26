@@ -29,6 +29,8 @@ import bot.seira.companion.R
 import bot.seira.companion.core.AiChoice
 import bot.seira.companion.core.AiHelperState
 import bot.seira.companion.core.AiImageChoice
+import bot.seira.companion.core.AiImageDetail
+import bot.seira.companion.core.AiImagesState
 import bot.seira.companion.core.AiPoolMode
 import bot.seira.companion.core.AiProviderState
 import bot.seira.companion.core.AiService
@@ -164,17 +166,17 @@ private fun AiSettingsGroups(settings: AiSettings) {
     ReadOnlySettingsGroup(
         stringResource(R.string.ai_settings_images),
         listOfNotNull(
-            settings.imagesReady?.let {
-                ReadOnlySetting(
-                    stringResource(R.string.mobile_settings_status_label),
-                    stringResource(if (it) R.string.ai_settings_ready else R.string.ai_settings_not_set_up),
-                )
+            settings.images?.let {
+                ReadOnlySetting(stringResource(R.string.mobile_settings_status_label), stringResource(it.label))
             },
         ) + imageRows(stringResource(R.string.ai_settings_image_primary), settings.imagePrimary) +
             imageRows(stringResource(R.string.ai_settings_image_fallback), settings.imageFallback) +
             listOfNotNull(
                 settings.imagesPerTurn?.let {
                     ReadOnlySetting(stringResource(R.string.ai_settings_images_per_turn), it.toString())
+                },
+                settings.imageDetail?.let {
+                    ReadOnlySetting(stringResource(R.string.ai_settings_image_detail), stringResource(it.label))
                 },
             ),
     )
@@ -222,6 +224,20 @@ private val AiHelperState.label: Int
         AiHelperState.NOT_SET_UP -> R.string.ai_settings_not_set_up
         AiHelperState.ON -> R.string.desktop_settings_on
         AiHelperState.OFF -> R.string.desktop_settings_off
+    }
+
+private val AiImagesState.label: Int
+    get() = when (this) {
+        AiImagesState.NOT_SET_UP -> R.string.ai_settings_not_set_up
+        AiImagesState.READY -> R.string.ai_settings_ready
+        AiImagesState.BACKUP_ONLY -> R.string.ai_settings_images_backup_only
+    }
+
+private val AiImageDetail.label: Int
+    get() = when (this) {
+        AiImageDetail.LOW -> R.string.you_and_bots_effort_low
+        AiImageDetail.MEDIUM -> R.string.you_and_bots_effort_medium
+        AiImageDetail.HIGH -> R.string.you_and_bots_effort_high
     }
 
 private val AiPoolMode.label: Int

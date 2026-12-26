@@ -142,4 +142,6 @@
     <string name="ai_settings_image_fallback">Nhà cung cấp dự phòng</string>
     <string name="ai_settings_image_none">Không có</string>
     <string name="ai_settings_images_per_turn">Số hình ảnh mỗi câu trả lời</string>
+    <string name="ai_settings_images_backup_only">Chỉ sẵn sàng với nhà cung cấp dự phòng</string>
+    <string name="ai_settings_image_detail">Mức chi tiết</string>
 </resources>

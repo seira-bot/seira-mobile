@@ -142,4 +142,6 @@
     <string name="ai_settings_image_fallback">Fournisseur de secours</string>
     <string name="ai_settings_image_none">Aucun</string>
     <string name="ai_settings_images_per_turn">Images par réponse</string>
+    <string name="ai_settings_images_backup_only">Prêt avec le fournisseur de secours seulement</string>
+    <string name="ai_settings_image_detail">Niveau de détail</string>
 </resources>

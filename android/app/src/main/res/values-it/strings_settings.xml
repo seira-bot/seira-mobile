@@ -142,4 +142,6 @@
     <string name="ai_settings_image_fallback">Provider di riserva</string>
     <string name="ai_settings_image_none">Nessuno</string>
     <string name="ai_settings_images_per_turn">Immagini per risposta</string>
+    <string name="ai_settings_images_backup_only">Pronto solo con la riserva</string>
+    <string name="ai_settings_image_detail">Livello di dettaglio</string>
 </resources>

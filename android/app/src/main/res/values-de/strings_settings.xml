@@ -142,4 +142,6 @@
     <string name="ai_settings_image_fallback">Ersatzanbieter</string>
     <string name="ai_settings_image_none">Keiner</string>
     <string name="ai_settings_images_per_turn">Bilder pro Antwort</string>
+    <string name="ai_settings_images_backup_only">Nur mit dem Ersatz bereit</string>
+    <string name="ai_settings_image_detail">Detailgrad</string>
 </resources>
