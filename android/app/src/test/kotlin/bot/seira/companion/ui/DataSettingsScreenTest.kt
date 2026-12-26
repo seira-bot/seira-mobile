@@ -282,7 +282,7 @@ class DataSettingsScreenTest {
     private fun trashOf(vararg rows: String) = json("""{"threads":[${rows.joinToString(",")}]}""")
 
     private fun trashed(thread: String, title: String, kind: String = "bot", owner: String = "bot-1", name: String = "Scout"): String {
-        val purgeAt = System.currentTimeMillis() + 12 * 86_400_000L - 60_000
+        val purgeAt = 12 * 86_400_000L - 60_000 + System.currentTimeMillis()
         return """{"kind":"$kind","ownerId":"$owner","ownerName":"$name","task":{"threadId":"$thread","title":"$title"},"purgeAt":$purgeAt}"""
     }
 
