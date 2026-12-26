@@ -100,6 +100,14 @@ final class MarkdownSpoilersTests: XCTestCase {
         XCTAssertEqual(source, "~~secret [https://example.com/a](https://example.com/a)~~(note)")
     }
 
+    func testAnEscapedTildeBeforeTheCloserInAnAddressKeepsTheSpoiler() throws {
+        let source = MarkdownAutolinks.rewrite(#"~~secret https://example.com/a\~~~/b"#)
+        XCTAssertEqual(source, #"~~secret https\://example.com/a\~~~/b"#)
+        XCTAssertEqual(try shown(source), "[reveal]/b")
+        XCTAssertEqual(try shown(source, revealed: true), "secret https://example.com/a~ [hide]/b")
+        XCTAssertEqual(try linksOutsideSpoilers(source), [])
+    }
+
     func testASpoilerWhollyInsideAnAddressLeavesNoLinkThatSpellsItOut() throws {
         let source = MarkdownAutolinks.rewrite("https://example.com/~~secret~~/b")
         XCTAssertEqual(try shown(source), "https://example.com/[reveal]/b")

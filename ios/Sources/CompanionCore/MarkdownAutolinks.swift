@@ -145,11 +145,18 @@ public enum MarkdownAutolinks {
         let runs = doubleTildes(units)
         guard let first = runs.first else { return nil }
         if MarkdownSpoilers.isOpen(atEndOf: before + "[") {
+            let part = string(units, 0, first)
             let rest = string(units, first, units.count)
-            return rewrite(string(units, 0, first)) + label(for: match, raw: rest, escapeTilde: false)
+            // An address never ends in a tilde: linking the part would move an escaped one next to the closer.
+            let kept = part.hasSuffix("~") ? unlinked(label(for: match, raw: part, escapeTilde: false)) : rewrite(part)
+            return kept + label(for: match, raw: rest, escapeTilde: false)
         }
-        // GFM links a bare address by itself; an escaped colon prevents that.
-        return runs.count > 1 ? shown.replacingOccurrences(of: "://", with: "\\://") : nil
+        return runs.count > 1 ? unlinked(shown) : nil
+    }
+
+    /// GFM links a bare address by itself; an escaped colon prevents that.
+    private static func unlinked(_ label: String) -> String {
+        label.replacingOccurrences(of: "://", with: "\\://")
     }
 
     /// Where each unescaped run of exactly two tildes starts.

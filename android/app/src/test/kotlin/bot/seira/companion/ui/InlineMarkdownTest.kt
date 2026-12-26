@@ -186,6 +186,16 @@ class InlineMarkdownTest {
     }
 
     @Test
+    fun `an escape in an address that a spoiler closes in does not show`() {
+        for ((address, shown) in listOf("a[1]" to "a[1]", "a\\~" to "a~", "a\\_b" to "a_b")) {
+            val spans = InlineMarkdown.parse("~~secret https://example.com/$address~~/b")
+            assertEquals(InlineSpan("/b"), spans.last(), address)
+            assertEquals("secret https://example.com/$shown", InlineMarkdown.plain(spans.dropLast(1)), address)
+            assertTrue(spans.dropLast(1).all { it.spoiler == 0 && it.link == null }, address)
+        }
+    }
+
+    @Test
     fun `a spoiler wholly inside an address leaves no link that spells it out`() {
         assertEquals(
             listOf(
