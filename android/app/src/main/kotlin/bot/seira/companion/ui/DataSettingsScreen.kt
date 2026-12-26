@@ -15,6 +15,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -107,12 +108,12 @@ private fun LoadedDataSettings(session: Session, live: Boolean) {
         space = session.loadStorageReport()
     }
 
-    var trash by remember { mutableStateOf<TrashResult?>(null) }
+    // Here and not in the part itself: a dropped connection replaces the page, and must not end a restore.
+    val scope = rememberCoroutineScope()
+    val trash = remember { TrashState(session) }
     var trashAttempt by remember { mutableIntStateOf(0) }
     LaunchedEffect(trashAttempt, live, settled) {
-        if (!settled || trash is TrashResult.Threads || trash == TrashResult.NotAvailable) return@LaunchedEffect
-        trash = null
-        trash = session.loadTrash()
+        if (settled) trash.load(live)
     }
 
     val current = settings
@@ -137,45 +138,83 @@ private fun LoadedDataSettings(session: Session, live: Boolean) {
             } else {
                 DataSettingsGroups(current)
             }
-            TrashGroup(session, trash, onChange = { trash = it }, onRetry = { trashAttempt++ })
+            TrashGroup(trash, onRestore = { scope.launch { trash.restore(it) } }, onRetry = { trashAttempt++ })
             BotSpaceGroup(space, onRetry = { spaceAttempt++ })
+        }
+    }
+}
+
+/** The Trash of one computer, and the restore that runs. */
+@Stable
+private class TrashState(private val session: Session) {
+    /** Null while it loads. */
+    var shown by mutableStateOf<TrashResult?>(null)
+        private set
+    var refused by mutableStateOf(false)
+        private set
+    var busy by mutableStateOf(false)
+        private set
+
+    /** The conversations whose restore had no answer, until the Trash loads again: the computer may have done it. */
+    private var unanswered = emptySet<String>()
+
+    suspend fun load(live: Boolean) {
+        when (shown) {
+            TrashResult.NotAvailable -> Unit
+            is TrashResult.Threads -> if (live && unanswered.isNotEmpty()) whenFree {
+                val asked = unanswered
+                reload()?.let { left -> refused = left.any { it.threadId in asked } }
+            }
+            else -> {
+                shown = null
+                shown = session.loadTrash()
+            }
+        }
+    }
+
+    suspend fun restore(thread: TrashedThread) = whenFree {
+        refused = false
+        val result = session.restoreFromTrash(thread)
+        if (result == TrashRestoreResult.Restored) {
+            unanswered -= thread.threadId
+            (shown as? TrashResult.Threads)?.let { shown = TrashResult.Threads(it.threads - thread) }
+            return@whenFree
+        }
+        if (result == TrashRestoreResult.Unknown) unanswered += thread.threadId
+        val asked = unanswered
+        val left = reload()
+        val gone = left != null && left.none { it.threadId == thread.threadId }
+        refused = !gone || thread.threadId !in asked
+    }
+
+    /** The rows stay when the Trash can not be read. */
+    private suspend fun reload(): List<TrashedThread>? {
+        val fresh = session.loadTrash() as? TrashResult.Threads ?: return null
+        shown = fresh
+        unanswered = emptySet()
+        return fresh.threads
+    }
+
+    private suspend fun whenFree(work: suspend () -> Unit) {
+        if (busy) return
+        busy = true
+        try {
+            work()
+        } finally {
+            busy = false
         }
     }
 }
 
 /**
  * The deleted conversations, each with a way back. Deleting one for good stays on the computer. It is above the space of
- * the bots, whose late answer would move a button that the person is about to tap. Null while it loads.
+ * the bots, whose late answer would move a button that the person is about to tap.
  */
 @Composable
-private fun TrashGroup(session: Session, trash: TrashResult?, onChange: (TrashResult) -> Unit, onRetry: () -> Unit) {
+private fun TrashGroup(state: TrashState, onRestore: (TrashedThread) -> Unit, onRetry: () -> Unit) {
+    val trash = state.shown
     if (trash == TrashResult.NotAvailable) return
-    val scope = rememberCoroutineScope()
-    var restoring by remember { mutableStateOf<TrashedThread?>(null) }
-    var refused by remember { mutableStateOf(false) }
     val title = stringResource(R.string.data_settings_trash)
-
-    fun restore(thread: TrashedThread, shown: List<TrashedThread>) {
-        if (restoring != null) return
-        restoring = thread
-        refused = false
-        scope.launch {
-            try {
-                val result = session.restoreFromTrash(thread)
-                if (result == TrashRestoreResult.Restored) {
-                    onChange(TrashResult.Threads(shown - thread))
-                    return@launch
-                }
-                val fresh = session.loadTrash() as? TrashResult.Threads
-                fresh?.let(onChange)
-                // The answer of a restore can be lost after the computer did it.
-                val gone = fresh != null && fresh.threads.none { it.threadId == thread.threadId }
-                refused = result == TrashRestoreResult.Refused || !gone
-            } finally {
-                restoring = null
-            }
-        }
-    }
 
     when (trash) {
         is TrashResult.Threads -> {
@@ -186,11 +225,11 @@ private fun TrashGroup(session: Session, trash: TrashResult?, onChange: (TrashRe
                 GroupCard {
                     trash.threads.forEachIndexed { index, thread ->
                         if (index > 0) RowDivider()
-                        TrashRow(thread, enabled = restoring == null, onRestore = { restore(thread, trash.threads) })
+                        TrashRow(thread, enabled = !state.busy, onRestore = { onRestore(thread) })
                     }
                 }
             }
-            if (refused) {
+            if (state.refused) {
                 Text(
                     stringResource(R.string.data_settings_trash_refused),
                     color = Seira.colors.ink2,

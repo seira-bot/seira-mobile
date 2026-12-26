@@ -26,6 +26,7 @@ import bot.seira.companion.waitFor
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.TimeUnit
 import kotlin.test.assertEquals
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.flow
 import okhttp3.mockwebserver.Dispatcher
@@ -64,6 +65,9 @@ class DataSettingsScreenTest {
     /** The answer of each restore. It can also change what the Trash holds, as on a real computer. */
     @Volatile
     private var restore: () -> MockResponse = { MockResponse().setResponseCode(404) }
+
+    /** The connection of the first stream drops when this completes; the app then connects again. */
+    private val firstStreamEnds = CompletableDeferred<Unit>()
 
     private val restored = CopyOnWriteArrayList<String>()
 
@@ -107,10 +111,10 @@ class DataSettingsScreenTest {
                     serverScopes = otherScopes,
                 ) to "second-token"
             },
-            events = {
+            events = { stream ->
                 flow {
                     emit(StreamFrame(Frame.Hello(cursor = "fixture:1", resumed = false), seq = 1))
-                    awaitCancellation()
+                    if (stream == 1) firstStreamEnds.await() else awaitCancellation()
                 }
             },
         )
@@ -372,6 +376,37 @@ class DataSettingsScreenTest {
         tapRestore("Trip")
         waitForText("That didn't work. Try again.")
         compose.onNodeWithText("Trip").assertExists()
+    }
+
+    /** The computer restores the conversation, but neither its answer nor the next Trash reaches the phone. */
+    private fun loseTheRestoreOfTrip() {
+        openTrash(trashed("t1", "Trip"), trashed("t2", "Notes"))
+        waitForText("Trip")
+        restore = {
+            trash = MockResponse().setResponseCode(502)
+            MockResponse().setResponseCode(502)
+        }
+        tapRestore("Trip")
+        waitForText("That didn't work. Try again.")
+        trash = trashOf(trashed("t2", "Notes"))
+    }
+
+    @Test
+    fun `a restore that a lost connection hid shows after the next connection`() {
+        loseTheRestoreOfTrip()
+        firstStreamEnds.complete(Unit)
+        compose.waitFor { compose.onAllNodesWithText("Trip").fetchSemanticsNodes().isEmpty() }
+        waitForText("Notes")
+        compose.onAllNodesWithText("That didn't work. Try again.").assertCountEquals(0)
+    }
+
+    @Test
+    fun `a second tap on a restore that the computer already did counts as done`() {
+        loseTheRestoreOfTrip()
+        restore = { json("""{"error":"no such thread in the Trash"}""").setResponseCode(404) }
+        tapRestore("Trip")
+        compose.waitFor { compose.onAllNodesWithText("Trip").fetchSemanticsNodes().isEmpty() }
+        compose.onAllNodesWithText("That didn't work. Try again.").assertCountEquals(0)
     }
 
     @Test

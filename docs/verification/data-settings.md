@@ -15,7 +15,7 @@ because no route for it is open to a phone.
 `/api/groups/:id/tasks/:threadId/restore`. An older computer answers 404 for the list, and the page then has no
 Trash. To delete a conversation for good stays on the computer, because no route for it is open to a phone. When a
 restore fails, the page loads the Trash again. It counts a lost answer as done when the conversation is not in the
-Trash any more.
+Trash any more. When that load fails too, the page asks again after the next connection.
 
 Check on each phone against a real computer:
 
@@ -48,5 +48,7 @@ Check on each phone against a real computer:
     on the desktop. After the last one, the page reads "Nothing in the Trash."
 17. Open the page, then restore a conversation on the desktop and tap **Restore** for it on the phone. The page says
     that it didn't work, and the row goes away.
-18. Connect to a computer that does not know `GET /api/trash`. The page has no Trash.
-19. With TalkBack or VoiceOver on, each **Restore** button names its conversation.
+18. Tap **Restore** and turn on flight mode at once, before the row goes away. Turn flight mode off. If the computer
+    restored the conversation, the row goes away by itself. If not, the row and its button stay.
+19. Connect to a computer that does not know `GET /api/trash`. The page has no Trash.
+20. With TalkBack or VoiceOver on, each **Restore** button names its conversation.

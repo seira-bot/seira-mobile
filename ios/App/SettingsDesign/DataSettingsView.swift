@@ -1,5 +1,6 @@
 import CompanionCore
 import SwiftUI
+import UIKit
 
 /// The desktop's Data page: the computer changes these settings, and a phone can only restore from the Trash.
 /// As on the desktop, only an owner or an admin has it, and only in Advanced mode.
@@ -14,12 +15,15 @@ struct DataSettingsView: View {
     @State private var spaceAttempt = 0
     @State private var trash: LoadedTrash?
     @State private var trashAttempt = 0
-    @State private var restoring: TrashedThread?
+    /// The computer that a restore runs on.
+    @State private var busyConnectionId: String?
 
     private struct LoadedTrash {
         let connectionId: String
-        let load: Session.TrashLoad
+        var load: Session.TrashLoad
         var refused = false
+        /// The conversations whose restore had no answer, until the Trash loads again: the computer may have done it.
+        var unanswered: Set<String> = []
     }
 
     private struct LoadedSpace {
@@ -106,7 +110,7 @@ struct DataSettingsView: View {
             TrashRows(
                 load: currentTrash?.load,
                 refused: currentTrash?.refused == true,
-                busy: restoring != nil,
+                busy: busyConnectionId != nil && busyConnectionId == session.connection?.id,
                 retry: { trashAttempt += 1 },
                 restore: { thread in Task { await restore(thread) } }
             )
@@ -139,34 +143,76 @@ struct DataSettingsView: View {
 
     private func loadTrash(of connectionId: String?) async {
         guard let connectionId, connectionId == session.connection?.id else { return }
-        if let known = currentTrash?.load, known != .failed { return }
+        if let known = currentTrash, known.load != .failed {
+            await checkUnansweredRestores(in: known)
+            return
+        }
         trash = nil
         let load = await session.loadTrash()
         guard !Task.isCancelled, connectionId == session.connection?.id else { return }
         trash = LoadedTrash(connectionId: connectionId, load: load)
     }
 
+    /// A lost connection can take the answer of a restore with it, and the next load tells.
+    private func checkUnansweredRestores(in known: LoadedTrash) async {
+        guard session.status == .live, !known.unanswered.isEmpty, busyConnectionId != known.connectionId else { return }
+        busyConnectionId = known.connectionId
+        defer { free(known.connectionId) }
+        let fresh = await session.loadTrash()
+        guard !Task.isCancelled, known.connectionId == session.connection?.id, case let .threads(left) = fresh
+        else { return }
+        show(
+            LoadedTrash(
+                connectionId: known.connectionId, load: fresh,
+                refused: left.contains { known.unanswered.contains($0.threadId) }
+            )
+        )
+    }
+
     private func restore(_ thread: TrashedThread) async {
-        guard restoring == nil, let shown = currentTrash, case let .threads(threads) = shown.load else { return }
-        let connectionId = shown.connectionId
-        restoring = thread
-        defer { restoring = nil }
+        guard var known = currentTrash, case let .threads(threads) = known.load,
+              busyConnectionId != known.connectionId
+        else { return }
+        busyConnectionId = known.connectionId
+        defer { free(known.connectionId) }
         trash?.refused = false
         let result = await session.restoreFromTrash(thread)
-        guard connectionId == session.connection?.id else { return }
+        guard known.connectionId == session.connection?.id else { return }
+        known.refused = false
         if result == .restored {
-            trash = LoadedTrash(connectionId: connectionId, load: .threads(threads.filter { $0 != thread }))
+            known.unanswered.remove(thread.threadId)
+            known.load = .threads(threads.filter { $0 != thread })
+            trash = known
             return
         }
+        if result == .unknown { known.unanswered.insert(thread.threadId) }
         let fresh = await session.loadTrash()
-        guard connectionId == session.connection?.id else { return }
+        guard known.connectionId == session.connection?.id else { return }
         guard case let .threads(left) = fresh else {
-            trash = LoadedTrash(connectionId: connectionId, load: shown.load, refused: true)
+            known.refused = true
+            show(known)
             return
         }
-        // The answer of a restore can be lost after the computer did it.
         let gone = !left.contains { $0.threadId == thread.threadId }
-        trash = LoadedTrash(connectionId: connectionId, load: fresh, refused: result == .refused || !gone)
+        show(
+            LoadedTrash(
+                connectionId: known.connectionId, load: fresh,
+                refused: !gone || !known.unanswered.contains(thread.threadId)
+            )
+        )
+    }
+
+    private func show(_ loaded: LoadedTrash) {
+        trash = loaded
+        guard loaded.refused else { return }
+        UIAccessibility.post(
+            notification: .announcement, argument: String(localized: "That didn't work. Try again.")
+        )
+    }
+
+    /// The person can be on another computer by now, with a restore of its own.
+    private func free(_ connectionId: String) {
+        if busyConnectionId == connectionId { busyConnectionId = nil }
     }
 }
 
