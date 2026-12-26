@@ -145,6 +145,33 @@ class InlineMarkdownTest {
     }
 
     @Test
+    fun `a double tilde in code or a link address does not stand in for the closer`() {
+        for (tail in listOf("`x~~`", "[x](http://a/~~b)", "<http://a/b~~>")) {
+            val spans = InlineMarkdown.parse("~~secret https://example.com/a~~(note) $tail")
+            assertTrue("secret" !in InlineMarkdown.plain(spans.filter { it.spoiler == null }), tail)
+        }
+    }
+
+    @Test
+    fun `a closer outside emphasis does not uncover a spoiler inside it`() {
+        for (mark in listOf("*", "**", "_")) {
+            val source = "$mark~~secret https://example.com/a~~(note) y$mark x~~"
+            val spans = InlineMarkdown.parse(source)
+            assertTrue("secret" !in InlineMarkdown.plain(spans.filter { it.spoiler == null }), source)
+        }
+    }
+
+    @Test
+    fun `nested links with emphasis marks are read quickly`() {
+        val depth = 1500
+        val source = "[".repeat(depth) + "x" + "](u)*".repeat(depth)
+        val started = System.nanoTime()
+        InlineMarkdown.parse(source)
+        val millis = (System.nanoTime() - started) / 1_000_000
+        assertTrue(millis < 2_000, "took $millis ms")
+    }
+
+    @Test
     fun `double tildes inside a link address do not open a spoiler`() {
         assertEquals(
             listOf(

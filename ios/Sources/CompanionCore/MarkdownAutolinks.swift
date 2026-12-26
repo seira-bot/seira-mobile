@@ -98,22 +98,38 @@ public enum MarkdownAutolinks {
         let matches = scan(source)
         if matches.isEmpty { return source }
         let text = Array(source.utf16)
-        let lastClose = lastSpoilerClose(text)
+        let plain = rewrite(text, matches, escapingTildesUpTo: -1)
+        if !source.contains("~~") { return plain }
+        return rewrite(text, matches, escapingTildesUpTo: MarkdownSpoilers.lastCloser(in: plain))
+    }
+
+    /// A label that ends at or before `lastClose`, an offset in the output without any tilde escaped, gets its
+    /// tildes escaped.
+    private static func rewrite(_ text: [UInt16], _ matches: [Match], escapingTildesUpTo lastClose: Int) -> String {
         var out = ""
+        var length = 0
         var cursor = 0
+        func append(_ piece: String) {
+            out += piece
+            length += piece.utf16.count
+        }
         for match in matches {
             if match.start < cursor { continue }
-            out += string(text, cursor, match.start)
+            append(string(text, cursor, match.start))
             let raw = string(text, match.start, match.end)
             if let destination = destination(for: match) {
-                let shown = label(for: match, raw: match.label ?? raw, escapeTilde: lastClose >= match.end)
-                out += "[" + shown + "](" + destination + ")"
+                append("[")
+                let shown = label(for: match, raw: match.label ?? raw, escapeTilde: false)
+                let escape = length + shown.utf16.count <= lastClose
+                out += escape ? label(for: match, raw: match.label ?? raw, escapeTilde: true) : shown
+                length += shown.utf16.count
+                append("](" + destination + ")")
             } else {
-                out += raw
+                append(raw)
             }
             cursor = match.end
         }
-        out += string(text, cursor, text.count)
+        append(string(text, cursor, text.count))
         return out
     }
 
@@ -129,22 +145,6 @@ public enum MarkdownAutolinks {
         case .windows, .unc:
             return percentEncode(match.target, keeping: "")
         }
-    }
-
-    /// Where the last `~~` that can close a spoiler starts, or -1.
-    private static func lastSpoilerClose(_ text: [UInt16]) -> Int {
-        var end = text.count
-        while end > 0 {
-            if text[end - 1] != tilde {
-                end -= 1
-                continue
-            }
-            var start = end
-            while start > 0, text[start - 1] == tilde { start -= 1 }
-            if end - start == 2, start > 0, !isSpace(text[start - 1]), text[start - 1] != backslash { return start }
-            end = start
-        }
-        return -1
     }
 
     /// The label of a web address or POSIX path keeps its `~~` only when no later one can close a spoiler: an address
