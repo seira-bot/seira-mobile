@@ -1,7 +1,7 @@
 import XCTest
 @testable import CompanionCore
 
-/// Answers each push request by host, and keeps what arrived. Only the clients of this file use it.
+/// Answers each push request by host, and keeps what arrived. Status 0 is a lost answer. Only the clients of this file use it.
 private final class PushStub: URLProtocol {
     struct Body: Decodable, Equatable {
         let platform: String
@@ -55,9 +55,18 @@ private final class PushStub: URLProtocol {
             fields: (json ?? [:]).keys.sorted(), body: try? JSONDecoder().decode(Body.self, from: data)
         )
         let (status, text) = request.url?.path == "/api/push/device" ? Self.state.take(seen) : (404, "{}")
+        if status == 0 {
+            client?.urlProtocol(self, didFailWithError: URLError(.timedOut))
+            return
+        }
         let response = HTTPURLResponse(
             url: request.url!, statusCode: status, httpVersion: nil, headerFields: ["Content-Type": "application/json"]
         )!
+        if status == 307 {
+            var moved = request
+            moved.url = URL(string: "http://other.example/api/push/device")
+            client?.urlProtocol(self, wasRedirectedTo: moved, redirectResponse: response)
+        }
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
         client?.urlProtocol(self, didLoad: Data(text.utf8))
         client?.urlProtocolDidFinishLoading(self)
@@ -99,7 +108,7 @@ final class PushRegistrationTests: XCTestCase {
     }
 
     private func registrar(isOn: Bool = true, environment: PushEnvironment = .production) -> PushRegistrar {
-        PushRegistrar(isOn: isOn, environment: environment, defaults: defaults) { [unowned self] in switches }
+        PushRegistrar(isOn: isOn, environment: environment, defaults: defaults) { [unowned self] in self.switches }
     }
 
     private func client(_ computer: String) -> CompanionClient {
@@ -190,10 +199,53 @@ final class PushRegistrationTests: XCTestCase {
             let registrar = self.registrar()
             registrar.hold(one)
             await live(registrar, "air")
-            XCTAssertNil(accepted.accepted("pairing-air"))
             await live(registrar, "air")
-            XCTAssertEqual(seen.map(\.method), ["PUT", "PUT"], answer.1)
+            XCTAssertEqual(seen.map(\.method), ["PUT", "PUT"], "\(answer)")
         }
+    }
+
+    func testAfterALostAnswerTheOldSwitchesAreSentAgain() async {
+        let registrar = self.registrar()
+        registrar.hold(one)
+        await live(registrar, "air")
+        PushStub.state.answer { $0.body?.kinds == ["approval", "question"] ? (0, "") : nil }
+        switches.updates = false
+        await live(registrar, "air")
+        switches.updates = true
+        await live(registrar, "air")
+        XCTAssertEqual(seen.map { $0.body?.kinds }, [everyKind, ["approval", "question"], everyKind])
+    }
+
+    func testARemovalAfterALostAnswerAndARelaunchIsSent() async {
+        PushStub.state.answer { $0.method == "PUT" ? (0, "") : nil }
+        let first = self.registrar()
+        first.hold(one)
+        await live(first, "air")
+        let second = self.registrar()
+        let air = self.client("air")
+        second.unregister(pairing: "pairing-air") { air }
+        await second.settle()
+        XCTAssertEqual(seen.map(\.method), ["PUT", "DELETE"])
+    }
+
+    func testARedirectDoesNotTakeTheTokenToAnotherHost() async {
+        PushStub.state.answer { $0.host == "air.example" ? (307, "{}") : nil }
+        let registrar = self.registrar()
+        registrar.hold(one)
+        await live(registrar, "air")
+        XCTAssertEqual(seen.map(\.host), ["air.example"])
+    }
+
+    func testASwitchThatChangesDuringTheWaitCounts() async {
+        let registrar = self.registrar()
+        registrar.hold(one)
+        let air = self.client("air")
+        registrar.register(pairing: "pairing-air") {
+            self.switches.approvals = false
+            return air
+        }
+        await registrar.settle()
+        XCTAssertEqual(seen.map { $0.body?.kinds }, [["sign-in", "done", "thread-reply"]])
     }
 
     func testAnOlderComputerGetsOnlyTheKindsItKnows() async {
@@ -298,10 +350,14 @@ final class PushRegistrationTests: XCTestCase {
         await live(off, "pro")
         let air = self.client("air")
         off.unregister(pairing: "pairing-air") { air }
-        off.forget(pairing: "pairing-air")
         await off.settle()
         XCTAssertEqual(seen, [])
         XCTAssertNil(accepted.accepted("pairing-pro"))
+
+        // A new pairing made while the setting is off counts when it is on again.
+        XCTAssertNotNil(accepted.accepted("pairing-air"))
+        off.forget(pairing: "pairing-air")
+        XCTAssertNil(accepted.accepted("pairing-air"))
     }
 
     func testTheTokenIsInNoTextAndNoSavedValue() async {

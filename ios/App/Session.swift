@@ -1241,11 +1241,13 @@ final class Session: ObservableObject {
     /// computer is gone from the list.
     private func unregisterPush(from leaving: Connection) {
         guard push.registrar.isOn else { return }
-        if let client, client.connection.id == leaving.id {
-            push.registrar.unregister(pairing: leaving.id) { client }
+        let isActive = client?.connection.id == leaving.id
+        // An encrypted session that ended needs a new one, below. The present one stays open for a few seconds.
+        if isActive, encrypted?.isOpen != false, let current = encrypted?.client ?? client {
+            push.registrar.unregister(pairing: leaving.id) { current }
             return
         }
-        guard let token = try? Keychain.token(for: leaving.id) else {
+        guard let token = isActive ? self.token : try? Keychain.token(for: leaving.id) else {
             push.registrar.forget(pairing: leaving.id)
             return
         }

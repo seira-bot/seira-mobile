@@ -25,6 +25,8 @@ computer, and that the token is in no text. `SessionEncryptedTransportTests` run
 4. An alert that arrives while the live connection is open must not show a second banner.
 5. A computer that serves several workspaces has one registration for each workspace. The app registers again only for
    a new pairing, a new token or changed switches, not for a workspace switch.
+6. A changed switch reaches a computer that is not the active one only when the phone connects to it again.
+7. The app registers also when iOS does not allow it to show notifications. Decide if it should.
 
 ## By hand
 

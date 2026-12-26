@@ -62,7 +62,8 @@ extension CompanionClient {
             "platform": "apns", "token": token.hex, "environment": environment.rawValue, "pairing": pairing,
             "kinds": kinds,
         ])
-        request.timeoutInterval = 10
+        // The computer first asks the push relay, twice at most and 10 seconds each.
+        request.timeoutInterval = 30
         return try await send(request, as: PushAnswer.self, followRedirects: false)
     }
 
@@ -79,6 +80,8 @@ extension CompanionClient {
 
 /// The last registration that each computer accepted. It holds digests, never a token.
 struct PushRegistrationStore {
+    /// The computer may have a registration, but its answer did not arrive. It equals no digest.
+    static let unknown = "unknown"
     private static let key = "companion.push.accepted.v1"
     private let defaults: UserDefaults
 
@@ -160,7 +163,8 @@ public final class PushRegistrar {
 
     /// The pairing has a new credential, so the computer sees a new phone and has no registration for it.
     public func forget(pairing: String) {
-        guard isOn else { return }
+        store.forget(pairing)
+        // A registration that is on its way for the old credential can still save its answer.
         enqueue { [self] in store.forget(pairing) }
     }
 
@@ -172,10 +176,15 @@ public final class PushRegistrar {
     private func ask(
         _ client: CompanionClient, _ token: PushToken, _ pairing: String, _ kinds: [String]
     ) async -> Outcome {
+        store.save(PushRegistrationStore.unknown, for: pairing)
         do {
             let answer = try await client.registerPush(token, environment: environment, pairing: pairing, kinds: kinds)
             // A computer with push off keeps nothing, and gets the token again at the next live connection.
-            if answer.device != nil { store.save(signature(token, kinds, pairing), for: pairing) }
+            if answer.device == nil {
+                store.forget(pairing)
+            } else {
+                store.save(signature(token, kinds, pairing), for: pairing)
+            }
         } catch APIError.status(code: 400, message: _) {
             // A computer up to v0.1.236 refuses a kind that it does not know.
             return .refusedKinds
