@@ -3495,6 +3495,26 @@ final class Session: ObservableObject {
         }
     }
 
+    enum SpendingLoad: Equatable {
+        case report(SpendingReport)
+        /// This computer does not tell a phone, or tells it in a shape that this app does not know.
+        case unavailable
+        case failed
+    }
+
+    /// The spending of one period. A failure never goes to `actionError`: the
+    /// page says it in place.
+    func loadSpending(_ period: SpendingPeriod) async -> SpendingLoad {
+        guard let client, let binding = accessBinding() else { return .failed }
+        do {
+            let report = try await withClient(client) { try await $0.spendingReport(period) }
+            guard isServing(binding) else { return .failed }
+            return report.map(SpendingLoad.report) ?? .unavailable
+        } catch {
+            return .failed
+        }
+    }
+
     /// The model's name as the catalog words it, or its id when the catalog
     /// cannot be read.
     func modelLabel(for selection: ModelSelection) async -> String {

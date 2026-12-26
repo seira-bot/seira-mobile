@@ -428,6 +428,7 @@ struct SettingsView: View {
                     aiSettingsRow
                     youAndBotsRow
                     if advancedMode { desktopSettingsRow }
+                    spendingRow
                     dataSettingsRow
                 }
             }
@@ -468,6 +469,19 @@ struct SettingsView: View {
         }
         .buttonStyle(SettingsRowButtonStyle())
         .accessibilityIdentifier("desktop-settings")
+    }
+
+    @ViewBuilder private var spendingRow: some View {
+        if advancedMode && session.canAdminister {
+            SettingsDivider()
+            NavigationLink {
+                SpendingView()
+            } label: {
+                SettingsLinkLabel(symbol: "chart.bar", title: "Spending")
+            }
+            .buttonStyle(SettingsRowButtonStyle())
+            .accessibilityIdentifier("spending")
+        }
     }
 
     @ViewBuilder private var dataSettingsRow: some View {

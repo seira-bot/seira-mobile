@@ -7,6 +7,8 @@ import java.net.NetworkInterface
 import java.net.SocketTimeoutException
 import java.net.URI
 import java.net.UnknownHostException
+import java.time.LocalDate
+import java.time.ZoneOffset
 import java.util.UUID
 import java.util.concurrent.TimeUnit
 import kotlin.coroutines.resume
@@ -687,6 +689,32 @@ class CompanionClient internal constructor(
         StorageReport.of(send<JsonObject>(makeRequest("GET", "/api/storage"), sidecarWaitClient))
     } catch (error: APIError.Status) {
         if (error.code == 403 || error.code == 404) null else throw error
+    }
+
+    /**
+     * The spending of [period] by bot and by model. Null when this computer has no such route for a phone, such as an
+     * older one. [today] is the day in UTC.
+     */
+    suspend fun spendingReport(
+        period: SpendingPeriod,
+        today: LocalDate = LocalDate.now(ZoneOffset.UTC),
+    ): SpendingReport? {
+        val (from, to) = period.days(today)
+        val query = listOf("from" to "$from", "to" to "$to", "groupBy" to "bot", "splitBy" to "model")
+        val answer = try {
+            send<JsonObject>(makeRequest("GET", "/api/usage", query))
+        } catch (error: APIError.Status) {
+            if (error.code == 404) return null else throw error
+        }
+        val report = SpendingReport.of(answer)
+        if (report == null || report.models.isEmpty()) return report
+        // The spending is complete without the names, so it shows the ids of the models when these do not come.
+        val offered = try {
+            instances()
+        } catch (_: APIError) {
+            return report
+        }
+        return SpendingReport.of(answer, SpendingReport.modelNames(offered))
     }
 
     /**

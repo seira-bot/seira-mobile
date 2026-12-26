@@ -4198,6 +4198,22 @@ class Session(
         }
     }
 
+    /** The spending of one period. A failure is no action error: the page says it in place. */
+    suspend fun loadSpending(period: SpendingPeriod): SpendingResult {
+        val (activeClient, binding) = bound() ?: return SpendingResult.Failed
+        return try {
+            val report = activeClient.spendingReport(period)
+            when {
+                !binding.stillCurrent() -> SpendingResult.Failed
+                report == null -> SpendingResult.NotAvailable
+                else -> SpendingResult.Report(report)
+            }
+        } catch (error: APIError) {
+            if (binding.stillCurrent() && error.isUnauthorized) binding.markUnauthorized()
+            SpendingResult.Failed
+        }
+    }
+
     /** The brief deck. Success with null means this computer has none; a failure leaves the caller's last deck as it was. */
     suspend fun loadBriefing(binding: AccessBinding): Result<BriefingView?> {
         val activeClient = clientFor(binding) ?: return Result.failure(IllegalStateException("not serving"))
