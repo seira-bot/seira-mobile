@@ -189,4 +189,16 @@
     <string name="spending_bot">Bot</string>
     <string name="spending_model">Model</string>
     <string name="spending_private_bot">Prywatny bot</string>
+    <string name="data_settings_trash">Kosz</string>
+    <string name="data_settings_trash_empty">Kosz jest pusty.</string>
+    <string name="data_settings_trash_failed">Nie udało się wczytać Kosza.</string>
+    <string name="data_settings_trash_refused">Nie udało się. Spróbuj jeszcze raz.</string>
+    <string name="data_settings_trash_untitled">Rozmowa bez tytułu</string>
+    <string name="data_settings_trash_note">Usunięte rozmowy zostają tutaj przez 30 dni, a potem są usuwane na stałe. Aby usunąć rozmowę od razu, użyj komputera.</string>
+    <plurals name="data_settings_trash_days">
+        <item quantity="one">Zostanie usunięta na stałe za %1$d dzień</item>
+        <item quantity="few">Zostanie usunięta na stałe za %1$d dni</item>
+        <item quantity="many">Zostanie usunięta na stałe za %1$d dni</item>
+        <item quantity="other">Zostanie usunięta na stałe za %1$d dnia</item>
+    </plurals>
 </resources>

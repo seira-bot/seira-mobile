@@ -187,4 +187,14 @@
     <string name="spending_bot">Bot</string>
     <string name="spending_model">Modell</string>
     <string name="spending_private_bot">Privater Bot</string>
+    <string name="data_settings_trash">Papierkorb</string>
+    <string name="data_settings_trash_empty">Der Papierkorb ist leer.</string>
+    <string name="data_settings_trash_failed">Der Papierkorb konnte nicht geladen werden.</string>
+    <string name="data_settings_trash_refused">Das hat nicht geklappt. Versuche es noch einmal.</string>
+    <string name="data_settings_trash_untitled">Gespräch ohne Titel</string>
+    <string name="data_settings_trash_note">Gelöschte Gespräche bleiben hier 30 Tage lang, danach werden sie endgültig gelöscht. Zum sofortigen Löschen verwende den Computer.</string>
+    <plurals name="data_settings_trash_days">
+        <item quantity="one">Wird in %1$d Tag endgültig gelöscht</item>
+        <item quantity="other">Wird in %1$d Tagen endgültig gelöscht</item>
+    </plurals>
 </resources>

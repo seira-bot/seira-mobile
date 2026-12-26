@@ -187,4 +187,14 @@
     <string name="spending_bot">Bot</string>
     <string name="spending_model">Model</string>
     <string name="spending_private_bot">Private bot</string>
+    <string name="data_settings_trash">Trash</string>
+    <string name="data_settings_trash_empty">Nothing in the Trash.</string>
+    <string name="data_settings_trash_failed">Couldn\'t load the Trash.</string>
+    <string name="data_settings_trash_refused">That didn\'t work. Try again.</string>
+    <string name="data_settings_trash_untitled">Untitled conversation</string>
+    <string name="data_settings_trash_note">Deleted conversations stay here for 30 days, then they are deleted for good. To delete one now, use the computer.</string>
+    <plurals name="data_settings_trash_days">
+        <item quantity="one">Deleted for good in %1$d day</item>
+        <item quantity="other">Deleted for good in %1$d days</item>
+    </plurals>
 </resources>

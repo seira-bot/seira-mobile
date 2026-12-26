@@ -187,4 +187,14 @@
     <string name="spending_bot">Bot</string>
     <string name="spending_model">Modelo</string>
     <string name="spending_private_bot">Bot privado</string>
+    <string name="data_settings_trash">Lixeira</string>
+    <string name="data_settings_trash_empty">Nada na Lixeira.</string>
+    <string name="data_settings_trash_failed">Não deu para carregar a Lixeira.</string>
+    <string name="data_settings_trash_refused">Não deu certo. Tente de novo.</string>
+    <string name="data_settings_trash_untitled">Conversa sem título</string>
+    <string name="data_settings_trash_note">As conversas excluídas ficam aqui por 30 dias e depois são apagadas de vez. Para apagar uma agora, use o computador.</string>
+    <plurals name="data_settings_trash_days">
+        <item quantity="one">Apagada de vez em %1$d dia</item>
+        <item quantity="other">Apagada de vez em %1$d dias</item>
+    </plurals>
 </resources>

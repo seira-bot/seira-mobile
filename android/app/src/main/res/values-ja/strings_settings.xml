@@ -186,4 +186,13 @@
     <string name="spending_bot">ボット</string>
     <string name="spending_model">モデル</string>
     <string name="spending_private_bot">非公開のボット</string>
+    <string name="data_settings_trash">ゴミ箱</string>
+    <string name="data_settings_trash_empty">ゴミ箱は空です。</string>
+    <string name="data_settings_trash_failed">ゴミ箱を読み込めませんでした。</string>
+    <string name="data_settings_trash_refused">うまくいきませんでした。もう一度お試しください。</string>
+    <string name="data_settings_trash_untitled">無題の会話</string>
+    <string name="data_settings_trash_note">削除した会話は30日間ここに残り、その後完全に削除されます。今すぐ完全に削除するには、パソコンを使ってください。</string>
+    <plurals name="data_settings_trash_days">
+        <item quantity="other">あと%1$d日で完全に削除されます</item>
+    </plurals>
 </resources>

@@ -187,4 +187,14 @@
     <string name="spending_bot">Bot</string>
     <string name="spending_model">Model</string>
     <string name="spending_private_bot">Özel bot</string>
+    <string name="data_settings_trash">Çöp Kutusu</string>
+    <string name="data_settings_trash_empty">Çöp Kutusu\'nda hiçbir şey yok.</string>
+    <string name="data_settings_trash_failed">Çöp Kutusu yüklenemedi.</string>
+    <string name="data_settings_trash_refused">Olmadı. Tekrar dene.</string>
+    <string name="data_settings_trash_untitled">Adsız sohbet</string>
+    <string name="data_settings_trash_note">Silinen sohbetler burada 30 gün kalır, sonra kalıcı olarak silinir. Birini hemen silmek için bilgisayarı kullan.</string>
+    <plurals name="data_settings_trash_days">
+        <item quantity="one">%1$d gün sonra kalıcı olarak silinecek</item>
+        <item quantity="other">%1$d gün sonra kalıcı olarak silinecek</item>
+    </plurals>
 </resources>

@@ -186,4 +186,13 @@
     <string name="spending_bot">봇</string>
     <string name="spending_model">모델</string>
     <string name="spending_private_bot">비공개 봇</string>
+    <string name="data_settings_trash">휴지통</string>
+    <string name="data_settings_trash_empty">휴지통이 비어 있어요.</string>
+    <string name="data_settings_trash_failed">휴지통을 불러오지 못했어요.</string>
+    <string name="data_settings_trash_refused">잘 안 됐어요. 다시 시도해 주세요.</string>
+    <string name="data_settings_trash_untitled">제목 없는 대화</string>
+    <string name="data_settings_trash_note">삭제한 대화는 30일 동안 여기에 남아 있다가 완전히 삭제돼요. 지금 바로 삭제하려면 컴퓨터를 사용하세요.</string>
+    <plurals name="data_settings_trash_days">
+        <item quantity="other">%1$d일 뒤에 완전히 삭제돼요</item>
+    </plurals>
 </resources>
