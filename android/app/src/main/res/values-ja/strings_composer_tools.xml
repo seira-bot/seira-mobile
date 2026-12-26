@@ -17,4 +17,12 @@
     <string name="composer_format_quote">引用</string>
     <string name="composer_format_list">リスト</string>
     <string name="composer_format_link">リンク</string>
+    <string name="composer_tool_call_mode">通話モード</string>
+    <string name="composer_call_mode_live">Live</string>
+    <string name="composer_call_mode_live_hint">自然に会話でき、いつでも割り込めます。ボットは作業も続けます。</string>
+    <string name="composer_call_mode_turns">交互に話す</string>
+    <string name="composer_call_mode_used_here">このスマホではこれを使います。</string>
+    <string name="composer_call_mode_turns_where">コンピューターの Seira で使えます。</string>
+    <string name="composer_call_mode_no_key">コンピューターにライブ通話用のキーがありません。</string>
+    <string name="composer_call_mode_on_this_phone">このスマホは通話中です。</string>
 </resources>

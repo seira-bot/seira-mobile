@@ -17,4 +17,12 @@
     <string name="composer_format_quote">Kutipan</string>
     <string name="composer_format_list">Daftar</string>
     <string name="composer_format_link">Tautan</string>
+    <string name="composer_tool_call_mode">Mode panggilan</string>
+    <string name="composer_call_mode_live">Live</string>
+    <string name="composer_call_mode_live_hint">Bicara biasa saja dan potong kapan pun; bot tetap mengerjakan tugasnya.</string>
+    <string name="composer_call_mode_turns">Bergiliran</string>
+    <string name="composer_call_mode_used_here">Dipakai di ponsel ini.</string>
+    <string name="composer_call_mode_turns_where">Ada di Seira di komputer.</string>
+    <string name="composer_call_mode_no_key">Komputer belum punya key untuk panggilan Live.</string>
+    <string name="composer_call_mode_on_this_phone">Ponsel ini sedang dalam panggilan.</string>
 </resources>

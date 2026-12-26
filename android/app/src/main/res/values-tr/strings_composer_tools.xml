@@ -17,4 +17,12 @@
     <string name="composer_format_quote">Alıntı</string>
     <string name="composer_format_list">Liste</string>
     <string name="composer_format_link">Bağlantı</string>
+    <string name="composer_tool_call_mode">Arama modu</string>
+    <string name="composer_call_mode_live">Canlı</string>
+    <string name="composer_call_mode_live_hint">Doğal konuşun ve istediğiniz zaman sözü kesin; işi yine bot yapar.</string>
+    <string name="composer_call_mode_turns">Sırayla konuş</string>
+    <string name="composer_call_mode_used_here">Bu telefonda kullanılır.</string>
+    <string name="composer_call_mode_turns_where">Bilgisayardaki Seira’da.</string>
+    <string name="composer_call_mode_no_key">Bilgisayarda Canlı aramalar için anahtar yok.</string>
+    <string name="composer_call_mode_on_this_phone">Bu telefon şu anda bir aramada.</string>
 </resources>

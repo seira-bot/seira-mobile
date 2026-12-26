@@ -93,6 +93,22 @@ that was chosen for this chat only wins over the place of the bot.
   choices are off and the sheet says why. With `seira pair --client`, or with a
   phone paired through the desktop app, the row shows the value and is no button.
 
+## Call mode in the + sheet
+
+With Advanced mode on, the + sheet of a direct chat has a **Call mode** row after
+Before <bot> acts, with the value Live. It opens a sheet: Live is what a phone
+uses, Take turns is in Seira on the computer, and a row opens the Live call
+settings. When a call cannot start, the sheet says why: this phone is on a call,
+another device is on a call, or the computer has no key for Live calls.
+
+- `CallModeRulesTest` (`:core`) checks Advanced and Simple mode, a direct chat and
+  a group, and each reason. `LiveCallRulesTest` checks the rule of the call button.
+- `ComposerRulesTest` and `CallModePlusSheetTest` (`:app`) check the order, a group
+  and Simple mode, the sheet with and without a key, and the way to the settings.
+- By hand: remove the OpenAI key on the computer and open the sheet. It says that
+  the computer has no key. Start a call on the computer. The sheet says that a call
+  is running there.
+
 ## Burst card
 
 A line of kind `burst` shows a preview with Run, Edit and Cancel. After Run it

@@ -320,7 +320,7 @@ final class AdvancedChatTests: XCTestCase {
         let bot = Chat.bot(bot())
         XCTAssertEqual(
             ChatAdvanced.plusTools(bot, advanced: true, learnAllowed: true, goalRunning: false).map(\.tool),
-            [.goal, .teach, .approval]
+            [.goal, .teach, .approval, .callMode]
         )
         XCTAssertEqual(ChatAdvanced.plusTools(bot, advanced: false, learnAllowed: true, goalRunning: false), [])
     }
@@ -331,14 +331,16 @@ final class AdvancedChatTests: XCTestCase {
                 chat, advanced: advanced, learnAllowed: true, goalRunning: false, worksOn: true
             ).map(\.tool)
         }
-        XCTAssertEqual(tools(.bot(bot())), [.goal, .teach, .worksOn, .approval])
+        XCTAssertEqual(tools(.bot(bot())), [.goal, .teach, .worksOn, .approval, .callMode])
         XCTAssertEqual(tools(.room(room())), [.goal, .teach])
         XCTAssertEqual(tools(.bot(bot()), advanced: false), [])
     }
 
     func testTeachWaitsForTheGateAndARunningGoalGreysOutTheGoalRow() {
         let rows = ChatAdvanced.plusTools(.bot(bot()), advanced: true, learnAllowed: false, goalRunning: true)
-        XCTAssertEqual(rows, [PlusToolRow(tool: .goal, enabled: false), PlusToolRow(tool: .approval)])
+        XCTAssertEqual(rows, [
+            PlusToolRow(tool: .goal, enabled: false), PlusToolRow(tool: .approval), PlusToolRow(tool: .callMode),
+        ])
     }
 
     func testAGroupGetsTheGoalButNoApprovalLevelAndADirectMessageGetsNeither() {

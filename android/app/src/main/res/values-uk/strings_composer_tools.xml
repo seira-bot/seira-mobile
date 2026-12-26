@@ -17,4 +17,12 @@
     <string name="composer_format_quote">Цитата</string>
     <string name="composer_format_list">Список</string>
     <string name="composer_format_link">Посилання</string>
+    <string name="composer_tool_call_mode">Режим дзвінка</string>
+    <string name="composer_call_mode_live">Наживо</string>
+    <string name="composer_call_mode_live_hint">Говоріть природно й перебивайте будь-коли; роботу однаково виконує бот.</string>
+    <string name="composer_call_mode_turns">По черзі</string>
+    <string name="composer_call_mode_used_here">Використовується на цьому телефоні.</string>
+    <string name="composer_call_mode_turns_where">У Seira на комп’ютері.</string>
+    <string name="composer_call_mode_no_key">На комп’ютері немає ключа для живих дзвінків.</string>
+    <string name="composer_call_mode_on_this_phone">На цьому телефоні зараз триває дзвінок.</string>
 </resources>

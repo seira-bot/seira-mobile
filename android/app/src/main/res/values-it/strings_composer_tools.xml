@@ -17,4 +17,12 @@
     <string name="composer_format_quote">Citazione</string>
     <string name="composer_format_list">Elenco</string>
     <string name="composer_format_link">Link</string>
+    <string name="composer_tool_call_mode">Modalità chiamata</string>
+    <string name="composer_call_mode_live">In diretta</string>
+    <string name="composer_call_mode_live_hint">Parla con naturalezza e interrompi quando vuoi; il lavoro lo fa comunque il bot.</string>
+    <string name="composer_call_mode_turns">A turni</string>
+    <string name="composer_call_mode_used_here">Usata su questo telefono.</string>
+    <string name="composer_call_mode_turns_where">In Seira sul computer.</string>
+    <string name="composer_call_mode_no_key">Il computer non ha una chiave per le chiamate in diretta.</string>
+    <string name="composer_call_mode_on_this_phone">Questo telefono è in chiamata.</string>
 </resources>

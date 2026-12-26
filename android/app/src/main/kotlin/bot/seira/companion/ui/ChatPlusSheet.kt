@@ -69,7 +69,10 @@ private val TILE_IDS = listOf(ChatActionId.CAMERA, ChatActionId.PHOTOS, ChatActi
 private val LIVE_IDS = listOf(ChatActionId.LIVE_CALL, ChatActionId.SCHEDULE, ChatActionId.WATCH_COMPUTER)
 
 /** Advanced mode's composer tools, right under the attachments as on desktop, then Formatting in every mode. */
-private val TOOL_IDS = listOf(ChatActionId.GOAL, ChatActionId.TEACH, ChatActionId.WORKS_ON, ChatActionId.APPROVAL, ChatActionId.FORMATTING)
+private val TOOL_IDS = listOf(
+    ChatActionId.GOAL, ChatActionId.TEACH, ChatActionId.WORKS_ON, ChatActionId.APPROVAL, ChatActionId.CALL_MODE,
+    ChatActionId.FORMATTING,
+)
 
 /** How the sheet splits [ChatActions.sheet]: tiles, the tools card, the live card, the rest. */
 internal object ChatSheetLayout {
@@ -312,6 +315,7 @@ internal fun chatActionTitle(id: ChatActionId, chat: Chat? = null): String = whe
     ChatActionId.TEACH -> stringResource(R.string.composer_tool_teach)
     ChatActionId.WORKS_ON -> stringResource(R.string.chat_works_on_title)
     ChatActionId.APPROVAL -> stringResource(R.string.composer_tool_before_acts, chat?.name.orEmpty())
+    ChatActionId.CALL_MODE -> stringResource(R.string.composer_tool_call_mode)
     ChatActionId.FORMATTING -> stringResource(R.string.composer_format)
 }
 
@@ -342,6 +346,7 @@ internal fun chatActionSubtitle(
     ChatActionId.TEACH -> stringResource(R.string.composer_tool_teach_sub)
     ChatActionId.WORKS_ON -> worksOn?.let { stringResource(worksOnPlaceRes(it.place)) }.orEmpty()
     ChatActionId.APPROVAL -> stringResource(ModeChip.nameRes(approvalMode))
+    ChatActionId.CALL_MODE -> stringResource(R.string.composer_call_mode_live)
     ChatActionId.FORMATTING -> stringResource(if (formatOpen) R.string.composer_format_hide else R.string.composer_format_show)
 }
 
@@ -361,5 +366,6 @@ private fun chatActionIcon(id: ChatActionId): ImageVector = when (id) {
     ChatActionId.TEACH -> SeiraIcons.GraduationCap
     ChatActionId.WORKS_ON -> SeiraIcons.Laptop
     ChatActionId.APPROVAL -> SeiraIcons.Shield
+    ChatActionId.CALL_MODE -> SeiraIcons.Phone
     ChatActionId.FORMATTING -> SeiraIcons.TextFormat
 }

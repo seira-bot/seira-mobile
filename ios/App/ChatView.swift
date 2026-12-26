@@ -179,6 +179,8 @@ struct ChatView: View {
     @State private var worksOnConfig: ConfigStatus?
     /// The runtime the + sheet's Works on row was tapped on.
     @State private var worksOnRuntime: RuntimeBinding?
+    /// The runtime the + sheet's Call mode row was tapped on.
+    @State private var callModeRuntime: RuntimeBinding?
     @State private var copiedNotice = false
     @State private var showingPhotoPicker = false
     @State private var showingFileImporter = false
@@ -488,6 +490,7 @@ struct ChatView: View {
             bot: advancedMode ? currentBot : nil, threadId: threadId, plusOpen: showingPlus,
             config: $worksOnConfig, shownRuntime: $worksOnRuntime
         ))
+        .modifier(CallModeSupport(isBot: currentBot != nil, threadId: threadId, shownRuntime: $callModeRuntime))
         .task(id: teachGateKey) { await refreshTeachGate() }
         .onValueChange(of: selectedThreadWasRemoved) { removed in
             if removed { dismiss() }
@@ -1379,7 +1382,7 @@ struct ChatView: View {
     /// device holds the line. A call that stopped on some other chat does
     /// not hide it: that notice is only visible there.
     private var canStartLiveCall: Bool {
-        liveCall.machine.allowsStart(onThread: threadId) && session.state.liveCall?.isRunning != true
+        liveCall.machine.offersCall(onThread: threadId, line: session.state.liveCall)
     }
 
     // MARK: - Header
@@ -1618,7 +1621,17 @@ struct ChatView: View {
                 id: "tool-approval", systemImage: "shield", title: "Before \(current.name) acts",
                 subtitle: mode.title
             ) { openApprovalMode() }
+        case .callMode:
+            return AddToChatAction(
+                id: "tool-call-mode", systemImage: "phone", title: "Call mode", subtitle: "Live"
+            ) { openCallMode() }
         }
+    }
+
+    private func openCallMode() {
+        dictation.stop()
+        composerFocused = false
+        callModeRuntime = session.currentRuntimeBinding()
     }
 
     private func openWorksOn() {
