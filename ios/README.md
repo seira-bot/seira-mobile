@@ -283,7 +283,7 @@ companion.
 The live connection is foreground-only. Notification frames produce native
 banners, sounds, time-sensitive approval alerts, and an app badge with the number of things that need you while connected;
 the resume cursor replays alerts missed during a short background pause. There is
-no APNs delivery after the app is terminated, no background Live calls (a call
+no APNs delivery after the app is terminated (the registration code exists, but `SEIRA_REMOTE_PUSH` in `project.yml` is off), no background Live calls (a call
 ends when the app leaves the screen), no spoken replies outside a call,
 and no cloud-resident bot service. Optional hosted HTTPS is an encrypted route
 back to the user's computer, not a second transcript store. Composer dictation is available.

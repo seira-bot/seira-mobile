@@ -77,11 +77,11 @@ final class SessionEncryptedTransportTests: XCTestCase {
         return pairing
     }
 
-    private func launch(_ pairing: Connection) throws -> Session {
+    private func launch(_ pairing: Connection, push: RemotePush? = nil) throws -> Session {
         let refused = RefusedComputers(defaults: try XCTUnwrap(UserDefaults(suiteName: suite)))
         let session = Session(
             arguments: [], savedCopies: SavedCopyStore(directory: directory), encryptedTransport: true,
-            refusedComputers: refused
+            refusedComputers: refused, push: push
         )
         sessions.append(session)
         session.startRuntimeForTesting(connection: pairing, token: token)
@@ -138,6 +138,62 @@ final class SessionEncryptedTransportTests: XCTestCase {
         XCTAssertThrowsError(try late.makeRequest("GET", "/api/health"))
     }
 
+    private func push(isOn: Bool, asks: Counter, givenBack: Counter) throws -> RemotePush {
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        return RemotePush(
+            registrar: PushRegistrar(isOn: isOn, environment: .sandbox, defaults: defaults) {
+                PushSwitches(approvals: true, updates: true)
+            },
+            ask: { asks.count += 1 }, giveBack: { givenBack.count += 1 }
+        )
+    }
+
+    func testThisBuildHasPushOff() {
+        XCTAssertFalse(RemotePush.isOn)
+        XCTAssertFalse(RemotePush.ofThisBuild().registrar.isOn)
+    }
+
+    func testWithPushOffTheAppAsksForNoTokenAndSendsNone() async throws {
+        let computer = try await self.computer()
+        let asks = Counter(), givenBack = Counter()
+        let push = try self.push(isOn: false, asks: asks, givenBack: givenBack)
+        let session = try launch(pairing(computer), push: push)
+        session.usePushToken(try XCTUnwrap(PushToken(Data(repeating: 7, count: 32))))
+        try await wait(for: "the event stream") { session.status == .live }
+        session.registerForPush()
+        let compacted = await session.compact(bot: scout)
+        XCTAssertTrue(compacted, session.actionError ?? "")
+
+        XCTAssertFalse(computer.heads.contains { $0.contains("/api/push/") })
+        XCTAssertEqual(asks.count, 0)
+        push.giveTokenBack()
+        XCTAssertEqual(givenBack.count, 0)
+    }
+
+    func testWithPushOnALiveComputerGetsTheTokenAndARemovedOneIsAskedToForgetIt() async throws {
+        let computer = try await self.computer()
+        let asks = Counter(), givenBack = Counter()
+        // Without a last route, the first live stream saves the pairing, so it can be removed below.
+        var pairing = try self.pairing(computer)
+        pairing.activeEndpoint = nil
+        let session = try launch(pairing, push: self.push(isOn: true, asks: asks, givenBack: givenBack))
+        addTeardownBlock { await session.forgetConnection(id: "encrypted-test") }
+        func count(_ method: String) -> Int {
+            computer.heads.filter { $0.hasPrefix("\(method) /api/push/device ") }.count
+        }
+        session.usePushToken(try XCTUnwrap(PushToken(Data(repeating: 7, count: 32))))
+        try await wait(for: "the registration") { count("PUT") == 1 }
+        XCTAssertGreaterThan(asks.count, 0)
+        XCTAssertEqual(givenBack.count, 0)
+        try await wait(for: "the saved pairing") { session.connections.contains { $0.id == "encrypted-test" } }
+
+        session.forgetConnection(id: "encrypted-test")
+        try await wait(for: "the removal") { count("DELETE") == 1 }
+        XCTAssertFalse(session.connections.contains { $0.id == "encrypted-test" })
+        XCTAssertEqual(givenBack.count, session.connections.isEmpty ? 1 : 0)
+        XCTAssertFalse(computer.outerHeaders.contains { $0.contains("/api/push") })
+    }
+
     func testARefusedComputerStaysRefusedAfterARelaunch() async throws {
         let forger = try await computer(forged: true)
         let first = try launch(pairing(forger))
@@ -154,4 +210,9 @@ final class SessionEncryptedTransportTests: XCTestCase {
         XCTAssertFalse(compacted)
         XCTAssertTrue(honest.offered.isEmpty)
     }
+}
+
+@MainActor
+private final class Counter {
+    var count = 0
 }

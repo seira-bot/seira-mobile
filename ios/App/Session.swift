@@ -299,13 +299,16 @@ final class Session: ObservableObject {
     private let savedCopyKeeper: SavedCopyKeeper
     private var savedCopyOrder = 0
     private var savedCopyTask: Task<Void, Never>?
+    private let push: RemotePush
 
     init(
         arguments: [String] = ProcessInfo.processInfo.arguments,
         savedCopies: SavedCopyStore = SavedCopyStore(),
         encryptedTransport: Bool = EncryptedTransport.isOn,
-        refusedComputers: RefusedComputers = SeiraSharedConnectionStore.refusedComputers
+        refusedComputers: RefusedComputers = SeiraSharedConnectionStore.refusedComputers,
+        push: RemotePush? = nil
     ) {
+        self.push = push ?? .ofThisBuild()
         self.savedCopies = savedCopies
         self.encryptedTransport = encryptedTransport
         self.refusedComputers = refusedComputers
@@ -321,6 +324,9 @@ final class Session: ObservableObject {
         _ = NotificationCoordinator.shared
         NotificationCoordinator.shared.responseHandler = { [weak self] target in
             Task { @MainActor in await self?.openNotification(target) }
+        }
+        if self.push.registrar.isOn {
+            RemotePush.tokenHandler = { [weak self] token in self?.usePushToken(token) }
         }
         NotificationCoordinator.shared.avatarProvider = { [weak self] botId in
             guard let self, let bot = self.state.bot(botId) else { return nil }
@@ -929,6 +935,7 @@ final class Session: ObservableObject {
         // The new credential may belong to another person: the old copy goes before it can be opened with that credential.
         savedCopies.remove(stored.id)
         try Keychain.save(token, for: stored.id)
+        push.registrar.forget(pairing: stored.id)
         let firstPairing = registry.connections.isEmpty
         var updatedRegistry = registry
         updatedRegistry.upsert(stored)
@@ -1162,6 +1169,7 @@ final class Session: ObservableObject {
             let plain = try? plainClient(for: forgotten, dialing: nil, token: token)
             Task.detached { try? await plain?.logout() }
         }
+        unregisterPush(from: forgotten)
         if wasActive { stopActiveRuntime() }
         preparedPhoneCredentials = preparedPhoneCredentials.filter { $0.value.connectionID != id }
         Keychain.remove(id)
@@ -1181,6 +1189,7 @@ final class Session: ObservableObject {
         restoreSelectedConnection()
         if connection != nil { connect() }
         if connections.isEmpty {
+            push.giveTokenBack()
             UserDefaults.standard.removeObject(
                 forKey: CompanionOnboardingPreferences.pendingNotificationOnboardingKey
             )
@@ -1209,6 +1218,49 @@ final class Session: ObservableObject {
             after: .pairAgain(held: held)
         )
         beginPairing()
+    }
+
+    // MARK: - Push alerts
+
+    func usePushToken(_ token: PushToken) {
+        push.registrar.hold(token)
+        registerForPush()
+    }
+
+    /// Call it when the stream is live, and when the token or a notification switch changed.
+    func registerForPush() {
+        guard push.registrar.isOn, status == .live, let client else { return }
+        let binding = bindRuntime()
+        push.registrar.register(pairing: client.connection.id) { [weak self] in
+            guard let self, self.status == .live, self.isCurrent(binding), let client = self.client else { return nil }
+            return try? await self.ready(client)
+        }
+    }
+
+    /// Call it while the credential of `leaving` and the active client are still here. The request can end after the
+    /// computer is gone from the list.
+    private func unregisterPush(from leaving: Connection) {
+        guard push.registrar.isOn else { return }
+        if let client, client.connection.id == leaving.id {
+            push.registrar.unregister(pairing: leaving.id) { client }
+            return
+        }
+        guard let token = try? Keychain.token(for: leaving.id) else {
+            push.registrar.forget(pairing: leaving.id)
+            return
+        }
+        if let plain = try? plainClient(for: leaving, dialing: nil, token: token) {
+            push.registrar.unregister(pairing: leaving.id) { plain }
+            return
+        }
+        let route = EncryptedRoute(
+            connection: leaving, token: token, app: EncryptedRoute.appLabel, refusals: refusedComputers
+        )
+        push.registrar.unregister(pairing: leaving.id) {
+            let session = await route.ready(within: 3)
+            route.retire()
+            return session
+        }
     }
 
     private func clearActiveConnection() {
@@ -1475,6 +1527,7 @@ final class Session: ObservableObject {
         // back before the grace period ran out: keep the stream, drop the task
         endLinger()
         guard client != nil else { return }
+        push.askForToken()
         guard streamTask == nil else {
             readBoardSoon()
             readAutomationsSoon()
@@ -1665,6 +1718,7 @@ final class Session: ObservableObject {
                         duplicateAccess = botDuplicate ? accessBinding() : nil
                         readBoardSoon()
                         readAutomationsSoon()
+                        registerForPush()
                         // Remember what actually carried the stream for
                         // display and legacy ordering. Typed routes retain
                         // their explicit security priority next launch.

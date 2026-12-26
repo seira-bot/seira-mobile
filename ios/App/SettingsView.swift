@@ -234,6 +234,7 @@ struct SettingsView: View {
         }
         .disabled(!notificationsAreEnabled)
         .opacity(notificationsAreEnabled ? 1 : 0.5)
+        .onValueChange(of: [notifyApprovals, notifyUpdates]) { _ in session.registerForPush() }
     }
 
     @ViewBuilder private var notificationCaptions: some View {
