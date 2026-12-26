@@ -128,7 +128,7 @@ private fun PhoneGroups(list: PairedPhones, seesEveryPhone: Boolean) {
             ReadOnlySetting(phone.name, parts.joinToString(" · ").ifEmpty { null })
         },
     )
-    if (!seesEveryPhone) GroupNote(stringResource(R.string.phone_devices_only_self))
+    if (!seesEveryPhone && list.phones.size == 1) GroupNote(stringResource(R.string.phone_devices_only_self))
     val ways = list.ways ?: return
     val wifi = stringResource(R.string.pair_kind_same_wifi)
     val anywhere = stringResource(R.string.phone_devices_anywhere)

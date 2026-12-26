@@ -108,7 +108,7 @@ private struct PhoneRows: View {
         } header: {
             Text("Paired phones")
         } footer: {
-            if !seesEveryPhone { Text("This phone has no permission to see the other paired phones.") }
+            if !seesEveryPhone && list.phones.count == 1 { Text("This phone has no permission to see the other paired phones.") }
         }
         if let ways = list.ways {
             Section("How your phone reaches this computer") {

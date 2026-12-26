@@ -71,7 +71,7 @@ class PhoneDevicesScreenTest {
 
     @After
     fun stop() {
-        scene.session.disconnect()
+        if (::scene.isInitialized) scene.session.disconnect()
         server.shutdown()
     }
 
@@ -345,8 +345,13 @@ class PhoneDevicesScreenTest {
     private fun withSecondComputer(answer: () -> MockResponse, check: (MockWebServer) -> Unit) {
         val second = MockWebServer()
         second.dispatcher = object : Dispatcher() {
-            override fun dispatch(request: RecordedRequest): MockResponse =
-                if (request.requestUrl?.encodedPath == PATH) answer() else MockResponse().setResponseCode(404)
+            override fun dispatch(request: RecordedRequest): MockResponse = when (request.requestUrl?.encodedPath) {
+                PATH -> answer()
+                // A pairing with a server first asks which server this is.
+                "/.well-known/seira/environment", "/.well-known/openmausbot/environment" ->
+                    json("""{"environmentId":"environment-2","label":"Second"}""")
+                else -> MockResponse().setResponseCode(404)
+            }
         }
         second.start()
         try {
