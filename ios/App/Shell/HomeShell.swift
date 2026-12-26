@@ -41,6 +41,7 @@ enum HomeRoute: Hashable {
     case connectedApps
     case usage
     case templates
+    case importExport
     case archivedBots
     case automations(calendar: Bool)
     case botProfile(String)
@@ -54,7 +55,7 @@ enum HomeRoute: Hashable {
 
 /// What the + in the home bar can make.
 enum HomeNewAction: Hashable {
-    case chat, bot, group, routine, department, templates
+    case chat, bot, group, routine, department, templates, importing
 }
 
 /// The floating bar over every home tab: the computer and its pages on the left, new things and Settings on the right.
@@ -237,6 +238,7 @@ struct HomeActionsCapsule: View {
                     Button { new(.department) } label: { Label { Text("New department") } icon: { SeiraIcon.folder.menuImage() } }
                     if advancedMode {
                         Button { new(.templates) } label: { Label { Text("Templates") } icon: { SeiraIcon.file.menuImage() } }
+                        Button { new(.importing) } label: { Label { Text("Import") } icon: { SeiraIcon.swap.menuImage() } }
                     }
                 }
             } label: {

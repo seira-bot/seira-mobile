@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="new_chat_import">Impor</string>
     <string name="templates_title">Templat</string>
     <string name="templates_subtitle">Mulai dengan playbook lengkap atau bawa milikmu sendiri.</string>
     <string name="templates_search">Cari templat</string>

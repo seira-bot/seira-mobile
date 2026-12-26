@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="new_chat_import">Імпортувати</string>
     <string name="templates_title">Шаблони</string>
     <string name="templates_subtitle">Почніть з готового плейбука або додайте власний.</string>
     <string name="templates_search">Пошук шаблонів</string>

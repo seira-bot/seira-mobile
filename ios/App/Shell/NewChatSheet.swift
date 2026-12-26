@@ -8,6 +8,7 @@ struct NewChatSheet: View {
     let openGroup: (Room) -> Void
     let newSection: () -> Void
     let templates: () -> Void
+    let importing: () -> Void
     let walkie: () -> Void
     let walkieDisabled: Bool
 
@@ -44,6 +45,11 @@ struct NewChatSheet: View {
                                 templates()
                             }
                             .accessibilityIdentifier("new-chat-templates")
+                            row("Import", symbol: "arrow.left.arrow.right") {
+                                dismiss()
+                                importing()
+                            }
+                            .accessibilityIdentifier("new-chat-import")
                         }
                     }
                     if !walkieDisabled {

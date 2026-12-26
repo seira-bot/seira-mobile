@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="new_chat_import">インポート</string>
     <string name="templates_title">テンプレート</string>
     <string name="templates_subtitle">完成されたプレイブックから始めるか、ご自身のものを取り込みます。</string>
     <string name="templates_search">テンプレートを検索</string>

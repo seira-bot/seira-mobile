@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="new_chat_import">इंपोर्ट करें</string>
     <string name="templates_title">टेम्पलेट</string>
     <string name="templates_subtitle">पूरी प्लेबुक से शुरू करें या अपनी लाएँ।</string>
     <string name="templates_search">टेम्पलेट खोजें</string>
