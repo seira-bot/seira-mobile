@@ -69,11 +69,18 @@ class DataSettingsScreenTest {
 
     private fun json(body: String) = MockResponse().setHeader("Content-Type", "application/json").setBody(body)
 
-    private fun mount(advanced: Boolean = true, other: MockWebServer? = null) {
+    private fun mount(advanced: Boolean = true, other: MockWebServer? = null, otherScopes: List<String>? = null) {
         scene = WiringScene(
             connection = Connection(id = "fx", name = "Fixture", host = "127.0.0.1", port = server.port),
             otherComputers = listOfNotNull(other).map {
-                Connection(id = "second", name = "Second", host = "127.0.0.1", port = it.port) to "second-token"
+                Connection(
+                    id = "second",
+                    name = "Second",
+                    host = "127.0.0.1",
+                    port = it.port,
+                    serverEnvironmentId = otherScopes?.let { "environment-2" },
+                    serverScopes = otherScopes,
+                ) to "second-token"
             },
             events = {
                 flow {
@@ -202,6 +209,17 @@ class DataSettingsScreenTest {
             waitForText("These settings could not be loaded.")
             compose.onAllNodesWithText("Clear old conversations automatically").assertCountEquals(0)
         }
+    }
+
+    @Test
+    fun `a switch to a pairing without the admin scope closes the page`() {
+        config = json("""{"threads":{"cleanupDays":30}}""")
+        mount(other = server, otherScopes = listOf("client"))
+        openPage()
+        waitForRow("Clear old conversations automatically", "After 30 days")
+        compose.runOnIdle { scene.session.switchComputer("second") }
+        compose.waitFor { !showsPage }
+        compose.onAllNodesWithText("Clear old conversations automatically").assertCountEquals(0)
     }
 
     /** Opens the page of the first computer, changes to a second one with its own answer, then runs [check]. */

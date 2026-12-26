@@ -48,6 +48,15 @@ final class DataSettingsTests: XCTestCase {
         XCTAssertFalse(allOff.isEmpty)
     }
 
+    func testTheLongestTimeThatTheDesktopTakesShows() throws {
+        var expected = allOff
+        expected.oldConversations = .days(365)
+        expected.oldEventLogs = .days(3650)
+        expected.approvalDays = 3650
+        let threads = #""threads":{"cleanupDays":365,"eventLogRetentionDays":3650}"#
+        XCTAssertEqual(try settings(#"{\#(threads),"decisions":{"retentionDays":3650}}"#), expected)
+    }
+
     func testAnOlderAnswerNeverReadsAsOff() throws {
         XCTAssertTrue(try fixture("config").isEmpty)
         XCTAssertTrue(try settings("{}").isEmpty)

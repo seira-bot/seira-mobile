@@ -38,6 +38,12 @@ class DataSettingsTest {
     }
 
     @Test
+    fun theLongestTimeThatTheDesktopTakesShows() {
+        val longest = settings("""{"threads":{"cleanupDays":365,"eventLogRetentionDays":3650},"decisions":{"retentionDays":3650}}""")
+        assertEquals(off.copy(oldConversations = DataLimit.Days(365), oldEventLogs = DataLimit.Days(3650), approvalDays = 3650), longest)
+    }
+
+    @Test
     fun anOlderAnswerNeverReadsAsOff() {
         assertTrue(fixture("config").isEmpty)
         assertTrue(settings("{}").isEmpty)
