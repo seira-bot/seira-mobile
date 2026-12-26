@@ -111,10 +111,13 @@ final class QuestionCardUITests: XCTestCase {
         if !input.exists || input.placeholderValue != placeholder {
             let row = app.buttons["chat-row.preview-\(bot.lowercased())"].firstMatch
             XCTAssertTrue(app.revealOnRoster(row), "\(bot) on the roster, clear of the bottom bar")
-            for _ in 0..<3 where !input.exists {
+            // A slow simulator needs more than a few seconds to open the chat.
+            // Tap again only when the roster is still there.
+            for _ in 0..<3 where !input.exists && row.exists {
                 row.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.88)).tap()
-                _ = input.waitForExistence(timeout: 3)
+                _ = input.waitForExistence(timeout: 15)
             }
+            _ = input.waitForExistence(timeout: 5)
         }
         XCTAssertTrue(input.exists, "\(bot)'s chat opened")
         return app
