@@ -118,4 +118,17 @@ class BotActionRulesTest {
         assertTrue(BotActionRules.sameDepartment("", " "))
         assertFalse(BotActionRules.sameDepartment("Sales", ""))
     }
+
+    @Test
+    fun `duplicate needs the computer's offer, and is not for a paused bot or a person's own Seira`() {
+        val plain = bot("t1")
+        assertFalse(BotAction.DUPLICATE in BotActionRules.visible(plain, canAdminister = true, pause = PauseState()))
+        assertTrue(BotAction.DUPLICATE in BotActionRules.visible(plain, canAdminister = true, pause = PauseState(), canDuplicate = true))
+        assertTrue(BotAction.DUPLICATE in BotActionRules.visible(plain, canDuplicate = true))
+        val paused = PauseState(heldBots = listOf("b"))
+        assertFalse(BotAction.DUPLICATE in BotActionRules.visible(plain, canAdminister = true, pause = paused, canDuplicate = true))
+        assertFalse(BotAction.DUPLICATE in BotActionRules.visible(plain, canAdminister = true, pause = null, canDuplicate = true))
+        val own = plain.copy(defaultBot = CompanionJson.parseToJsonElement("""{"person":"sam@example.com"}"""))
+        assertFalse(BotAction.DUPLICATE in BotActionRules.visible(own, canDuplicate = true))
+    }
 }
