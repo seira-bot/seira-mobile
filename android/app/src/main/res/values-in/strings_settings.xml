@@ -144,4 +144,16 @@
     <string name="ai_settings_images_per_turn">Gambar per balasan</string>
     <string name="ai_settings_images_backup_only">Siap hanya dengan cadangan</string>
     <string name="ai_settings_image_detail">Tingkat detail</string>
+    <string name="data_settings_title">Data</string>
+    <string name="data_settings_conversations">Hapus percakapan lama secara otomatis</string>
+    <string name="data_settings_event_logs">Pembersihan log peristiwa</string>
+    <string name="data_settings_old_logs">Hapus log peristiwa lama</string>
+    <string name="data_settings_log_size">Batasi setiap log peristiwa</string>
+    <plurals name="data_settings_after_days">
+        <item quantity="other">Setelah %1$d hari</item>
+    </plurals>
+    <string name="data_settings_mib">%1$s MiB</string>
+    <string name="data_settings_approvals">Riwayat persetujuan</string>
+    <string name="data_settings_days_to_keep">Lama penyimpanan (hari)</string>
+    <string name="data_settings_fixed">Ini diatur di luar aplikasi, jadi Seira tidak bisa mengubahnya.</string>
 </resources>

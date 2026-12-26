@@ -144,4 +144,17 @@
     <string name="ai_settings_images_per_turn">Yanıt başına görsel</string>
     <string name="ai_settings_images_backup_only">Yalnızca yedekle hazır</string>
     <string name="ai_settings_image_detail">Ayrıntı düzeyi</string>
+    <string name="data_settings_title">Veriler</string>
+    <string name="data_settings_conversations">Eski konuşmaları otomatik temizle</string>
+    <string name="data_settings_event_logs">Olay günlüğü temizliği</string>
+    <string name="data_settings_old_logs">Eski olay günlüklerini sil</string>
+    <string name="data_settings_log_size">Her olay günlüğünü sınırla</string>
+    <plurals name="data_settings_after_days">
+        <item quantity="one">%1$d gün sonra</item>
+        <item quantity="other">%1$d gün sonra</item>
+    </plurals>
+    <string name="data_settings_mib">%1$s MiB</string>
+    <string name="data_settings_approvals">Onay geçmişi</string>
+    <string name="data_settings_days_to_keep">Saklanacak gün sayısı</string>
+    <string name="data_settings_fixed">Bu ayar uygulamanın dışında belirlendiği için Seira değiştiremez.</string>
 </resources>

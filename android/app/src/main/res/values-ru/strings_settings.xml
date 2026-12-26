@@ -144,4 +144,19 @@
     <string name="ai_settings_images_per_turn">Изображений в одном ответе</string>
     <string name="ai_settings_images_backup_only">Готово только с запасным</string>
     <string name="ai_settings_image_detail">Уровень детализации</string>
+    <string name="data_settings_title">Данные</string>
+    <string name="data_settings_conversations">Автоматически удалять старые разговоры</string>
+    <string name="data_settings_event_logs">Очистка журнала событий</string>
+    <string name="data_settings_old_logs">Удалять старые журналы событий</string>
+    <string name="data_settings_log_size">Ограничить каждый журнал событий</string>
+    <plurals name="data_settings_after_days">
+        <item quantity="one">Через %1$d день</item>
+        <item quantity="few">Через %1$d дня</item>
+        <item quantity="many">Через %1$d дней</item>
+        <item quantity="other">Через %1$d дня</item>
+    </plurals>
+    <string name="data_settings_mib">%1$s МиБ</string>
+    <string name="data_settings_approvals">История одобрений</string>
+    <string name="data_settings_days_to_keep">Сколько дней хранить</string>
+    <string name="data_settings_fixed">Это значение задано вне приложения, поэтому Seira не может его изменить.</string>
 </resources>

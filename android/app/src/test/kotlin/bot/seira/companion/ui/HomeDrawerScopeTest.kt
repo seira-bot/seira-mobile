@@ -186,6 +186,20 @@ class HomeDrawerScopeTest {
         compose.runOnIdle { scene.environment.chatPreferences.setAdvancedMode(true) }
         compose.waitFor { count("You and your bots") == 1 }
         assertEquals(0, count("AI"))
+        assertEquals(0, count("Data"))
+    }
+
+    @Test
+    fun advancedModeOpensTheDataPageForAnAdminPairing() {
+        config = """{"threads":{"cleanupDays":90}}"""
+        openDrawer(listOf("admin", "client"), wholeApp = true)
+        openSettings()
+        assertEquals(0, count("Data"))
+
+        compose.runOnIdle { scene.environment.chatPreferences.setAdvancedMode(true) }
+        compose.waitFor { count("Data") == 1 }
+        compose.onNodeWithText("Data").performScrollTo().performClick()
+        compose.waitFor { count("After 90 days") == 1 }
     }
 
     @Test

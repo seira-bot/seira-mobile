@@ -1285,6 +1285,8 @@ data class ConfigStatus(
     val browserProfiles: JsonElement? = null,
     val localVm: JsonElement? = null,
     val cloudHome: JsonElement? = null,
+    /** How long the approval history is kept. Raw for the same reason; read it through [DataSettings], as `threads`. */
+    val decisions: JsonElement? = null,
 ) {
     /**
      * "This engine can speak", not "a key is on file" — under the built-in

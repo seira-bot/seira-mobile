@@ -144,4 +144,17 @@
     <string name="ai_settings_images_per_turn">Images par réponse</string>
     <string name="ai_settings_images_backup_only">Prêt avec le fournisseur de secours seulement</string>
     <string name="ai_settings_image_detail">Niveau de détail</string>
+    <string name="data_settings_title">Données</string>
+    <string name="data_settings_conversations">Effacer automatiquement les anciennes conversations</string>
+    <string name="data_settings_event_logs">Nettoyage du journal des événements</string>
+    <string name="data_settings_old_logs">Supprimer les anciens journaux d\'événements</string>
+    <string name="data_settings_log_size">Limiter chaque journal d\'événements</string>
+    <plurals name="data_settings_after_days">
+        <item quantity="one">Après %1$d jour</item>
+        <item quantity="other">Après %1$d jours</item>
+    </plurals>
+    <string name="data_settings_mib">%1$s Mio</string>
+    <string name="data_settings_approvals">Historique des approbations</string>
+    <string name="data_settings_days_to_keep">Jours de conservation</string>
+    <string name="data_settings_fixed">Ce réglage est défini en dehors de l\'app, Seira ne peut donc pas le modifier.</string>
 </resources>

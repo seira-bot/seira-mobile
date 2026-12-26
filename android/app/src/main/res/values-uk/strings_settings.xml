@@ -144,4 +144,19 @@
     <string name="ai_settings_images_per_turn">Зображень в одній відповіді</string>
     <string name="ai_settings_images_backup_only">Готово лише із запасним</string>
     <string name="ai_settings_image_detail">Рівень деталізації</string>
+    <string name="data_settings_title">Дані</string>
+    <string name="data_settings_conversations">Автоматично видаляти старі розмови</string>
+    <string name="data_settings_event_logs">Очищення журналу подій</string>
+    <string name="data_settings_old_logs">Видаляти старі журнали подій</string>
+    <string name="data_settings_log_size">Обмежити кожен журнал подій</string>
+    <plurals name="data_settings_after_days">
+        <item quantity="one">Через %1$d день</item>
+        <item quantity="few">Через %1$d дні</item>
+        <item quantity="many">Через %1$d днів</item>
+        <item quantity="other">Через %1$d дня</item>
+    </plurals>
+    <string name="data_settings_mib">%1$s МіБ</string>
+    <string name="data_settings_approvals">Історія схвалень</string>
+    <string name="data_settings_days_to_keep">Скільки днів зберігати</string>
+    <string name="data_settings_fixed">Це значення задано поза застосунком, тому Seira не може його змінити.</string>
 </resources>

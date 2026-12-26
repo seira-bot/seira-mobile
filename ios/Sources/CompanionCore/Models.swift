@@ -1786,6 +1786,8 @@ public struct ConfigStatus: Codable, Sendable {
     public var browserProfiles: JSONValue?
     public var localVm: JSONValue?
     public var cloudHome: JSONValue?
+    /// How long the approval history is kept. Raw for the same reason; read it through `DataSettings`, as `threads`.
+    public var decisions: JSONValue?
 
     /// Whether synthesis is available on the paired computer. Deliberately
     /// provider-neutral: under ElevenLabs this is a key on file, while under

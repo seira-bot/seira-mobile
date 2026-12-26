@@ -144,4 +144,17 @@
     <string name="ai_settings_images_per_turn">Images per reply</string>
     <string name="ai_settings_images_backup_only">Ready with the backup only</string>
     <string name="ai_settings_image_detail">Detail level</string>
+    <string name="data_settings_title">Data</string>
+    <string name="data_settings_conversations">Clear old conversations automatically</string>
+    <string name="data_settings_event_logs">Event log cleanup</string>
+    <string name="data_settings_old_logs">Delete old event logs</string>
+    <string name="data_settings_log_size">Limit each event log</string>
+    <plurals name="data_settings_after_days">
+        <item quantity="one">After %1$d day</item>
+        <item quantity="other">After %1$d days</item>
+    </plurals>
+    <string name="data_settings_mib">%1$s MiB</string>
+    <string name="data_settings_approvals">Approval history</string>
+    <string name="data_settings_days_to_keep">Days to keep</string>
+    <string name="data_settings_fixed">This is set outside the app, so Seira can\'t change it.</string>
 </resources>

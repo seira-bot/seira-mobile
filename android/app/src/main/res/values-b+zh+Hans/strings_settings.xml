@@ -144,4 +144,16 @@
     <string name="ai_settings_images_per_turn">每次回复的图片数</string>
     <string name="ai_settings_images_backup_only">仅备用可用</string>
     <string name="ai_settings_image_detail">细节级别</string>
+    <string name="data_settings_title">数据</string>
+    <string name="data_settings_conversations">自动清除旧对话</string>
+    <string name="data_settings_event_logs">事件日志清理</string>
+    <string name="data_settings_old_logs">删除旧的事件日志</string>
+    <string name="data_settings_log_size">限制每个事件日志</string>
+    <plurals name="data_settings_after_days">
+        <item quantity="other">%1$d 天后</item>
+    </plurals>
+    <string name="data_settings_mib">%1$s MiB</string>
+    <string name="data_settings_approvals">审批记录</string>
+    <string name="data_settings_days_to_keep">保留天数</string>
+    <string name="data_settings_fixed">此项在应用之外设定，因此 Seira 无法更改。</string>
 </resources>

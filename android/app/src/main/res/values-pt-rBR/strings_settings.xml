@@ -144,4 +144,17 @@
     <string name="ai_settings_images_per_turn">Imagens por resposta</string>
     <string name="ai_settings_images_backup_only">Pronto só com o reserva</string>
     <string name="ai_settings_image_detail">Nível de detalhe</string>
+    <string name="data_settings_title">Dados</string>
+    <string name="data_settings_conversations">Limpar conversas antigas automaticamente</string>
+    <string name="data_settings_event_logs">Limpeza dos registros de eventos</string>
+    <string name="data_settings_old_logs">Apagar registros de eventos antigos</string>
+    <string name="data_settings_log_size">Limitar cada registro de eventos</string>
+    <plurals name="data_settings_after_days">
+        <item quantity="one">Depois de %1$d dia</item>
+        <item quantity="other">Depois de %1$d dias</item>
+    </plurals>
+    <string name="data_settings_mib">%1$s MiB</string>
+    <string name="data_settings_approvals">Histórico de aprovações</string>
+    <string name="data_settings_days_to_keep">Dias de retenção</string>
+    <string name="data_settings_fixed">Isso é definido fora do app, então o Seira não pode alterar.</string>
 </resources>
