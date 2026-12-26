@@ -56,6 +56,9 @@ sealed interface Destination {
     /** Settings → Workspace → Desktops & browser, in Advanced mode. */
     data object DesktopSettings : Destination
 
+    /** Settings → Workspace → Spending, in Advanced mode for an admin pairing. */
+    data object Spending : Destination
+
     /** Settings → Workspace → Data, in Advanced mode for an admin pairing. */
     data object DataSettings : Destination
 
@@ -161,6 +164,7 @@ internal val Destination.namesOneComputer: Boolean
         Destination.YouAndBots,
         Destination.Announcements,
         Destination.DesktopSettings,
+        Destination.Spending,
         Destination.DataSettings,
         Destination.ArchivedBots,
         Destination.Search,
@@ -379,6 +383,7 @@ class CompanionNavigator(
         private const val YOU_AND_BOTS = "you-and-bots"
         private const val ANNOUNCEMENTS = "announcements"
         private const val DESKTOP_SETTINGS = "desktop-settings"
+        private const val SPENDING = "spending"
         private const val DATA_SETTINGS = "data-settings"
         private const val ARCHIVED_BOTS = "archived-bots"
         private const val SEARCH = "search"
@@ -419,6 +424,7 @@ class CompanionNavigator(
                 Destination.YouAndBots -> YOU_AND_BOTS
                 Destination.Announcements -> ANNOUNCEMENTS
                 Destination.DesktopSettings -> DESKTOP_SETTINGS
+                Destination.Spending -> SPENDING
                 Destination.DataSettings -> DATA_SETTINGS
                 Destination.ArchivedBots -> ARCHIVED_BOTS
                 Destination.Search -> SEARCH
@@ -458,6 +464,7 @@ class CompanionNavigator(
                 it == YOU_AND_BOTS -> Destination.YouAndBots
                 it == ANNOUNCEMENTS -> Destination.Announcements
                 it == DESKTOP_SETTINGS -> Destination.DesktopSettings
+                it == SPENDING -> Destination.Spending
                 it == DATA_SETTINGS -> Destination.DataSettings
                 it == ARCHIVED_BOTS -> Destination.ArchivedBots
                 it == SEARCH -> Destination.Search

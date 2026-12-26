@@ -98,6 +98,7 @@ internal fun SettingsScreen(
     onOpenYouAndBots: (() -> Unit)? = null,
     onOpenAnnouncements: (() -> Unit)? = null,
     onOpenDesktopSettings: (() -> Unit)? = null,
+    onOpenSpending: (() -> Unit)? = null,
     onOpenDataSettings: (() -> Unit)? = null,
 ) {
     val environment = LocalCompanion.current
@@ -183,6 +184,7 @@ internal fun SettingsScreen(
     val showsAiSettings = onOpenAiSettings != null && connection != null && advancedMode
     val showsYouAndBots = onOpenYouAndBots != null && connection != null && advancedMode
     val showsDesktopSettings = onOpenDesktopSettings != null && advancedMode && connection != null
+    val showsSpending = onOpenSpending != null && advancedMode && connection != null
     val showsDataSettings = onOpenDataSettings != null && advancedMode && connection != null
     val announcements = announcementsRow(shown = onOpenAnnouncements != null && advancedMode)
 
@@ -218,7 +220,7 @@ internal fun SettingsScreen(
                 showsComputer = bound != null || onConnect != null,
                 paired = bound != null,
                 showsWorkspace = onOpenRoutines != null || showsAiUsage || showsAiSettings || showsYouAndBots ||
-                    showsDesktopSettings || showsDataSettings,
+                    showsDesktopSettings || showsSpending || showsDataSettings,
                 showsPrivacy = showsApps,
                 updatesAvailable = updatesAvailable,
                 showsPhoneApps = bound != null && environment.phoneApps != null,
@@ -486,10 +488,24 @@ internal fun SettingsScreen(
                                     trailing = { Chevron() },
                                 )
                             }
-                            if (showsDataSettings) {
+                            if (showsSpending) {
                                 if (
                                     onOpenRoutines != null || showsAiUsage || showsAiSettings || showsYouAndBots ||
                                     showsDesktopSettings
+                                ) {
+                                    RowDivider(50.dp)
+                                }
+                                DesignRow(
+                                    title = stringResource(R.string.spending_title),
+                                    icon = SeiraIcons.BarChart,
+                                    onClick = onOpenSpending,
+                                    trailing = { Chevron() },
+                                )
+                            }
+                            if (showsDataSettings) {
+                                if (
+                                    onOpenRoutines != null || showsAiUsage || showsAiSettings || showsYouAndBots ||
+                                    showsDesktopSettings || showsSpending
                                 ) {
                                     RowDivider(50.dp)
                                 }

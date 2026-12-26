@@ -217,6 +217,7 @@ class NavigationTest {
             Destination.YouAndBots,
             Destination.Announcements,
             Destination.DesktopSettings,
+            Destination.Spending,
             Destination.DataSettings,
             Destination.ArchivedBots,
             Destination.Thread("thread:with:colons"),
