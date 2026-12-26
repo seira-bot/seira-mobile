@@ -37,14 +37,45 @@ object InlineMarkdown {
 
     fun parse(source: String): List<InlineSpan> {
         var spoilers = 0
-        return merge(render(MarkdownAutolinks.rewrite(source), emptySet(), null, null) { spoilers++ })
+        val rewritten = MarkdownAutolinks.rewriteWithAddressLabels(source)
+        val labels = addressLabels(rewritten)
+        return merge(render(rewritten.text, 0, labels, emptySet(), null, null) { spoilers++ })
     }
 
     /** Flatten the runs back to the text they render. */
     fun plain(spans: List<InlineSpan>): String = spans.joinToString("") { it.text }
 
+    /**
+     * The address labels of the whole text: which one each offset is in (-1 outside them), and where the last `~~`
+     * outside all of them, code and link addresses starts. With one of those later on, a `~~` in a label is plain.
+     */
+    private class AddressLabels(private val labelAt: IntArray, val lastCloser: Int) {
+        fun at(offset: Int): Int = if (offset < labelAt.size) labelAt[offset] else -1
+    }
+
+    private fun addressLabels(rewritten: MarkdownAutolinks.Rewritten): AddressLabels {
+        val text = rewritten.text
+        if (rewritten.addressLabels.isEmpty() || "~~" !in text) return AddressLabels(IntArray(0), -1)
+        val labelAt = IntArray(text.length) { -1 }
+        rewritten.addressLabels.forEachIndexed { number, range -> for (offset in range) labelAt[offset] = number }
+        val addresses = addressEnds(text)
+        var lastCloser = -1
+        var search = 0
+        while (search < text.length) {
+            val at = findRun(text, search, '~', 2, addresses)
+            if (at < 0) break
+            val run = runLength(text, at, '~')
+            if (run == 2 && at > 0 && !text[at - 1].isWhitespace() && labelAt[at] < 0) lastCloser = at
+            search = at + run
+        }
+        return AddressLabels(labelAt, lastCloser)
+    }
+
+    /** [offset] is where [source] starts in the whole text, which [labels] describes. */
     private fun render(
         source: String,
+        offset: Int,
+        labels: AddressLabels,
         styles: Set<InlineStyle>,
         link: String?,
         spoiler: Int?,
@@ -92,12 +123,15 @@ object InlineMarkdown {
 
             if (character == '~') {
                 val run = runLength(source, index, '~')
-                val opens = run == 2 && source.getOrNull(index + 2)?.isWhitespace() == false
-                val close = if (opens) findSpoilerClose(source, index + 2, addresses) else -1
+                val opens = run == 2 && source.getOrNull(index + 2)?.isWhitespace() == false &&
+                    (labels.at(offset + index) < 0 || offset + index > labels.lastCloser)
+                val close = if (opens) findSpoilerClose(source, index + 2, addresses, offset, labels) else -1
                 if (close >= 0) {
                     flush()
                     out += render(
                         source.substring(index + 2, close),
+                        offset + index + 2,
+                        labels,
                         styles,
                         link,
                         spoiler ?: nextSpoiler(),
@@ -134,7 +168,15 @@ object InlineMarkdown {
                     val inner = source.substring(index + width, close)
                     if (inner.isNotEmpty()) {
                         flush()
-                        out += render(inner, styles + emphasisStyles(width), link, spoiler, nextSpoiler)
+                        out += render(
+                            inner,
+                            offset + index + width,
+                            labels,
+                            styles + emphasisStyles(width),
+                            link,
+                            spoiler,
+                            nextSpoiler,
+                        )
                         index = close + width
                         continue
                     }
@@ -152,6 +194,8 @@ object InlineMarkdown {
                         flush()
                         out += render(
                             source.substring(index + 1, labelEnd),
+                            offset + index + 1,
+                            labels,
                             styles,
                             tail.destination,
                             spoiler,
@@ -233,6 +277,7 @@ object InlineMarkdown {
      */
     private fun addressEnds(source: String): Map<Int, Int> {
         val ends = HashMap<Int, Int>()
+        val labelCloses = HashMap<Int, Int>()
         var index = 0
         while (index < source.length) {
             when (source[index]) {
@@ -243,7 +288,7 @@ object InlineMarkdown {
                     index = if (close >= 0) close + fence else index + fence
                 }
                 '[' -> {
-                    val labelEnd = findLabelClose(source, index + 1)
+                    val labelEnd = findLabelClose(source, index, labelCloses)
                     if (labelEnd >= 0 && source.getOrNull(labelEnd + 1) == '(') {
                         parseLinkTail(source, labelEnd + 2)?.let { ends[labelEnd] = it.end + 1 }
                     }
@@ -303,17 +348,31 @@ object InlineMarkdown {
         return -1
     }
 
-    /** The next `~~` of exactly two tildes that follows a non-space, or -1. */
-    private fun findSpoilerClose(source: String, from: Int, addresses: Map<Int, Int>): Int {
+    /**
+     * The next `~~` of exactly two tildes that follows a non-space and is outside the address [labels]. Without one,
+     * the first in the last label that has any, so that more is hidden rather than less. -1 when there is none.
+     */
+    private fun findSpoilerClose(
+        source: String,
+        from: Int,
+        addresses: Map<Int, Int>,
+        offset: Int,
+        labels: AddressLabels,
+    ): Int {
+        var fallback = -1
         var search = from
         while (search < source.length) {
             val at = findRun(source, search, '~', 2, addresses)
-            if (at < 0) return -1
+            if (at < 0) break
             val run = runLength(source, at, '~')
-            if (run == 2 && at > from && !source[at - 1].isWhitespace()) return at
+            if (run == 2 && at > from && !source[at - 1].isWhitespace()) {
+                val label = labels.at(offset + at)
+                if (label < 0) return at
+                if (fallback < 0 || labels.at(offset + fallback) != label) fallback = at
+            }
             search = at + run
         }
-        return -1
+        return fallback
     }
 
     /** As [findRun], plus the `_` intraword rule on the closing side. */
@@ -365,6 +424,37 @@ object InlineMarkdown {
         return -1
     }
 
+
+    /**
+     * [findLabelClose] for the `[` at [open]. One walk records the close of every `[` it passes, so nested links cost
+     * one pass, not one each.
+     */
+    private fun findLabelClose(source: String, open: Int, known: HashMap<Int, Int>): Int {
+        known[open]?.let { return it }
+        val opens = ArrayList<Int>()
+        opens.add(open)
+        var index = open + 1
+        while (index < source.length) {
+            val current = source[index]
+            if (current == '`') {
+                val fence = runLength(source, index, '`')
+                val close = findCodeClose(source, index + fence, fence)
+                index = if (close >= 0) close + fence else index + fence
+                continue
+            }
+            if (current == '\\' && index + 1 < source.length) {
+                index += 1
+            } else if (current == '[') {
+                opens.add(index)
+            } else if (current == ']') {
+                known[opens.removeAt(opens.size - 1)] = index
+                if (opens.isEmpty()) return index
+            }
+            index += 1
+        }
+        for (start in opens) known[start] = -1
+        return -1
+    }
 
     private data class LinkTail(val destination: String, val end: Int)
 

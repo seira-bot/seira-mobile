@@ -95,11 +95,19 @@ object MarkdownAutolinks {
     private fun finish(out: List<Match>): List<Match> =
         out.filter { it.kind == Kind.WEB || it.target.none(Char::isISOControl) }.sortedBy { it.start }
 
-    fun rewrite(source: String): String {
+    fun rewrite(source: String): String = rewriteWithAddressLabels(source).text
+
+    /**
+     * [addressLabels] are the offsets in [text] of each label that spells out a web address or POSIX path. A `~~` in
+     * one is part of the address unless nothing else can close the spoiler, which only the inline parser can tell.
+     */
+    data class Rewritten(val text: String, val addressLabels: List<IntRange>)
+
+    fun rewriteWithAddressLabels(source: String): Rewritten {
         val matches = scan(source)
-        if (matches.isEmpty()) return source
+        if (matches.isEmpty()) return Rewritten(source, emptyList())
         val out = StringBuilder(source.length + matches.size * 32)
-        val lastClose = lastSpoilerClose(source)
+        val addressLabels = mutableListOf<IntRange>()
         var cursor = 0
         for (match in matches) {
             if (match.start < cursor) continue
@@ -109,13 +117,16 @@ object MarkdownAutolinks {
             if (destination == null) {
                 out.append(raw)
             } else {
-                val shown = label(match, match.label ?: raw, escapeTilde = lastClose >= match.end)
-                out.append('[').append(shown).append("](").append(destination).append(')')
+                out.append('[')
+                val from = out.length
+                out.append(label(match, match.label ?: raw))
+                if (!match.code && (match.kind == Kind.WEB || match.kind == Kind.POSIX)) addressLabels += from until out.length
+                out.append("](").append(destination).append(')')
             }
             cursor = match.end
         }
         out.append(source, cursor, source.length)
-        return out.toString()
+        return Rewritten(out.toString(), addressLabels)
     }
 
     internal fun destination(match: Match): String? {
@@ -124,27 +135,7 @@ object MarkdownAutolinks {
         return "<" + target.replace("\\", "\\\\").replace(">", "\\>") + ">"
     }
 
-    /** Where the last `~~` that can close a spoiler starts, or -1. */
-    private fun lastSpoilerClose(source: String): Int {
-        var end = source.length
-        while (end > 0) {
-            if (source[end - 1] != '~') {
-                end -= 1
-                continue
-            }
-            var start = end
-            while (start > 0 && source[start - 1] == '~') start -= 1
-            if (end - start == 2 && start > 0 && !isSpace(source[start - 1]) && source[start - 1] != '\\') return start
-            end = start
-        }
-        return -1
-    }
-
-    /**
-     * The label of a web address or POSIX path keeps its `~~` only when no later one can close a spoiler: an address
-     * also takes in the `~~` of `~~see https://example.com/a~~(note)`, and that one closes the spoiler.
-     */
-    private fun label(match: Match, raw: String, escapeTilde: Boolean): String {
+    private fun label(match: Match, raw: String): String {
         if (match.code) return raw
         val windows = match.kind == Kind.WINDOWS || match.kind == Kind.UNC
         val escaped = StringBuilder(raw.length + 4)
@@ -156,7 +147,7 @@ object MarkdownAutolinks {
                 index += 2
                 continue
             }
-            val escape = if (windows) character in "\\_*~&" else character in "[]\\" || character == '~' && escapeTilde
+            val escape = if (windows) character in "\\_*~&" else character in "[]\\"
             if (escape) escaped.append('\\')
             escaped.append(character)
             index += 1

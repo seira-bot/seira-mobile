@@ -49,6 +49,15 @@ public enum MarkdownSpoilers {
         return String(out)
     }
 
+    /// The UTF-16 offset of the last `~~` in `source` that can close a spoiler, or -1.
+    static func lastCloser(in source: String) -> Int {
+        let text = Array(source.unicodeScalars)
+        let runs = tildeRuns(text)
+        guard let last = runs.last(where: { $0.length == 2 && $0.start > 0 && !isSpace(text[$0.start - 1]) })
+        else { return -1 }
+        return text[..<last.start].reduce(0) { $0 + ($1.value > 0xFFFF ? 2 : 1) }
+    }
+
     /// The keys of the spoilers in `text`, in reading order. `scope` keeps equal
     /// words in two places apart.
     public static func keys(in text: AttributedString, scope: String) -> [String] {
@@ -139,9 +148,19 @@ public enum MarkdownSpoilers {
                     scan += max(found, 1)
                 }
             case "]" where index + 1 < text.count && text[index + 1] == "(":
-                var depth = 0
-                var scan = index + 1
+                var depth = 1
+                var scan = index + 2
                 index += 1
+                // A parenthesis inside `<...>` is part of the address.
+                var angle = scan
+                while angle < text.count, isSpace(text[angle]) { angle += 1 }
+                if angle < text.count, text[angle] == "<" {
+                    var end = angle + 1
+                    while end < text.count, text[end] != ">", text[end] != "\n" {
+                        end += text[end] == "\\" ? 2 : 1
+                    }
+                    if end < text.count, text[end] == ">" { scan = end + 1 }
+                }
                 while scan < text.count {
                     if text[scan] == "\\" {
                         scan += 2
