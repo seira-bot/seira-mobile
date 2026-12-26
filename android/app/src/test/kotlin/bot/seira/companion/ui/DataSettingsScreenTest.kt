@@ -7,12 +7,14 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -21,6 +23,7 @@ import bot.seira.companion.core.Frame
 import bot.seira.companion.core.Session
 import bot.seira.companion.core.StreamFrame
 import bot.seira.companion.waitFor
+import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.TimeUnit
 import kotlin.test.assertEquals
 import kotlinx.coroutines.awaitCancellation
@@ -54,6 +57,16 @@ class DataSettingsScreenTest {
     @Volatile
     private var storage = MockResponse().setResponseCode(404)
 
+    /** An older computer has no such route. */
+    @Volatile
+    private var trash = MockResponse().setResponseCode(404)
+
+    /** The answer of each restore. It can also change what the Trash holds, as on a real computer. */
+    @Volatile
+    private var restore: () -> MockResponse = { MockResponse().setResponseCode(404) }
+
+    private val restored = CopyOnWriteArrayList<String>()
+
     @Before
     fun start() {
         server = MockWebServer()
@@ -61,7 +74,13 @@ class DataSettingsScreenTest {
             override fun dispatch(request: RecordedRequest): MockResponse = when (request.path) {
                 "/api/config" -> config
                 "/api/storage" -> storage
-                else -> MockResponse().setResponseCode(404)
+                "/api/trash" -> trash
+                else -> if (request.path.orEmpty().endsWith("/restore")) {
+                    restored += "${request.method} ${request.path}"
+                    restore()
+                } else {
+                    MockResponse().setResponseCode(404)
+                }
             }
         }
         server.start()
@@ -256,6 +275,150 @@ class DataSettingsScreenTest {
         }
     }
 
+    private fun trashOf(vararg rows: String) = json("""{"threads":[${rows.joinToString(",")}]}""")
+
+    private fun trashed(thread: String, title: String, kind: String = "bot", owner: String = "bot-1", name: String = "Scout"): String {
+        val purgeAt = System.currentTimeMillis() + 12 * 86_400_000L - 60_000
+        return """{"kind":"$kind","ownerId":"$owner","ownerName":"$name","task":{"threadId":"$thread","title":"$title"},"purgeAt":$purgeAt}"""
+    }
+
+    private fun openTrash(vararg rows: String) {
+        config = json("""{"threads":{"cleanupDays":30}}""")
+        trash = trashOf(*rows)
+        mount()
+        openPage()
+        waitForText("Trash")
+    }
+
+    private fun tapRestore(name: String) =
+        compose.onNodeWithContentDescription("Restore, $name").performScrollTo().performClick()
+
+    @Test
+    fun `the trash shows each conversation above the space of the bots`() {
+        storage = json("""{"bots":[],"updaterBytes":0,"tmpBytes":0}""")
+        openTrash(trashed("t1", "Trip"), trashed("t2", "", kind = "room", owner = "group-1", name = "Launch"))
+        waitForRow("Trip", "Scout · Deleted for good in 12 days")
+        waitForRow("Temporary files", "0 B")
+        val inOrder = listOf(
+            row("Clear old conversations automatically", "After 30 days"),
+            compose.onNodeWithText("Trash"),
+            row("Trip", "Scout · Deleted for good in 12 days"),
+            row("Untitled conversation", "Launch · Deleted for good in 12 days"),
+            compose.onNodeWithText("Deleted conversations stay here for 30 days", substring = true),
+            compose.onNodeWithText("Space used by bots"),
+        )
+        val tops = inOrder.map { it.fetchSemanticsNode().positionInRoot.y }
+        assertEquals(tops.sorted().distinct(), tops)
+        compose.onAllNodes(hasClickAction()).assertCountEquals(3)
+    }
+
+    @Test
+    fun `a restore takes the row away and brings the conversation back to its bot`() {
+        openTrash(trashed("t1", "Trip"), trashed("t2", "Notes"))
+        waitForText("Trip")
+        restore = { json(BOT) }
+        tapRestore("Trip")
+        compose.waitFor { compose.onAllNodesWithText("Trip").fetchSemanticsNodes().isEmpty() }
+        compose.onNodeWithText("Notes").assertExists()
+        assertEquals(listOf("POST /api/bots/bot-1/tasks/t1/restore"), restored.toList())
+        assertEquals(listOf("t0", "t1"), scene.session.state.value.bots.single().tasks?.map { it.threadId })
+        compose.onAllNodesWithText("That didn't work. Try again.").assertCountEquals(0)
+    }
+
+    @Test
+    fun `the last restore leaves an empty trash`() {
+        openTrash(trashed("t1", "Trip"))
+        waitForText("Trip")
+        restore = { json(BOT) }
+        tapRestore("Trip")
+        waitForText("Nothing in the Trash.")
+    }
+
+    @Test
+    fun `a refused restore says so and shows the trash of now`() {
+        openTrash(trashed("t1", "Trip"), trashed("t2", "Notes"))
+        waitForText("Trip")
+        restore = {
+            trash = trashOf(trashed("t2", "Notes"))
+            json("""{"error":"no such thread in the Trash"}""").setResponseCode(404)
+        }
+        tapRestore("Trip")
+        waitForText("That didn't work. Try again.")
+        compose.onAllNodesWithText("Trip").assertCountEquals(0)
+        compose.onNodeWithText("Notes").assertExists()
+    }
+
+    @Test
+    fun `a restore whose answer is lost counts when the conversation left the trash`() {
+        openTrash(trashed("t1", "Trip"), trashed("t2", "Notes"))
+        waitForText("Trip")
+        restore = {
+            trash = trashOf(trashed("t2", "Notes"))
+            MockResponse().setResponseCode(502)
+        }
+        tapRestore("Trip")
+        compose.waitFor { compose.onAllNodesWithText("Trip").fetchSemanticsNodes().isEmpty() }
+        compose.onAllNodesWithText("That didn't work. Try again.").assertCountEquals(0)
+    }
+
+    @Test
+    fun `a failed restore keeps the row when the trash can not be read again`() {
+        openTrash(trashed("t1", "Trip"))
+        waitForText("Trip")
+        restore = {
+            trash = MockResponse().setResponseCode(502)
+            MockResponse().setResponseCode(502)
+        }
+        tapRestore("Trip")
+        waitForText("That didn't work. Try again.")
+        compose.onNodeWithText("Trip").assertExists()
+    }
+
+    @Test
+    fun `one restore at a time`() {
+        openTrash(trashed("t1", "Trip"), trashed("t2", "Notes"))
+        waitForText("Trip")
+        restore = { json(BOT).setHeadersDelay(2, TimeUnit.SECONDS) }
+        tapRestore("Trip")
+        compose.waitFor { restored.isNotEmpty() }
+        compose.onNodeWithContentDescription("Restore, Notes").assertIsNotEnabled()
+        compose.waitFor { compose.onAllNodesWithText("Trip").fetchSemanticsNodes().isEmpty() }
+        assertEquals(1, restored.size)
+    }
+
+    @Test
+    fun `a trash that does not load can be tried again`() {
+        config = json("""{"threads":{"cleanupDays":30}}""")
+        trash = MockResponse().setResponseCode(502)
+        mount()
+        openPage()
+        waitForText("Couldn't load the Trash.")
+        row("Clear old conversations automatically", "After 30 days").assertExists()
+        trash = trashOf()
+        compose.onNodeWithText("Try again").performScrollTo().performClick()
+        waitForText("Nothing in the Trash.")
+        compose.onAllNodesWithText("Couldn't load the Trash.").assertCountEquals(0)
+    }
+
+    @Test
+    fun `an older computer has no trash`() {
+        config = json("""{"threads":{"cleanupDays":30}}""")
+        mount()
+        openPage()
+        waitForRow("Clear old conversations automatically", "After 30 days")
+        compose.waitFor { compose.onAllNodesWithText("Trash").fetchSemanticsNodes().isEmpty() }
+        compose.onAllNodesWithText("Couldn't load the Trash.").assertCountEquals(0)
+    }
+
+    @Test
+    fun `a switch never shows the trash of the old computer`() {
+        trash = trashOf(trashed("t1", "Trip"))
+        withSecondComputer(json("""{"decisions":{"retentionDays":45}}"""), before = { waitForText("Trip") }) {
+            waitForRow("Days to keep", "45")
+            compose.onAllNodesWithText("Trip").assertCountEquals(0)
+        }
+    }
+
     @Test
     fun `simple mode has no row and closes the page`() {
         config = json("""{"threads":{"cleanupDays":30}}""")
@@ -318,5 +481,12 @@ class DataSettingsScreenTest {
         } finally {
             second.shutdown()
         }
+    }
+
+    private companion object {
+        const val BOT = """{"bot":{"id":"bot-1","threadId":"t0","name":"Scout","title":"","description":"",
+            "notifications":true,"color":"#3366ff","unread":false,"createdAt":1.0,
+            "modelSelection":{"instanceId":"codex","model":"gpt-5"},
+            "tasks":[{"threadId":"t0","title":"Now","createdAt":1},{"threadId":"t1","title":"Trip","createdAt":2}]}}"""
     }
 }

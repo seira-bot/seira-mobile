@@ -187,4 +187,14 @@
     <string name="spending_bot">Bot</string>
     <string name="spending_model">Modello</string>
     <string name="spending_private_bot">Bot privato</string>
+    <string name="data_settings_trash">Cestino</string>
+    <string name="data_settings_trash_empty">Il Cestino è vuoto.</string>
+    <string name="data_settings_trash_failed">Impossibile caricare il Cestino.</string>
+    <string name="data_settings_trash_refused">Non ha funzionato. Riprova.</string>
+    <string name="data_settings_trash_untitled">Conversazione senza titolo</string>
+    <string name="data_settings_trash_note">Le conversazioni eliminate restano qui per 30 giorni, poi vengono eliminate definitivamente. Per eliminarne una subito, usa il computer.</string>
+    <plurals name="data_settings_trash_days">
+        <item quantity="one">Eliminata definitivamente tra %1$d giorno</item>
+        <item quantity="other">Eliminata definitivamente tra %1$d giorni</item>
+    </plurals>
 </resources>

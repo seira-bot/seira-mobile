@@ -4198,6 +4198,35 @@ class Session(
         }
     }
 
+    /** The deleted conversations. A failure is no action error: the page says it in place. */
+    suspend fun loadTrash(): TrashResult {
+        val (activeClient, binding) = bound() ?: return TrashResult.Failed
+        return try {
+            val threads = activeClient.trash()
+            when {
+                !binding.stillCurrent() -> TrashResult.Failed
+                threads == null -> TrashResult.NotAvailable
+                else -> TrashResult.Threads(threads)
+            }
+        } catch (error: APIError) {
+            if (binding.stillCurrent() && error.isUnauthorized) binding.markUnauthorized()
+            TrashResult.Failed
+        }
+    }
+
+    /** Brings a conversation back into its bot or group. A failure is no action error: the page says it in place. */
+    suspend fun restoreFromTrash(thread: TrashedThread): TrashRestoreResult {
+        val (activeClient, binding) = bound() ?: return TrashRestoreResult.Unknown
+        return try {
+            val updated = activeClient.restore(thread)
+            currentCoroutineContext().ensureActive()
+            if (binding.commit { it.apply(updated) }) TrashRestoreResult.Restored else TrashRestoreResult.Unknown
+        } catch (error: APIError) {
+            if (binding.stillCurrent() && error.isUnauthorized) binding.markUnauthorized()
+            if (error is APIError.Status && error.code in 400..499) TrashRestoreResult.Refused else TrashRestoreResult.Unknown
+        }
+    }
+
     /** The spending of one period. A failure is no action error: the page says it in place. */
     suspend fun loadSpending(period: SpendingPeriod): SpendingResult {
         val (activeClient, binding) = bound() ?: return SpendingResult.Failed

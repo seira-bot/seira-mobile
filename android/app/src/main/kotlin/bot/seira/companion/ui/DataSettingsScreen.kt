@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -20,31 +21,44 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import bot.seira.companion.R
 import bot.seira.companion.core.DataLimit
 import bot.seira.companion.core.DataSettings
 import bot.seira.companion.core.Session
 import bot.seira.companion.core.StorageReport
 import bot.seira.companion.core.StorageResult
+import bot.seira.companion.core.TrashRestoreResult
+import bot.seira.companion.core.TrashResult
+import bot.seira.companion.core.TrashedThread
 import bot.seira.companion.ui.home.PageTopBar
+import bot.seira.companion.ui.settings.GroupCard
 import bot.seira.companion.ui.settings.GroupNote
 import bot.seira.companion.ui.settings.GroupTitle
 import bot.seira.companion.ui.settings.PageActionPill
 import bot.seira.companion.ui.settings.ReadOnlySetting
 import bot.seira.companion.ui.settings.ReadOnlySettingsGroup
+import bot.seira.companion.ui.settings.RowDivider
 import bot.seira.companion.ui.theme.Seira
+import bot.seira.companion.ui.theme.SeiraType
 import java.util.Locale
+import kotlinx.coroutines.launch
 
 /**
- * The desktop's Data page, to read only: the computer changes these settings. As on the desktop, only an
- * owner or an admin has it, and only in Advanced mode.
+ * The desktop's Data page: the computer changes these settings, and a phone can only restore from the Trash. As on the
+ * desktop, only an owner or an admin has it, and only in Advanced mode.
  */
 @Composable
 internal fun DataSettingsScreen(onBack: () -> Unit) {
@@ -93,6 +107,14 @@ private fun LoadedDataSettings(session: Session, live: Boolean) {
         space = session.loadStorageReport()
     }
 
+    var trash by remember { mutableStateOf<TrashResult?>(null) }
+    var trashAttempt by remember { mutableIntStateOf(0) }
+    LaunchedEffect(trashAttempt, live, settled) {
+        if (!settled || trash is TrashResult.Threads || trash == TrashResult.NotAvailable) return@LaunchedEffect
+        trash = null
+        trash = session.loadTrash()
+    }
+
     val current = settings
     when {
         failed -> Column(
@@ -115,8 +137,105 @@ private fun LoadedDataSettings(session: Session, live: Boolean) {
             } else {
                 DataSettingsGroups(current)
             }
+            TrashGroup(session, trash, onChange = { trash = it }, onRetry = { trashAttempt++ })
             BotSpaceGroup(space, onRetry = { spaceAttempt++ })
         }
+    }
+}
+
+/**
+ * The deleted conversations, each with a way back. Deleting one for good stays on the computer. It is above the space of
+ * the bots, whose late answer would move a button that the person is about to tap. Null while it loads.
+ */
+@Composable
+private fun TrashGroup(session: Session, trash: TrashResult?, onChange: (TrashResult) -> Unit, onRetry: () -> Unit) {
+    if (trash == TrashResult.NotAvailable) return
+    val scope = rememberCoroutineScope()
+    var restoring by remember { mutableStateOf<TrashedThread?>(null) }
+    var refused by remember { mutableStateOf(false) }
+    val title = stringResource(R.string.data_settings_trash)
+
+    fun restore(thread: TrashedThread, shown: List<TrashedThread>) {
+        if (restoring != null) return
+        restoring = thread
+        refused = false
+        scope.launch {
+            try {
+                val result = session.restoreFromTrash(thread)
+                if (result == TrashRestoreResult.Restored) {
+                    onChange(TrashResult.Threads(shown - thread))
+                    return@launch
+                }
+                val fresh = session.loadTrash() as? TrashResult.Threads
+                fresh?.let(onChange)
+                // The answer of a restore can be lost after the computer did it.
+                val gone = fresh != null && fresh.threads.none { it.threadId == thread.threadId }
+                refused = result == TrashRestoreResult.Refused || !gone
+            } finally {
+                restoring = null
+            }
+        }
+    }
+
+    when (trash) {
+        is TrashResult.Threads -> {
+            if (trash.threads.isEmpty()) {
+                ReadOnlySettingsGroup(title, listOf(ReadOnlySetting(stringResource(R.string.data_settings_trash_empty))))
+            } else {
+                GroupTitle(title)
+                GroupCard {
+                    trash.threads.forEachIndexed { index, thread ->
+                        if (index > 0) RowDivider()
+                        TrashRow(thread, enabled = restoring == null, onRestore = { restore(thread, trash.threads) })
+                    }
+                }
+            }
+            if (refused) {
+                Text(
+                    stringResource(R.string.data_settings_trash_refused),
+                    color = Seira.colors.ink2,
+                    modifier = Modifier
+                        .padding(start = 4.dp, end = 4.dp, top = 8.dp)
+                        .semantics { liveRegion = LiveRegionMode.Polite },
+                )
+            }
+            GroupNote(stringResource(R.string.data_settings_trash_note))
+        }
+        TrashResult.Failed -> {
+            GroupTitle(title)
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(stringResource(R.string.data_settings_trash_failed), color = Seira.colors.ink2)
+                PageActionPill(text = stringResource(R.string.home2_try_again), onClick = onRetry)
+            }
+        }
+        else -> ReadOnlySettingsGroup(title, listOf(ReadOnlySetting(stringResource(R.string.mobile_loading_33ce4174))))
+    }
+}
+
+@Composable
+private fun TrashRow(thread: TrashedThread, enabled: Boolean, onRestore: () -> Unit) {
+    val name = thread.title ?: stringResource(R.string.data_settings_trash_untitled)
+    val days = thread.daysLeft(System.currentTimeMillis())
+    val restore = stringResource(R.string.archived_restore)
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(modifier = Modifier.weight(1f).semantics(mergeDescendants = true) {}) {
+            Text(name, style = SeiraType.bodyMedium.copy(fontSize = 16.sp), color = Seira.colors.ink)
+            Text(
+                "${thread.ownerName} · ${pluralStringResource(R.plurals.data_settings_trash_days, days, days)}",
+                style = SeiraType.callout,
+                color = Seira.colors.ink2,
+            )
+        }
+        PageActionPill(
+            text = restore,
+            onClick = onRestore,
+            enabled = enabled,
+            modifier = Modifier.semantics { contentDescription = "$restore, $name" },
+        )
     }
 }
 

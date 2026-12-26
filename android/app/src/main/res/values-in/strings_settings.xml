@@ -186,4 +186,13 @@
     <string name="spending_bot">Bot</string>
     <string name="spending_model">Model</string>
     <string name="spending_private_bot">Bot pribadi</string>
+    <string name="data_settings_trash">Sampah</string>
+    <string name="data_settings_trash_empty">Tidak ada apa-apa di Sampah.</string>
+    <string name="data_settings_trash_failed">Sampah tidak bisa dimuat.</string>
+    <string name="data_settings_trash_refused">Gagal. Coba lagi.</string>
+    <string name="data_settings_trash_untitled">Percakapan tanpa judul</string>
+    <string name="data_settings_trash_note">Percakapan yang dihapus disimpan di sini selama 30 hari, lalu dihapus selamanya. Untuk menghapusnya sekarang, gunakan komputer.</string>
+    <plurals name="data_settings_trash_days">
+        <item quantity="other">Dihapus selamanya dalam %1$d hari</item>
+    </plurals>
 </resources>

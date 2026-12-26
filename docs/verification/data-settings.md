@@ -1,14 +1,21 @@
 # Data on Android and iOS
 
-With Advanced mode on, Settings > Workspace has a Data page to read only, for a pairing with the admin
-scope. `DataSettingsTest`, `StorageReportTest`, `DataSettingsScreenTest` (Android), `DataSettingsTests` and
-`StorageReportTests` (iOS core) cover the rules with a fake computer. The iOS screen has no automatic test.
+With Advanced mode on, Settings > Workspace has a Data page, for a pairing with the admin scope. Its settings are to
+read only, and its Trash can bring a conversation back. `DataSettingsTest`, `StorageReportTest`, `TrashListTest`,
+`DataSettingsScreenTest` (Android), `DataSettingsTests`, `StorageReportTests` and `TrashListTests` (iOS core)
+cover the rules with a fake computer. The iOS screen has no automatic test.
 
 The page reads `threads` and `decisions` of `GET /api/config`. The computer leaves out a limit that is off,
 so the page says "Turned off" only when the answer has a `threads` object. **Space used by bots** comes from
 `GET /api/storage`, which loads after the settings because the computer measures when it is asked. An older
-computer answers 404 there, and the page leaves that part out. Trash and Activity are not on the page,
-because no route for them is open to a phone.
+computer answers 404 there, and the page leaves that part out. Activity is not on the page,
+because no route for it is open to a phone.
+
+**Trash** comes from `GET /api/trash`, and **Restore** posts to `/api/bots/:id/tasks/:threadId/restore` or
+`/api/groups/:id/tasks/:threadId/restore`. An older computer answers 404 for the list, and the page then has no
+Trash. To delete a conversation for good stays on the computer, because no route for it is open to a phone. When a
+restore fails, the page loads the Trash again. It counts a lost answer as done when the conversation is not in the
+Trash any more.
 
 Check on each phone against a real computer:
 
@@ -23,7 +30,7 @@ Check on each phone against a real computer:
    (`SEIRA_DECISION_RETENTION_DAYS`). A line below the days says that Seira can't change them.
 6. Connect to an older computer that sends neither `threads` nor `decisions`. The page says that the
    computer does not send these settings.
-7. Tap the rows. Nothing changes: the page has no control that saves.
+7. Tap the rows of the settings. Nothing changes: only the Trash has buttons.
 8. Turn on flight mode, then open the page. It says that the settings could not be loaded.
    Turn flight mode off and tap "Try again".
 9. Switch to another computer. The page shows the values of that computer, never the old ones.
@@ -35,3 +42,11 @@ Check on each phone against a real computer:
 13. Stop Seira on the computer while the page reads "Measuring…". The settings stay, and the last part says
     that the space could not be measured. Start Seira again. The sizes come by themselves or after "Try again".
 14. Connect to a computer that does not know `GET /api/storage`. The page has no Space used by bots.
+15. Delete a conversation of a bot and one of a group on the desktop, then open the page. The **Trash** shows both
+    with the bot or group and the days that are left, as Settings > Data on the desktop does.
+16. Tap **Restore** on each. The row goes away, and the conversation is back in its bot or group on the phone and
+    on the desktop. After the last one, the page reads "Nothing in the Trash."
+17. Open the page, then restore a conversation on the desktop and tap **Restore** for it on the phone. The page says
+    that it didn't work, and the row goes away.
+18. Connect to a computer that does not know `GET /api/trash`. The page has no Trash.
+19. With TalkBack or VoiceOver on, each **Restore** button names its conversation.

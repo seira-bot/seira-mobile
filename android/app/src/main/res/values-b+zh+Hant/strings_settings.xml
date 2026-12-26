@@ -186,4 +186,13 @@
     <string name="spending_bot">機器人</string>
     <string name="spending_model">模型</string>
     <string name="spending_private_bot">私人機器人</string>
+    <string name="data_settings_trash">資源回收筒</string>
+    <string name="data_settings_trash_empty">資源回收筒裡沒有內容。</string>
+    <string name="data_settings_trash_failed">無法載入資源回收筒。</string>
+    <string name="data_settings_trash_refused">沒有成功。請再試一次。</string>
+    <string name="data_settings_trash_untitled">未命名對話</string>
+    <string name="data_settings_trash_note">刪除的對話會在這裡保留 30 天，之後將被永久刪除。若要立即刪除，請使用電腦。</string>
+    <plurals name="data_settings_trash_days">
+        <item quantity="other">%1$d 天後永久刪除</item>
+    </plurals>
 </resources>

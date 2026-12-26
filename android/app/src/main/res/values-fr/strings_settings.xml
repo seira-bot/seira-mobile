@@ -187,4 +187,14 @@
     <string name="spending_bot">Bot</string>
     <string name="spending_model">Modèle</string>
     <string name="spending_private_bot">Bot privé</string>
+    <string name="data_settings_trash">Corbeille</string>
+    <string name="data_settings_trash_empty">La Corbeille est vide.</string>
+    <string name="data_settings_trash_failed">Impossible de charger la Corbeille.</string>
+    <string name="data_settings_trash_refused">Cela n\'a pas fonctionné. Réessayez.</string>
+    <string name="data_settings_trash_untitled">Conversation sans titre</string>
+    <string name="data_settings_trash_note">Les conversations supprimées restent ici 30 jours, puis elles sont supprimées définitivement. Pour en supprimer une maintenant, utilisez l\'ordinateur.</string>
+    <plurals name="data_settings_trash_days">
+        <item quantity="one">Supprimée définitivement dans %1$d jour</item>
+        <item quantity="other">Supprimée définitivement dans %1$d jours</item>
+    </plurals>
 </resources>

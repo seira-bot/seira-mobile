@@ -3495,6 +3495,49 @@ final class Session: ObservableObject {
         }
     }
 
+    enum TrashLoad: Equatable {
+        case threads([TrashedThread])
+        /// This computer does not tell a phone, or tells it in a shape that this app does not know.
+        case unavailable
+        case failed
+    }
+
+    /// The deleted conversations. A failure never goes to `actionError`: the
+    /// page says it in place.
+    func loadTrash() async -> TrashLoad {
+        guard let client, let binding = accessBinding() else { return .failed }
+        do {
+            let threads = try await withClient(client) { try await $0.trash() }
+            guard isServing(binding) else { return .failed }
+            return threads.map(TrashLoad.threads) ?? .unavailable
+        } catch {
+            return .failed
+        }
+    }
+
+    enum TrashRestore {
+        case restored
+        /// The computer said no: the conversation is not in the Trash any more, or its removal has started.
+        case refused
+        /// No usable answer, so the computer may have restored it or not.
+        case unknown
+    }
+
+    /// Brings a conversation back into its bot or group. A failure never goes
+    /// to `actionError`: the page says it in place.
+    func restoreFromTrash(_ thread: TrashedThread) async -> TrashRestore {
+        guard let client else { return .unknown }
+        let binding = bindRuntime()
+        do {
+            let updated = try await withClient(client) { try await $0.restore(thread) }
+            return commit(updated, for: binding) ? .restored : .unknown
+        } catch let APIError.status(code, _) where (400..<500).contains(code) {
+            return .refused
+        } catch {
+            return .unknown
+        }
+    }
+
     enum SpendingLoad: Equatable {
         case report(SpendingReport)
         /// This computer does not tell a phone, or tells it in a shape that this app does not know.
