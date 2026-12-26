@@ -162,6 +162,62 @@ class InlineMarkdownTest {
     }
 
     @Test
+    fun `a spoiler that closes inside an address shows no link markup and no second copy of the address`() {
+        val cases = listOf(
+            Triple("https://example.com/a", "(note)", ""),
+            Triple("https://example.com/a", "/b", ""),
+            Triple("/tmp/a.txt", "/b.txt", ""),
+            Triple("https://example.com/a", "(note)", " then more"),
+            Triple("https://one.example/x~~y https://example.com/a", "/b", ""),
+        )
+        for ((address, rest, after) in cases) {
+            val source = "~~secret $address~~$rest$after"
+            val spans = InlineMarkdown.parse(source)
+            val linked = address.substringAfterLast(' ')
+            assertEquals(InlineSpan(rest + after), spans.last(), source)
+            assertEquals("secret $address", InlineMarkdown.plain(spans.dropLast(1)), source)
+            assertTrue(spans.dropLast(1).all { it.spoiler == 0 }, source)
+            assertEquals(InlineSpan(linked, link = linked, spoiler = 0), spans[spans.size - 2], source)
+        }
+        assertEquals(
+            listOf(InlineSpan("secret /tmp/a", spoiler = 0), InlineSpan("/b.txt")),
+            InlineMarkdown.parse("~~secret /tmp/a~~/b.txt"),
+        )
+    }
+
+    @Test
+    fun `a spoiler wholly inside an address leaves no link that spells it out`() {
+        assertEquals(
+            listOf(
+                InlineSpan("https://example.com/"),
+                InlineSpan("secret", spoiler = 0),
+                InlineSpan("/b"),
+            ),
+            InlineMarkdown.parse("https://example.com/~~secret~~/b"),
+        )
+    }
+
+    @Test
+    fun `a double tilde in an address that ends no spoiler keeps the whole link`() {
+        for (address in listOf("https://example.com/a~~b", "/tmp/a~~/b.txt")) {
+            assertEquals(
+                listOf(InlineSpan("see "), InlineSpan(address, link = address)),
+                InlineMarkdown.parse("see $address"),
+            )
+        }
+    }
+
+    @Test
+    fun `an emphasis mark inside a plain address does not close the emphasis`() {
+        assertEquals(
+            listOf(InlineSpan("*see "), InlineSpan("https://example.com/a*b", link = "https://example.com/a*b")),
+            InlineMarkdown.parse("*see https://example.com/a*b"),
+        )
+        val spans = InlineMarkdown.parse("*~~secret https://example.com/a*b~~c")
+        assertEquals("*c", InlineMarkdown.plain(spans.filter { it.spoiler == null }))
+    }
+
+    @Test
     fun `nested links with emphasis marks are read quickly`() {
         val depth = 1500
         val source = "[".repeat(depth) + "x" + "](u)*".repeat(depth)
