@@ -72,7 +72,6 @@ class LocalNotificationPoster(
         } catch (_: RuntimeException) {
             return
         }
-        val now = System.currentTimeMillis()
         for (entry in posted) {
             val extras = entry.notification.extras ?: continue
             if (extras.getString(EXTRA_PAIRING) != pairing) continue
@@ -81,7 +80,7 @@ class LocalNotificationPoster(
                 threadId = extras.getString(EXTRA_THREAD_ID) ?: continue,
                 postedAt = entry.postTime,
             )
-            if (ClosedAsks.isClosed(session.state.value, ask, now)) manager.cancel(entry.tag, entry.id)
+            if (ClosedAsks.isClosed(session.state.value, ask)) manager.cancel(entry.tag, entry.id)
         }
     }
 

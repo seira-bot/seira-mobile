@@ -4279,10 +4279,11 @@ final class Session: ObservableObject {
     func loadOpenAsks() async -> AsksRead {
         let binding = bindRuntime()
         let held = state.heldAsks()
+        let readAt = Date()
         do {
             let list = try await withClient { try await $0.openAsks() }
             guard isCurrent(binding) else { return .failed }
-            changeOpenAsks { $0.takeOpenAsks(list, held: held) }
+            changeOpenAsks { $0.takeOpenAsks(list, held: held, readAt: readAt) }
             return .loaded
         } catch APIError.status(let code, _) where code == 403 || code == 404 {
             guard isCurrent(binding) else { return .failed }
@@ -4297,7 +4298,7 @@ final class Session: ObservableObject {
     private func changeOpenAsks(_ change: (inout CompanionState) -> Void) {
         var updated = state
         change(&updated)
-        if updated.openAsks != state.openAsks || updated.closedAsks != state.closedAsks { state = updated }
+        state = updated
         updateBadge()
         clearClosedNotifications()
     }

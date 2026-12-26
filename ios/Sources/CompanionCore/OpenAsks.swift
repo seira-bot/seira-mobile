@@ -3,6 +3,8 @@ import Foundation
 /// `GET /api/inbox`, read for the asks alone. A row this build cannot read never breaks the others.
 struct InboxResponse: Decodable {
     let rows: [Lossy<InboxRow>]
+    /// The bot of the person's own inbox on a team server; nil on a desktop.
+    let botId: String?
 
     var openAsks: OpenAsks {
         let waiting = rows.compactMap(\.value).filter { $0.kind == "ask" && $0.tab == "needs-you" }
@@ -17,7 +19,8 @@ struct InboxResponse: Decodable {
                 return OpenAsk(threadId: row.origin?.threadId, messageId: row.origin?.messageId ?? row.id, at: row.at, card: card)
             },
             words: words,
-            complete: rows.count < OpenAsks.maximumRows && rows.allSatisfy { $0.value != nil }
+            // A team server lists only what was sent to the person's inbox, not the asks in their own chats.
+            complete: botId == nil && rows.count < OpenAsks.maximumRows && rows.allSatisfy { $0.value != nil }
         )
     }
 }
@@ -126,8 +129,10 @@ extension CompanionState {
     }
 
     /// Takes the computer's list. `held` are the requests the phone held when it asked: one of them that the list
-    /// leaves out was answered, passed or expired, while a card that arrived since then still waits.
-    public mutating func takeOpenAsks(_ list: OpenAsks, held: Set<String>) {
+    /// leaves out was answered, passed or expired, while a card that arrived since then still waits. `readAt` is when
+    /// the phone asked.
+    public mutating func takeOpenAsks(_ list: OpenAsks, held: Set<String>, readAt: Date = .distantPast) {
+        openAsksReadAt = readAt
         let open = Set(list.cards.compactMap(\.card.requestId))
         let closed = (list.complete ? closedAsks.union(held) : closedAsks).subtracting(open)
         if closed != closedAsks { closedAsks = closed }
@@ -153,7 +158,7 @@ extension CompanionState {
     }
 
     /// The questions on `branch` that the person has written past, by the computer's rule: in a chat with one bot any
-    /// later line passes them, in a room only a reply to the question does. Used until the computer gives its own list.
+    /// later line passes them, in a room only a reply to the question does. Used without a complete list.
     static func passedQuestions(in branch: [Message], room: Bool) -> Set<String> {
         var passed: Set<String> = []
         var repliedTo: Set<String> = []
@@ -196,17 +201,17 @@ extension CompanionState {
         return asks + asking(pendingApprovals: pending).filter { $0.card == nil }
     }
 
-    /// How long a new notification can be ahead of the computer's list.
+    /// The list must be this much newer than a notification to close it: the two can cross.
     static let freshNotification: TimeInterval = 30
 
     /// Whether the ask behind a notification has nothing left to ask. `listed` is false when another computer sent it,
     /// so this computer's list says nothing about it.
-    public func isAskClosed(_ requestId: String, threadId: String, postedAt: Date, now: Date, listed: Bool) -> Bool {
+    public func isAskClosed(_ requestId: String, threadId: String, postedAt: Date, listed: Bool) -> Bool {
         if settledAsks.contains(requestId) || closedAsks.contains(requestId) { return true }
         let held = (messages[threadId] ?? []).compactMap(\.card).filter { $0.requestId == requestId }
         if !held.isEmpty { return !held.contains(where: \.isPending) }
         guard listed, let openAsks, openAsks.complete else { return false }
-        return now.timeIntervalSince(postedAt) > Self.freshNotification
+        return openAsksReadAt.timeIntervalSince(postedAt) > Self.freshNotification
             && !openAsks.cards.contains { $0.card.requestId == requestId }
     }
 }

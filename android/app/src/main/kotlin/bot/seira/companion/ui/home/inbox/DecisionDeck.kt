@@ -50,6 +50,7 @@ import bot.seira.companion.ui.theme.SeiraIcons
 import bot.seira.companion.ui.theme.SeiraType
 import bot.seira.companion.ui.theme.rememberReducedMotion
 import bot.seira.companion.ui.theme.seiraTween
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 internal const val DECISION_DECK_TAG = "decision-deck"
@@ -103,7 +104,8 @@ internal fun DecisionDeck(
         scope.launch {
             when (val result = onAnswer(update, card, choice)) {
                 is AskResult.Failed -> unsent = unsent + (key to Unsent(choice, result.message))
-                is AskResult.Taken -> Unit
+                // The next card takes this place: a second tap must not land on its buttons.
+                is AskResult.Taken -> delay(NEXT_CARD_PAUSE_MILLIS)
             }
             sending = null
             if (asked?.key == key) asked = null
@@ -274,3 +276,4 @@ private val EDGE_INSET = 10.dp
 private const val MAX_BEHIND = 2
 private const val RISE_FROM = 0.955f
 private const val RISE_MILLIS = 260
+private const val NEXT_CARD_PAUSE_MILLIS = 500L

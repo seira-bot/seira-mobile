@@ -2656,9 +2656,11 @@ class Session(
     suspend fun loadOpenAsks(): AsksRead = askReads.withLock {
         val (activeClient, binding) = bound() ?: return AsksRead.FAILED
         val held = _state.value.heldAsks()
+        val readAt = System.currentTimeMillis()
         val read = try {
             val list = activeClient.openAsks()
-            binding.commit { it.withOpenAsks(list, held) }
+            binding.commit { it.withOpenAsks(list, held, readAt) }
+            if (!list.complete) loadWaitingChats(activeClient, binding)
             AsksRead.LOADED
         } catch (error: CancellationException) {
             throw error
@@ -2678,7 +2680,7 @@ class Session(
         read
     }
 
-    /** Without the list, a chat that waits has its card only in its own messages. The fleet leaves out most chats. */
+    /** Without a complete list, a chat that waits has its card only in its own messages. The fleet leaves out most chats. */
     private suspend fun loadWaitingChats(activeClient: CompanionClient, binding: RuntimeBinding) {
         val state = _state.value
         val missing = state.waitingChats().map(ChatTarget::threadId).filterNot(state::hasLoadedPage).take(MAX_WAITING_CHATS)

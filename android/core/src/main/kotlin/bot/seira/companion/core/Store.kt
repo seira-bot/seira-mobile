@@ -88,6 +88,8 @@ data class CompanionState(
     val savedCopy: SavedCopy? = null,
     /** What the computer lists as waiting for the person. Null until it answers, and on a computer without the list. */
     val openAsks: OpenAsks? = null,
+    /** When the phone asked for [openAsks], in the time of this phone. */
+    val openAsksReadAt: Long = 0,
     /** Requests that this phone answered, with their thread. A hydrate keeps them: an old copy of the card can still arrive. */
     val settledAsks: Map<String, String> = emptyMap(),
     /** Requests that the phone holds a card for, and that the computer no longer lists. */
@@ -280,10 +282,15 @@ data class CompanionState(
             for (threadId in threads) {
                 if (transcript(threadId).none { waits(it) }) continue
                 val branch = visibleTranscript(threadId)
-                val passed = if (openAsks == null) passedQuestions(branch, room = roomOwningTask(threadId) != null) else emptySet()
+                val passed = if (openAsks?.complete == true) {
+                    emptySet()
+                } else {
+                    passedQuestions(branch, room = roomOwningTask(threadId) != null)
+                }
                 for (message in branch) {
-                    if (!waits(message) || message.id in passed) continue
+                    if (!waits(message)) continue
                     val home = homes[message.card?.requestId]
+                    if (home == null && message.id in passed) continue
                     if (home == null || home == threadId) add(PendingApproval(threadId, message))
                 }
             }

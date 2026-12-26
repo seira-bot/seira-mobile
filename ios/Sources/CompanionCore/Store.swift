@@ -88,6 +88,8 @@ public struct CompanionState: Sendable {
     private(set) var trimmedThrough: [String: Double] = [:]
     /// What the computer lists as waiting for the person. Nil until it answers, and on a computer without the list.
     public internal(set) var openAsks: OpenAsks?
+    /// When the phone asked for `openAsks`.
+    var openAsksReadAt = Date.distantPast
     /// Requests that this phone answered, oldest first. A hydrate keeps them: an old copy of the card can still arrive.
     public internal(set) var settledAsks: [String] = []
     /// Requests that the phone holds a card for, and that the computer no longer lists.
@@ -372,11 +374,15 @@ public struct CompanionState: Sendable {
         // order changes from launch to launch.
         for threadId in pendingCardThreads.sorted() where isActiveThread(threadId) {
             let branch = visibleTranscript(forThread: threadId)
-            let passed = openAsks == nil
-                ? Self.passedQuestions(in: branch, room: bot(forThread: threadId) == nil)
-                : []
-            for message in branch where waits(message.card) && !passed.contains(message.id) {
-                if let requestId = message.card?.requestId, let home = homes[requestId], home != threadId { continue }
+            let passed = openAsks?.complete == true
+                ? []
+                : Self.passedQuestions(in: branch, room: bot(forThread: threadId) == nil)
+            for message in branch where waits(message.card) {
+                if let home = message.card?.requestId.flatMap({ homes[$0] }) {
+                    guard home == threadId else { continue }
+                } else if passed.contains(message.id) {
+                    continue
+                }
                 out.append((threadId: threadId, message: message))
             }
         }

@@ -7,10 +7,15 @@ import kotlinx.serialization.json.decodeFromJsonElement
 
 /** `GET /api/inbox`, read for the asks alone. Rows stay JSON so that a newer kind of row never breaks the others. */
 @Serializable
-internal data class InboxResponse(val rows: List<JsonElement>) {
+internal data class InboxResponse(
+    val rows: List<JsonElement>,
+    /** The bot of the person's own inbox on a team server; null on a desktop. */
+    val botId: String? = null,
+) {
     val openAsks: OpenAsks
         get() {
-            var complete = rows.size < OpenAsks.MAX_ROWS
+            // A team server lists only what was sent to the person's inbox, not the asks in their own chats.
+            var complete = botId == null && rows.size < OpenAsks.MAX_ROWS
             val waiting = rows.mapNotNull { row ->
                 try {
                     CompanionJson.decodeFromJsonElement<InboxRow>(row)
@@ -123,12 +128,12 @@ private fun CompanionState.notWaiting(threadId: String): CompanionState {
 
 /**
  * Takes the computer's list. [held] are the requests the phone held when it asked: one of them that the list leaves out
- * was answered, passed or expired, while a card that arrived since then still waits.
+ * was answered, passed or expired, while a card that arrived since then still waits. [readAt] is when the phone asked.
  */
-internal fun CompanionState.withOpenAsks(list: OpenAsks, held: Set<String>): CompanionState {
+internal fun CompanionState.withOpenAsks(list: OpenAsks, held: Set<String>, readAt: Long = 0): CompanionState {
     val open = list.cards.mapNotNullTo(HashSet()) { it.card.requestId }
     val closed = if (list.complete) closedAsks + held else closedAsks
-    return copy(openAsks = list, closedAsks = closed - open)
+    return copy(openAsks = list, openAsksReadAt = readAt, closedAsks = closed - open)
 }
 
 /** The computer has no list for this phone, so the phone's own reading of the chats stands. */
@@ -145,7 +150,7 @@ internal fun CompanionState.listedApprovals(): List<PendingApproval> = openAsks?
 
 /**
  * The questions on [branch] that the person has written past, by the computer's rule: in a chat with one bot any later
- * line passes them, in a room only a reply to the question does. Used until the computer gives its own list.
+ * line passes them, in a room only a reply to the question does. Used without a complete list.
  */
 internal fun passedQuestions(branch: List<Message>, room: Boolean): Set<String> {
     val passed = mutableSetOf<String>()

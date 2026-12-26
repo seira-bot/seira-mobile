@@ -234,6 +234,8 @@ struct DecisionDeck: View {
         unsent[id] = nil
         Task {
             let result = await send(card, choice, to: update.chat, confirmedFor: runtime)
+            // The next card takes this place: a second tap must not land on its buttons.
+            if result.isTaken { try? await Task.sleep(nanoseconds: 500_000_000) }
             sending = nil
             switch result {
             case .taken(closed: true):
@@ -347,7 +349,12 @@ private struct DecisionCard: View {
             case let .pick(options):
                 ForEach(options, id: \.self) { option in
                     pill(Text(verbatim: option.label), primary: false) { answer(option.label) }
-                        .accessibilityHint(Text(verbatim: option.detail ?? ""))
+                    if let detail = option.detail, !detail.isEmpty {
+                        Text(verbatim: detail)
+                            .font(.seira(13, relativeTo: .caption))
+                            .foregroundStyle(Color.seiraInk2)
+                            .padding(.horizontal, 14)
+                    }
                 }
                 pill(Text("Open in chat"), primary: false, action: open)
             case .answerInChat:

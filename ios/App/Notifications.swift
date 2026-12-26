@@ -155,13 +155,12 @@ final class NotificationCoordinator: NSObject, UNUserNotificationCenterDelegate 
     func clearClosedAsks(in state: CompanionState, computer: String) {
         let center = center
         center.getDeliveredNotifications { delivered in
-            let now = Date()
             let closed = delivered.filter { notification in
                 let info = notification.request.content.userInfo
                 guard let requestId = info["requestId"] as? String, let threadId = info["threadId"] as? String,
                       let kind = info["kind"] as? String, kind == "approval" || kind == "question" else { return false }
                 return state.isAskClosed(
-                    requestId, threadId: threadId, postedAt: notification.date, now: now,
+                    requestId, threadId: threadId, postedAt: notification.date,
                     listed: info[Self.computerKey] as? String == computer
                 )
             }

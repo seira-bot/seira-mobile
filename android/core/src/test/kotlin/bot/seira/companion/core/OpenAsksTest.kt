@@ -77,6 +77,14 @@ class OpenAsksTest {
     }
 
     @Test
+    fun aTeamServersInboxHidesNoCardOfThePersonsOwnChat() {
+        val team = CompanionJson.decodeFromString<InboxResponse>("""{"botId":"inbox-bot","threadId":"t","rows":[]}""").openAsks
+        assertFalse(team.complete)
+        val state = fleet(approval("a1", at = 1.0), question("q1", at = 2.0), said("s1", at = 3.0))
+        assertEquals(listOf("a1"), state.withOpenAsks(team, state.heldAsks()).asks(), "the phone's own rules fill the gap")
+    }
+
+    @Test
     fun aCardTheListLeavesOutIsGoneAndOneThatArrivedSinceStays() {
         val before = fleet(question("old", at = 1.0)).copy(activeLeafIds = mapOf(THREAD to "m-old"))
         val after = before.apply(Frame.Message(THREAD, approval("new", at = 2.0).copy(parentId = "m-old")))

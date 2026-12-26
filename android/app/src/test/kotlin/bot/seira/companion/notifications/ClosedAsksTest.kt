@@ -17,20 +17,20 @@ class ClosedAsksTest {
 
     @Test
     fun `an answered card closes its notification and an open one keeps it`() {
-        assertTrue(ClosedAsks.isClosed(holding(answered = "allow"), ask, now = 0L))
-        assertFalse(ClosedAsks.isClosed(holding(answered = null), ask, later))
-        assertTrue(ClosedAsks.isClosed(holding(answered = null).copy(closedAsks = setOf(ask.requestId)), ask, now = 0L))
-        assertTrue(ClosedAsks.isClosed(holding(answered = null).copy(settledAsks = mapOf(ask.requestId to ask.threadId)), ask, now = 0L))
+        assertTrue(ClosedAsks.isClosed(holding(answered = "allow"), ask))
+        assertFalse(ClosedAsks.isClosed(holding(answered = null), ask))
+        assertTrue(ClosedAsks.isClosed(holding(answered = null).copy(closedAsks = setOf(ask.requestId)), ask))
+        assertTrue(ClosedAsks.isClosed(holding(answered = null).copy(settledAsks = mapOf(ask.requestId to ask.threadId)), ask))
     }
 
     @Test
     fun `a card the phone never held is closed when the computer's list leaves it out`() {
-        assertFalse(ClosedAsks.isClosed(CompanionState(), ask, later))
-        val empty = CompanionState(openAsks = OpenAsks())
-        assertFalse(ClosedAsks.isClosed(empty, ask, now = 1L))
-        assertTrue(ClosedAsks.isClosed(empty, ask, later))
-        assertFalse(ClosedAsks.isClosed(CompanionState(openAsks = OpenAsks(complete = false)), ask, later))
-        val listed = CompanionState(openAsks = OpenAsks(cards = listOf(OpenAsk(ask.threadId, "m1", 1.0, card))))
-        assertFalse(ClosedAsks.isClosed(listed, ask, later))
+        assertFalse(ClosedAsks.isClosed(CompanionState(), ask))
+        val empty = CompanionState(openAsks = OpenAsks(), openAsksReadAt = later)
+        assertFalse(ClosedAsks.isClosed(empty.copy(openAsksReadAt = 1L), ask), "a list read before the notification")
+        assertTrue(ClosedAsks.isClosed(empty, ask))
+        assertFalse(ClosedAsks.isClosed(CompanionState(openAsks = OpenAsks(complete = false), openAsksReadAt = later), ask))
+        val listed = CompanionState(openAsks = OpenAsks(cards = listOf(OpenAsk(ask.threadId, "m1", 1.0, card))), openAsksReadAt = later)
+        assertFalse(ClosedAsks.isClosed(listed, ask))
     }
 }

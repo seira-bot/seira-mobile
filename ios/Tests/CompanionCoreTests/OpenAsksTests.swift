@@ -88,6 +88,14 @@ final class OpenAsksTests: XCTestCase {
         XCTAssertEqual(asks(state), ["q1"])
     }
 
+    func testATeamServersInboxHidesNoCardOfThePersonsOwnChat() throws {
+        let team = try read(#"{"botId":"inbox-bot","threadId":"t","rows":[]}"#)
+        XCTAssertFalse(team.complete)
+        var state = try fleet([approval("a1"), question("q1", at: 2), said("s1", at: 3)])
+        state.takeOpenAsks(team, held: state.heldAsks())
+        XCTAssertEqual(asks(state), ["a1"], "the phone's own rules fill the gap")
+    }
+
     func testACardTheListLeavesOutIsGoneAndOneThatArrivedSinceStays() throws {
         var state = try fleet([question("old"), approval("new", at: 2)])
         XCTAssertEqual(asks(state), ["new", "old"])
@@ -181,13 +189,13 @@ final class OpenAsksTests: XCTestCase {
         let now = Date(timeIntervalSince1970: 1_000)
         let old = now.addingTimeInterval(-60)
         var state = try fleet([question("q1")])
-        state.takeOpenAsks(OpenAsks(), held: [])
+        state.takeOpenAsks(OpenAsks(), held: [], readAt: now)
         func closed(_ id: String, _ postedAt: Date, listed: Bool = true) -> Bool {
-            state.isAskClosed(id, threadId: thread, postedAt: postedAt, now: now, listed: listed)
+            state.isAskClosed(id, threadId: thread, postedAt: postedAt, listed: listed)
         }
         XCTAssertFalse(closed("q1", old), "the phone still holds the open card")
         XCTAssertTrue(closed("gone", old))
-        XCTAssertFalse(closed("gone", now), "the notification can be ahead of the list")
+        XCTAssertFalse(closed("gone", now), "a list read before the notification")
         XCTAssertFalse(closed("gone", old, listed: false), "another computer sent it")
         state.settleAsk("q1", threadId: thread)
         XCTAssertTrue(closed("q1", now))
