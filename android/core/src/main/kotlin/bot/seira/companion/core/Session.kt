@@ -2548,38 +2548,19 @@ class Session(
         choice: String,
         rememberingPermission: Boolean = true,
     ): String? {
-        val requestId = card.requestId ?: return null
-        if (
-            rememberingPermission &&
-            card.shouldRememberPermission(choice) &&
-            chat is Chat.BotChat
-        ) {
-            alwaysAllow(chat.bot, card)
-        }
-        return answer(
-            threadId = chat.threadId,
-            requestId = requestId,
-            choice = choice,
-            isPermission = card.isPermission,
-            reviewedSha256 = card.skillRequest?.reviewedSha256,
-            behavior = card.responseBehavior(choice),
-        )
+        if (card.requestId == null) return null
+        return (submit(chat, card, choice, rememberingPermission = rememberingPermission) as? AskResult.Taken)?.outcome
     }
 
     /** Allows [card] for the rest of the provider session. Sends nothing unless the card offers it. */
     suspend fun allowForSession(chat: Chat, card: OptionCard, advancedMode: Boolean): String? {
         val requestId = card.requestId ?: return null
         if (!card.offersSessionAllow(advancedMode)) return null
-        var outcome: String? = null
-        perform {
-            outcome = it.respond(
-                threadId = chat.threadId,
-                requestId = requestId,
-                behavior = "allow",
-                always = true,
-            )
-        }
-        return outcome
+        return (
+            sendAnswer(chat.threadId, requestId) {
+                it.respond(threadId = chat.threadId, requestId = requestId, behavior = "allow", always = true)
+            } as? AskResult.Taken
+            )?.outcome
     }
 
     suspend fun answer(
@@ -2590,18 +2571,127 @@ class Session(
         reviewedSha256: String? = null,
         behavior: String? = null,
     ): String? {
-        var outcome: String? = null
-        perform {
-            outcome = it.answer(
-                option = choice,
-                isPermission = isPermission,
-                threadId = threadId,
-                requestId = requestId,
-                behavior = behavior,
-                reviewedSha256 = reviewedSha256,
-            )
+        return (submit(threadId, requestId, choice, isPermission, reviewedSha256, behavior) as? AskResult.Taken)?.outcome
+    }
+
+    /**
+     * [answer], with what became of it, for a card that shows a failure itself. With [quietly], nothing else shows it.
+     */
+    suspend fun submit(
+        chat: Chat,
+        card: OptionCard,
+        choice: String,
+        quietly: Boolean = false,
+        rememberingPermission: Boolean = true,
+    ): AskResult {
+        val requestId = card.requestId ?: return AskResult.Taken("unavailable")
+        if (rememberingPermission && card.shouldRememberPermission(choice) && chat is Chat.BotChat) alwaysAllow(chat.bot, card)
+        return submit(
+            threadId = chat.threadId,
+            requestId = requestId,
+            choice = choice,
+            isPermission = card.isPermission,
+            reviewedSha256 = card.skillRequest?.reviewedSha256,
+            behavior = card.responseBehavior(choice),
+            quietly = quietly,
+        )
+    }
+
+    suspend fun submit(
+        threadId: String,
+        requestId: String,
+        choice: String,
+        isPermission: Boolean,
+        reviewedSha256: String? = null,
+        behavior: String? = null,
+        quietly: Boolean = false,
+    ): AskResult = sendAnswer(threadId, requestId, quietly) {
+        it.answer(
+            option = choice,
+            isPermission = isPermission,
+            threadId = threadId,
+            requestId = requestId,
+            behavior = behavior,
+            reviewedSha256 = reviewedSha256,
+        )
+    }
+
+    /** Sends one answer to its end, also when the screen that sent it goes away, and settles the card at once. */
+    private suspend fun sendAnswer(
+        threadId: String,
+        requestId: String,
+        quietly: Boolean = false,
+        send: suspend (CompanionClient) -> String?,
+    ): AskResult = withContext(NonCancellable) {
+        val (activeClient, binding) = bound() ?: return@withContext AskResult.Failed(OFFLINE_MESSAGE)
+        try {
+            val outcome = send(activeClient)
+            binding.settle(threadId, requestId)
+            AskResult.Taken(outcome)
+        } catch (error: Throwable) {
+            // The computer can refuse because the request closed: its list tells.
+            _askSignals.update { it + 1 }
+            if (error is APIError && error.isUnauthorized) {
+                binding.markUnauthorized()
+            } else if (!quietly) {
+                binding.reportError(error.message)
+            }
+            AskResult.Failed(error.message ?: OFFLINE_MESSAGE)
         }
-        return outcome
+    }
+
+    private fun RuntimeBinding.settle(threadId: String, requestId: String) {
+        if (commit { it.settleAsk(requestId, threadId) }) refreshBadge()
+        _askSignals.update { it + 1 }
+    }
+
+    private val _askSignals = MutableStateFlow(0)
+
+    /** Counts the answers this phone sent, which change the computer's list of open cards. */
+    val askSignals: StateFlow<Int> = _askSignals.asStateFlow()
+
+    private val askReads = Mutex()
+
+    /** Reads which cards wait for the person. A failure is silent: the phone keeps what it knew. */
+    suspend fun loadOpenAsks(): AsksRead = askReads.withLock {
+        val (activeClient, binding) = bound() ?: return AsksRead.FAILED
+        val held = _state.value.heldAsks()
+        val read = try {
+            val list = activeClient.openAsks()
+            binding.commit { it.withOpenAsks(list, held) }
+            AsksRead.LOADED
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: APIError) {
+            if (error.isUnauthorized) binding.markUnauthorized()
+            if (error is APIError.Status && (error.code == 403 || error.code == 404)) {
+                binding.commit { it.withoutOpenAsks() }
+                loadWaitingChats(activeClient, binding)
+                AsksRead.UNAVAILABLE
+            } else {
+                AsksRead.FAILED
+            }
+        } catch (_: Throwable) {
+            AsksRead.FAILED
+        }
+        refreshBadge()
+        read
+    }
+
+    /** Without the list, a chat that waits has its card only in its own messages. The fleet leaves out most chats. */
+    private suspend fun loadWaitingChats(activeClient: CompanionClient, binding: RuntimeBinding) {
+        val state = _state.value
+        val missing = state.waitingChats().map(ChatTarget::threadId).filterNot(state::hasLoadedPage).take(MAX_WAITING_CHATS)
+        for (threadId in missing) {
+            try {
+                val page = activeClient.messages(threadId)
+                binding.commit { it.merge(page, threadId) }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Throwable) {
+                continue
+            }
+        }
     }
 
     /**
@@ -2619,6 +2709,7 @@ class Session(
                 behavior = "answer",
                 message = answer,
             )
+            binding.settle(chat.threadId, requestId)
             if (outcome == "unavailable") TypedAnswerResult.Gone else TypedAnswerResult.Answered
         } catch (error: CancellationException) {
             throw error
@@ -3352,6 +3443,25 @@ class Session(
         currentCoroutineContext().ensureActive()
         if (!binding.commit { it.apply(Frame.Room(switched)) }) throw CancellationException("The active computer changed.")
         return Chat.RoomChat(_state.value.rooms.firstOrNull { it.id == room.id } ?: switched)
+    }
+
+    /** Brings the open [chat] to the message that holds a card. The chat opens without this, so a failure is silent. */
+    fun focusAsk(chat: Chat, messageId: String) {
+        scope.launch {
+            val (activeClient, binding) = bound() ?: return@launch
+            if (_state.value.transcript(chat.threadId).any { it.id == messageId }) {
+                binding.commitFocused(messageId) { it }
+                return@launch
+            }
+            try {
+                val page = activeClient.messagesAround(chat.threadId, messageId)
+                binding.commitFocused(messageId) { it.merge(page, chat.threadId) }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Throwable) {
+                return@launch
+            }
+        }
     }
 
     fun consumeFocus(messageId: String) {
@@ -4880,6 +4990,7 @@ class Session(
         const val NO_ENCRYPTED_ROUTE_MESSAGE =
             "This phone has no encrypted way to reach your computer. Pair again on the same Wi-Fi as the computer."
         private const val MAX_APP_LABEL = 40
+        private const val MAX_WAITING_CHATS = 20
         const val RELOAD_MEMORY_MESSAGE = "Reload this memory and try again."
         const val QUEUED_STEER_UNSUPPORTED_MESSAGE =
             "This computer is too old to send a queued message into a running turn. Update Seira on it."

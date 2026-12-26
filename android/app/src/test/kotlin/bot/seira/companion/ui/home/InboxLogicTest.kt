@@ -1,5 +1,8 @@
 package bot.seira.companion.ui.home
 
+import bot.seira.companion.core.AskQuestion
+import bot.seira.companion.core.AskQuestionAnswer
+import bot.seira.companion.core.AskQuestionOption
 import bot.seira.companion.core.BoardCard
 import bot.seira.companion.core.BoardCardState
 import bot.seira.companion.core.BoardColumn
@@ -9,6 +12,7 @@ import bot.seira.companion.core.Chat
 import bot.seira.companion.core.ModelSelection
 import bot.seira.companion.core.OptionCard
 import bot.seira.companion.core.OutboundRequest
+import bot.seira.companion.core.QuestionRequestCardData
 import bot.seira.companion.core.Routine
 import bot.seira.companion.core.RoutineRun
 import bot.seira.companion.core.RoutineSchedule
@@ -103,6 +107,34 @@ class InboxLogicTest {
         )
     }
 
+    private fun structured(vararg questions: AskQuestion) = card(emptyList(), title = "Your bot has a question")
+        .copy(requestType = "question", questionRequest = QuestionRequestCardData(questions = questions.toList()))
+
+    private val which = AskQuestion("Which list?", options = listOf(AskQuestionOption("Warm", "Leads from June"), AskQuestionOption("All")))
+
+    @Test
+    fun `one question with one pick is answered here in the computer's format`() {
+        val card = structured(which)
+        val answer = assertIs<DecisionAnswer.Options>(InboxDecisions.answer(card))
+        assertEquals(listOf("Warm", "All"), answer.labels)
+        assertEquals(mapOf("Warm" to "Leads from June"), answer.details)
+        assertEquals("Which list?", InboxDecisions.title(update(card = card)))
+        assertEquals(AskQuestionAnswer.format(listOf(which), listOf(listOf("Warm"))), InboxDecisions.reply(card, "Warm"))
+        assertEquals("Allow", InboxDecisions.reply(card(listOf("Allow")), "Allow"))
+    }
+
+    @Test
+    fun `more questions, more picks or free words need the chat`() {
+        assertEquals(DecisionAnswer.InChat, InboxDecisions.answer(structured(which, which)))
+        assertEquals(DecisionAnswer.InChat, InboxDecisions.answer(structured(which.copy(multiSelect = true))))
+        assertEquals(DecisionAnswer.InChat, InboxDecisions.answer(structured(AskQuestion("Why?"))))
+    }
+
+    @Test
+    fun `a wait without a card shows what the computer says about it`() {
+        assertEquals("Enter the password", InboxDecisions.detail(update(line = "Enter the password")))
+    }
+
     @Test
     fun `a settled or option-less card offers no answer here`() {
         assertEquals(DecisionAnswer.None, InboxDecisions.answer(null))
@@ -120,21 +152,22 @@ class InboxLogicTest {
     }
 
     @Test
-    fun `cards put off go to the back, oldest first`() {
+    fun `cards put off leave the stack and an unsent answer comes first`() {
         val a = update("Ann", card = card(listOf("Allow", "Deny"), tool = "Bash", requestId = "a"))
         val b = update("Bea", card = card(listOf("Allow", "Deny"), tool = "Bash", requestId = "b"))
         val c = update("Cy", card = card(listOf("Allow", "Deny"), tool = "Bash", requestId = "c"))
         val all = listOf(a, b, c)
-        assertEquals(all, InboxDeck.order(all, emptyList()))
-        assertEquals(listOf(b, c, a), InboxDeck.order(all, listOf(InboxDeck.key(a))))
-        assertEquals(listOf(c, b, a), InboxDeck.order(all, listOf(InboxDeck.key(b), InboxDeck.key(a))))
+        assertEquals(all, InboxDeck.stack(all, emptyList()))
+        assertEquals(listOf(b, c), InboxDeck.stack(all, listOf(InboxDeck.key(a))))
+        assertEquals(listOf(c, a, b), InboxDeck.stack(all, emptyList(), setOf(InboxDeck.key(c))))
+        assertEquals(1, InboxDeck.putOff(all, listOf(InboxDeck.key(a), "gone:x")))
     }
 
     @Test
     fun `a new request from the same chat is a new card`() {
         val first = update("Ann", card = card(listOf("Allow", "Deny"), tool = "Bash", requestId = "a"))
         val second = update("Ann", card = card(listOf("Allow", "Deny"), tool = "Bash", requestId = "b"))
-        assertEquals(listOf(second), InboxDeck.order(listOf(second), listOf(InboxDeck.key(first))))
+        assertEquals(listOf(second), InboxDeck.stack(listOf(second), listOf(InboxDeck.key(first))))
         assertNull(InboxDeck.asked(listOf(second), InboxDeck.key(first)))
         assertEquals(second, InboxDeck.asked(listOf(second), InboxDeck.key(second)))
     }
@@ -149,7 +182,7 @@ class InboxLogicTest {
     }
 
     @Test
-    fun `only a card the inbox answers itself is swiped`() {
+    fun `only a plain approval asks to allow after a swipe`() {
         assertTrue(InboxDeck.isSwipeable(update(card = card(listOf("Allow", "Deny"), tool = "Bash"))))
         assertEquals(false, InboxDeck.isSwipeable(update(card = card(listOf("Warm leads", "All leads")))))
         assertEquals(false, InboxDeck.isSwipeable(update(card = null)))

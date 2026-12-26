@@ -1,5 +1,6 @@
 package bot.seira.companion.ui.home.inbox
 
+import bot.seira.companion.core.AskQuestionAnswer
 import bot.seira.companion.core.BoardCard
 import bot.seira.companion.core.BotTask
 import bot.seira.companion.core.Chat
@@ -7,6 +8,7 @@ import bot.seira.companion.core.OptionCard
 import bot.seira.companion.core.Routine
 import bot.seira.companion.core.RoutineRun
 import bot.seira.companion.ui.ApprovalChoices
+import bot.seira.companion.ui.WAITING_LINE
 import bot.seira.companion.ui.CardSwipe
 import bot.seira.companion.ui.ChatUpdate
 import bot.seira.companion.ui.RoutineRules
@@ -16,7 +18,12 @@ internal enum class DecisionKind { APPROVAL, QUESTION, WAITING }
 
 /** How a decision card can be answered without leaving the Inbox. */
 internal sealed interface DecisionAnswer {
-    data class Options(val labels: List<String>, val primary: String?) : DecisionAnswer
+    /** [details] holds the bot's line under an option, by label. */
+    data class Options(
+        val labels: List<String>,
+        val primary: String?,
+        val details: Map<String, String> = emptyMap(),
+    ) : DecisionAnswer
     data object InChat : DecisionAnswer
     data object ReviewSkill : DecisionAnswer
     data object None : DecisionAnswer
@@ -39,10 +46,26 @@ internal object InboxDecisions {
         card == null || !card.isPending -> DecisionAnswer.None
         card.skillRequest != null -> DecisionAnswer.ReviewSkill
         card.outboundRequest != null || card.teamMemoryRequest != null || card.quotaSwitch != null -> DecisionAnswer.InChat
-        card.questions.isNotEmpty() -> DecisionAnswer.InChat
+        card.questions.isNotEmpty() -> pickOne(card) ?: DecisionAnswer.InChat
         card.options.isEmpty() -> DecisionAnswer.None
         else -> DecisionAnswer.Options(card.options, primaryOption(card))
     }
+
+    /** One question with one pick is answered here. More questions, more picks or free words need the chat. */
+    private fun pickOne(card: OptionCard): DecisionAnswer.Options? {
+        val question = card.questions.singleOrNull()?.takeIf { !it.allowsMultiple && it.options.isNotEmpty() } ?: return null
+        return DecisionAnswer.Options(
+            labels = question.options.map { it.label },
+            primary = null,
+            details = question.options.mapNotNull { option ->
+                option.detail?.trim()?.takeIf { it.isNotEmpty() }?.let { option.label to it }
+            }.toMap(),
+        )
+    }
+
+    /** What goes to the computer for a tap on [label]: a structured question takes its own answer format. */
+    fun reply(card: OptionCard, label: String): String =
+        if (card.questions.isEmpty()) label else AskQuestionAnswer.format(card.questions, listOf(listOf(label)))
 
     /** The one option that lets the bot continue. It gets the filled button. */
     fun primaryOption(card: OptionCard): String? =
@@ -53,10 +76,12 @@ internal object InboxDecisions {
         }
 
     fun title(update: ChatUpdate): String =
-        update.card?.title?.trim().orEmpty().ifEmpty { update.chat.name }
+        update.card?.let { card -> card.questions.singleOrNull()?.question ?: card.title }?.trim().orEmpty()
+            .ifEmpty { update.chat.name }
 
     fun detail(update: ChatUpdate): String? {
-        if (update.card == null) return update.chat.threadTitle.trim().takeIf { it.isNotEmpty() }
+        val asked = update.line.trim()
+        if (update.card == null) return (if (asked == WAITING_LINE) update.chat.threadTitle.trim() else asked).takeIf { it.isNotEmpty() }
         return update.line.trim().takeIf { it.isNotEmpty() && it != title(update) }
     }
 }
@@ -66,11 +91,14 @@ internal object InboxDeck {
     /** One request. A new request from the same chat is a new card. */
     fun key(update: ChatUpdate): String = "${update.id}:${update.card?.requestId.orEmpty()}"
 
-    /** The waiting order, with the cards put off with "Not now" at the back, oldest first. */
-    fun order(decisions: List<ChatUpdate>, later: List<String>): List<ChatUpdate> =
-        decisions.sortedBy { later.indexOf(key(it)) }
+    /** The cards on the stack: without the ones put off, and with an answer that did not arrive first. */
+    fun stack(decisions: List<ChatUpdate>, later: List<String>, unsent: Set<String> = emptySet()): List<ChatUpdate> =
+        decisions.filter { key(it) !in later }.sortedBy { key(it) !in unsent }
 
-    /** Only a card the Inbox can answer itself is swiped; the others need the chat. */
+    /** The cards put off that still wait. */
+    fun putOff(decisions: List<ChatUpdate>, later: List<String>): Int = decisions.count { key(it) in later }
+
+    /** Whether a swipe to the right asks to allow. On any other card it opens the chat. */
     fun isSwipeable(update: ChatUpdate): Boolean {
         val card = update.card ?: return false
         return InboxDecisions.answer(card) is DecisionAnswer.Options && CardSwipe.isSwipeable(card)

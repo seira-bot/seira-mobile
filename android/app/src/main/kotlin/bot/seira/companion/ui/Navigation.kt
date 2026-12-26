@@ -218,6 +218,9 @@ class CompanionNavigator(
     var boardOpen: Boolean by mutableStateOf(boardOpen)
         private set
 
+    /** The Inbox cards the person put off, oldest first. */
+    var laterAsks: List<String> by mutableStateOf(emptyList())
+
     /** Turn the Inbox tab to its Board, or back to the list of what needs the person. */
     fun showBoard(show: Boolean) {
         boardOpen = show

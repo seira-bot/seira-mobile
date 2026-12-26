@@ -9,7 +9,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withTimeoutOrNull
 
-private const val WAITING_ON_YOU = "waiting-on-you"
+internal const val WAITING_ON_YOU = "waiting-on-you"
 
 /** Everything that needs the person now. The Inbox, its tab, the Board and the app icon all show [count]. */
 data class NeedsYou(
@@ -17,8 +17,10 @@ data class NeedsYou(
     val chats: Set<ChatTarget> = emptySet(),
     /** The rest of the Needs you column of the Board: failed runs, failed hand-offs, stuck work and other waits. */
     val cards: List<BoardCard> = emptyList(),
+    /** The questions and approvals beyond the first one of each conversation. */
+    val moreAsks: Int = 0,
 ) {
-    val count: Int get() = chats.size + cards.size
+    val count: Int get() = chats.size + moreAsks + cards.size
 }
 
 /** The conversations with an open question or approval, or whose bot stopped to wait for the person. */
@@ -45,6 +47,12 @@ fun CompanionState.waitingChats(): Set<ChatTarget> {
     return waiting
 }
 
+/** The open questions and approvals beyond the first one of each conversation. */
+fun CompanionState.moreAsks(): Int {
+    val threads = pendingApprovals.map(PendingApproval::threadId).filter { chatOfThread(it) != null }
+    return threads.size - threads.toSet().size
+}
+
 /** The chat that holds a thread, or null when the phone does not know the thread. */
 fun CompanionState.chatOfThread(threadId: String): Chat? =
     botForThread(threadId)?.let(Chat::BotChat)
@@ -61,6 +69,7 @@ fun CompanionState.needsYou(board: BoardState): NeedsYou {
             val thread = card.threadId
             card.state == BoardCardState.FAILED || thread == null || thread !in waiting && thread !in board.waitingWhenRead
         },
+        moreAsks(),
     )
 }
 
@@ -107,6 +116,46 @@ class NeedsYouKeeper(private val session: Session) {
     private companion object {
         /** The shortest time between two reads. */
         const val REREAD_MILLIS = 2_000L
+
+        const val LONGEST_RETRY_MILLIS = 60_000L
+    }
+}
+
+/**
+ * Keeps the list of open cards the same as the desktop's. The computer does not announce a change of that list, so the
+ * phone reads it again when its own view of what waits changes, and after each answer. A computer without the list is
+ * asked once per connection.
+ */
+class OpenAsksKeeper(private val session: Session) {
+    suspend fun run() {
+        combine(session.status, session.runtimeEpoch) { status, runtime -> (status is Session.Status.Live) to runtime }
+            .distinctUntilChanged()
+            .collectLatest { (live, _) ->
+                if (!live) return@collectLatest
+                var refused = false
+                val work = session.state
+                    .map { state -> Triple(state.pendingApprovals.map { it.message.id }, state.waitingChats(), state.busyThreads()) }
+                    .distinctUntilChanged()
+                combine(work, session.askSignals) { now, signals -> now to signals }
+                    .conflate()
+                    .collect {
+                        if (refused) return@collect
+                        var wait = REREAD_MILLIS
+                        var read = session.loadOpenAsks()
+                        delay(REREAD_MILLIS)
+                        while (read == AsksRead.FAILED) {
+                            wait = minOf(wait * 2, LONGEST_RETRY_MILLIS)
+                            delay(wait)
+                            read = session.loadOpenAsks()
+                        }
+                        refused = read == AsksRead.UNAVAILABLE
+                    }
+            }
+    }
+
+    private companion object {
+        /** The shortest time between two reads. */
+        const val REREAD_MILLIS = 1_500L
 
         const val LONGEST_RETRY_MILLIS = 60_000L
     }

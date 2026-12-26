@@ -128,6 +128,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import bot.seira.companion.audio.VoiceNoteController
+import bot.seira.companion.core.AskResult
 import bot.seira.companion.core.Chat
 import bot.seira.companion.core.AttachedMessageContent
 import bot.seira.companion.core.attachedFiles
@@ -1494,7 +1495,9 @@ private val ACTIVITY_DOT = 7.dp
 @Composable
 private fun CardView(chat: Chat, message: Message, haptics: Haptics) {
     val card = message.card ?: return
-    val answeringState = remember(message.id) { mutableStateOf(false) }
+    val session = LocalCompanion.current.session
+    // An answer the computer took stays taken when the card scrolls away before its patch arrives.
+    val answeringState = remember(message.id) { mutableStateOf(card.requestId in session.state.value.settledAsks) }
     // A swipe only asks; this is the side waiting for Confirm.
     val armedState = remember(message.id) { mutableStateOf<SwipeSide?>(null) }
     SwipeableCardFrame(
@@ -1713,8 +1716,7 @@ private fun CardContent(
                             answering = true
                             armed = null
                             scope.launch {
-                                ApprovalAnswers.choose(session, chat, card, choice)
-                                answering = false
+                                answering = ApprovalAnswers.choose(session, chat, card, choice) is AskResult.Taken
                             }
                         },
                         onCancel = { armed = null },
@@ -1736,8 +1738,7 @@ private fun CardContent(
                 haptics.play(TactileAction.CHOOSE_APPROVAL)
                 answering = true
                 scope.launch {
-                    ApprovalAnswers.choose(session, chat, card, spec.option)
-                    answering = false
+                    answering = ApprovalAnswers.choose(session, chat, card, spec.option) is AskResult.Taken
                 }
             }
             if (card.stacksOptions) {
@@ -1773,8 +1774,7 @@ private fun CardContent(
                             haptics.play(TactileAction.GRANT_APPROVAL)
                             answering = true
                             scope.launch {
-                                ApprovalAnswers.grant(session, chat, card, alwaysAllow)
-                                answering = false
+                                answering = ApprovalAnswers.grant(session, chat, card, alwaysAllow) is AskResult.Taken
                             }
                         }
                     },

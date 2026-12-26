@@ -8,6 +8,7 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
+import android.os.Bundle
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.Person
@@ -23,6 +24,10 @@ import bot.seira.companion.core.Session
 import bot.seira.companion.shortcuts.BotIdentity
 import bot.seira.companion.shortcuts.BotShortcuts
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -54,6 +59,37 @@ class LocalNotificationPoster(
 
     fun bind(session: Session, avatars: AvatarImageStore, shortcuts: BotShortcuts, scope: CoroutineScope) {
         integration = Integration(session, avatars, shortcuts, scope)
+        scope.launch(Dispatchers.Default) {
+            session.state.map(ClosedAsks::signal).distinctUntilChanged().conflate().collect { clearClosedAsks(session) }
+        }
+    }
+
+    /** An approval or a question that was answered on any device must not stay in the shade. */
+    private fun clearClosedAsks(session: Session) {
+        val pairing = session.connection.value?.id ?: return
+        val posted = try {
+            appContext.getSystemService(NotificationManager::class.java)?.activeNotifications.orEmpty()
+        } catch (_: RuntimeException) {
+            return
+        }
+        val now = System.currentTimeMillis()
+        for (entry in posted) {
+            val extras = entry.notification.extras ?: continue
+            if (extras.getString(EXTRA_PAIRING) != pairing) continue
+            val ask = PostedAsk(
+                requestId = extras.getString(EXTRA_REQUEST_ID) ?: continue,
+                threadId = extras.getString(EXTRA_THREAD_ID) ?: continue,
+                postedAt = entry.postTime,
+            )
+            if (ClosedAsks.isClosed(session.state.value, ask, now)) manager.cancel(entry.tag, entry.id)
+        }
+    }
+
+    private fun askExtras(kind: String, threadId: String, requestId: String?, pairing: String?): Bundle = Bundle().apply {
+        if (requestId == null || pairing == null || (kind != KIND_APPROVAL && kind != KIND_QUESTION)) return@apply
+        putString(EXTRA_REQUEST_ID, requestId)
+        putString(EXTRA_THREAD_ID, threadId)
+        putString(EXTRA_PAIRING, pairing)
     }
 
     override fun deliver(notification: NotificationFrame, sequence: Int?) {
@@ -98,6 +134,7 @@ class LocalNotificationPoster(
                 },
             )
             .setCategory(if (blocking) NotificationCompat.CATEGORY_ALARM else NotificationCompat.CATEGORY_STATUS)
+            .addExtras(askExtras(alert.kind, alert.threadId, alert.requestId, alert.pairing))
             .addAction(
                 NotificationActions.reviewAction(
                     appContext,
@@ -134,6 +171,7 @@ class LocalNotificationPoster(
             .setStyle(NotificationCompat.BigTextStyle().bigText(body))
             .setContentIntent(pending)
             .setAutoCancel(true)
+            .addExtras(askExtras(notification.kind, notification.threadId, notification.requestId, pairing))
             .setNumber(lastBadge)
             .setPriority(
                 if (NotificationMapping.isHighImportance(notification)) {
@@ -486,6 +524,7 @@ class LocalNotificationPoster(
         const val EXTRA_BOT_ID = "openmaus.botId"
         const val EXTRA_KIND = "openmaus.kind"
         const val EXTRA_PAIRING = "openmaus.pairing"
+        const val EXTRA_REQUEST_ID = "openmaus.requestId"
 
         /** Where the message goes when the tapped banner carried no tag to replace. */
         const val UNAVAILABLE_TAG = "openmaus.action-unavailable"

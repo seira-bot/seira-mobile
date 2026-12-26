@@ -35,11 +35,16 @@ internal data class ChatUpdate(
     val line: String,
     /** The card to answer, when [kind] is [UpdateKind.NEEDS_YOU]. */
     val card: OptionCard? = null,
+    /** The message that holds [card], so a tap can land on it. */
+    val messageId: String? = null,
 ) {
     val id: String get() = chat.conversationId
 }
 
 private const val WAITING_ON_YOU = "waiting-on-you"
+
+/** The line of a chat that waits for a reason the phone does not know. */
+internal const val WAITING_LINE = "Waiting on you"
 
 internal fun CompanionState.waitingCount(): Int = waitingChats().size
 
@@ -68,7 +73,7 @@ internal fun CompanionState.updates(pending: List<PendingApproval>, detail: Acti
         val card = approval.message.card
         // The short form, as iOS writes it: a held send reads "Linear · Create
         // linear comment ×2", never its raw arguments.
-        out += ChatUpdate(chat, UpdateKind.NEEDS_YOU, card?.previewLine.orEmpty(), card)
+        out += ChatUpdate(chat, UpdateKind.NEEDS_YOU, card?.previewLine.orEmpty(), card, approval.message.id)
     }
 
     for (bot in bots) {
@@ -83,7 +88,7 @@ internal fun CompanionState.updates(pending: List<PendingApproval>, detail: Acti
             val held = pendingQueued[conversation.threadId]?.size ?: 0
             when {
                 conversation.activity == WAITING_ON_YOU ->
-                    out += ChatUpdate(chat, UpdateKind.NEEDS_YOU, "Waiting on you")
+                    out += ChatUpdate(chat, UpdateKind.NEEDS_YOU, openAsks?.words?.get(conversation.threadId) ?: WAITING_LINE)
                 held > 0 ->
                     out += ChatUpdate(
                         chat, UpdateKind.WORKING,
@@ -124,6 +129,17 @@ internal fun CompanionState.updates(pending: List<PendingApproval>, detail: Acti
     // first, then bots and rooms in fleet order.
     return out.sortedBy(ChatUpdate::kind)
 }
+
+/**
+ * Every ask that waits, for the Inbox: a chat with two open cards has two rows here and one in [updates]. A chat that
+ * waits without a card (a password, a sign-in) comes last, with its words.
+ */
+internal fun CompanionState.decisions(updates: List<ChatUpdate>, pending: List<PendingApproval> = pendingApprovals): List<ChatUpdate> =
+    pending.mapNotNull { approval ->
+        val chat = ThreadResolution.chatOrNull(this, approval.threadId) ?: return@mapNotNull null
+        val card = approval.message.card ?: return@mapNotNull null
+        ChatUpdate(chat, UpdateKind.NEEDS_YOU, card.previewLine, card, approval.message.id)
+    } + updates.filter { it.kind == UpdateKind.NEEDS_YOU && it.card == null }
 
 private fun CompanionState.workingLine(threadId: String, detail: ActivityDetail): String {
     val live = streaming[threadId]

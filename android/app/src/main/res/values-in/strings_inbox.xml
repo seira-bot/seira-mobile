@@ -26,4 +26,12 @@
     <string name="inbox_decided_allowed">Diizinkan</string>
     <string name="inbox_decided_denied">Ditolak</string>
     <string name="inbox_decided_by">oleh %1$s</string>
+    <string name="inbox_swipe_answer">Jawab</string>
+    <string name="inbox_position">%1$d dari %2$d</string>
+    <string name="inbox_later_waiting">Nanti · %1$d menunggu</string>
+    <string name="inbox_later_show">Tampilkan</string>
+    <string name="inbox_all_later_title">Semua kamu tunda</string>
+    <string name="inbox_all_later_body">Card ini tetap di sini sampai kamu menjawabnya.</string>
+    <string name="inbox_not_sent">Jawabanmu belum terkirim</string>
+    <string name="inbox_already_closed">Permintaan itu sudah ditutup, jadi jawabanmu tidak dipakai.</string>
 </resources>
