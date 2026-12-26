@@ -3505,6 +3505,26 @@ final class Session: ObservableObject {
         }
     }
 
+    enum VaultLoad: Equatable {
+        case names(VaultNames)
+        /// This computer does not tell a phone, or tells it in a shape that this app does not know.
+        case unavailable
+        case failed
+    }
+
+    /// The names in the Vault. The page alone holds them. A failure never goes
+    /// to `actionError`: the page says it in place.
+    func loadVaultNames() async -> VaultLoad {
+        guard let client, let binding = accessBinding() else { return .failed }
+        do {
+            let names = try await withClient(client) { try await $0.vaultNames() }
+            guard isServing(binding) else { return .failed }
+            return names.map(VaultLoad.names) ?? .unavailable
+        } catch {
+            return .failed
+        }
+    }
+
     enum SpendingLoad: Equatable {
         case report(SpendingReport)
         /// This computer does not tell a phone, or tells it in a shape that this app does not know.

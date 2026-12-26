@@ -4242,6 +4242,22 @@ class Session(
         }
     }
 
+    /** The names in the Vault. The page alone holds them. A failure is no action error: the page says it in place. */
+    suspend fun loadVaultNames(): VaultResult {
+        val (activeClient, binding) = bound() ?: return VaultResult.Failed
+        return try {
+            val names = activeClient.vaultNames()
+            when {
+                !binding.stillCurrent() -> VaultResult.Failed
+                names == null -> VaultResult.NotAvailable
+                else -> VaultResult.Names(names)
+            }
+        } catch (error: APIError) {
+            if (binding.stillCurrent() && error.isUnauthorized) binding.markUnauthorized()
+            VaultResult.Failed
+        }
+    }
+
     /** The spending of one period. A failure is no action error: the page says it in place. */
     suspend fun loadSpending(period: SpendingPeriod): SpendingResult {
         val (activeClient, binding) = bound() ?: return SpendingResult.Failed

@@ -691,6 +691,13 @@ class CompanionClient internal constructor(
         if (error.code == 403 || error.code == 404) null else throw error
     }
 
+    /** The names in the Vault. Null when this computer has no such route for a phone, such as an older one. */
+    suspend fun vaultNames(): VaultNames? = try {
+        VaultNames.of(send<JsonObject>(makeRequest("GET", "/api/vault")))
+    } catch (error: APIError.Status) {
+        if (error.code == 404) null else throw error
+    }
+
     /**
      * The spending of [period] by bot and by model. Null when this computer has no such route for a phone, such as an
      * older one. [today] is the day in UTC.

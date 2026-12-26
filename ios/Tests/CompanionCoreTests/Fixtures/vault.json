@@ -1,0 +1,13 @@
+{
+  "logins": [
+    { "site": "github.com", "hasTotp": true, "source": "card", "bots": "all" },
+    { "site": "shop.example", "hasTotp": false, "source": "1password", "bots": ["bot_builder", "bot_scout"] },
+    { "site": "mail.example", "hasTotp": false, "source": "settings", "bots": [] }
+  ],
+  "secrets": [
+    { "name": "DEPLOY_TOKEN", "bots": ["bot_builder"] },
+    { "name": "MAPS_KEY", "bots": "all" }
+  ],
+  "onePassword": { "connected": true },
+  "bitwarden": { "connected": false }
+}
