@@ -12,12 +12,14 @@ struct VaultView: View {
 
     private struct Loaded {
         let connectionId: String
+        let workspaceEpoch: Int
         let load: Session.VaultLoad
     }
 
     private struct Request: Equatable {
         /// Nil while the page may not show.
         let connectionId: String?
+        let workspaceEpoch: Int
         let live: Bool
         let attempt: Int
     }
@@ -26,13 +28,16 @@ struct VaultView: View {
 
     private var request: Request {
         Request(
-            connectionId: allowed ? session.connection?.id : nil, live: session.status == .live, attempt: attempt
+            connectionId: allowed ? session.connection?.id : nil, workspaceEpoch: session.workspaceEpoch,
+            live: session.status == .live, attempt: attempt
         )
     }
 
-    /// The answer of another computer never shows under the one that is connected now.
+    /// The answer of another computer or workspace never shows under the one that is connected now.
     private var current: Session.VaultLoad? {
-        guard let loaded, loaded.connectionId == session.connection?.id else { return nil }
+        guard let loaded, loaded.connectionId == session.connection?.id,
+              loaded.workspaceEpoch == session.workspaceEpoch
+        else { return nil }
         return loaded.load
     }
 
@@ -80,10 +85,13 @@ struct VaultView: View {
         var hasNames = false
         if case .names? = current { hasNames = true } else { loaded = nil }
         let load = await session.loadVaultNames()
-        guard !Task.isCancelled, connectionId == session.connection?.id else { return }
-        // A phone that lost its connection keeps the names while the page is open.
-        if case .names = load {} else if hasNames { return }
-        loaded = Loaded(connectionId: connectionId, load: load)
+        guard !Task.isCancelled, connectionId == session.connection?.id,
+              request.workspaceEpoch == session.workspaceEpoch
+        else { return }
+        // A phone that lost its connection keeps the names while the page is open. A computer that is connected and
+        // refuses or fails takes them away: this pairing may have lost its rights.
+        if case .names = load {} else if hasNames && !request.live { return }
+        loaded = Loaded(connectionId: connectionId, workspaceEpoch: request.workspaceEpoch, load: load)
     }
 }
 
@@ -91,13 +99,22 @@ private struct VaultRows: View {
     let names: VaultNames
     let bots: [Bot]
 
+    // The computer sends each list as it stores it; the desktop sorts by name.
+    private var logins: [VaultLogin] {
+        names.logins.sorted { $0.site.localizedCaseInsensitiveCompare($1.site) == .orderedAscending }
+    }
+
+    private var secrets: [VaultSecret] {
+        names.secrets.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+    }
+
     var body: some View {
         if names.isEmpty {
             Section { Text("Nothing saved yet.") }
         }
         if !names.logins.isEmpty {
             Section("Logins") {
-                ForEach(Array(names.logins.enumerated()), id: \.offset) { _, login in
+                ForEach(Array(logins.enumerated()), id: \.offset) { _, login in
                     LabeledContent {
                         VStack(alignment: .trailing) {
                             whoMayUse(login.bots)
@@ -112,7 +129,7 @@ private struct VaultRows: View {
         }
         if !names.secrets.isEmpty {
             Section("Keys & secrets") {
-                ForEach(Array(names.secrets.enumerated()), id: \.offset) { _, secret in
+                ForEach(Array(secrets.enumerated()), id: \.offset) { _, secret in
                     LabeledContent {
                         whoMayUse(secret.bots)
                     } label: {

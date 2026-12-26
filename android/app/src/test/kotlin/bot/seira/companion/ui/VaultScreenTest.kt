@@ -1,5 +1,6 @@
 package bot.seira.companion.ui
 
+import android.os.Looper
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -21,8 +22,12 @@ import bot.seira.companion.core.Frame
 import bot.seira.companion.core.Session
 import bot.seira.companion.core.StreamFrame
 import bot.seira.companion.waitFor
+import java.time.Duration
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.assertEquals
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.flow
 import okhttp3.mockwebserver.Dispatcher
@@ -35,6 +40,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
@@ -70,6 +76,12 @@ class VaultScreenTest {
 
     private fun json(body: String) = MockResponse().setHeader("Content-Type", "application/json").setBody(body)
 
+    /** Ends the first stream, as a lost connection does. */
+    private val drop = CompletableDeferred<Unit>()
+
+    /** False keeps the phone away from the computer after [drop]. */
+    private var comesBack = true
+
     private fun mount(advanced: Boolean = true, other: MockWebServer? = null, otherScopes: List<String>? = null) {
         scene = WiringScene(
             connection = Connection(id = "fx", name = "Fixture", host = "127.0.0.1", port = server.port),
@@ -84,10 +96,11 @@ class VaultScreenTest {
                 ) to "second-token"
             },
             fleet = Fleet(listOf(bot(id = "a", name = "Builder"), bot(id = "b", name = "Scout")), emptyList()),
-            events = {
+            events = { stream ->
                 flow {
+                    if (!comesBack && drop.isCompleted) awaitCancellation()
                     emit(StreamFrame(Frame.Hello(cursor = "fixture:1", resumed = false), seq = 1))
-                    awaitCancellation()
+                    if (stream == 1) drop.await() else awaitCancellation()
                 }
             },
         )
@@ -141,10 +154,10 @@ class VaultScreenTest {
         val inOrder = listOf(
             compose.onNodeWithText("The Vault is changed on the computer. Passwords and secrets are never sent to this phone."),
             compose.onNodeWithText("Logins"),
-            row("shop.example", "All bots · 2FA key"),
+            row("lost.example", "No bot that this phone shows"),
             row("mail.example", "Builder, Scout"),
             row("old.example", "No bots · 2FA key"),
-            row("lost.example", "No bot that this phone shows"),
+            row("shop.example", "All bots · 2FA key"),
             compose.onNodeWithText("Keys & secrets"),
             row("DEPLOY_TOKEN", "Scout"),
             row("MAPS_KEY", "All bots"),
@@ -221,6 +234,77 @@ class VaultScreenTest {
         openPage()
         waitForText("The Vault could not be loaded.")
         compose.onAllNodesWithText("MAPS_KEY").assertCountEquals(0)
+    }
+
+    @Test
+    fun `a computer that refuses after a reconnect takes the names away`() {
+        vault = { names() }
+        mount()
+        openPage()
+        waitForRow("MAPS_KEY", "All bots")
+        vault = { MockResponse().setResponseCode(403) }
+        drop.complete(Unit)
+        compose.waitFor { scene.session.status.value != Session.Status.Live }
+        // The app waits a second before it connects again, on the clock of the main looper.
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(2))
+        waitForText("The Vault could not be loaded.")
+        compose.onAllNodesWithText("MAPS_KEY").assertCountEquals(0)
+    }
+
+    @Test
+    fun `a phone that lost its connection keeps the names on the open page`() {
+        val asked = AtomicInteger(0)
+        vault = { names() }
+        mount()
+        openPage()
+        waitForRow("MAPS_KEY", "All bots")
+        vault = {
+            asked.incrementAndGet()
+            MockResponse().setResponseCode(500)
+        }
+        comesBack = false
+        drop.complete(Unit)
+        compose.waitFor {
+            compose.onAllNodesWithText("MAPS_KEY").fetchSemanticsNodes()
+            asked.get() > 0
+        }
+        compose.waitForIdle()
+        row("MAPS_KEY", "All bots").assertExists()
+        compose.onAllNodesWithText("The Vault could not be loaded.").assertCountEquals(0)
+    }
+
+    @Test
+    fun `a late answer of the old computer never shows under the new one`() {
+        val asked = CountDownLatch(1)
+        val gate = CountDownLatch(1)
+        val second = MockWebServer()
+        second.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse =
+                if (request.requestUrl?.encodedPath == "/api/vault") names(site = "second.example") else MockResponse().setResponseCode(404)
+        }
+        second.start()
+        try {
+            vault = {
+                asked.countDown()
+                gate.await()
+                names()
+            }
+            mount(other = second)
+            openPage()
+            compose.waitFor {
+                compose.onAllNodesWithText("Vault").fetchSemanticsNodes()
+                asked.count == 0L
+            }
+            compose.runOnIdle { scene.session.switchComputer("second") }
+            waitForRow("second.example", "All bots · 2FA key")
+            gate.countDown()
+            compose.waitForIdle()
+            compose.onAllNodesWithText("shop.example").assertCountEquals(0)
+            row("second.example", "All bots · 2FA key").assertExists()
+        } finally {
+            gate.countDown()
+            second.shutdown()
+        }
     }
 
     @Test

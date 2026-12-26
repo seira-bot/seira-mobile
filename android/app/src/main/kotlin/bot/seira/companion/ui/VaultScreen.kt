@@ -23,6 +23,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import bot.seira.companion.R
@@ -37,6 +38,8 @@ import bot.seira.companion.ui.settings.PageActionPill
 import bot.seira.companion.ui.settings.ReadOnlySetting
 import bot.seira.companion.ui.settings.ReadOnlySettingsGroup
 import bot.seira.companion.ui.theme.Seira
+import java.text.Collator
+import java.util.Locale
 
 /**
  * The names in the desktop's Vault, to read only: the computer changes it. As on the desktop, only an owner or an
@@ -77,8 +80,9 @@ private fun LoadedVault(session: Session, live: Boolean) {
         val known = loaded
         if (known !is VaultResult.Names) loaded = null
         val result = session.loadVaultNames()
-        // A phone that lost its connection keeps the names while the page is open.
-        if (result is VaultResult.Names || known !is VaultResult.Names) loaded = result
+        // A phone that lost its connection keeps the names while the page is open. A computer that is connected and
+        // refuses or fails takes them away: this pairing may have lost its rights.
+        if (live || result is VaultResult.Names || known !is VaultResult.Names) loaded = result
     }
 
     when (val result = loaded) {
@@ -108,18 +112,23 @@ private fun LoadedVault(session: Session, live: Boolean) {
 
 @Composable
 private fun VaultGroups(names: VaultNames, state: CompanionState) {
+    // The computer sends each list as it stores it; the desktop sorts by name.
+    val locale = LocalConfiguration.current.locales[0] ?: Locale.getDefault()
+    val alphabet = remember(locale) { Collator.getInstance(locale) }
     if (names.isEmpty) GroupNote(stringResource(R.string.vault_empty))
     val twoFactor = stringResource(R.string.vault_two_factor)
     ReadOnlySettingsGroup(
         stringResource(R.string.vault_logins),
-        names.logins.map { login ->
+        names.logins.sortedWith { a, b -> alphabet.compare(a.site, b.site) }.map { login ->
             val parts = listOfNotNull(whoMayUse(login.bots, state), twoFactor.takeIf { login.hasTwoFactorKey })
             ReadOnlySetting(login.site, parts.joinToString(" · ").ifEmpty { null })
         },
     )
     ReadOnlySettingsGroup(
         stringResource(R.string.vault_secrets),
-        names.secrets.map { ReadOnlySetting(it.name, whoMayUse(it.bots, state)) },
+        names.secrets.sortedWith { a, b -> alphabet.compare(a.name, b.name) }.map { secret ->
+            ReadOnlySetting(secret.name, whoMayUse(secret.bots, state))
+        },
     )
     val connected = stringResource(R.string.settings_state_connected)
     ReadOnlySettingsGroup(
