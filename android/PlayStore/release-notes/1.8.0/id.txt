@@ -2,6 +2,7 @@ Kotak masuk: kartu langsung hilang setelah kamu jawab. Geser ke kiri untuk Nanti
 Pakai aplikasi dalam bahasa Indonesia.
 Lihat Papan: tambah tugas dan pindahkan kartu.
 Balas di utas dalam chat grup.
-Di Mode Lanjutan, Pengaturan punya halaman AI, bot kamu, data, dan pengeluaran.
+Di Mode Lanjutan, admin punya halaman AI, bot, data, dan pengeluaran.
 Arsipkan atau duplikat bot. Jeda satu departemen.
-Baca PDF dan putar video.
+Panggilan Live dengan bot. Bot bisa memakai kalender, pengingat, dan alarm kalau kamu nyalakan.
+Baca PDF, putar video.

@@ -1,8 +1,8 @@
 Kotak masuk: kartu langsung hilang setelah kamu jawab. Geser ke kiri untuk Nanti. Kalau jawaban belum terkirim, kartu memberi tahu.
-Kotak masuk juga menampilkan jadwal yang gagal, pekerjaan yang macet, dan apa yang sudah diputuskan.
+Kotak masuk juga menampilkan rutinitas yang gagal, pekerjaan yang macet, dan apa yang sudah diputuskan.
 Lihat Papan: tambah tugas dan pindahkan kartu.
 Balas di utas dalam chat grup.
 Geser kartu persetujuan di chat untuk menjawab. Kamu konfirmasi dulu sebelum terkirim.
-Di Mode Lanjutan, Pengaturan punya halaman AI, bot kamu, data, dan pengeluaran.
+Di Mode Lanjutan, admin punya halaman AI, bot, data, dan pengeluaran di Pengaturan.
 Arsipkan atau duplikat bot. Jeda satu departemen.
 Nyalakan tombol format untuk kotak pesan di lembar +.

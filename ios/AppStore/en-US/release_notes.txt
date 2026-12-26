@@ -3,6 +3,6 @@ The Inbox also lists failed runs and stuck work, and shows what was decided.
 See the Board: add a todo and move cards.
 Reply in a thread in group chats.
 Swipe an approval card in a chat to answer it. You confirm before it is sent.
-In Advanced mode, Settings has pages for AI, your bots, data and spending.
+In Advanced mode, admins get Settings pages for AI, bots, data and spending.
 Archive or duplicate a bot. Pause a whole department.
 Turn on format buttons for the message box in the + sheet.

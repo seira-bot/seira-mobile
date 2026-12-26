@@ -2,6 +2,7 @@ Inbox: a card leaves as soon as you answer it. Swipe left for Later. If an answe
 Use the app in Indonesian.
 See the Board: add a todo and move cards.
 Reply in a thread in group chats.
-In Advanced mode, Settings has pages for AI, your bots, data and spending.
+In Advanced mode, admins get Settings pages for AI, bots, data and spending.
 Archive or duplicate a bot. Pause a whole department.
-Read PDF files and play videos.
+Talk to a bot in a live call. Let bots use your calendar, reminders and alarms if you turn them on.
+Read PDFs and play videos.
