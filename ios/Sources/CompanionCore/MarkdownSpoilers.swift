@@ -88,14 +88,15 @@ public enum MarkdownSpoilers {
     /// A hidden spoiler becomes `revealLabel`; a revealed one keeps its words
     /// and is followed by `hideLabel`. Both labels link to `url(for:)`.
     public static func render(
-        _ text: AttributedString,
+        _ input: AttributedString,
         scope: String,
         revealLabel: String,
         hideLabel: String,
         isRevealed: (String) -> Bool
     ) -> AttributedString {
+        guard input.unicodeScalars.contains(open) else { return input }
+        let text = withoutMarkedLinks(input)
         let scalars = text.unicodeScalars
-        guard scalars.contains(open) else { return text }
         var out = AttributedString()
         var cursor = text.startIndex
         var number = 0
@@ -116,6 +117,17 @@ public enum MarkdownSpoilers {
             cursor = scalars.index(after: end)
         }
         out.append(AttributedString(text[cursor..<text.endIndex]))
+        return out
+    }
+
+    /// Foundation links a bare address up to the next space, so one can run over a marker and carry hidden words.
+    private static func withoutMarkedLinks(_ text: AttributedString) -> AttributedString {
+        var out = text
+        for run in text.runs {
+            guard let link = run.link else { continue }
+            let address = (link.absoluteString.removingPercentEncoding ?? link.absoluteString).unicodeScalars
+            if address.contains(open) || address.contains(close) { out[run.range].link = nil }
+        }
         return out
     }
 
@@ -146,6 +158,7 @@ public enum MarkdownSpoilers {
         }
 
         var runs: [(start: Int, length: Int)] = []
+        var openBrackets = 0
         var index = 0
         while index < text.count {
             switch text[index] {
@@ -163,46 +176,18 @@ public enum MarkdownSpoilers {
                     }
                     scan += max(found, 1)
                 }
-            case "]" where index + 1 < text.count && text[index + 1] == "(":
-                var depth = 1
-                var scan = index + 2
+            case "[":
+                openBrackets += 1
                 index += 1
-                // A parenthesis inside `<...>` is part of the address.
-                var angle = scan
-                while angle < text.count, isSpace(text[angle]) { angle += 1 }
-                if angle < text.count, text[angle] == "<" {
-                    var end = angle + 1
-                    while end < text.count, text[end] != ">", text[end] != "\n" {
-                        end += text[end] == "\\" ? 2 : 1
-                    }
-                    if end < text.count, text[end] == ">" { scan = end + 1 }
-                }
-                while scan < text.count {
-                    if text[scan] == "\\" {
-                        scan += 2
-                        continue
-                    }
-                    if text[scan] == "(" { depth += 1 }
-                    if text[scan] == ")" {
-                        depth -= 1
-                        if depth == 0 {
-                            index = scan + 1
-                            break
-                        }
-                    }
-                    scan += 1
+            case "]" where openBrackets > 0:
+                openBrackets -= 1
+                if index + 1 < text.count, text[index + 1] == "(", let end = linkTailEnd(text, index + 2) {
+                    index = end
+                } else {
+                    index += 1
                 }
             case "<":
-                var scan = index + 1
-                var isAutolink = false
-                while scan < text.count, !isSpace(text[scan]), text[scan] != "<" {
-                    if text[scan] == ">" {
-                        isAutolink = text[index + 1..<scan].contains(":")
-                        break
-                    }
-                    scan += 1
-                }
-                index = isAutolink ? scan + 1 : index + 1
+                index = angleAutolinkEnd(text, index) ?? index + 1
             case "~":
                 let run = length(of: "~", at: index)
                 runs.append((index, run))
@@ -212,6 +197,107 @@ public enum MarkdownSpoilers {
             }
         }
         return runs
+    }
+
+    /// The offset after the `)` of a CommonMark inline-link tail that starts just after its `(`, or nil when what
+    /// follows is not one. The Android twin is `parseLinkTail`.
+    private static func linkTailEnd(_ text: [Unicode.Scalar], _ from: Int) -> Int? {
+        guard var index = skipSeparators(text, from) else { return nil }
+        if index < text.count, text[index] == "<" {
+            var scan = index + 1
+            while scan < text.count, text[scan] != ">" {
+                if text[scan] == "<" || isLineEnding(text[scan]) { return nil }
+                scan += text[scan] == "\\" && scan + 1 < text.count && isPunctuation(text[scan + 1]) ? 2 : 1
+            }
+            if scan >= text.count { return nil }
+            index = scan + 1
+        } else {
+            var depth = 0
+            while index < text.count {
+                let scalar = text[index]
+                if scalar == "\\", index + 1 < text.count, isPunctuation(text[index + 1]) {
+                    index += 2
+                    continue
+                }
+                if scalar == " " || scalar == "\t" || isLineEnding(scalar) { break }
+                if scalar.value < 0x20 || scalar.value == 0x7F { return nil }
+                if scalar == "(" {
+                    depth += 1
+                } else if scalar == ")" {
+                    if depth == 0 { break }
+                    depth -= 1
+                }
+                index += 1
+            }
+            if depth != 0 { return nil }
+        }
+        let afterDestination = index
+        guard var next = skipSeparators(text, index) else { return nil }
+        if next > afterDestination, next < text.count, ["\"", "'", "("].contains(text[next]) {
+            guard let end = titleEnd(text, next) else { return nil }
+            next = end
+        }
+        guard let end = skipSeparators(text, next), end < text.count, text[end] == ")" else { return nil }
+        return end + 1
+    }
+
+    private static func titleEnd(_ text: [Unicode.Scalar], _ from: Int) -> Int? {
+        let opener = text[from]
+        let closer: Unicode.Scalar = opener == "(" ? ")" : opener
+        var index = from + 1
+        while index < text.count {
+            if text[index] == "\\", index + 1 < text.count, isPunctuation(text[index + 1]) {
+                index += 2
+                continue
+            }
+            if text[index] == closer { return index + 1 }
+            if opener == "(", text[index] == "(" { return nil }
+            index += 1
+        }
+        return nil
+    }
+
+    /// Spaces, tabs and at most one line ending. Nil after a second one, which ends the link.
+    private static func skipSeparators(_ text: [Unicode.Scalar], _ from: Int) -> Int? {
+        var index = from
+        var lineEndings = 0
+        while index < text.count {
+            if text[index] == "\r" {
+                lineEndings += 1
+                index += index + 1 < text.count && text[index + 1] == "\n" ? 2 : 1
+            } else if text[index] == "\n" {
+                lineEndings += 1
+                index += 1
+            } else if text[index] == " " || text[index] == "\t" {
+                index += 1
+            } else {
+                break
+            }
+        }
+        return lineEndings > 1 ? nil : index
+    }
+
+    /// The offset after the `>` of a `<scheme:address>` that starts at `from`, or nil.
+    private static func angleAutolinkEnd(_ text: [Unicode.Scalar], _ from: Int) -> Int? {
+        var index = from + 1
+        while index < text.count, text[index] != "<", text[index].value > 0x20, text[index].value != 0x7F {
+            if text[index] == ">" {
+                let address = String(String.UnicodeScalarView(text[from + 1..<index]))
+                let scheme = "^[A-Za-z][A-Za-z0-9+.-]{1,31}:"
+                return address.range(of: scheme, options: .regularExpression) == nil ? nil : index + 1
+            }
+            index += 1
+        }
+        return nil
+    }
+
+    private static func isLineEnding(_ scalar: Unicode.Scalar) -> Bool {
+        scalar == "\n" || scalar == "\r"
+    }
+
+    private static func isPunctuation(_ scalar: Unicode.Scalar) -> Bool {
+        scalar.isASCII && scalar.value > 0x20 && scalar.value < 0x7F && !scalar.properties.isAlphabetic
+            && !("0"..."9").contains(scalar)
     }
 
     private static func isSpace(_ scalar: Unicode.Scalar) -> Bool {

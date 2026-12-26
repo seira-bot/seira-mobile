@@ -238,6 +238,54 @@ class InlineMarkdownTest {
     }
 
     @Test
+    fun `emphasis and links do not cut a spoiler`() {
+        for ((source, shown) in listOf(
+            "*~~code 2*3 secret~~*" to "",
+            "*~~secret* word~~" to "*",
+            "_~~secret_ word~~" to "_",
+            "**~~secret** word~~" to "**",
+            "[~~secret](http://a.co) word~~" to "[",
+        )) {
+            val spans = InlineMarkdown.parse(source)
+            assertEquals(shown, InlineMarkdown.plain(spans.filter { it.spoiler == null }), source)
+            assertTrue(spans.any { it.spoiler != null }, source)
+        }
+    }
+
+    @Test
+    fun `emphasis around a whole spoiler still applies`() {
+        val spans = InlineMarkdown.parse("*a ~~b*c~~ d*")
+        assertEquals("a b*c d", InlineMarkdown.plain(spans))
+        assertTrue(spans.all { InlineStyle.ITALIC in it.styles })
+        assertEquals("b*c", InlineMarkdown.plain(spans.filter { it.spoiler != null }))
+    }
+
+    @Test
+    fun `an address that is not a link does not hide a spoiler closer`() {
+        for (source in listOf(
+            "~~secret [x](<a)~~ and b > c)",
+            "~~secret [x](<b<c)~~ d>)",
+            "~~secret [x](<a) b~~> c) z",
+            "~~secret [1](see page 2~~)",
+            "~~secret <3:x~~>",
+            "~~secret a](b~~)",
+        )) {
+            val shown = InlineMarkdown.plain(InlineMarkdown.parse(source).filter { it.spoiler == null })
+            assertTrue("secret" !in shown, "$source: $shown")
+        }
+    }
+
+    @Test
+    fun `a long message with many links is read quickly`() {
+        val depth = 1000
+        val source = "[".repeat(depth) + "[x](".repeat(depth) + "](u)*".repeat(depth)
+        val started = System.nanoTime()
+        InlineMarkdown.parse(source)
+        val millis = (System.nanoTime() - started) / 1_000_000
+        assertTrue(millis < 10_000, "took $millis ms")
+    }
+
+    @Test
     fun `double tildes inside a link address do not open a spoiler`() {
         assertEquals(
             listOf(
