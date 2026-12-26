@@ -2,7 +2,8 @@
 
 In Advanced mode, Bot settings on Android and iPhone changes "Backup models for
 this bot" and "Keep prompt cache warm". Each change goes to the computer at
-once, with `PATCH /api/bots/:id/model`. Use a test phone and a test computer.
+once, with `PATCH /api/bots/:id/model`. On iPhone, "Move up", "Move down" and
+"Remove" are in the menu at the end of each backup's row. Use a test phone and a test computer.
 
 ## Automatic checks
 
@@ -30,7 +31,8 @@ Advanced mode and open a bot's settings. Keep the same bot open on the computer.
    The computer follows each time.
 7. Disconnect the computer from the network and make a change. The old value
    comes back, with a sentence that says it was not saved.
-8. Turn on TalkBack or VoiceOver. Each button names its backup.
+8. Turn on TalkBack or VoiceOver. On Android each button names its
+   backup; on iPhone the menu does. A refused change is read out.
 
 ## Phone without the admin scope
 

@@ -89,7 +89,8 @@ struct BackupModelsEditor: View {
         let offers = BotModelSettings.offers(
             main: bot.modelSelection, chain: chain, instances: instances, config: config
         )
-        if loaded && offers.isEmpty {
+        // An empty list of AIs means that it did not load, which the page reports on its own.
+        if loaded && !instances.isEmpty && offers.isEmpty {
             Text("No other AI is available")
                 .foregroundStyle(.secondary)
         } else {
@@ -105,7 +106,7 @@ struct BackupModelsEditor: View {
             } label: {
                 Label("Add a backup AI", systemImage: "plus")
             }
-            .disabled(!loaded)
+            .disabled(offers.isEmpty)
             .accessibilityIdentifier("profile-backup-add")
         }
     }
@@ -207,17 +208,18 @@ private struct RefusalRow: View {
     let refusal: BotModelRefusal
 
     var body: some View {
-        text
+        Text(verbatim: sentence)
             .font(.footnote)
             .foregroundStyle(Color.seiraDangerText)
+            .onAppear { UIAccessibility.post(notification: .announcement, argument: sentence) }
     }
 
-    private var text: Text {
+    private var sentence: String {
         switch refusal {
-        case .needsUpdate: return Text("This computer can't take this change from a phone yet. Update Seira on it.")
-        case .forbidden: return Text("Change this on the computer.")
-        case let .server(sentence): return Text(verbatim: sentence)
-        case .failed: return Text("Couldn't save. Try again.")
+        case .needsUpdate: return String(localized: "This computer can't take this change from a phone yet. Update Seira on it.")
+        case .forbidden: return String(localized: "Change this on the computer.")
+        case let .server(sentence): return sentence
+        case .failed: return String(localized: "Couldn't save. Try again.")
         }
     }
 }

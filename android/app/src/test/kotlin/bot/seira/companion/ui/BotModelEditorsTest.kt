@@ -17,7 +17,6 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import bot.seira.companion.core.Bot
@@ -153,7 +152,10 @@ class BotModelEditorsTest {
     }
 
     private fun pick(field: String, choice: String) {
-        compose.onNodeWithText(field).performScrollTo().performClick()
+        // The fields wait for the list of AIs, which loads after the rest of the page.
+        val ready = hasText(field) and isEnabled()
+        compose.waitFor { compose.onAllNodes(ready).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNode(ready).performScrollTo().performClick()
         val item = hasText(choice) and hasAnyAncestor(isPopup())
         compose.waitFor { compose.onAllNodes(item).fetchSemanticsNodes().isNotEmpty() }
         compose.onNode(item).performClick()

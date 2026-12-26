@@ -115,7 +115,8 @@ internal fun BackupModelsEditor(
         }
         if (chain.size < BotModelSettings.MAX_BACKUPS) {
             val offers = BotModelSettings.offers(bot.modelSelection, chain, instances, config)
-            val none = loaded && offers.isEmpty()
+            // An empty list of AIs means that it did not load, which the page reports on its own.
+            val none = loaded && instances.isNotEmpty() && offers.isEmpty()
             ChoicePicker(
                 label = stringResource(R.string.profile_backup_add),
                 choices = if (none) {
