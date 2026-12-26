@@ -26,4 +26,12 @@
     <string name="inbox_decided_allowed">अनुमति दी गई</string>
     <string name="inbox_decided_denied">अस्वीकृत</string>
     <string name="inbox_decided_by">%1$s द्वारा</string>
+    <string name="inbox_swipe_answer">जवाब दें</string>
+    <string name="inbox_position">%2$d में से %1$d</string>
+    <string name="inbox_later_waiting">बाद में · %1$d बाकी</string>
+    <string name="inbox_later_show">दिखाएँ</string>
+    <string name="inbox_all_later_title">आपने सब कुछ बाद के लिए रखा</string>
+    <string name="inbox_all_later_body">ये कार्ड आपके जवाब तक यहीं रहेंगे।</string>
+    <string name="inbox_not_sent">आपका जवाब नहीं भेजा गया</string>
+    <string name="inbox_already_closed">वह अनुरोध पहले ही बंद हो चुका था, इसलिए आपके जवाब का उपयोग नहीं हुआ।</string>
 </resources>

@@ -120,6 +120,23 @@ class ApprovalNotificationTest {
     }
 
     @Test
+    fun `an approval answered on any device leaves the shade and the others stay`() = runTest {
+        val session = bind(fleetWith(NotificationFixture.permissionCard()))
+        poster.deliver(approvalFrame().copy(requestId = NotificationFixture.REQUEST_ID), sequence = 1)
+        poster.deliver(approvalFrame().copy(requestId = "request-2", threadId = "task-2"), sequence = 2)
+        assertEquals(2, manager.activeNotifications.size)
+        server.enqueue(NotificationFixture.ok())
+
+        session.submit(
+            NotificationFixture.THREAD_ID, NotificationFixture.REQUEST_ID, "Allow", isPermission = true,
+        )
+
+        val deadline = System.currentTimeMillis() + TestWaits.ASYNC_MS
+        while (manager.activeNotifications.size > 1 && System.currentTimeMillis() < deadline) Thread.sleep(20)
+        assertEquals(listOf("request-2"), manager.activeNotifications.map { it.notification.extras.getString(LocalNotificationPoster.EXTRA_REQUEST_ID) })
+    }
+
+    @Test
     fun `a card the session does not hold only gets Review`() = runTest {
         bind(Fleet(listOf(NotificationFixture.bot()), emptyList()))
 

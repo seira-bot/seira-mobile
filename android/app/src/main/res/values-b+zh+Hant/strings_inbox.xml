@@ -26,4 +26,12 @@
     <string name="inbox_decided_allowed">已允許</string>
     <string name="inbox_decided_denied">已拒絕</string>
     <string name="inbox_decided_by">由 %1$s 回答</string>
+    <string name="inbox_swipe_answer">回答</string>
+    <string name="inbox_position">第 %1$d 個，共 %2$d 個</string>
+    <string name="inbox_later_waiting">稍後 · %1$d 個待處理</string>
+    <string name="inbox_later_show">顯示</string>
+    <string name="inbox_all_later_title">你已將全部卡片延後</string>
+    <string name="inbox_all_later_body">這些卡片會留在這裡，直到你回答。</string>
+    <string name="inbox_not_sent">你的回答未傳送</string>
+    <string name="inbox_already_closed">該請求已關閉，因此你的回答未被採用。</string>
 </resources>

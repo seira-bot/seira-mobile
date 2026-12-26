@@ -26,4 +26,12 @@
     <string name="inbox_decided_allowed">許可済み</string>
     <string name="inbox_decided_denied">拒否済み</string>
     <string name="inbox_decided_by">回答者：%1$s</string>
+    <string name="inbox_swipe_answer">回答</string>
+    <string name="inbox_position">%1$d / %2$d</string>
+    <string name="inbox_later_waiting">あとで · %1$d 件待ち</string>
+    <string name="inbox_later_show">表示</string>
+    <string name="inbox_all_later_title">すべてあとに回しました</string>
+    <string name="inbox_all_later_body">これらのカードは回答するまでここに残ります。</string>
+    <string name="inbox_not_sent">回答は送信されませんでした</string>
+    <string name="inbox_already_closed">そのリクエストはすでに閉じていたため、回答は使われませんでした。</string>
 </resources>

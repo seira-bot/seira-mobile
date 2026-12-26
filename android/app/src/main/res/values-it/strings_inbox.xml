@@ -26,4 +26,12 @@
     <string name="inbox_decided_allowed">Consentito</string>
     <string name="inbox_decided_denied">Negato</string>
     <string name="inbox_decided_by">da %1$s</string>
+    <string name="inbox_swipe_answer">Rispondi</string>
+    <string name="inbox_position">%1$d di %2$d</string>
+    <string name="inbox_later_waiting">Più tardi · %1$d in attesa</string>
+    <string name="inbox_later_show">Mostra</string>
+    <string name="inbox_all_later_title">Hai rimandato tutto</string>
+    <string name="inbox_all_later_body">Queste schede restano qui finché non rispondi.</string>
+    <string name="inbox_not_sent">La tua risposta non è stata inviata</string>
+    <string name="inbox_already_closed">Quella richiesta era già chiusa, quindi la tua risposta non è stata usata.</string>
 </resources>

@@ -627,6 +627,9 @@ class CompanionClient internal constructor(
         )
     }
 
+    /** The cards that wait for the person, as the desktop's Inbox lists them. A computer without the list answers 404. */
+    suspend fun openAsks(): OpenAsks = send<InboxResponse>(makeRequest("GET", "/api/inbox")).openAsks
+
     /** What was answered in the last 30 days, newest first. A computer without the list answers 404. */
     suspend fun answeredAsks(): List<AnsweredAsk> =
         send<AnsweredAsksResponse>(makeRequest("GET", "/api/needs-you/answered")).items

@@ -35,7 +35,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -45,6 +47,7 @@ import androidx.compose.ui.unit.sp
 import bot.seira.companion.R
 import bot.seira.companion.core.AnsweredAsk
 import bot.seira.companion.core.AnsweredAsksResult
+import bot.seira.companion.core.AskResult
 import bot.seira.companion.core.BriefingRules
 import bot.seira.companion.core.BriefingView
 import bot.seira.companion.core.Routine
@@ -52,7 +55,6 @@ import bot.seira.companion.core.RoutineRun
 import bot.seira.companion.core.Session
 import bot.seira.companion.core.Todos
 import bot.seira.companion.core.needsYou
-import bot.seira.companion.ui.ApprovalAnswers
 import bot.seira.companion.ui.ChromeButton
 import bot.seira.companion.ui.CompanionNavigator
 import bot.seira.companion.ui.Destination
@@ -61,7 +63,7 @@ import bot.seira.companion.ui.RelativeStamp
 import bot.seira.companion.ui.home.inbox.BoardCardRow
 import bot.seira.companion.ui.home.inbox.BoardGoalRow
 import bot.seira.companion.ui.home.inbox.DecisionDeck
-import bot.seira.companion.ui.home.inbox.InboxDecisions
+import bot.seira.companion.ui.home.inbox.InboxDeck
 import bot.seira.companion.ui.home.inbox.InboxNews
 import bot.seira.companion.ui.home.inbox.KeepBoardCurrent
 import bot.seira.companion.ui.home.inbox.NewTodoSheet
@@ -69,12 +71,16 @@ import bot.seira.companion.ui.home.inbox.NewsItem
 import bot.seira.companion.ui.home.inbox.TitleSegment
 import bot.seira.companion.ui.home.inbox.boardItems
 import bot.seira.companion.ui.home.inbox.rememberBoardActions
+import bot.seira.companion.ui.decisions
 import bot.seira.companion.ui.localizedMobileCopy
 import bot.seira.companion.ui.localizedUpdateLine
 import bot.seira.companion.ui.theme.Seira
 import bot.seira.companion.ui.theme.SeiraIcons
 import bot.seira.companion.ui.updates
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+
+private const val CLOSED_NOTICE_MILLIS = 6_000L
 
 /** The Inbox tab: what waits for your answer, then the news. Next to it, the Board, when the computer has one. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -113,7 +119,20 @@ internal fun InboxTab(navigator: CompanionNavigator) {
     KeepBoardCurrent(session, boardActions, open = onBoard)
 
     val updates = remember(state, activityDetail) { state.updates(activityDetail) }
-    val decisions = remember(updates) { InboxDecisions.decisions(updates) }
+    val decisions = remember(state, updates) { state.decisions(updates) }
+    // The computer had already closed the request that the person answered.
+    var closedNotice by remember(runtime) { mutableStateOf(false) }
+    LaunchedEffect(closedNotice) {
+        if (closedNotice) {
+            delay(CLOSED_NOTICE_MILLIS)
+            closedNotice = false
+        }
+    }
+    LaunchedEffect(decisions) {
+        val open = decisions.mapTo(HashSet(), InboxDeck::key)
+        val later = navigator.laterAsks.filter { it in open }
+        if (status == Session.Status.Live && later != navigator.laterAsks) navigator.laterAsks = later
+    }
     var decided by remember(runtime) { mutableStateOf<List<AnsweredAsk>>(emptyList()) }
 
     suspend fun reloadDecided() {
@@ -124,7 +143,7 @@ internal fun InboxTab(navigator: CompanionNavigator) {
         }
     }
     // An ask that leaves the deck was answered, so the list is read again.
-    LaunchedEffect(status == Session.Status.Live, runtime, decisions.map { it.chat to it.line }) { reloadDecided() }
+    LaunchedEffect(status == Session.Status.Live, runtime, decisions.map(InboxDeck::key)) { reloadDecided() }
     val needsYou = remember(state, board) { state.needsYou(board) }
     val news = remember(updates, routines, runs, board) {
         InboxNews.build(updates, routines, runs, System.currentTimeMillis(), onBoard = board.cards.orEmpty())
@@ -148,6 +167,7 @@ internal fun InboxTab(navigator: CompanionNavigator) {
                 refreshing = true
                 boardActions.reload(byPerson = true)
                 if (!onBoard) {
+                    session.loadOpenAsks()
                     reload()
                     reloadDecided()
                 }
@@ -239,10 +259,28 @@ internal fun InboxTab(navigator: CompanionNavigator) {
                 item(key = "decisions-deck") {
                     DecisionDeck(
                         decisions = decisions,
+                        later = navigator.laterAsks,
+                        onLater = { navigator.laterAsks = it },
                         onAnswer = { update, card, choice ->
-                            ApprovalAnswers.choose(session, update.chat, card, choice)
+                            session.submit(update.chat, card, choice, quietly = true)
+                                .also { closedNotice = it is AskResult.Taken && it.closed }
                         },
-                        onOpenChat = { navigator.open(it.chat) },
+                        onOpenChat = { update ->
+                            navigator.open(update.chat)
+                            update.messageId?.let { session.focusAsk(update.chat, it) }
+                        },
+                    )
+                }
+            }
+            if (closedNotice) {
+                item(key = "decision-closed") {
+                    Text(
+                        text = stringResource(R.string.inbox_already_closed),
+                        fontSize = 13.sp,
+                        color = colors.ink2,
+                        modifier = Modifier
+                            .semantics { liveRegion = LiveRegionMode.Polite }
+                            .testTag("decision-closed"),
                     )
                 }
             }

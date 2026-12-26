@@ -26,4 +26,12 @@
     <string name="inbox_decided_allowed">İzin verildi</string>
     <string name="inbox_decided_denied">Reddedildi</string>
     <string name="inbox_decided_by">Yanıtlayan: %1$s</string>
+    <string name="inbox_swipe_answer">Yanıtla</string>
+    <string name="inbox_position">%1$d / %2$d</string>
+    <string name="inbox_later_waiting">Sonra · %1$d bekliyor</string>
+    <string name="inbox_later_show">Göster</string>
+    <string name="inbox_all_later_title">Hepsini ertelediniz</string>
+    <string name="inbox_all_later_body">Bu kartlar siz yanıtlayana kadar burada bekler.</string>
+    <string name="inbox_not_sent">Yanıtınız gönderilmedi</string>
+    <string name="inbox_already_closed">Bu istek zaten kapatılmıştı, bu yüzden yanıtınız kullanılmadı.</string>
 </resources>
