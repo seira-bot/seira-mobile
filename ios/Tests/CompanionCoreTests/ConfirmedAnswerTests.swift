@@ -50,6 +50,25 @@ final class ConfirmedAnswerTests: XCTestCase {
         }
     }
 
+    func testAnAnswerFromThisPhoneOrTheComputersListRetiresTheConfirmation() {
+        var settled = state(["t1": [ask("r1")]])
+        settled.settleAsk("r1", threadId: "t1")
+        XCTAssertFalse(confirmed().authorizes(current: shown, in: settled))
+
+        var closed = state(["t1": [ask("r1")]])
+        closed.takeOpenAsks(OpenAsks(), held: ["r1"])
+        XCTAssertFalse(confirmed().authorizes(current: shown, in: closed))
+    }
+
+    func testAListedRequestAuthorizesOnlyInItsOwnThread() throws {
+        var live = state([:])
+        let card = try XCTUnwrap(ask("r1").card)
+        live.takeOpenAsks(OpenAsks(cards: [OpenAsk(threadId: "t1", messageId: "m-r1", at: 1, card: card)]), held: [])
+        XCTAssertTrue(confirmed().authorizes(current: shown, in: live))
+        XCTAssertFalse(confirmed(thread: "t2").authorizes(current: shown, in: live))
+        XCTAssertFalse(confirmed(request: "r2").authorizes(current: shown, in: live))
+    }
+
     func testARequestThatLeftTheStateSendsNothing() {
         XCTAssertFalse(confirmed().authorizes(current: shown, in: state([:])))
         XCTAssertFalse(confirmed().authorizes(current: shown, in: state(["t1": []])))

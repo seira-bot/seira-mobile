@@ -192,9 +192,9 @@ struct TranscriptActions: Equatable {
         choice: String,
         rememberingPermission: Bool = true,
         confirmedFor runtime: RuntimeBinding? = nil
-    ) async {
-        guard let chat = liveChat else { return }
-        await session.answer(
+    ) async -> AskResult {
+        guard let chat = liveChat else { return .notSent }
+        return await session.answer(
             chat: chat, card: card, choice: choice, rememberingPermission: rememberingPermission,
             confirmedFor: runtime
         )
@@ -215,14 +215,18 @@ struct TranscriptActions: Equatable {
     }
 
     @MainActor
-    func allowForSession(_ card: OptionCard, advancedMode: Bool) async {
-        guard let chat = liveChat else { return }
-        await session.allowForSession(chat: chat, card: card, advancedMode: advancedMode)
+    func allowForSession(_ card: OptionCard, advancedMode: Bool) async -> AskResult {
+        guard let chat = liveChat else { return .notSent }
+        return await session.allowForSession(chat: chat, card: card, advancedMode: advancedMode)
     }
+
+    /// Whether the computer took an answer to this card, also before its patch arrives.
+    @MainActor
+    func isSettled(_ card: OptionCard?) -> Bool { session.isSettled(card) }
 
     /// A question only ever answers with text, never allow or deny.
     @MainActor
-    func answerQuestion(requestId: String, choice: String) async {
+    func answerQuestion(requestId: String, choice: String) async -> AskResult {
         await session.answer(threadId: threadId, requestId: requestId, choice: choice, isPermission: false)
     }
 

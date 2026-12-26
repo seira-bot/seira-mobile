@@ -5,6 +5,8 @@ import Foundation
 public struct NeedsYou: Equatable {
     /// The chats that wait for an answer.
     public let chats: [ChatUpdate]
+    /// The questions and approvals beyond the first one of each conversation.
+    public let moreAsks: Int
     /// The Board's cards that need the person, without the questions of `chats`.
     public let cards: [BoardCard]
     /// Those of `chats` that the Board has no question for, such as an approval in a group chat.
@@ -14,9 +16,10 @@ public struct NeedsYou: Equatable {
     /// The cards whose question was answered since the Board was read.
     private let answered: Set<String>
 
-    public var count: Int { chats.count + cards.count }
+    public var count: Int { chats.count + moreAsks + cards.count }
 
-    public init(updates: [ChatUpdate], board: BoardState) {
+    public init(updates: [ChatUpdate], board: BoardState, moreAsks: Int = 0) {
+        self.moreAsks = moreAsks
         chats = updates.filter { $0.kind == .needsYou }
         let asking = Set(chats.map(\.chat.threadId))
         let settled = board.askedWhenRead.subtracting(asking)

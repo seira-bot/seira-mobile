@@ -1806,7 +1806,7 @@ final class Session: ObservableObject {
                 activityUpdates.send(event.threadId)
             }
             if case let .notify(notification) = frame.frame {
-                NotificationCoordinator.shared.deliver(notification, sequence: frame.seq)
+                NotificationCoordinator.shared.deliver(notification, sequence: frame.seq, computer: connection?.id)
             }
         }
         followNeedsYou(after: batch)
@@ -1832,6 +1832,11 @@ final class Session: ObservableObject {
                                 ifCursorMatches: expectedCursor) else { continue }
             log.info("hydrated \(snapshot.fleet.bots.count, privacy: .public) bots, \(snapshot.fleet.groups.count, privacy: .public) rooms")
             updateBadge()
+            // A new connection does not wait out the pause after a lost read.
+            askReadTask?.cancel()
+            askReadTask = nil
+            askListRefused = false
+            readOpenAsksSoon()
             if state.servedFor != nil {
                 checkSavedCopy()
                 scheduleCopySave()
@@ -2451,30 +2456,33 @@ final class Session: ObservableObject {
 
     /// `confirmedFor` is the runtime a dialog showed when the person confirmed. With it, the answer is checked again
     /// at the request boundary: it goes out only while that runtime is the active one and the same request still
-    /// waits in this thread. Otherwise nothing is sent.
+    /// waits in this thread. Otherwise nothing is sent. With `quietly`, the caller shows a failure itself.
+    @discardableResult
     func answer(
         chat: Chat,
         card: OptionCard,
         choice: String,
         rememberingPermission: Bool = true,
-        confirmedFor runtime: RuntimeBinding? = nil
-    ) async {
-        guard let requestId = card.requestId else { return }
+        confirmedFor runtime: RuntimeBinding? = nil,
+        quietly: Bool = false
+    ) async -> AskResult {
+        guard let requestId = card.requestId else { return .notSent }
         if let runtime {
             let confirmed = ConfirmedAnswer(runtime: runtime, threadId: chat.threadId, requestId: requestId)
-            guard confirmed.authorizes(current: bindRuntime(), in: state) else { return }
+            guard confirmed.authorizes(current: bindRuntime(), in: state) else { return .notSent }
         }
         if rememberingPermission, card.shouldRememberPermission(for: choice), case let .bot(bot) = chat {
             await alwaysAllow(bot: bot, card: card)
         }
-        await answer(
+        return await answer(
             threadId: chat.threadId,
             requestId: requestId,
             choice: choice,
             isPermission: card.isPermission,
             behavior: card.responseBehavior(for: choice),
             reviewedSha256: card.skillRequest?.reviewedSha256,
-            confirmedFor: runtime
+            confirmedFor: runtime,
+            quietly: quietly
         )
     }
 
@@ -2638,6 +2646,7 @@ final class Session: ObservableObject {
 
     /// The same answer, from something that only has the ids — the Live
     /// Activity's buttons.
+    @discardableResult
     func answer(
         threadId: String,
         requestId: String,
@@ -2645,17 +2654,18 @@ final class Session: ObservableObject {
         isPermission: Bool,
         behavior preset: String? = nil,
         reviewedSha256: String? = nil,
-        confirmedFor runtime: RuntimeBinding? = nil
-    ) async {
-        // The request boundary: no suspension point lies between this check and the client `perform` takes, and
-        // `perform` checks again after it waited, so the client that sends is the one of the runtime that was confirmed.
+        confirmedFor runtime: RuntimeBinding? = nil,
+        quietly: Bool = false
+    ) async -> AskResult {
+        // The request boundary: no suspension point lies between this check and the client `sendAnswer` takes, and
+        // `sendAnswer` checks again after it waited, so the client that sends is the one of the runtime that was confirmed.
         let confirmed = runtime.map { ConfirmedAnswer(runtime: $0, threadId: threadId, requestId: requestId) }
-        guard confirmed?.authorizes(current: bindRuntime(), in: state) != false else { return }
+        guard confirmed?.authorizes(current: bindRuntime(), in: state) != false else { return .notSent }
 #if DEBUG
-        if answerListingDemo(threadId: threadId, requestId: requestId, choice: choice) { return }
+        if answerListingDemo(threadId: threadId, requestId: requestId, choice: choice) { return .taken(closed: false) }
 #endif
-        await perform(confirmed: confirmed) {
-            _ = try await $0.answer(
+        return await sendAnswer(threadId: threadId, requestId: requestId, confirmed: confirmed, quietly: quietly) {
+            try await $0.answer(
                 option: choice,
                 isPermission: isPermission,
                 threadId: threadId,
@@ -2664,6 +2674,51 @@ final class Session: ObservableObject {
                 reviewedSha256: reviewedSha256
             )
         }
+    }
+
+    /// Sends one answer and settles its card as soon as the computer takes it. `confirmed` is checked again after the
+    /// wait for an encrypted session, right before `send` runs.
+    private func sendAnswer(
+        threadId: String,
+        requestId: String,
+        confirmed: ConfirmedAnswer? = nil,
+        quietly: Bool = false,
+        _ send: (CompanionClient) async throws -> String?
+    ) async -> AskResult {
+        guard var client else { return .failed(String(localized: "This computer is offline.")) }
+        let binding = bindRuntime()
+        if let encrypted {
+            client = await encrypted.ready()
+            guard isCurrent(binding), confirmed?.authorizes(current: bindRuntime(), in: state) != false else { return .notSent }
+        }
+        do {
+            let outcome = try await send(client)
+            if isCurrent(binding) { settleAsk(requestId, threadId: threadId) }
+            return .taken(closed: outcome == "unavailable")
+        } catch {
+            guard isCurrent(binding) else { return .failed(error.localizedDescription) }
+            if (error as? APIError)?.isUnauthorized == true {
+                status = .unauthorized
+            } else {
+                if !quietly { actionError = error.localizedDescription }
+                // The computer can refuse because the request closed: its list tells.
+                readOpenAsksSoon()
+            }
+            return .failed(error.localizedDescription)
+        }
+    }
+
+    private func settleAsk(_ requestId: String, threadId: String) {
+        var settled = state
+        settled.settleAsk(requestId, threadId: threadId)
+        state = settled
+        updateBadge()
+        clearClosedNotifications()
+        readOpenAsksSoon()
+    }
+
+    func isSettled(_ card: OptionCard?) -> Bool {
+        card?.requestId.map(state.settledAsks.contains) == true
     }
 
     /// What became of an answer typed in words.
@@ -2692,6 +2747,7 @@ final class Session: ObservableObject {
                 behavior: "answer",
                 message: answer
             )
+            if runtimeGeneration == runtime { settleAsk(requestId, threadId: chat.threadId) }
             return outcome == "unavailable" ? .gone : .answered
         } catch let error as APIError where error.isUnauthorized {
             if runtimeGeneration == runtime { status = .unauthorized }
@@ -2714,9 +2770,10 @@ final class Session: ObservableObject {
 
     /// Allow this tool for the rest of the session. Sent only when the card says the
     /// computer honors it; the phone never invents the grant.
-    func allowForSession(chat: Chat, card: OptionCard, advancedMode: Bool) async {
-        guard card.offersSessionAllow(advancedMode: advancedMode), let requestId = card.requestId else { return }
-        await perform {
+    @discardableResult
+    func allowForSession(chat: Chat, card: OptionCard, advancedMode: Bool) async -> AskResult {
+        guard card.offersSessionAllow(advancedMode: advancedMode), let requestId = card.requestId else { return .notSent }
+        return await sendAnswer(threadId: chat.threadId, requestId: requestId) {
             try await $0.respond(
                 threadId: chat.threadId,
                 requestId: requestId,
@@ -4188,7 +4245,11 @@ final class Session: ObservableObject {
         guard !batch.allSatisfy({ $0.isTextDelta }) else { return }
         let asking = state.asking()
         let threads = Set(asking.map(\.chat.threadId))
-        if threads != askingThreads || batch.contains(where: { $0.frame.changesNeedsYou }) { readBoardSoon() }
+        if threads != askingThreads || batch.contains(where: { $0.frame.changesNeedsYou }) {
+            readBoardSoon()
+            readOpenAsksSoon()
+            clearClosedNotifications()
+        }
         askingThreads = threads
         updateBadge(asking: asking)
     }
@@ -4199,7 +4260,98 @@ final class Session: ObservableObject {
         guard let binding = accessBinding() else { return }
         let board = boardModel.state(for: binding)
         guard board.isSettled else { return }
-        NotificationCoordinator.shared.setBadge(NeedsYou(updates: asking ?? state.asking(), board: board).count)
+        NotificationCoordinator.shared.setBadge(
+            NeedsYou(updates: asking ?? state.asking(), board: board, moreAsks: state.moreAsks()).count
+        )
+    }
+
+    /// The Inbox cards the person put off, oldest first.
+    @Published var laterAsks: [String] = []
+
+    /// Set when the computer has no list for this phone. A new connection asks again: the computer can be updated.
+    private var askListRefused = false
+    private var askReadWanted = false
+    private var askReadTask: Task<Void, Never>?
+
+    /// Reads which cards wait for the person, from the list the desktop's Inbox shows. A failure is silent: the phone
+    /// keeps what it knew.
+    @discardableResult
+    func loadOpenAsks() async -> AsksRead {
+        let binding = bindRuntime()
+        let held = state.heldAsks()
+        do {
+            let list = try await withClient { try await $0.openAsks() }
+            guard isCurrent(binding) else { return .failed }
+            changeOpenAsks { $0.takeOpenAsks(list, held: held) }
+            return .loaded
+        } catch APIError.status(let code, _) where code == 403 || code == 404 {
+            guard isCurrent(binding) else { return .failed }
+            askListRefused = true
+            changeOpenAsks { $0.dropOpenAsks() }
+            return .unavailable
+        } catch {
+            return .failed
+        }
+    }
+
+    private func changeOpenAsks(_ change: (inout CompanionState) -> Void) {
+        var updated = state
+        change(&updated)
+        if updated.openAsks != state.openAsks || updated.closedAsks != state.closedAsks { state = updated }
+        updateBadge()
+        clearClosedNotifications()
+    }
+
+    /// Reads the list shortly, once for everything that changed together. A lost read is tried again, ever slower.
+    private func readOpenAsksSoon() {
+        askReadWanted = true
+        guard askReadTask == nil else { return }
+        askReadTask = Task { [weak self] in
+            var wait: UInt64 = 1_500_000_000
+            while let self, self.askReadWanted, !self.askListRefused, self.status == .live || self.status == .connecting {
+                self.askReadWanted = false
+                if await self.loadOpenAsks() == .failed {
+                    self.askReadWanted = true
+                    wait = min(wait * 2, 60_000_000_000)
+                } else {
+                    wait = 1_500_000_000
+                }
+                try? await Task.sleep(nanoseconds: wait)
+                if Task.isCancelled { return }
+            }
+            self?.askReadTask = nil
+        }
+    }
+
+    /// An approval or a question that was answered on any device must not stay in Notification Center.
+    private func clearClosedNotifications() {
+        guard let connection else { return }
+        NotificationCoordinator.shared.clearClosedAsks(in: state, computer: connection.id)
+    }
+
+    /// Brings an open chat to the message that holds a card. The chat opens without this, so a failure is silent.
+    func focusAsk(_ messageId: String, inThread threadId: String) {
+        if state.messages[threadId]?.contains(where: { $0.id == messageId }) == true {
+            focusedMessageId = messageId
+            return
+        }
+        let binding = bindRuntime()
+        Task {
+            guard let page = try? await withClient({ try await $0.messages(threadId: threadId, around: messageId) }),
+                  isCurrent(binding) else { return }
+            state.merge(page, intoThread: threadId)
+            focusedMessageId = messageId
+        }
+    }
+
+    /// The chat of an ask, ready to open. A room shows one conversation at a time, so it moves to the one that asks.
+    func chatToOpen(for ask: ChatUpdate) async -> Chat {
+        guard case let .room(asking) = ask.chat, let room = state.rooms.first(where: { $0.id == asking.id }),
+              room.threadId != asking.threadId else { return ask.chat }
+        let binding = bindRuntime()
+        guard let moved = try? await withClient({ try await $0.switchTask(groupId: asking.id, threadId: asking.threadId) }),
+              commit(.room(moved), for: binding) else { return ask.chat }
+        return .room(moved)
     }
 
     /// Asks once per access whether a phone may move Board cards.

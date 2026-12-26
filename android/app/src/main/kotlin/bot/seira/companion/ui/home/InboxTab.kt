@@ -262,8 +262,18 @@ internal fun InboxTab(navigator: CompanionNavigator) {
                         later = navigator.laterAsks,
                         onLater = { navigator.laterAsks = it },
                         onAnswer = { update, card, choice ->
-                            session.submit(update.chat, card, choice, quietly = true)
-                                .also { closedNotice = it is AskResult.Taken && it.closed }
+                            val result = if (card.questions.isEmpty()) {
+                                session.submit(update.chat, card, choice, quietly = true)
+                            } else {
+                                session.submit(
+                                    threadId = update.chat.threadId,
+                                    requestId = card.requestId.orEmpty(),
+                                    choice = choice,
+                                    isPermission = false,
+                                    quietly = true,
+                                )
+                            }
+                            result.also { closedNotice = it is AskResult.Taken && it.closed }
                         },
                         onOpenChat = { update ->
                             navigator.open(update.chat)

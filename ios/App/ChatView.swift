@@ -3964,6 +3964,8 @@ struct CardView: View {
             .seiraCard(radius: 22)
             .modifier(CardSwipeFrame(enabled: canSwipe(card), swiping: $swiping, onDecision: arm))
             .feedback(.success, trigger: card.outcome?.isPositive == true)
+            // An answer the computer took stays taken when the card scrolls away before its patch arrives.
+            .onAppear { if card.isPending, actions.isSettled(card) { answering = true } }
         }
     }
 
@@ -3987,11 +3989,14 @@ struct CardView: View {
         Haptics.selection()
         answering = true
         Task {
+            var taken = false
             await answer.send { card, choice, runtime in
-                await actions.answer(card, choice: choice, rememberingPermission: false, confirmedFor: runtime)
+                taken = await actions.answer(
+                    card, choice: choice, rememberingPermission: false, confirmedFor: runtime
+                ).isTaken
             }
             armed = nil
-            answering = false
+            answering = taken
         }
     }
 
@@ -4141,8 +4146,7 @@ struct CardView: View {
                 Haptics.selection()
                 answering = true
                 Task {
-                    await actions.allowForSession(card, advancedMode: advancedMode)
-                    answering = false
+                    answering = await actions.allowForSession(card, advancedMode: advancedMode).isTaken
                 }
             } label: {
                 Text("Allow for this session")
@@ -4193,8 +4197,7 @@ struct CardView: View {
                 answering = true
                 Task {
                     await actions.alwaysAllow(card)
-                    await actions.answer(card, choice: allow, rememberingPermission: false)
-                    answering = false
+                    answering = await actions.answer(card, choice: allow, rememberingPermission: false).isTaken
                 }
             }
             .font(.seira(12, .regular, relativeTo: .caption))
@@ -4256,8 +4259,7 @@ struct CardView: View {
         Haptics.selection()
         answering = true
         Task {
-            await actions.answer(card, choice: option)
-            answering = false
+            answering = await actions.answer(card, choice: option).isTaken
         }
     }
 

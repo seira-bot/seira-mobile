@@ -38,7 +38,7 @@ internal object InboxDecisions {
 
     fun kind(card: OptionCard?): DecisionKind = when {
         card == null -> DecisionKind.WAITING
-        card.isPermission -> DecisionKind.APPROVAL
+        card.isPermission && card.questions.isEmpty() -> DecisionKind.APPROVAL
         else -> DecisionKind.QUESTION
     }
 

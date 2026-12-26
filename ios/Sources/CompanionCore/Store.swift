@@ -86,6 +86,12 @@ public struct CompanionState: Sendable {
     /// The newest `at` trimmed from each thread: a patch for a message we do
     /// not hold from at or before it is a change to history, not a new line.
     private(set) var trimmedThrough: [String: Double] = [:]
+    /// What the computer lists as waiting for the person. Nil until it answers, and on a computer without the list.
+    public internal(set) var openAsks: OpenAsks?
+    /// Requests that this phone answered, oldest first. A hydrate keeps them: an old copy of the card can still arrive.
+    public internal(set) var settledAsks: [String] = []
+    /// Requests that the phone holds a card for, and that the computer no longer lists.
+    public internal(set) var closedAsks: Set<String> = []
     /// Whether there is more transcript above a fetched page, per thread.
     /// An absent entry means no page has loaded; SSE tails do not set this.
     /// A trimmed thread sets it, because the computer still has what was
@@ -355,15 +361,26 @@ public struct CompanionState: Sendable {
         // which do: only those pay for working out which of their cards are
         // on the visible branch. Home, Live Activities and the widgets each
         // ask on every publish, so this must not walk every message.
-        guard !pendingCardThreads.isEmpty else { return [] }
+        guard !pendingCardThreads.isEmpty || openAsks?.cards.isEmpty == false else { return [] }
+        // On a team server one request can sit in two chats: where the bot asked, and the person's own inbox.
+        var homes: [String: String] = [:]
+        for ask in openAsks?.cards ?? [] {
+            if let requestId = ask.card.requestId, let threadId = ask.threadId { homes[requestId] = threadId }
+        }
         var out: [(threadId: String, message: Message)] = []
         // Sorted for a stable order between equal times; the set's own
         // order changes from launch to launch.
         for threadId in pendingCardThreads.sorted() where isActiveThread(threadId) {
-            for message in visibleTranscript(forThread: threadId) where message.card?.isPending == true {
+            let branch = visibleTranscript(forThread: threadId)
+            let passed = openAsks == nil
+                ? Self.passedQuestions(in: branch, room: bot(forThread: threadId) == nil)
+                : []
+            for message in branch where waits(message.card) && !passed.contains(message.id) {
+                if let requestId = message.card?.requestId, let home = homes[requestId], home != threadId { continue }
                 out.append((threadId: threadId, message: message))
             }
         }
+        out += listedApprovals()
         return out.sorted { $0.message.at > $1.message.at }
     }
 
@@ -371,7 +388,7 @@ public struct CompanionState: Sendable {
     /// thread nobody owns any more is not something anyone can answer.
     private func isActiveThread(_ threadId: String) -> Bool {
         bots.contains { $0.threadId == threadId || $0.tasks?.contains(where: { $0.threadId == threadId }) == true }
-            || rooms.contains { $0.threadId == threadId }
+            || rooms.contains { $0.threadId == threadId || $0.tasks?.contains { $0.threadId == threadId } == true }
     }
 
     /// Visible conversations worth a badge. The bot-level flag is an

@@ -1394,6 +1394,11 @@ public struct CompanionClient: Sendable {
         ).items
     }
 
+    /// What waits for the person, as the desktop's Inbox lists it. A computer without the list answers 403 or 404.
+    public func openAsks() async throws -> OpenAsks {
+        try await send(try makeRequest("GET", "/api/inbox"), as: InboxResponse.self).openAsks
+    }
+
     /// One folder of a Team Cloud's files; "" is the top. Off a Team Cloud the server answers 404.
     public func teamFiles(path: String) async throws -> TeamFilesListing {
         try await send(
