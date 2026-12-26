@@ -1,12 +1,14 @@
 # Data on Android and iOS
 
 With Advanced mode on, Settings > Workspace has a Data page to read only, for a pairing with the admin
-scope. `DataSettingsTest`, `DataSettingsScreenTest` (Android) and `DataSettingsTests` (iOS core) cover the
-rules with a fake computer. The iOS screen has no automatic test.
+scope. `DataSettingsTest`, `StorageReportTest`, `DataSettingsScreenTest` (Android), `DataSettingsTests` and
+`StorageReportTests` (iOS core) cover the rules with a fake computer. The iOS screen has no automatic test.
 
 The page reads `threads` and `decisions` of `GET /api/config`. The computer leaves out a limit that is off,
-so the page says "Turned off" only when the answer has a `threads` object. Storage, the space of each bot,
-Trash and Activity are not on the page, because no route for them is open to a phone.
+so the page says "Turned off" only when the answer has a `threads` object. **Space used by bots** comes from
+`GET /api/storage`, which loads after the settings because the computer measures when it is asked. An older
+computer answers 404 there, and the page leaves that part out. Trash and Activity are not on the page,
+because no route for them is open to a phone.
 
 Check on each phone against a real computer:
 
@@ -26,3 +28,10 @@ Check on each phone against a real computer:
    Turn flight mode off and tap "Try again".
 9. Switch to another computer. The page shows the values of that computer, never the old ones.
 10. With TalkBack or VoiceOver on, each row reads its name and its value together.
+11. Compare **Space used by bots** with the desktop: the same bots in the same order, then old update downloads
+    and temporary files, with the same sizes. The page has no button that clears or frees anything.
+12. On a computer with many files, open the page. The settings show at once, and the last part reads
+    "Measuring…" until the sizes come.
+13. Stop Seira on the computer while the page reads "Measuring…". The settings stay, and the last part says
+    that the space could not be measured. Start Seira again. The sizes come by themselves or after "Try again".
+14. Connect to a computer that does not know `GET /api/storage`. The page has no Space used by bots.

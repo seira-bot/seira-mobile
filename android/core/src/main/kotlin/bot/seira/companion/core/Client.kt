@@ -351,14 +351,15 @@ class CompanionClient internal constructor(
      * `POST /api/live/session` waits on the Mac, which waits on OpenAI (up to
      * 20 s), behind a sidecar that allows 30 s for headers. The action client
      * gives up at 20 s, which would abandon a call the Mac is still creating.
+     * `GET /api/storage` waits as long while the computer measures.
      */
-    private val liveSessionClient = guardedClient.newBuilder()
+    private val sidecarWaitClient = guardedClient.newBuilder()
         .followRedirects(baseClient.followRedirects && !connection.pairedWithServer)
         .followSslRedirects(baseClient.followSslRedirects && !connection.pairedWithServer)
         .dns(endpoint?.dns ?: baseClient.dns)
-        .callTimeout(LIVE_SESSION_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+        .callTimeout(SIDECAR_WAIT_TIMEOUT_SECONDS, TimeUnit.SECONDS)
         .connectTimeout(ACTION_TIMEOUT_SECONDS, TimeUnit.SECONDS)
-        .readTimeout(LIVE_SESSION_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+        .readTimeout(SIDECAR_WAIT_TIMEOUT_SECONDS, TimeUnit.SECONDS)
         .writeTimeout(ACTION_TIMEOUT_SECONDS, TimeUnit.SECONDS)
         .build()
 
@@ -674,6 +675,16 @@ class CompanionClient internal constructor(
                 query = if (refresh) listOf("refresh" to "1") else emptyList(),
             ),
         )
+    } catch (error: APIError.Status) {
+        if (error.code == 403 || error.code == 404) null else throw error
+    }
+
+    /**
+     * The space that the bots use. Null when this computer does not tell a phone, such as an older one. The computer
+     * measures when it is asked, so this read waits as long as the sidecar does.
+     */
+    suspend fun storageReport(): StorageReport? = try {
+        StorageReport.of(send<JsonObject>(makeRequest("GET", "/api/storage"), sidecarWaitClient))
     } catch (error: APIError.Status) {
         if (error.code == 403 || error.code == 404) null else throw error
     }
@@ -1901,7 +1912,7 @@ class CompanionClient internal constructor(
                 put("client", "android")
             },
         )
-        val raw = perform(request, liveSessionClient)
+        val raw = perform(request, sidecarWaitClient)
         if (raw.code == 409) {
             val conflict = runCatching {
                 CompanionJson.decodeFromString<LiveConflictBody>(raw.data.toString(Charsets.UTF_8))
@@ -2165,7 +2176,7 @@ class CompanionClient internal constructor(
         const val BULK_DELETE_CHUNK = 200
 
         private const val ACTION_TIMEOUT_SECONDS = 20L
-        private const val LIVE_SESSION_TIMEOUT_SECONDS = 35L
+        private const val SIDECAR_WAIT_TIMEOUT_SECONDS = 35L
         private const val CREDENTIAL_TIMEOUT_SECONDS = 115L
         private const val PHONE_JOB_POLL_TIMEOUT_SECONDS = 40L
         private const val AVATAR_GENERATION_TIMEOUT_SECONDS = 150L

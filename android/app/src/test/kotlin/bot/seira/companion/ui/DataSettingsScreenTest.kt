@@ -21,6 +21,7 @@ import bot.seira.companion.core.Frame
 import bot.seira.companion.core.Session
 import bot.seira.companion.core.StreamFrame
 import bot.seira.companion.waitFor
+import java.util.concurrent.TimeUnit
 import kotlin.test.assertEquals
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.flow
@@ -49,12 +50,17 @@ class DataSettingsScreenTest {
     @Volatile
     private var config = MockResponse().setResponseCode(500)
 
+    /** An older computer has no such route. */
+    @Volatile
+    private var storage = MockResponse().setResponseCode(404)
+
     @Before
     fun start() {
         server = MockWebServer()
         server.dispatcher = object : Dispatcher() {
             override fun dispatch(request: RecordedRequest): MockResponse = when (request.path) {
                 "/api/config" -> config
+                "/api/storage" -> storage
                 else -> MockResponse().setResponseCode(404)
             }
         }
@@ -181,6 +187,76 @@ class DataSettingsScreenTest {
     }
 
     @Test
+    fun `the space of each bot comes last, biggest first, with no control`() {
+        config = json("""{"threads":{"cleanupDays":30}}""")
+        storage = json(
+            """{"bots":[{"botId":"a","name":"Builder","totalBytes":3327341363},{"botId":"b","name":"Scout","totalBytes":0}],
+                "updaterBytes":241172480,"tmpBytes":1536,"measuredAt":1}""",
+        )
+        mount()
+        openPage()
+        waitForRow("Builder", "3.1 GB")
+        val inOrder = listOf(
+            row("Clear old conversations automatically", "After 30 days"),
+            compose.onNodeWithText("Space used by bots"),
+            row("Builder", "3.1 GB"),
+            row("Scout", "0 B"),
+            row("Old update downloads", "230 MB"),
+            row("Temporary files", "1.5 KB"),
+            compose.onNodeWithText("Clear history and free up space on the computer."),
+        )
+        val tops = inOrder.map { it.fetchSemanticsNode().positionInRoot.y }
+        assertEquals(tops.sorted().distinct(), tops)
+        compose.onAllNodes(hasClickAction()).assertCountEquals(1)
+    }
+
+    @Test
+    fun `the settings show while the computer still measures`() {
+        config = json("""{"threads":{"cleanupDays":30}}""")
+        storage = json("""{"bots":[],"updaterBytes":0,"tmpBytes":0}""").setHeadersDelay(2, TimeUnit.SECONDS)
+        mount()
+        openPage()
+        waitForText("Measuring…")
+        row("Clear old conversations automatically", "After 30 days").assertExists()
+        waitForRow("Temporary files", "0 B")
+        compose.onAllNodesWithText("Measuring…").assertCountEquals(0)
+    }
+
+    @Test
+    fun `a failed measurement keeps the settings and can be tried again`() {
+        config = json("""{"threads":{"cleanupDays":30}}""")
+        storage = MockResponse().setResponseCode(504)
+        mount()
+        openPage()
+        waitForText("The space could not be measured.")
+        row("Clear old conversations automatically", "After 30 days").assertExists()
+        storage = json("""{"bots":[],"updaterBytes":0,"tmpBytes":0}""")
+        compose.onNodeWithText("Try again").performScrollTo().performClick()
+        waitForRow("Old update downloads", "0 B")
+        compose.onAllNodesWithText("The space could not be measured.").assertCountEquals(0)
+    }
+
+    @Test
+    fun `an older computer has no part for the space`() {
+        config = json("""{"threads":{"cleanupDays":30}}""")
+        mount()
+        openPage()
+        waitForRow("Clear old conversations automatically", "After 30 days")
+        compose.waitFor { compose.onAllNodesWithText("Measuring…").fetchSemanticsNodes().isEmpty() }
+        compose.onAllNodesWithText("Space used by bots").assertCountEquals(0)
+        compose.onAllNodesWithText("The space could not be measured.").assertCountEquals(0)
+    }
+
+    @Test
+    fun `a switch never shows the space of the old computer`() {
+        storage = json("""{"bots":[{"name":"Builder","totalBytes":1024}],"updaterBytes":0,"tmpBytes":0}""")
+        withSecondComputer(json("""{"decisions":{"retentionDays":45}}"""), before = { waitForRow("Builder", "1 KB") }) {
+            waitForRow("Days to keep", "45")
+            compose.onAllNodesWithText("Builder").assertCountEquals(0)
+        }
+    }
+
+    @Test
     fun `simple mode has no row and closes the page`() {
         config = json("""{"threads":{"cleanupDays":30}}""")
         mount(advanced = false)
@@ -223,7 +299,7 @@ class DataSettingsScreenTest {
     }
 
     /** Opens the page of the first computer, changes to a second one with its own answer, then runs [check]. */
-    private fun withSecondComputer(secondConfig: MockResponse, check: () -> Unit) {
+    private fun withSecondComputer(secondConfig: MockResponse, before: () -> Unit = {}, check: () -> Unit) {
         val second = MockWebServer()
         second.dispatcher = object : Dispatcher() {
             override fun dispatch(request: RecordedRequest): MockResponse =
@@ -235,6 +311,7 @@ class DataSettingsScreenTest {
             mount(other = second)
             openPage()
             waitForRow("Clear old conversations automatically", "After 30 days")
+            before()
             compose.runOnIdle { scene.session.switchComputer("second") }
             compose.waitFor { scene.session.connection.value?.id == "second" }
             check()

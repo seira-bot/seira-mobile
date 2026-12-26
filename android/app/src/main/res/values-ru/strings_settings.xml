@@ -159,4 +159,10 @@
     <string name="data_settings_approvals">История одобрений</string>
     <string name="data_settings_days_to_keep">Сколько дней хранить</string>
     <string name="data_settings_fixed">Это значение задано вне приложения, поэтому Seira не может его изменить.</string>
+    <string name="data_settings_space">Место, занятое ботами</string>
+    <string name="data_settings_updates">Старые загрузки обновлений</string>
+    <string name="data_settings_temporary">Временные файлы</string>
+    <string name="data_settings_measuring">Измерение…</string>
+    <string name="data_settings_space_failed">Не удалось измерить место.</string>
+    <string name="data_settings_space_note">Очистить историю и освободить место можно на компьютере.</string>
 </resources>

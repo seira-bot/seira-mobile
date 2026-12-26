@@ -157,4 +157,10 @@
     <string name="data_settings_approvals">Onay geçmişi</string>
     <string name="data_settings_days_to_keep">Saklanacak gün sayısı</string>
     <string name="data_settings_fixed">Bu ayar uygulamanın dışında belirlendiği için Seira değiştiremez.</string>
+    <string name="data_settings_space">Botların kullandığı alan</string>
+    <string name="data_settings_updates">Eski güncelleme indirmeleri</string>
+    <string name="data_settings_temporary">Geçici dosyalar</string>
+    <string name="data_settings_measuring">Ölçülüyor…</string>
+    <string name="data_settings_space_failed">Alan ölçülemedi.</string>
+    <string name="data_settings_space_note">Geçmişi temizleme ve yer açma işlemleri bilgisayarda yapılır.</string>
 </resources>

@@ -156,4 +156,10 @@
     <string name="data_settings_approvals">承認履歴</string>
     <string name="data_settings_days_to_keep">保存する日数</string>
     <string name="data_settings_fixed">この設定はアプリの外で決められているため、Seiraでは変更できません。</string>
+    <string name="data_settings_space">ボットが使っている容量</string>
+    <string name="data_settings_updates">古いアップデートのダウンロード</string>
+    <string name="data_settings_temporary">一時ファイル</string>
+    <string name="data_settings_measuring">測定中…</string>
+    <string name="data_settings_space_failed">容量を測定できませんでした。</string>
+    <string name="data_settings_space_note">履歴の消去と空き容量の確保はコンピュータで行います。</string>
 </resources>

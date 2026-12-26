@@ -157,4 +157,10 @@
     <string name="data_settings_approvals">Cronologia delle approvazioni</string>
     <string name="data_settings_days_to_keep">Giorni di conservazione</string>
     <string name="data_settings_fixed">Questa impostazione è definita fuori dall\'app, quindi Seira non può cambiarla.</string>
+    <string name="data_settings_space">Spazio usato dai bot</string>
+    <string name="data_settings_updates">Vecchi download degli aggiornamenti</string>
+    <string name="data_settings_temporary">File temporanei</string>
+    <string name="data_settings_measuring">Misurazione in corso…</string>
+    <string name="data_settings_space_failed">Impossibile misurare lo spazio.</string>
+    <string name="data_settings_space_note">Cancella la cronologia e libera spazio sul computer.</string>
 </resources>

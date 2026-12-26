@@ -159,4 +159,10 @@
     <string name="data_settings_approvals">Historia zatwierdzeń</string>
     <string name="data_settings_days_to_keep">Liczba dni przechowywania</string>
     <string name="data_settings_fixed">To ustawienie jest określone poza aplikacją, więc Seira nie może go zmienić.</string>
+    <string name="data_settings_space">Miejsce zajęte przez boty</string>
+    <string name="data_settings_updates">Stare pobrane aktualizacje</string>
+    <string name="data_settings_temporary">Pliki tymczasowe</string>
+    <string name="data_settings_measuring">Mierzenie…</string>
+    <string name="data_settings_space_failed">Nie udało się zmierzyć miejsca.</string>
+    <string name="data_settings_space_note">Historię wyczyścisz, a miejsce zwolnisz na komputerze.</string>
 </resources>
