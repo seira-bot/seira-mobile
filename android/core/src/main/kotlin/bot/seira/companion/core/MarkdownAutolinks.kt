@@ -98,16 +98,19 @@ object MarkdownAutolinks {
     fun rewrite(source: String): String = rewriteWithAddressLabels(source).text
 
     /**
-     * [addressLabels] are the offsets in [text] of each label that spells out a web address or POSIX path. A `~~` in
-     * one is part of the address unless nothing else can close the spoiler, which only the inline parser can tell.
+     * [addressLabels] are the links in [text] whose label spells out a web address or POSIX path. A `~~` in such a
+     * label is part of the address unless nothing else can close the spoiler, which only the inline parser can tell.
      */
-    data class Rewritten(val text: String, val addressLabels: List<IntRange>)
+    data class Rewritten(val text: String, val addressLabels: List<AddressLabel>)
+
+    /** The offsets of a label, without its brackets, and the offset after the whole `[label](destination)`. */
+    data class AddressLabel(val start: Int, val end: Int, val linkEnd: Int)
 
     fun rewriteWithAddressLabels(source: String): Rewritten {
         val matches = scan(source)
         if (matches.isEmpty()) return Rewritten(source, emptyList())
         val out = StringBuilder(source.length + matches.size * 32)
-        val addressLabels = mutableListOf<IntRange>()
+        val addressLabels = mutableListOf<AddressLabel>()
         var cursor = 0
         for (match in matches) {
             if (match.start < cursor) continue
@@ -120,8 +123,11 @@ object MarkdownAutolinks {
                 out.append('[')
                 val from = out.length
                 out.append(label(match, match.label ?: raw))
-                if (!match.code && (match.kind == Kind.WEB || match.kind == Kind.POSIX)) addressLabels += from until out.length
+                val to = out.length
                 out.append("](").append(destination).append(')')
+                if (!match.code && (match.kind == Kind.WEB || match.kind == Kind.POSIX)) {
+                    addressLabels += AddressLabel(from, to, out.length)
+                }
             }
             cursor = match.end
         }

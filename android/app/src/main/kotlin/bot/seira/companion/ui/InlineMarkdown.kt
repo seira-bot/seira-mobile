@@ -49,15 +49,30 @@ object InlineMarkdown {
      * The address labels of the whole text: which one each offset is in (-1 outside them), and where the last `~~`
      * outside all of them, code and link addresses starts. With one of those later on, a `~~` in a label is plain.
      */
-    private class AddressLabels(private val labelAt: IntArray, val lastCloser: Int) {
+    private class AddressLabels(
+        private val all: List<MarkdownAutolinks.AddressLabel>,
+        private val labelAt: IntArray,
+        val lastCloser: Int,
+    ) {
         fun at(offset: Int): Int = if (offset < labelAt.size) labelAt[offset] else -1
+
+        operator fun get(number: Int): MarkdownAutolinks.AddressLabel = all[number]
+
+        /** The label that the `[` at [offset] opens, or null. */
+        fun openedAt(offset: Int): MarkdownAutolinks.AddressLabel? =
+            all.getOrNull(at(offset + 1))?.takeIf { it.start == offset + 1 }
+
+        companion object {
+            val NONE = AddressLabels(emptyList(), IntArray(0), -1)
+        }
     }
 
     private fun addressLabels(rewritten: MarkdownAutolinks.Rewritten): AddressLabels {
         val text = rewritten.text
-        if (rewritten.addressLabels.isEmpty() || "~~" !in text) return AddressLabels(IntArray(0), -1)
+        if (rewritten.addressLabels.isEmpty()) return AddressLabels.NONE
         val labelAt = IntArray(text.length) { -1 }
-        rewritten.addressLabels.forEachIndexed { number, range -> for (offset in range) labelAt[offset] = number }
+        rewritten.addressLabels.forEachIndexed { number, label -> labelAt.fill(number, label.start, label.end) }
+        if ("~~" !in text) return AddressLabels(rewritten.addressLabels, labelAt, -1)
         val addresses = addressEnds(text)
         var lastCloser = -1
         var search = 0
@@ -68,7 +83,7 @@ object InlineMarkdown {
             if (run == 2 && at > 0 && !text[at - 1].isWhitespace() && labelAt[at] < 0) lastCloser = at
             search = at + run
         }
-        return AddressLabels(labelAt, lastCloser)
+        return AddressLabels(rewritten.addressLabels, labelAt, lastCloser)
     }
 
     /** [offset] is where [source] starts in the whole text, which [labels] describes. */
@@ -137,7 +152,15 @@ object InlineMarkdown {
                         spoiler ?: nextSpoiler(),
                         nextSpoiler,
                     )
-                    index = close + 2
+                    val cut = labels.at(offset + close)
+                    if (cut < 0 || cut == labels.at(offset + index)) {
+                        index = close + 2
+                        continue
+                    }
+                    // The address holds hidden words, so what is left of its label is text without a link.
+                    val rest = source.substring(close + 2, minOf(labels[cut].end - offset, source.length))
+                    out += render(rest, offset + close + 2, labels, styles, link, spoiler, nextSpoiler)
+                    index = labels[cut].linkEnd - offset
                     continue
                 }
                 buffer.append(source, index, index + run)
@@ -152,7 +175,7 @@ object InlineMarkdown {
                 // not emphasis. `*` may, exactly as GFM has it.
                 val opensHere = character == '*' || !isWordCharacter(source.getOrNull(index - 1))
                 val closeStart = if (opensHere) {
-                    findEmphasisClose(source, index + width, character, width, addresses)
+                    findEmphasisClose(source, index + width, character, width, addresses, offset, labels)
                 } else {
                     -1
                 }
@@ -187,12 +210,22 @@ object InlineMarkdown {
             }
 
             if (character == '[') {
+                val address = labels.openedAt(offset + index)
+                if (address != null && address.end - offset >= source.length) {
+                    flush()
+                    val part = source.substring(index + 1)
+                    // A backslash may be one the label added, and then the part does not spell the address.
+                    val linked = if ('\\' in part) part else MarkdownAutolinks.rewrite(part)
+                    out += render(linked, 0, AddressLabels.NONE, styles, link, spoiler, nextSpoiler)
+                    index = source.length
+                    continue
+                }
                 val labelEnd = findLabelClose(source, index + 1)
                 if (labelEnd >= 0 && source.getOrNull(labelEnd + 1) == '(') {
                     val tail = parseLinkTail(source, labelEnd + 2)
                     if (tail != null) {
                         flush()
-                        out += render(
+                        val label = render(
                             source.substring(index + 1, labelEnd),
                             offset + index + 1,
                             labels,
@@ -201,6 +234,8 @@ object InlineMarkdown {
                             spoiler,
                             nextSpoiler,
                         )
+                        val hides = address != null && spoiler == null && label.any { it.spoiler != null }
+                        out += if (hides) label.map { it.copy(link = null) } else label
                         index = tail.end + 1
                         continue
                     }
@@ -375,20 +410,26 @@ object InlineMarkdown {
         return fallback
     }
 
-    /** As [findRun], plus the `_` intraword rule on the closing side. */
+    /**
+     * As [findRun], plus the `_` intraword rule on the closing side. A mark in one of the address [labels] does not
+     * close emphasis that opened outside it.
+     */
     private fun findEmphasisClose(
         source: String,
         from: Int,
         character: Char,
         width: Int,
         addresses: Map<Int, Int>,
+        offset: Int,
+        labels: AddressLabels,
     ): Int {
+        val opened = labels.at(offset + from - 1)
         var search = from
         while (search < source.length) {
             val at = findRun(source, search, character, width, addresses)
             if (at < 0) return -1
-            val closesHere = character == '*' ||
-                !isWordCharacter(source.getOrNull(at + runLength(source, at, character)))
+            val closesHere = labels.at(offset + at) == opened &&
+                (character == '*' || !isWordCharacter(source.getOrNull(at + runLength(source, at, character))))
             if (closesHere) return at
             search = at + runLength(source, at, character)
         }

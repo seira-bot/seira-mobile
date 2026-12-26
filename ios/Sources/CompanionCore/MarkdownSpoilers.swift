@@ -19,18 +19,9 @@ public enum MarkdownSpoilers {
         let text = source.unicodeScalars.filter { $0 != open && $0 != close }.map { $0 }
         let runs = tildeRuns(text)
         var markers: [Int: Unicode.Scalar] = [:]
-        var opened: Int?
-        for run in runs where run.length == 2 {
-            let start = run.start
-            if let from = opened {
-                if start > from + 2, !isSpace(text[start - 1]) {
-                    markers[from] = open
-                    markers[start] = close
-                    opened = nil
-                }
-            } else if start + 2 < text.count, !isSpace(text[start + 2]) {
-                opened = start
-            }
+        for pair in pairs(runs, in: text).closed {
+            markers[pair.open] = open
+            markers[pair.close] = close
         }
         let loose = Set(runs.flatMap { Array($0.start..<$0.start + $0.length) })
 
@@ -56,6 +47,31 @@ public enum MarkdownSpoilers {
         guard let last = runs.last(where: { $0.length == 2 && $0.start > 0 && !isSpace(text[$0.start - 1]) })
         else { return -1 }
         return text[..<last.start].reduce(0) { $0 + ($1.value > 0xFFFF ? 2 : 1) }
+    }
+
+    /// Whether a spoiler that starts in `source` has no closer yet when `source` ends.
+    static func isOpen(atEndOf source: String) -> Bool {
+        let text = Array(source.unicodeScalars)
+        return pairs(tildeRuns(text), in: text).opened != nil
+    }
+
+    private static func pairs(
+        _ runs: [(start: Int, length: Int)], in text: [Unicode.Scalar]
+    ) -> (closed: [(open: Int, close: Int)], opened: Int?) {
+        var closed: [(open: Int, close: Int)] = []
+        var opened: Int?
+        for run in runs where run.length == 2 {
+            let start = run.start
+            if let from = opened {
+                if start > from + 2, !isSpace(text[start - 1]) {
+                    closed.append((open: from, close: start))
+                    opened = nil
+                }
+            } else if start + 2 < text.count, !isSpace(text[start + 2]) {
+                opened = start
+            }
+        }
+        return (closed, opened)
     }
 
     /// The keys of the spoilers in `text`, in reading order. `scope` keeps equal
