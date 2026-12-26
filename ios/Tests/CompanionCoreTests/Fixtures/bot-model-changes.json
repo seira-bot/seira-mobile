@@ -1,0 +1,819 @@
+{
+  "requests": [
+    {
+      "backups": [
+        {
+          "instanceId": "codex",
+          "model": "gpt"
+        },
+        {
+          "instanceId": "claude",
+          "model": "opus"
+        }
+      ],
+      "body": {
+        "fallback": [
+          {
+            "instanceId": "codex",
+            "model": "gpt"
+          },
+          {
+            "instanceId": "claude",
+            "model": "opus"
+          }
+        ]
+      }
+    },
+    {
+      "backups": [],
+      "body": {
+        "fallback": []
+      }
+    },
+    {
+      "keepWarm": true,
+      "body": {
+        "cacheKeepWarm": true
+      }
+    },
+    {
+      "keepWarm": false,
+      "body": {
+        "cacheKeepWarm": false
+      }
+    },
+    {
+      "keepWarm": null,
+      "body": {
+        "cacheKeepWarm": null
+      }
+    }
+  ],
+  "refusals": [
+    {
+      "status": 400,
+      "body": {
+        "error": "unsupported model field: fallback"
+      },
+      "reason": "needsUpdate"
+    },
+    {
+      "status": 400,
+      "body": {
+        "error": "unsupported model field: cacheKeepWarm"
+      },
+      "reason": "needsUpdate"
+    },
+    {
+      "status": 400,
+      "body": {
+        "error": "fallback engine \"gone\" is not available"
+      },
+      "reason": "server"
+    },
+    {
+      "status": 409,
+      "body": {
+        "error": "A bot is working right now, so this change has to come from the desktop app or a paired device. Try again once every bot is idle."
+      },
+      "reason": "server"
+    },
+    {
+      "status": 403,
+      "body": {
+        "error": "Only an admin can change a bot's backup models or prompt cache."
+      },
+      "reason": "forbidden"
+    },
+    {
+      "status": 500,
+      "body": {},
+      "reason": "failed"
+    }
+  ],
+  "instances": [
+    {
+      "instanceId": "claude",
+      "driverKind": "claudeAgent",
+      "displayName": "Claude",
+      "snapshot": {
+        "state": "available",
+        "authenticated": true
+      },
+      "models": {
+        "default": "sonnet",
+        "options": [
+          {
+            "id": "sonnet",
+            "label": "Sonnet"
+          },
+          {
+            "id": "opus",
+            "label": "Opus"
+          },
+          {
+            "id": "blocked",
+            "label": "Blocked",
+            "orgBlocked": true
+          },
+          {
+            "id": "newer",
+            "label": "Newer",
+            "needsCliUpdate": "9.0.0"
+          }
+        ]
+      },
+      "access": "subscription"
+    },
+    {
+      "instanceId": "claude-2",
+      "driverKind": "claudeAgent",
+      "displayName": "Claude 2",
+      "snapshot": {
+        "state": "available",
+        "authenticated": true
+      },
+      "models": {
+        "default": "sonnet",
+        "options": [
+          {
+            "id": "sonnet",
+            "label": "Sonnet"
+          },
+          {
+            "id": "opus",
+            "label": "Opus"
+          }
+        ]
+      },
+      "access": "subscription"
+    },
+    {
+      "instanceId": "claude-api",
+      "driverKind": "claudeAgent",
+      "displayName": "Claude API",
+      "snapshot": {
+        "state": "available",
+        "authenticated": true
+      },
+      "models": {
+        "default": "sonnet",
+        "options": [
+          {
+            "id": "sonnet",
+            "label": "Sonnet"
+          }
+        ]
+      },
+      "access": "api"
+    },
+    {
+      "instanceId": "claude-metered",
+      "driverKind": "claudeAgent",
+      "displayName": "Claude metered",
+      "snapshot": {
+        "state": "available",
+        "authenticated": true,
+        "billing": "metered"
+      },
+      "models": {
+        "default": "sonnet",
+        "options": [
+          {
+            "id": "sonnet",
+            "label": "Sonnet"
+          }
+        ]
+      },
+      "access": "subscription"
+    },
+    {
+      "instanceId": "company.claude",
+      "driverKind": "claudeAgent",
+      "displayName": "Company Claude",
+      "snapshot": {
+        "state": "available",
+        "authenticated": true
+      },
+      "models": {
+        "default": "sonnet",
+        "options": [
+          {
+            "id": "sonnet",
+            "label": "Sonnet"
+          }
+        ]
+      },
+      "access": "subscription",
+      "managed": {
+        "organizationId": "o1",
+        "organizationName": "Acme"
+      }
+    },
+    {
+      "instanceId": "trial",
+      "driverKind": "claudeAgent",
+      "displayName": "Included Claude",
+      "snapshot": {
+        "state": "available",
+        "authenticated": true
+      },
+      "models": {
+        "default": "sonnet",
+        "options": [
+          {
+            "id": "sonnet",
+            "label": "Sonnet"
+          }
+        ]
+      },
+      "access": "subscription",
+      "trialCredit": "active"
+    },
+    {
+      "instanceId": "codex",
+      "driverKind": "codex",
+      "displayName": "Codex",
+      "snapshot": {
+        "state": "available",
+        "authenticated": true
+      },
+      "models": {
+        "default": "gpt-old",
+        "options": [
+          {
+            "id": "gpt-old",
+            "label": "GPT old",
+            "orgBlocked": true
+          },
+          {
+            "id": "gpt",
+            "label": "GPT"
+          }
+        ]
+      },
+      "access": "subscription"
+    },
+    {
+      "instanceId": "unlisted",
+      "driverKind": "grokAgent",
+      "displayName": "Grok",
+      "snapshot": {
+        "state": "available",
+        "authenticated": true
+      },
+      "models": {
+        "default": "grok-default",
+        "options": []
+      },
+      "access": "subscription"
+    },
+    {
+      "instanceId": "signed-out",
+      "driverKind": "opencode",
+      "displayName": "OpenCode",
+      "snapshot": {
+        "state": "available",
+        "authenticated": false
+      },
+      "models": {
+        "default": "zen",
+        "options": [
+          {
+            "id": "zen",
+            "label": "Zen"
+          },
+          {
+            "id": "mine",
+            "label": "Mine",
+            "custom": true
+          }
+        ]
+      }
+    },
+    {
+      "instanceId": "signed-out-all",
+      "driverKind": "droid",
+      "displayName": "Droid",
+      "snapshot": {
+        "state": "available",
+        "authenticated": false
+      },
+      "models": {
+        "default": "d1",
+        "options": [
+          {
+            "id": "d1",
+            "label": "D1"
+          }
+        ]
+      }
+    },
+    {
+      "instanceId": "down",
+      "driverKind": "piAgent",
+      "displayName": "Pi",
+      "snapshot": {
+        "state": "unavailable",
+        "authenticated": true
+      },
+      "models": {
+        "default": "p1",
+        "options": [
+          {
+            "id": "p1",
+            "label": "P1"
+          }
+        ]
+      }
+    },
+    {
+      "instanceId": "nameless",
+      "driverKind": "openai-compat",
+      "displayName": "Local",
+      "snapshot": {
+        "state": "available",
+        "authenticated": true
+      },
+      "models": {
+        "default": " ",
+        "options": [
+          {
+            "id": "l1",
+            "label": "L1"
+          }
+        ]
+      }
+    }
+  ],
+  "offers": [
+    {
+      "name": "an empty list",
+      "main": {
+        "instanceId": "claude",
+        "model": "sonnet"
+      },
+      "chain": [],
+      "config": {},
+      "offers": [
+        {
+          "instanceId": "claude",
+          "model": "opus",
+          "note": "sameAccount"
+        },
+        {
+          "instanceId": "claude-2",
+          "model": "sonnet",
+          "note": "otherSignIn"
+        },
+        {
+          "instanceId": "claude-api",
+          "model": "sonnet",
+          "note": null
+        },
+        {
+          "instanceId": "claude-metered",
+          "model": "sonnet",
+          "note": "otherSignIn"
+        },
+        {
+          "instanceId": "company.claude",
+          "model": "sonnet",
+          "note": "otherSignIn"
+        },
+        {
+          "instanceId": "trial",
+          "model": "sonnet",
+          "note": "otherSignIn"
+        },
+        {
+          "instanceId": "codex",
+          "model": "gpt",
+          "note": null
+        },
+        {
+          "instanceId": "unlisted",
+          "model": "grok-default",
+          "note": null
+        },
+        {
+          "instanceId": "signed-out",
+          "model": "mine",
+          "note": null
+        }
+      ]
+    },
+    {
+      "name": "accounts that take turns",
+      "main": {
+        "instanceId": "claude",
+        "model": "sonnet"
+      },
+      "chain": [],
+      "config": {
+        "accountRotation": {
+          "enabled": true,
+          "accepted": 1
+        }
+      },
+      "offers": [
+        {
+          "instanceId": "claude",
+          "model": "opus",
+          "note": "sameAccount"
+        },
+        {
+          "instanceId": "claude-2",
+          "model": "sonnet",
+          "note": null
+        },
+        {
+          "instanceId": "claude-api",
+          "model": "sonnet",
+          "note": null
+        },
+        {
+          "instanceId": "claude-metered",
+          "model": "sonnet",
+          "note": "otherSignIn"
+        },
+        {
+          "instanceId": "company.claude",
+          "model": "sonnet",
+          "note": "otherSignIn"
+        },
+        {
+          "instanceId": "trial",
+          "model": "sonnet",
+          "note": "otherSignIn"
+        },
+        {
+          "instanceId": "codex",
+          "model": "gpt",
+          "note": null
+        },
+        {
+          "instanceId": "unlisted",
+          "model": "grok-default",
+          "note": null
+        },
+        {
+          "instanceId": "signed-out",
+          "model": "mine",
+          "note": null
+        }
+      ]
+    },
+    {
+      "name": "an old warning",
+      "main": {
+        "instanceId": "claude",
+        "model": "sonnet"
+      },
+      "chain": [],
+      "config": {
+        "accountRotation": {
+          "enabled": true
+        }
+      },
+      "offers": [
+        {
+          "instanceId": "claude",
+          "model": "opus",
+          "note": "sameAccount"
+        },
+        {
+          "instanceId": "claude-2",
+          "model": "sonnet",
+          "note": "otherSignIn"
+        },
+        {
+          "instanceId": "claude-api",
+          "model": "sonnet",
+          "note": null
+        },
+        {
+          "instanceId": "claude-metered",
+          "model": "sonnet",
+          "note": "otherSignIn"
+        },
+        {
+          "instanceId": "company.claude",
+          "model": "sonnet",
+          "note": "otherSignIn"
+        },
+        {
+          "instanceId": "trial",
+          "model": "sonnet",
+          "note": "otherSignIn"
+        },
+        {
+          "instanceId": "codex",
+          "model": "gpt",
+          "note": null
+        },
+        {
+          "instanceId": "unlisted",
+          "model": "grok-default",
+          "note": null
+        },
+        {
+          "instanceId": "signed-out",
+          "model": "mine",
+          "note": null
+        }
+      ]
+    },
+    {
+      "name": "turned off",
+      "main": {
+        "instanceId": "claude",
+        "model": "sonnet"
+      },
+      "chain": [],
+      "config": {
+        "accountRotation": {
+          "enabled": false,
+          "accepted": 1
+        }
+      },
+      "offers": [
+        {
+          "instanceId": "claude",
+          "model": "opus",
+          "note": "sameAccount"
+        },
+        {
+          "instanceId": "claude-2",
+          "model": "sonnet",
+          "note": "otherSignIn"
+        },
+        {
+          "instanceId": "claude-api",
+          "model": "sonnet",
+          "note": null
+        },
+        {
+          "instanceId": "claude-metered",
+          "model": "sonnet",
+          "note": "otherSignIn"
+        },
+        {
+          "instanceId": "company.claude",
+          "model": "sonnet",
+          "note": "otherSignIn"
+        },
+        {
+          "instanceId": "trial",
+          "model": "sonnet",
+          "note": "otherSignIn"
+        },
+        {
+          "instanceId": "codex",
+          "model": "gpt",
+          "note": null
+        },
+        {
+          "instanceId": "unlisted",
+          "model": "grok-default",
+          "note": null
+        },
+        {
+          "instanceId": "signed-out",
+          "model": "mine",
+          "note": null
+        }
+      ]
+    },
+    {
+      "name": "used models",
+      "main": {
+        "instanceId": "claude",
+        "model": "sonnet"
+      },
+      "chain": [
+        {
+          "instanceId": "claude",
+          "model": "opus"
+        },
+        {
+          "instanceId": "claude-2",
+          "model": "sonnet"
+        },
+        {
+          "instanceId": "codex",
+          "model": "gpt"
+        }
+      ],
+      "config": {},
+      "offers": [
+        {
+          "instanceId": "claude-2",
+          "model": "opus",
+          "note": "otherSignIn"
+        },
+        {
+          "instanceId": "claude-api",
+          "model": "sonnet",
+          "note": null
+        },
+        {
+          "instanceId": "claude-metered",
+          "model": "sonnet",
+          "note": "otherSignIn"
+        },
+        {
+          "instanceId": "company.claude",
+          "model": "sonnet",
+          "note": "otherSignIn"
+        },
+        {
+          "instanceId": "trial",
+          "model": "sonnet",
+          "note": "otherSignIn"
+        },
+        {
+          "instanceId": "unlisted",
+          "model": "grok-default",
+          "note": null
+        },
+        {
+          "instanceId": "signed-out",
+          "model": "mine",
+          "note": null
+        }
+      ]
+    },
+    {
+      "name": "an unknown main AI",
+      "main": {
+        "instanceId": "gone",
+        "model": "x"
+      },
+      "chain": [],
+      "config": {},
+      "offers": [
+        {
+          "instanceId": "claude",
+          "model": "sonnet",
+          "note": null
+        },
+        {
+          "instanceId": "claude-2",
+          "model": "sonnet",
+          "note": null
+        },
+        {
+          "instanceId": "claude-api",
+          "model": "sonnet",
+          "note": null
+        },
+        {
+          "instanceId": "claude-metered",
+          "model": "sonnet",
+          "note": null
+        },
+        {
+          "instanceId": "company.claude",
+          "model": "sonnet",
+          "note": null
+        },
+        {
+          "instanceId": "trial",
+          "model": "sonnet",
+          "note": null
+        },
+        {
+          "instanceId": "codex",
+          "model": "gpt",
+          "note": null
+        },
+        {
+          "instanceId": "unlisted",
+          "model": "grok-default",
+          "note": null
+        },
+        {
+          "instanceId": "signed-out",
+          "model": "mine",
+          "note": null
+        }
+      ]
+    },
+    {
+      "name": "a full list",
+      "main": {
+        "instanceId": "claude",
+        "model": "sonnet"
+      },
+      "chain": [
+        {
+          "instanceId": "claude",
+          "model": "opus"
+        },
+        {
+          "instanceId": "claude-2",
+          "model": "sonnet"
+        },
+        {
+          "instanceId": "codex",
+          "model": "gpt"
+        },
+        {
+          "instanceId": "unlisted",
+          "model": "grok-default"
+        },
+        {
+          "instanceId": "signed-out",
+          "model": "mine"
+        }
+      ],
+      "config": {},
+      "offers": []
+    }
+  ],
+  "models": [
+    {
+      "name": "without the main and the other backups",
+      "main": {
+        "instanceId": "claude",
+        "model": "sonnet"
+      },
+      "chain": [
+        {
+          "instanceId": "claude",
+          "model": "opus"
+        },
+        {
+          "instanceId": "claude-2",
+          "model": "sonnet"
+        },
+        {
+          "instanceId": "claude-2",
+          "model": "opus"
+        }
+      ],
+      "index": 0,
+      "models": [
+        "opus"
+      ]
+    },
+    {
+      "name": "its own model stays",
+      "main": {
+        "instanceId": "claude",
+        "model": "sonnet"
+      },
+      "chain": [
+        {
+          "instanceId": "claude-2",
+          "model": "sonnet"
+        },
+        {
+          "instanceId": "claude",
+          "model": "opus"
+        }
+      ],
+      "index": 0,
+      "models": [
+        "sonnet",
+        "opus"
+      ]
+    },
+    {
+      "name": "a model that is not offered any more",
+      "main": {
+        "instanceId": "claude",
+        "model": "sonnet"
+      },
+      "chain": [
+        {
+          "instanceId": "codex",
+          "model": "gpt-old"
+        }
+      ],
+      "index": 0,
+      "models": [
+        "gpt-old",
+        "gpt"
+      ]
+    },
+    {
+      "name": "an AI that is gone",
+      "main": {
+        "instanceId": "claude",
+        "model": "sonnet"
+      },
+      "chain": [
+        {
+          "instanceId": "gone",
+          "model": "x"
+        }
+      ],
+      "index": 0,
+      "models": [
+        "x"
+      ]
+    }
+  ]
+}

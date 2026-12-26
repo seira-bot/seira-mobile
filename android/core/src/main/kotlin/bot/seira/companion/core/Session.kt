@@ -3730,6 +3730,24 @@ class Session(
         }
     }
 
+    /**
+     * Change the backup models or the prompt cache of one bot. The request runs in the session's
+     * scope, so a page that closes does not stop a change that is on its way.
+     */
+    suspend fun changeBotModelSettings(botId: String, change: BotModelChange): BotModelResult {
+        val failed = BotModelResult.Refused(BotModelRefusal.Failed)
+        val (activeClient, binding) = bound() ?: return failed
+        return scope.async {
+            try {
+                val updated = activeClient.changeBotModelSettings(botId, change)
+                if (binding.commit { it.apply(Frame.Bot(updated)) }) BotModelResult.Changed(updated) else failed
+            } catch (error: Throwable) {
+                if (error is kotlinx.coroutines.CancellationException) throw error
+                if (binding.stillCurrent()) BotModelResult.Refused(BotModelSettings.refusal(error)) else failed
+            }
+        }.await()
+    }
+
     /** Pin or mark unread. True only after the computer answers; the bot then shows its new state. */
     suspend fun setBotFlags(botId: String, pinned: Boolean? = null, unread: Boolean? = null): Boolean {
         val (activeClient, binding) = bound() ?: return false

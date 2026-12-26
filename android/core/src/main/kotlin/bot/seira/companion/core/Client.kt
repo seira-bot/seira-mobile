@@ -1316,6 +1316,10 @@ class CompanionClient internal constructor(
         ).bot
     }
 
+    /** Changes the backup models or the prompt cache of one bot. No other field goes out. Admin pairing only. */
+    suspend fun changeBotModelSettings(botId: String, change: BotModelChange): Bot =
+        send<BotResponse>(makeRequest("PATCH", "/api/bots/${segment(botId)}/model", body = change.body)).bot
+
     /** Upload a shared image as raw bytes; [uploadId] makes an interrupted retry idempotent. */
     suspend fun uploadImage(data: ByteArray, mime: String, uploadId: String? = null): String {
         if (!validUploadId(uploadId)) throw APIError.BadUrl

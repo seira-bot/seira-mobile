@@ -44,7 +44,6 @@ import bot.seira.companion.core.Chat
 import bot.seira.companion.core.ChatTarget
 import bot.seira.companion.core.ConfigStatus
 import bot.seira.companion.core.Instance
-import bot.seira.companion.core.KeepWarmChoice
 import bot.seira.companion.core.ModelSelection
 import bot.seira.companion.core.ReplyStyle
 import bot.seira.companion.core.SystemPromptPreview
@@ -200,23 +199,31 @@ internal fun SettingsTab(
         if (advancedMode) {
             BotModelSettings.backups(bot, session.canAdminister)?.let { backups ->
                 CardDivider()
-                ComputerSetting(
-                    title = stringResource(R.string.profile_backup_models),
-                    lines = if (backups.isEmpty()) {
-                        listOf(stringResource(R.string.profile_backup_models_none))
-                    } else {
-                        backups.mapIndexed { index, backup -> "${index + 1}. ${BotModelSettings.label(backup, instances)}" }
-                    },
-                    modifier = Modifier.testTag("profile-backup-models"),
-                )
+                if (session.canAdminister) {
+                    BackupModelsEditor(bot = bot, saved = backups, instances = instances, loaded = modelsLoaded, config = config)
+                } else {
+                    ComputerSetting(
+                        title = stringResource(R.string.profile_backup_models),
+                        lines = if (backups.isEmpty()) {
+                            listOf(stringResource(R.string.profile_backup_models_none))
+                        } else {
+                            backups.mapIndexed { index, backup -> "${index + 1}. ${BotModelSettings.label(backup, instances)}" }
+                        },
+                        modifier = Modifier.testTag("profile-backup-models"),
+                    )
+                }
             }
             BotModelSettings.keepWarm(bot, config)?.let { choice ->
                 CardDivider()
-                ComputerSetting(
-                    title = stringResource(R.string.profile_keep_warm),
-                    lines = listOf(keepWarmLabel(choice)),
-                    modifier = Modifier.testTag("profile-keep-warm"),
-                )
+                if (session.canAdminister) {
+                    KeepWarmEditor(bot = bot, saved = choice, workspaceOn = BotModelSettings.workspaceKeepsWarm(config) == true)
+                } else {
+                    ComputerSetting(
+                        title = stringResource(R.string.profile_keep_warm),
+                        lines = listOf(keepWarmLabel(choice)),
+                        modifier = Modifier.testTag("profile-keep-warm"),
+                    )
+                }
             }
         }
     }
@@ -433,14 +440,6 @@ private fun ComputerSetting(title: String, lines: List<String>, modifier: Modifi
         lines.forEach { Text(text = it, style = SeiraType.callout, color = colors.ink2) }
         Text(text = stringResource(R.string.chat_works_on_forbidden), style = SeiraType.callout, color = colors.ink3)
     }
-}
-
-@Composable
-private fun keepWarmLabel(choice: KeepWarmChoice): String = when (choice) {
-    KeepWarmChoice.FOLLOWS_ON -> stringResource(R.string.profile_keep_warm_follow, stringResource(R.string.profile_keep_warm_on))
-    KeepWarmChoice.FOLLOWS_OFF -> stringResource(R.string.profile_keep_warm_follow, stringResource(R.string.profile_keep_warm_off))
-    KeepWarmChoice.ON -> stringResource(R.string.profile_keep_warm_on)
-    KeepWarmChoice.OFF -> stringResource(R.string.profile_keep_warm_off)
 }
 
 @Composable

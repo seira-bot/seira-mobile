@@ -3668,6 +3668,24 @@ final class Session: ObservableObject {
         }
     }
 
+    enum BotModelOutcome: Equatable {
+        case changed
+        case refused(BotModelRefusal)
+    }
+
+    /// Changes the backup models or the prompt cache of one bot.
+    func changeBotModelSettings(botId: String, change: BotModelChange) async -> BotModelOutcome {
+        guard let client else { return .refused(.failed) }
+        let binding = bindRuntime()
+        do {
+            let updated = try await ready(client).changeBotModelSettings(botId: botId, change: change)
+            return commit(.bot(updated), for: binding) ? .changed : .refused(.failed)
+        } catch {
+            guard isCurrent(binding) else { return .refused(.failed) }
+            return .refused(BotModelSettings.refusal(error))
+        }
+    }
+
     /// Pins a bot or marks it unread. True only after the computer answers; the bot then shows its new state.
     func setBotFlags(botId: String, pinned: Bool? = nil, unread: Bool? = nil) async -> Bool {
         guard let client else { return false }

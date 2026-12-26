@@ -1762,6 +1762,14 @@ public struct CompanionClient: Sendable {
         ).bot
     }
 
+    /// Changes the backup models or the prompt cache of one bot. No other field goes out. Admin pairing only.
+    public func changeBotModelSettings(botId: String, change: BotModelChange) async throws -> Bot {
+        guard Self.validRouteID(botId) else { throw APIError.badURL }
+        return try await send(
+            try makeRequest("PATCH", "/api/bots/\(botId)/model", body: change.body), as: BotResponse.self
+        ).bot
+    }
+
     /// Upload raw image bytes and return the path the agent can open on its
     /// Mac. This is also the primitive used by avatar upload and sharing.
     public func uploadImage(

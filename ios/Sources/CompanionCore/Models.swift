@@ -1649,6 +1649,8 @@ public struct ProviderSnapshot: Codable, Hashable, Sendable {
     public var reason: String?
     public var authenticated: Bool?
     public var version: String?
+    /// "metered" when each use is billed.
+    public var billing: String? = nil
 
     public var isAvailable: Bool { state == "available" }
 }
@@ -1656,6 +1658,12 @@ public struct ProviderSnapshot: Codable, Hashable, Sendable {
 public struct ModelOption: Codable, Hashable, Identifiable, Sendable {
     public var id: String
     public var label: String
+    /// The person typed this model in; it needs no sign-in.
+    public var custom: Bool? = nil
+    /// The organization of the account turned this model off.
+    public var orgBlocked: Bool? = nil
+    /// The version of the provider's program that this model needs, when the installed one is older.
+    public var needsCliUpdate: String? = nil
 }
 
 public struct ModelCatalog: Codable, Hashable, Sendable {
@@ -1691,6 +1699,12 @@ public struct Instance: Codable, Hashable, Identifiable, Sendable {
     public var snapshot: ProviderSnapshot
     public var models: ModelCatalog
     public var capabilities: InstanceCapabilities? = nil
+    /// "subscription", "api" or "custom".
+    public var access: String? = nil
+    /// Present on an AI that a company manages. Only its presence is read.
+    public var managed: JSONValue? = nil
+    /// Present on an AI that Seira's own credit pays for. Only its presence is read.
+    public var trialCredit: JSONValue? = nil
 
     public var id: String { instanceId }
 }
@@ -1772,6 +1786,8 @@ public struct ConfigStatus: Codable, Sendable {
     public var features: ConfigFeatures?
     /// The workspace's prompt-cache setting. Raw, so an unknown shape cannot fail the config; read it through `BotModelSettings`.
     public var cacheKeepWarm: JSONValue?
+    /// Whether accounts take turns at a usage limit. Raw for the same reason; read it through `BotModelSettings`.
+    public var accountRotation: JSONValue?
     /// The values of the "You and your bots" page. Raw for the same reason; read them through `YouAndBotsSettings`.
     public var newBots: JSONValue?
     public var rooms: JSONValue?

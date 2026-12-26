@@ -1022,12 +1022,23 @@ data class ProviderSnapshot(
     val reason: String? = null,
     val authenticated: Boolean? = null,
     val version: String? = null,
+    /** "metered" when each use is billed. */
+    val billing: String? = null,
 ) {
     val isAvailable: Boolean get() = state == "available"
 }
 
 @Serializable
-data class ModelOption(val id: String, val label: String)
+data class ModelOption(
+    val id: String,
+    val label: String,
+    /** The person typed this model in; it needs no sign-in. */
+    val custom: Boolean? = null,
+    /** The organization of the account turned this model off. */
+    val orgBlocked: Boolean? = null,
+    /** The version of the provider's program that this model needs, when the installed one is older. */
+    val needsCliUpdate: String? = null,
+)
 
 @Serializable
 data class ModelCatalog(
@@ -1044,6 +1055,12 @@ data class Instance(
     val models: ModelCatalog,
     /** Older computers omit capabilities; omission is intentionally not permission. */
     val capabilities: InstanceCapabilities? = null,
+    /** "subscription", "api" or "custom". */
+    val access: String? = null,
+    /** Present on an AI that a company manages. Only its presence is read. */
+    val managed: JsonElement? = null,
+    /** Present on an AI that Seira's own credit pays for. Only its presence is read. */
+    val trialCredit: JsonElement? = null,
 ) {
     val id: String get() = instanceId
 }
@@ -1271,6 +1288,8 @@ data class ConfigStatus(
     val reader: String? = null,
     /** The workspace's prompt-cache setting. Raw, so an unknown shape cannot fail the config; read it through [BotModelSettings]. */
     val cacheKeepWarm: JsonElement? = null,
+    /** Whether accounts take turns at a usage limit. Raw for the same reason; read it through [BotModelSettings]. */
+    val accountRotation: JsonElement? = null,
     /** The values of the "You and your bots" page. Raw for the same reason; read them through [YouAndBotsSettings]. */
     val newBots: JsonElement? = null,
     val rooms: JsonElement? = null,

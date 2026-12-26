@@ -43699,6 +43699,286 @@
           }
         }
       }
+    },
+    "Move up": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pindah ke atas"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mover para cima"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "上移"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "上移"
+          }
+        }
+      }
+    },
+    "Move down": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pindah ke bawah"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mover para baixo"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "下移"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "下移"
+          }
+        }
+      }
+    },
+    "Options for %@": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opsi untuk %@"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opções de %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 的选项"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 的選項"
+          }
+        }
+      }
+    },
+    "Used in order, with no other setting, when this bot's AI is at its usage limit or the provider proves a request never started. Work that may have run is not replayed. Only that thread switches; bot defaults and other threads stay unchanged. Backup provider charges may apply.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dipakai berurutan, tanpa pengaturan lain, saat AI bot ini mencapai batas pemakaian atau penyedia memastikan permintaan tidak pernah dimulai. Pekerjaan yang mungkin sudah berjalan tidak diulang. Hanya thread itu yang berpindah; bawaan bot dan thread lain tidak berubah. Penyedia cadangan bisa mengenakan biaya."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O bot usa os modelos de reserva nesta ordem, sem outra configuração, quando a IA dele atinge o limite de uso ou o provedor comprova que um pedido nem começou. Se um trabalho pode ter sido executado, ele não é repetido. Só essa conversa troca de IA. As configurações padrão do bot e as outras conversas continuam iguais. O provedor reserva pode cobrar pelo uso."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无需其他设置：当此机器人的 AI 达到使用上限，或提供方证明请求从未开始时，按顺序使用。可能已经执行过的工作不会重放。只有该对话会切换；机器人的默认设置和其他对话保持不变。备用提供方可能会收费。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "無需其他設定：當此機器人的 AI 達到使用上限，或供應商證明請求從未開始時，依序使用。可能已經執行過的工作不會重播。只有該對話會切換；機器人的預設值和其他對話保持不變。備用供應商可能會收費。"
+          }
+        }
+      }
+    },
+    "Add a backup AI": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tambah AI cadangan"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Adicionar uma IA reserva"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "添加备用 AI"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "新增備用 AI"
+          }
+        }
+      }
+    },
+    "No other AI is available": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tidak ada AI lain yang tersedia"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nenhuma outra IA disponível"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "没有其他可用的 AI"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "沒有其他可用的 AI"
+          }
+        }
+      }
+    },
+    "Same account as the main AI: it shares the usage limit.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Akun yang sama dengan AI utama: batas pemakaiannya dipakai bersama."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usa a mesma conta da IA principal e compartilha o limite de uso."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "与主 AI 是同一个账号：共用使用上限。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "與主要 AI 使用同一個帳號：共用用量上限。"
+          }
+        }
+      }
+    },
+    "Another sign-in to the main AI: used only while the main one is signed out, never at its usage limit (provider terms).": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Akun lain untuk AI utama: hanya dipakai saat akun utama keluar, tidak pernah saat batas pemakaiannya tercapai (ketentuan penyedia)."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Outra conta da IA principal: usada só enquanto a principal estiver desconectada, nunca no limite de uso (termos do provedor)."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "主 AI 的另一个登录账号：只在主账号退出登录时使用，达到使用上限时不会使用（提供方条款）。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "主要 AI 的另一個登入帳號：只在主要帳號登出時使用，達到用量上限時不會使用（服務條款）。"
+          }
+        }
+      }
+    },
+    "Idle Claude threads with a big context get one cache read every 50 minutes for the window set in Settings → You and your bots → Limits.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Thread Claude yang diam dan konteksnya besar mendapat satu pembacaan cache tiap 50 menit selama jangka waktu yang diatur di Pengaturan → Kamu dan bot-mu → Batas."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conversas ociosas do Claude com um contexto grande recebem uma leitura de cache a cada 50 minutos durante o período definido em Ajustes → Você e seus bots → Limites."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "上下文较大的空闲 Claude 对话，会在“设置 → 你和你的机器人 → 限额”中设定的时间内，每 50 分钟读取一次缓存。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "脈絡較大的閒置 Claude 對話，會在「設定 → 你和你的機器人 → 上限」所設的時間內，每 50 分鐘讀取一次快取。"
+          }
+        }
+      }
+    },
+    "This computer can't take this change from a phone yet. Update Seira on it.": {
+      "localizations": {
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Komputer ini belum bisa menerima perubahan ini dari ponsel. Perbarui Seira di komputer itu."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este computador ainda não pode receber esta mudança de um telefone. Atualize o Seira nele."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这台电脑还不能接收手机发来的这项更改。请在这台电脑上更新 Seira。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "這部電腦還不能接收手機傳來的這項變更。請在這部電腦上更新 Seira。"
+          }
+        }
+      }
     }
   },
   "version": "1.0"
