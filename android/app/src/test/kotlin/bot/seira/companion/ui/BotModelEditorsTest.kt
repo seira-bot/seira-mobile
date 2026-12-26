@@ -3,14 +3,15 @@ package bot.seira.companion.ui
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
-import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isEnabled
-import androidx.compose.ui.test.isPopup
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -72,6 +73,9 @@ class BotModelEditorsTest {
         server = MockWebServer()
         server.dispatcher = object : Dispatcher() {
             override fun dispatch(request: RecordedRequest): MockResponse = when (request.requestUrl?.encodedPath) {
+                // The phone asks who it talks to before it opens the stream.
+                "/.well-known/seira/environment", "/.well-known/openmausbot/environment" ->
+                    json("""{"environmentId":"fixture","label":"Fixture"}""")
                 "/api/instances" -> json(INSTANCES)
                 "/api/config" -> json("""{"cacheKeepWarm":{"enabled":true,"windowMinutes":120}}""")
                 "/api/bots/a/model" -> save(CompanionJson.parseToJsonElement(request.body.readUtf8()).jsonObject)
@@ -153,12 +157,13 @@ class BotModelEditorsTest {
 
     private fun pick(field: String, choice: String) {
         // The fields wait for the list of AIs, which loads after the rest of the page.
-        val ready = hasText(field) and isEnabled()
-        compose.waitFor { compose.onAllNodes(ready).fetchSemanticsNodes().isNotEmpty() }
-        compose.onNode(ready).performScrollTo().performClick()
-        val item = hasText(choice) and hasAnyAncestor(isPopup())
+        val picker = hasText(field) and isEnabled() and SemanticsMatcher.keyIsDefined(SemanticsProperties.EditableText)
+        compose.waitFor { compose.onAllNodes(picker).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNode(picker).performScrollTo().performClick()
+        val item = hasText(choice) and hasClickAction() and SemanticsMatcher.keyNotDefined(SemanticsProperties.EditableText)
         compose.waitFor { compose.onAllNodes(item).fetchSemanticsNodes().isNotEmpty() }
         compose.onNode(item).performClick()
+        compose.waitForIdle()
     }
 
     private fun press(description: String) {
@@ -256,7 +261,7 @@ class BotModelEditorsTest {
     fun `an older computer needs an update`() {
         refusal = MockResponse().setResponseCode(400).setBody("""{"error":"unsupported model field: cacheKeepWarm"}""")
         mount(list())
-        pick("Same as Settings (On)", "Off")
+        pick("Keep prompt cache warm", "Off")
         waitForText("This computer can't take this change from a phone yet. Update Seira on it.")
         waitForText("Same as Settings (On)")
     }
@@ -264,11 +269,11 @@ class BotModelEditorsTest {
     @Test
     fun `the prompt cache takes each of its three values`() {
         mount(list())
-        pick("Same as Settings (On)", "Off")
+        pick("Keep prompt cache warm", "Off")
         waitForField("Keep prompt cache warm", "Off")
-        pick("Off", "On")
+        pick("Keep prompt cache warm", "On")
         waitForField("Keep prompt cache warm", "On")
-        pick("On", "Same as Settings (On)")
+        pick("Keep prompt cache warm", "Same as Settings (On)")
         waitForField("Keep prompt cache warm", "Same as Settings (On)")
         assertEquals(listOf<JsonElement?>(JsonPrimitive(false), JsonPrimitive(true), JsonNull), changed("cacheKeepWarm"))
     }
