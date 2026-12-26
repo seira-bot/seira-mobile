@@ -156,4 +156,10 @@
     <string name="data_settings_approvals">审批记录</string>
     <string name="data_settings_days_to_keep">保留天数</string>
     <string name="data_settings_fixed">此项在应用之外设定，因此 Seira 无法更改。</string>
+    <string name="data_settings_space">机器人占用的空间</string>
+    <string name="data_settings_updates">旧的更新下载</string>
+    <string name="data_settings_temporary">临时文件</string>
+    <string name="data_settings_measuring">正在测量…</string>
+    <string name="data_settings_space_failed">无法测量空间。</string>
+    <string name="data_settings_space_note">请在电脑上清除历史记录和释放空间。</string>
 </resources>

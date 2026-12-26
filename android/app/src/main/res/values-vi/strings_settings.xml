@@ -156,4 +156,10 @@
     <string name="data_settings_approvals">Lịch sử phê duyệt</string>
     <string name="data_settings_days_to_keep">Số ngày lưu giữ</string>
     <string name="data_settings_fixed">Giá trị này được đặt bên ngoài ứng dụng nên Seira không thể đổi.</string>
+    <string name="data_settings_space">Dung lượng bot đang dùng</string>
+    <string name="data_settings_updates">Bản cập nhật cũ đã tải xuống</string>
+    <string name="data_settings_temporary">Tệp tạm thời</string>
+    <string name="data_settings_measuring">Đang đo…</string>
+    <string name="data_settings_space_failed">Không thể đo dung lượng.</string>
+    <string name="data_settings_space_note">Xóa lịch sử và giải phóng dung lượng trên máy tính.</string>
 </resources>

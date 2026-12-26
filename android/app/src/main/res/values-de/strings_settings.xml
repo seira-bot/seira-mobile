@@ -157,4 +157,10 @@
     <string name="data_settings_approvals">Freigabeverlauf</string>
     <string name="data_settings_days_to_keep">Tage aufbewahren</string>
     <string name="data_settings_fixed">Das wird außerhalb der App festgelegt, daher kann Seira es nicht ändern.</string>
+    <string name="data_settings_space">Von Bots belegter Speicher</string>
+    <string name="data_settings_updates">Alte Update-Downloads</string>
+    <string name="data_settings_temporary">Temporäre Dateien</string>
+    <string name="data_settings_measuring">Wird gemessen…</string>
+    <string name="data_settings_space_failed">Der Speicherplatz konnte nicht gemessen werden.</string>
+    <string name="data_settings_space_note">Verlauf löschen und Speicherplatz freigeben kannst du am Computer.</string>
 </resources>

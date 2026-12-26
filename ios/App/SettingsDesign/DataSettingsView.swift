@@ -10,6 +10,19 @@ struct DataSettingsView: View {
     @State private var loaded: Loaded?
     @State private var failed = false
     @State private var attempt = 0
+    @State private var space: LoadedSpace?
+    @State private var spaceAttempt = 0
+
+    private struct LoadedSpace {
+        let connectionId: String
+        let load: Session.StorageLoad
+    }
+
+    private struct SpaceRequest: Equatable {
+        let connectionId: String?
+        let live: Bool
+        let attempt: Int
+    }
 
     private struct Loaded {
         let connectionId: String
@@ -32,6 +45,19 @@ struct DataSettingsView: View {
         loaded?.connectionId == session.connection?.id ? loaded?.settings : nil
     }
 
+    private var currentSpace: Session.StorageLoad? {
+        space?.connectionId == session.connection?.id ? space?.load : nil
+    }
+
+    /// Measuring can take a while on a large computer, so it starts after the settings and never holds them back.
+    private var spaceRequest: SpaceRequest {
+        SpaceRequest(
+            connectionId: allowed && settings != nil ? session.connection?.id : nil,
+            live: session.status == .live,
+            attempt: spaceAttempt
+        )
+    }
+
     var body: some View {
         List {
             if allowed { content }
@@ -39,6 +65,7 @@ struct DataSettingsView: View {
         .navigationTitle("Data")
         .seiraPageChrome()
         .task(id: request) { await load() }
+        .task(id: spaceRequest) { await loadSpace(of: spaceRequest.connectionId) }
         .task(id: allowed) { if !allowed { dismiss() } }
     }
 
@@ -57,6 +84,7 @@ struct DataSettingsView: View {
             } else {
                 DataSettingsRows(settings: settings)
             }
+            BotSpaceRows(load: currentSpace) { spaceAttempt += 1 }
         } else {
             Section { HStack { Spacer(); ProgressView(); Spacer() } }
         }
@@ -73,6 +101,60 @@ struct DataSettingsView: View {
             failed = true
         }
     }
+
+    private func loadSpace(of connectionId: String?) async {
+        guard let connectionId, connectionId == session.connection?.id else { return }
+        if let known = currentSpace, known != .failed { return }
+        space = nil
+        let load = await session.loadStorageReport()
+        guard !Task.isCancelled, connectionId == session.connection?.id else { return }
+        space = LoadedSpace(connectionId: connectionId, load: load)
+    }
+}
+
+/// What each bot uses, below the settings so that a late answer moves none of them. `load` is nil while the computer
+/// measures.
+private struct BotSpaceRows: View {
+    let load: Session.StorageLoad?
+    let retry: () -> Void
+    @Environment(\.locale) private var locale
+
+    var body: some View {
+        switch load {
+        case .unavailable?:
+            EmptyView()
+        case let .report(report)?:
+            Section {
+                ForEach(Array(report.bots.enumerated()), id: \.offset) { _, bot in
+                    LabeledContent {
+                        size(bot.bytes)
+                    } label: {
+                        Text(verbatim: bot.name)
+                    }
+                }
+                if let bytes = report.updates {
+                    ReadOnlySettingRow(title: "Old update downloads", value: size(bytes))
+                }
+                if let bytes = report.temporary {
+                    ReadOnlySettingRow(title: "Temporary files", value: size(bytes))
+                }
+            } header: {
+                Text("Space used by bots")
+            } footer: {
+                Text("Clear history and free up space on the computer.")
+            }
+        case .failed?:
+            Section("Space used by bots") {
+                Label("The space could not be measured.", systemImage: "exclamationmark.triangle")
+                    .foregroundStyle(Color.seiraWarningText)
+                Button("Try again", action: retry)
+            }
+        case nil:
+            Section("Space used by bots") { Text("Measuring…").foregroundStyle(Color.seiraInk2) }
+        }
+    }
+
+    private func size(_ bytes: Int) -> Text { Text(verbatim: StorageReport.size(bytes, locale: locale)) }
 }
 
 private struct DataSettingsRows: View {

@@ -157,4 +157,10 @@
     <string name="data_settings_approvals">Histórico de aprovações</string>
     <string name="data_settings_days_to_keep">Dias de retenção</string>
     <string name="data_settings_fixed">Isso é definido fora do app, então o Seira não pode alterar.</string>
+    <string name="data_settings_space">Espaço usado pelos bots</string>
+    <string name="data_settings_updates">Downloads de atualizações antigas</string>
+    <string name="data_settings_temporary">Arquivos temporários</string>
+    <string name="data_settings_measuring">Medindo…</string>
+    <string name="data_settings_space_failed">Não foi possível medir o espaço.</string>
+    <string name="data_settings_space_note">Limpe o histórico e libere espaço no computador.</string>
 </resources>

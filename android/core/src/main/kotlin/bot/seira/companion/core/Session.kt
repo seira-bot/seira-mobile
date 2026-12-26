@@ -4182,6 +4182,22 @@ class Session(
         }
     }
 
+    /** The space that the bots use. A failure is no action error: the page says it in place. */
+    suspend fun loadStorageReport(): StorageResult {
+        val (activeClient, binding) = bound() ?: return StorageResult.Failed
+        return try {
+            val report = activeClient.storageReport()
+            when {
+                !binding.stillCurrent() -> StorageResult.Failed
+                report == null -> StorageResult.NotAvailable
+                else -> StorageResult.Report(report)
+            }
+        } catch (error: APIError) {
+            if (binding.stillCurrent() && error.isUnauthorized) binding.markUnauthorized()
+            StorageResult.Failed
+        }
+    }
+
     /** The brief deck. Success with null means this computer has none; a failure leaves the caller's last deck as it was. */
     suspend fun loadBriefing(binding: AccessBinding): Result<BriefingView?> {
         val activeClient = clientFor(binding) ?: return Result.failure(IllegalStateException("not serving"))

@@ -157,4 +157,10 @@
     <string name="data_settings_approvals">अनुमोदन इतिहास</string>
     <string name="data_settings_days_to_keep">कितने दिन रखें</string>
     <string name="data_settings_fixed">यह ऐप के बाहर तय किया गया है, इसलिए Seira इसे बदल नहीं सकता।</string>
+    <string name="data_settings_space">बॉट्स द्वारा उपयोग की गई जगह</string>
+    <string name="data_settings_updates">पुराने अपडेट डाउनलोड</string>
+    <string name="data_settings_temporary">अस्थायी फ़ाइलें</string>
+    <string name="data_settings_measuring">मापा जा रहा है…</string>
+    <string name="data_settings_space_failed">जगह मापी नहीं जा सकी।</string>
+    <string name="data_settings_space_note">इतिहास हटाना और जगह खाली करना कंप्यूटर पर होता है।</string>
 </resources>

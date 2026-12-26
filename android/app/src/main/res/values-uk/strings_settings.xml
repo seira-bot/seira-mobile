@@ -159,4 +159,10 @@
     <string name="data_settings_approvals">Історія схвалень</string>
     <string name="data_settings_days_to_keep">Скільки днів зберігати</string>
     <string name="data_settings_fixed">Це значення задано поза застосунком, тому Seira не може його змінити.</string>
+    <string name="data_settings_space">Місце, зайняте ботами</string>
+    <string name="data_settings_updates">Старі завантаження оновлень</string>
+    <string name="data_settings_temporary">Тимчасові файли</string>
+    <string name="data_settings_measuring">Вимірювання…</string>
+    <string name="data_settings_space_failed">Не вдалося виміряти місце.</string>
+    <string name="data_settings_space_note">Очистити історію та звільнити місце можна на комп\'ютері.</string>
 </resources>

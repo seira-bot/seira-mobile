@@ -156,4 +156,10 @@
     <string name="data_settings_approvals">Riwayat persetujuan</string>
     <string name="data_settings_days_to_keep">Lama penyimpanan (hari)</string>
     <string name="data_settings_fixed">Ini diatur di luar aplikasi, jadi Seira tidak bisa mengubahnya.</string>
+    <string name="data_settings_space">Ruang yang dipakai bot</string>
+    <string name="data_settings_updates">Unduhan pembaruan lama</string>
+    <string name="data_settings_temporary">File sementara</string>
+    <string name="data_settings_measuring">Mengukur…</string>
+    <string name="data_settings_space_failed">Ruang tidak bisa diukur.</string>
+    <string name="data_settings_space_note">Hapus riwayat dan kosongkan ruang di komputer.</string>
 </resources>

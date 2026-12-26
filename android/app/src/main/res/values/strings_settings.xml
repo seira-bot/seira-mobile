@@ -157,4 +157,10 @@
     <string name="data_settings_approvals">Approval history</string>
     <string name="data_settings_days_to_keep">Days to keep</string>
     <string name="data_settings_fixed">This is set outside the app, so Seira can\'t change it.</string>
+    <string name="data_settings_space">Space used by bots</string>
+    <string name="data_settings_updates">Old update downloads</string>
+    <string name="data_settings_temporary">Temporary files</string>
+    <string name="data_settings_measuring">Measuring…</string>
+    <string name="data_settings_space_failed">The space could not be measured.</string>
+    <string name="data_settings_space_note">Clear history and free up space on the computer.</string>
 </resources>

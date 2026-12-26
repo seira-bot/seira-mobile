@@ -156,4 +156,10 @@
     <string name="data_settings_approvals">승인 기록</string>
     <string name="data_settings_days_to_keep">보관 일수</string>
     <string name="data_settings_fixed">이 값은 앱 밖에서 정해져 있어 Seira에서 바꿀 수 없습니다.</string>
+    <string name="data_settings_space">봇이 사용하는 공간</string>
+    <string name="data_settings_updates">이전 업데이트 다운로드</string>
+    <string name="data_settings_temporary">임시 파일</string>
+    <string name="data_settings_measuring">측정 중…</string>
+    <string name="data_settings_space_failed">공간을 측정하지 못했습니다.</string>
+    <string name="data_settings_space_note">기록 삭제와 공간 확보는 컴퓨터에서 할 수 있습니다.</string>
 </resources>

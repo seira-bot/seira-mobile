@@ -1,0 +1,31 @@
+{
+  "bots": [
+    {
+      "botId": "bot_builder",
+      "name": "Builder",
+      "botFolderBytes": 1258291,
+      "threadFilesBytes": 3221225472,
+      "engineSessionsBytes": 104857600,
+      "totalBytes": 3327341363
+    },
+    {
+      "botId": "bot_seira",
+      "name": "Seira",
+      "botFolderBytes": 20480,
+      "threadFilesBytes": 0,
+      "engineSessionsBytes": 1048576,
+      "totalBytes": 1069056
+    },
+    {
+      "botId": "bot_new",
+      "name": "Scout",
+      "botFolderBytes": 0,
+      "threadFilesBytes": 0,
+      "engineSessionsBytes": 0,
+      "totalBytes": 0
+    }
+  ],
+  "updaterBytes": 241172480,
+  "tmpBytes": 0,
+  "measuredAt": 1798207767262
+}
