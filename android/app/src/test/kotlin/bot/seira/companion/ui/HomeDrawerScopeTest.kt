@@ -189,6 +189,19 @@ class HomeDrawerScopeTest {
         assertEquals(0, count("Data"))
         assertEquals(0, count("Vault"))
         assertEquals(0, count("Spending"))
+        assertEquals(0, count("Import & export"))
+    }
+
+    @Test
+    fun advancedModeOpensTheImportAndExportPageForAnAdminPairing() {
+        openDrawer(listOf("admin", "client"), wholeApp = true)
+        openSettings()
+        assertEquals(0, count("Import & export"))
+
+        compose.runOnIdle { scene.environment.chatPreferences.setAdvancedMode(true) }
+        compose.waitFor { count("Import & export") == 1 }
+        compose.onNodeWithText("Import & export").performScrollTo().performClick()
+        compose.waitFor { count("Export full backup") == 1 }
     }
 
     @Test

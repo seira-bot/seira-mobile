@@ -174,6 +174,15 @@
     <string name="vault_no_bots">봇 없음</string>
     <string name="vault_other_bots">이 휴대폰에 표시되는 봇 없음</string>
     <string name="vault_two_factor">2단계 인증 키</string>
+    <string name="import_export_title">가져오기 및 내보내기</string>
+    <string name="import_export_note">이 작업을 하려면 컴퓨터의 Seira에서 설정 → 가져오기 및 내보내기를 여세요.</string>
+    <string name="import_export_bring_in">가져오기</string>
+    <string name="import_export_other_ai">다른 AI에서 옮겨 오기</string>
+    <string name="import_export_grok_bot">Grok Bot에서 옮겨 오기</string>
+    <string name="import_export_import_backup">백업 가져오기</string>
+    <string name="import_export_other_server">다른 서버에서 옮겨 오기</string>
+    <string name="import_export_take_out">내보내기</string>
+    <string name="import_export_export_backup">전체 백업 내보내기</string>
     <string name="spending_title">지출</string>
     <string name="spending_period">기간</string>
     <string name="spending_today">오늘</string>

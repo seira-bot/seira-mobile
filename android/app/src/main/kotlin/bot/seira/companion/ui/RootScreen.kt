@@ -542,6 +542,7 @@ internal fun PairedScreen(
                     onOpenDesktopSettings = { navigator.push(Destination.DesktopSettings) },
                     onOpenVault = { navigator.push(Destination.Vault) }.takeIf { canAdminister },
                     onOpenSpending = { navigator.push(Destination.Spending) }.takeIf { canAdminister },
+                    onOpenImportExport = { navigator.push(Destination.ImportExport) }.takeIf { canAdminister },
                     onOpenDataSettings = { navigator.push(Destination.DataSettings) }.takeIf { canAdminister },
                 )
                 Destination.Routines -> TasksRoutinesScreen(
@@ -563,6 +564,7 @@ internal fun PairedScreen(
                 Destination.DesktopSettings -> DesktopSettingsScreen(onBack = navigator::pop)
                 Destination.Vault -> VaultScreen(onBack = navigator::pop)
                 Destination.Spending -> SpendingScreen(onBack = navigator::pop)
+                Destination.ImportExport -> ImportExportScreen(onBack = navigator::pop)
                 Destination.DataSettings -> DataSettingsScreen(onBack = navigator::pop)
                 Destination.ArchivedBots -> ArchivedBotsScreen(onBack = navigator::pop)
                 // One branch for both shapes of chat address, so a notification's thread

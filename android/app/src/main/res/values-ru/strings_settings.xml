@@ -177,6 +177,15 @@
     <string name="vault_no_bots">Ботов нет</string>
     <string name="vault_other_bots">Нет ботов, которых показывает этот телефон</string>
     <string name="vault_two_factor">Ключ 2FA</string>
+    <string name="import_export_title">Импорт и экспорт</string>
+    <string name="import_export_note">Чтобы сделать что-то из этого, откройте «Настройки» → «Импорт и экспорт» в Seira на компьютере.</string>
+    <string name="import_export_bring_in">Перенести своё</string>
+    <string name="import_export_other_ai">Переезд из другого AI</string>
+    <string name="import_export_grok_bot">Переезд из Grok Bot</string>
+    <string name="import_export_import_backup">Импортировать резервную копию</string>
+    <string name="import_export_other_server">Переезд с другого сервера</string>
+    <string name="import_export_take_out">Забрать своё</string>
+    <string name="import_export_export_backup">Экспортировать полную резервную копию</string>
     <string name="spending_title">Расходы</string>
     <string name="spending_period">Период</string>
     <string name="spending_today">Сегодня</string>

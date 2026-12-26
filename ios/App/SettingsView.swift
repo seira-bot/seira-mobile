@@ -430,6 +430,7 @@ struct SettingsView: View {
                     if advancedMode { desktopSettingsRow }
                     vaultRow
                     spendingRow
+                    importExportRow
                     dataSettingsRow
                 }
             }
@@ -495,6 +496,19 @@ struct SettingsView: View {
             }
             .buttonStyle(SettingsRowButtonStyle())
             .accessibilityIdentifier("spending")
+        }
+    }
+
+    @ViewBuilder private var importExportRow: some View {
+        if advancedMode && session.canAdminister {
+            SettingsDivider()
+            NavigationLink {
+                ImportExportView()
+            } label: {
+                SettingsLinkLabel(symbol: "arrow.left.arrow.right", title: "Import & export")
+            }
+            .buttonStyle(SettingsRowButtonStyle())
+            .accessibilityIdentifier("import-export")
         }
     }
 

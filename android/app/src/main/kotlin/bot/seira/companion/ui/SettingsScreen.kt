@@ -100,6 +100,7 @@ internal fun SettingsScreen(
     onOpenDesktopSettings: (() -> Unit)? = null,
     onOpenVault: (() -> Unit)? = null,
     onOpenSpending: (() -> Unit)? = null,
+    onOpenImportExport: (() -> Unit)? = null,
     onOpenDataSettings: (() -> Unit)? = null,
 ) {
     val environment = LocalCompanion.current
@@ -187,6 +188,7 @@ internal fun SettingsScreen(
     val showsDesktopSettings = onOpenDesktopSettings != null && advancedMode && connection != null
     val showsVault = onOpenVault != null && advancedMode && connection != null
     val showsSpending = onOpenSpending != null && advancedMode && connection != null
+    val showsImportExport = onOpenImportExport != null && advancedMode && connection != null
     val showsDataSettings = onOpenDataSettings != null && advancedMode && connection != null
     val announcements = announcementsRow(shown = onOpenAnnouncements != null && advancedMode)
 
@@ -222,7 +224,7 @@ internal fun SettingsScreen(
                 showsComputer = bound != null || onConnect != null,
                 paired = bound != null,
                 showsWorkspace = onOpenRoutines != null || showsAiUsage || showsAiSettings || showsYouAndBots ||
-                    showsDesktopSettings || showsVault || showsSpending || showsDataSettings,
+                    showsDesktopSettings || showsVault || showsSpending || showsImportExport || showsDataSettings,
                 showsPrivacy = showsApps,
                 updatesAvailable = updatesAvailable,
                 showsPhoneApps = bound != null && environment.phoneApps != null,
@@ -518,10 +520,24 @@ internal fun SettingsScreen(
                                     trailing = { Chevron() },
                                 )
                             }
-                            if (showsDataSettings) {
+                            if (showsImportExport) {
                                 if (
                                     onOpenRoutines != null || showsAiUsage || showsAiSettings || showsYouAndBots ||
                                     showsDesktopSettings || showsVault || showsSpending
+                                ) {
+                                    RowDivider(50.dp)
+                                }
+                                DesignRow(
+                                    title = stringResource(R.string.import_export_title),
+                                    icon = SeiraIcons.ArrowLeftRight,
+                                    onClick = onOpenImportExport,
+                                    trailing = { Chevron() },
+                                )
+                            }
+                            if (showsDataSettings) {
+                                if (
+                                    onOpenRoutines != null || showsAiUsage || showsAiSettings || showsYouAndBots ||
+                                    showsDesktopSettings || showsVault || showsSpending || showsImportExport
                                 ) {
                                     RowDivider(50.dp)
                                 }

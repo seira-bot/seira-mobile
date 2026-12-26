@@ -219,6 +219,7 @@ class NavigationTest {
             Destination.DesktopSettings,
             Destination.Vault,
             Destination.Spending,
+            Destination.ImportExport,
             Destination.DataSettings,
             Destination.ArchivedBots,
             Destination.Thread("thread:with:colons"),

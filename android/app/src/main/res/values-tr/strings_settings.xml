@@ -175,6 +175,15 @@
     <string name="vault_no_bots">Hiçbir bot</string>
     <string name="vault_other_bots">Bu telefonda görünen bot yok</string>
     <string name="vault_two_factor">2FA anahtarı</string>
+    <string name="import_export_title">İçe ve dışa aktar</string>
+    <string name="import_export_note">Bunlardan birini yapmak için bilgisayardaki Seira\'da Ayarlar → İçe ve dışa aktar bölümünü aç.</string>
+    <string name="import_export_bring_in">İçeri aktar</string>
+    <string name="import_export_other_ai">Başka bir yapay zekâdan taşıyın</string>
+    <string name="import_export_grok_bot">Grok Bot\'tan taşın</string>
+    <string name="import_export_import_backup">Yedeği içe aktar</string>
+    <string name="import_export_other_server">Başka bir sunucudan buraya taşın</string>
+    <string name="import_export_take_out">Dışarı aktar</string>
+    <string name="import_export_export_backup">Tam yedeği dışa aktar</string>
     <string name="spending_title">Harcamalar</string>
     <string name="spending_period">Dönem</string>
     <string name="spending_today">Bugün</string>

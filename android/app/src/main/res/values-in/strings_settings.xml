@@ -174,6 +174,15 @@
     <string name="vault_no_bots">Tidak ada bot</string>
     <string name="vault_other_bots">Tidak ada bot yang tampil di ponsel ini</string>
     <string name="vault_two_factor">Kunci 2FA</string>
+    <string name="import_export_title">Impor &amp; ekspor</string>
+    <string name="import_export_note">Untuk melakukan salah satunya, buka Pengaturan → Impor &amp; ekspor di Seira pada komputer.</string>
+    <string name="import_export_bring_in">Bawa masuk</string>
+    <string name="import_export_other_ai">Pindah dari AI lain</string>
+    <string name="import_export_grok_bot">Pindah dari Grok Bot</string>
+    <string name="import_export_import_backup">Impor cadangan</string>
+    <string name="import_export_other_server">Pindah dari server lain ke sini</string>
+    <string name="import_export_take_out">Bawa keluar</string>
+    <string name="import_export_export_backup">Ekspor cadangan lengkap</string>
     <string name="spending_title">Pengeluaran</string>
     <string name="spending_period">Periode</string>
     <string name="spending_today">Hari ini</string>

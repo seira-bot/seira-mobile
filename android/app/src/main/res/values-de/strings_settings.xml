@@ -175,6 +175,15 @@
     <string name="vault_no_bots">Keine Bots</string>
     <string name="vault_other_bots">Kein Bot, den dieses Handy zeigt</string>
     <string name="vault_two_factor">2FA-Schlüssel</string>
+    <string name="import_export_title">Import &amp; Export</string>
+    <string name="import_export_note">Dafür öffne in Seira auf dem Computer Einstellungen → Import &amp; Export.</string>
+    <string name="import_export_bring_in">Dinge übernehmen</string>
+    <string name="import_export_other_ai">Von einer anderen KI umziehen</string>
+    <string name="import_export_grok_bot">Von Grok Bot umziehen</string>
+    <string name="import_export_import_backup">Backup importieren</string>
+    <string name="import_export_other_server">Von einem anderen Server hierher umziehen</string>
+    <string name="import_export_take_out">Dinge mitnehmen</string>
+    <string name="import_export_export_backup">Vollständiges Backup exportieren</string>
     <string name="spending_title">Ausgaben</string>
     <string name="spending_period">Zeitraum</string>
     <string name="spending_today">Heute</string>

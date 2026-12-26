@@ -174,6 +174,15 @@
     <string name="vault_no_bots">沒有機器人</string>
     <string name="vault_other_bots">沒有這支手機顯示的機器人</string>
     <string name="vault_two_factor">雙重驗證金鑰</string>
+    <string name="import_export_title">匯入與匯出</string>
+    <string name="import_export_note">若要進行這些操作，請在電腦上的 Seira 中開啟「設定」→「匯入與匯出」。</string>
+    <string name="import_export_bring_in">匯入內容</string>
+    <string name="import_export_other_ai">從其他 AI 搬過來</string>
+    <string name="import_export_grok_bot">從 Grok Bot 搬過來</string>
+    <string name="import_export_import_backup">匯入備份</string>
+    <string name="import_export_other_server">從其他伺服器搬到這裡</string>
+    <string name="import_export_take_out">匯出內容</string>
+    <string name="import_export_export_backup">匯出完整備份</string>
     <string name="spending_title">花費</string>
     <string name="spending_period">期間</string>
     <string name="spending_today">今天</string>

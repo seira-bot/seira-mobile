@@ -175,6 +175,15 @@
     <string name="vault_no_bots">कोई बॉट नहीं</string>
     <string name="vault_other_bots">इस फ़ोन पर दिखने वाला कोई बॉट नहीं</string>
     <string name="vault_two_factor">2FA कुंजी</string>
+    <string name="import_export_title">इंपोर्ट और एक्सपोर्ट</string>
+    <string name="import_export_note">इनमें से कुछ भी करने के लिए, कंप्यूटर पर Seira में सेटिंग्स → इंपोर्ट और एक्सपोर्ट खोलें।</string>
+    <string name="import_export_bring_in">चीज़ें लाएँ</string>
+    <string name="import_export_other_ai">किसी दूसरे AI से यहाँ आएँ</string>
+    <string name="import_export_grok_bot">Grok Bot से यहाँ आएँ</string>
+    <string name="import_export_import_backup">बैकअप इंपोर्ट करें</string>
+    <string name="import_export_other_server">किसी दूसरे सर्वर से यहाँ आएँ</string>
+    <string name="import_export_take_out">चीज़ें बाहर ले जाएँ</string>
+    <string name="import_export_export_backup">पूरा बैकअप एक्सपोर्ट करें</string>
     <string name="spending_title">खर्च</string>
     <string name="spending_period">अवधि</string>
     <string name="spending_today">आज</string>

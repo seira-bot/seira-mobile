@@ -62,6 +62,9 @@ sealed interface Destination {
     /** Settings → Workspace → Spending, in Advanced mode for an admin pairing. */
     data object Spending : Destination
 
+    /** Settings → Workspace → Import & export, in Advanced mode for an admin pairing. */
+    data object ImportExport : Destination
+
     /** Settings → Workspace → Data, in Advanced mode for an admin pairing. */
     data object DataSettings : Destination
 
@@ -169,6 +172,7 @@ internal val Destination.namesOneComputer: Boolean
         Destination.DesktopSettings,
         Destination.Vault,
         Destination.Spending,
+        Destination.ImportExport,
         Destination.DataSettings,
         Destination.ArchivedBots,
         Destination.Search,
@@ -392,6 +396,7 @@ class CompanionNavigator(
         private const val DESKTOP_SETTINGS = "desktop-settings"
         private const val VAULT = "vault"
         private const val SPENDING = "spending"
+        private const val IMPORT_EXPORT = "import-export"
         private const val DATA_SETTINGS = "data-settings"
         private const val ARCHIVED_BOTS = "archived-bots"
         private const val SEARCH = "search"
@@ -434,6 +439,7 @@ class CompanionNavigator(
                 Destination.DesktopSettings -> DESKTOP_SETTINGS
                 Destination.Vault -> VAULT
                 Destination.Spending -> SPENDING
+                Destination.ImportExport -> IMPORT_EXPORT
                 Destination.DataSettings -> DATA_SETTINGS
                 Destination.ArchivedBots -> ARCHIVED_BOTS
                 Destination.Search -> SEARCH
@@ -475,6 +481,7 @@ class CompanionNavigator(
                 it == DESKTOP_SETTINGS -> Destination.DesktopSettings
                 it == VAULT -> Destination.Vault
                 it == SPENDING -> Destination.Spending
+                it == IMPORT_EXPORT -> Destination.ImportExport
                 it == DATA_SETTINGS -> Destination.DataSettings
                 it == ARCHIVED_BOTS -> Destination.ArchivedBots
                 it == SEARCH -> Destination.Search

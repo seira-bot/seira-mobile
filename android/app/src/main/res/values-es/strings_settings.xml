@@ -175,6 +175,15 @@
     <string name="vault_no_bots">Ningún bot</string>
     <string name="vault_other_bots">Ningún bot que muestre este teléfono</string>
     <string name="vault_two_factor">Clave 2FA</string>
+    <string name="import_export_title">Importar y exportar</string>
+    <string name="import_export_note">Para hacer algo de esto, abre Ajustes → Importar y exportar en Seira en el ordenador.</string>
+    <string name="import_export_bring_in">Traer cosas</string>
+    <string name="import_export_other_ai">Pasar desde otra IA</string>
+    <string name="import_export_grok_bot">Pasar desde Grok Bot</string>
+    <string name="import_export_import_backup">Importar copia de seguridad</string>
+    <string name="import_export_other_server">Pasar aquí desde otro servidor</string>
+    <string name="import_export_take_out">Llevarte cosas</string>
+    <string name="import_export_export_backup">Exportar copia de seguridad completa</string>
     <string name="spending_title">Gastos</string>
     <string name="spending_period">Período</string>
     <string name="spending_today">Hoy</string>

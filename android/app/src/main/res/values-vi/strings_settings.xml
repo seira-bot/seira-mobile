@@ -174,6 +174,15 @@
     <string name="vault_no_bots">Không có bot nào</string>
     <string name="vault_other_bots">Không có bot nào điện thoại này hiển thị</string>
     <string name="vault_two_factor">Khóa 2FA</string>
+    <string name="import_export_title">Nhập và xuất</string>
+    <string name="import_export_note">Để làm một trong những việc này, hãy mở Cài đặt → Nhập và xuất trong Seira trên máy tính.</string>
+    <string name="import_export_bring_in">Đưa dữ liệu vào</string>
+    <string name="import_export_other_ai">Chuyển từ AI khác</string>
+    <string name="import_export_grok_bot">Chuyển từ Grok Bot</string>
+    <string name="import_export_import_backup">Nhập bản sao lưu</string>
+    <string name="import_export_other_server">Chuyển từ máy chủ khác sang đây</string>
+    <string name="import_export_take_out">Đưa dữ liệu ra</string>
+    <string name="import_export_export_backup">Xuất bản sao lưu đầy đủ</string>
     <string name="spending_title">Chi tiêu</string>
     <string name="spending_period">Khoảng thời gian</string>
     <string name="spending_today">Hôm nay</string>

@@ -177,6 +177,15 @@
     <string name="vault_no_bots">Brak botów</string>
     <string name="vault_other_bots">Żaden bot widoczny na tym telefonie</string>
     <string name="vault_two_factor">Klucz 2FA</string>
+    <string name="import_export_title">Import i eksport</string>
+    <string name="import_export_note">Aby zrobić jedną z tych rzeczy, otwórz Ustawienia → Import i eksport w Seirze na komputerze.</string>
+    <string name="import_export_bring_in">Przenieś swoje rzeczy</string>
+    <string name="import_export_other_ai">Przenieś się z innej AI</string>
+    <string name="import_export_grok_bot">Przenieś się z Grok Bot</string>
+    <string name="import_export_import_backup">Importuj kopię zapasową</string>
+    <string name="import_export_other_server">Przenieś się tutaj z innego serwera</string>
+    <string name="import_export_take_out">Zabierz swoje rzeczy</string>
+    <string name="import_export_export_backup">Eksportuj pełną kopię zapasową</string>
     <string name="spending_title">Wydatki</string>
     <string name="spending_period">Okres</string>
     <string name="spending_today">Dzisiaj</string>
