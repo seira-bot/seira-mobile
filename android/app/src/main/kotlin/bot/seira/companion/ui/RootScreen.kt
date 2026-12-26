@@ -540,6 +540,7 @@ internal fun PairedScreen(
                     onOpenYouAndBots = { navigator.push(Destination.YouAndBots) },
                     onOpenAnnouncements = { navigator.push(Destination.Announcements) },
                     onOpenDesktopSettings = { navigator.push(Destination.DesktopSettings) },
+                    onOpenVault = { navigator.push(Destination.Vault) }.takeIf { canAdminister },
                     onOpenSpending = { navigator.push(Destination.Spending) }.takeIf { canAdminister },
                     onOpenDataSettings = { navigator.push(Destination.DataSettings) }.takeIf { canAdminister },
                 )
@@ -560,6 +561,7 @@ internal fun PairedScreen(
                 Destination.YouAndBots -> YouAndBotsScreen(onBack = navigator::pop)
                 Destination.Announcements -> AnnouncementsScreen(onBack = navigator::pop)
                 Destination.DesktopSettings -> DesktopSettingsScreen(onBack = navigator::pop)
+                Destination.Vault -> VaultScreen(onBack = navigator::pop)
                 Destination.Spending -> SpendingScreen(onBack = navigator::pop)
                 Destination.DataSettings -> DataSettingsScreen(onBack = navigator::pop)
                 Destination.ArchivedBots -> ArchivedBotsScreen(onBack = navigator::pop)

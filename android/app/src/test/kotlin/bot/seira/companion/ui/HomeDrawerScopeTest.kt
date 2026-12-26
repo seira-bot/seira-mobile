@@ -187,7 +187,22 @@ class HomeDrawerScopeTest {
         compose.waitFor { count("You and your bots") == 1 }
         assertEquals(0, count("AI"))
         assertEquals(0, count("Data"))
+        assertEquals(0, count("Vault"))
         assertEquals(0, count("Spending"))
+    }
+
+    @Test
+    fun advancedModeOpensTheVaultPageForAnAdminPairing() {
+        openDrawer(listOf("admin", "client"), wholeApp = true)
+        openSettings()
+        assertEquals(0, count("Vault"))
+
+        compose.runOnIdle { scene.environment.chatPreferences.setAdvancedMode(true) }
+        compose.waitFor { count("Vault") == 1 }
+        compose.onNodeWithText("Vault").performScrollTo().performClick()
+        compose.waitFor {
+            count("This computer does not send the names in its Vault. Update Seira on the computer to see them.") == 1
+        }
     }
 
     @Test

@@ -694,6 +694,13 @@ class CompanionClient internal constructor(
         if (error.code == 403 || error.code == 404) null else throw error
     }
 
+    /** The names in the Vault. Null when this computer has no such route for a phone, such as an older one. */
+    suspend fun vaultNames(): VaultNames? = try {
+        VaultNames.of(send<JsonObject>(makeRequest("GET", "/api/vault")))
+    } catch (error: APIError.Status) {
+        if (error.code == 404) null else throw error
+    }
+
     /** The deleted conversations. Null when this computer does not tell a phone, such as an older one. */
     suspend fun trash(): List<TrashedThread>? = try {
         TrashedThread.listOf(send<JsonObject>(makeRequest("GET", "/api/trash")))

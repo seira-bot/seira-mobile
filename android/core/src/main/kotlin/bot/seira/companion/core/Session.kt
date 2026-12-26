@@ -4354,6 +4354,22 @@ class Session(
         }
     }
 
+    /** The names in the Vault. The page alone holds them. A failure is no action error: the page says it in place. */
+    suspend fun loadVaultNames(): VaultResult {
+        val (activeClient, binding) = bound() ?: return VaultResult.Failed
+        return try {
+            val names = activeClient.vaultNames()
+            when {
+                !binding.stillCurrent() -> VaultResult.Failed
+                names == null -> VaultResult.NotAvailable
+                else -> VaultResult.Names(names)
+            }
+        } catch (error: APIError) {
+            if (binding.stillCurrent() && error.isUnauthorized) binding.markUnauthorized()
+            VaultResult.Failed
+        }
+    }
+
     /** The deleted conversations. A failure is no action error: the page says it in place. */
     suspend fun loadTrash(): TrashResult {
         val (activeClient, binding) = bound() ?: return TrashResult.Failed
