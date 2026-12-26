@@ -242,9 +242,17 @@ class VaultScreenTest {
         mount()
         openPage()
         waitForRow("MAPS_KEY", "All bots")
-        vault = { MockResponse().setResponseCode(403) }
+        val asked = AtomicInteger(0)
+        vault = {
+            asked.incrementAndGet()
+            MockResponse().setResponseCode(403)
+        }
         drop.complete(Unit)
-        compose.waitFor { scene.session.status.value != Session.Status.Live }
+        // The page asks once without a connection. Before that it has not seen the loss, and would miss the return.
+        compose.waitFor {
+            compose.onAllNodesWithText("MAPS_KEY").fetchSemanticsNodes()
+            asked.get() > 0
+        }
         // The app waits a second before it connects again, on the clock of the main looper.
         shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(2))
         waitForText("The Vault could not be loaded.")
@@ -268,7 +276,12 @@ class VaultScreenTest {
             compose.onAllNodesWithText("MAPS_KEY").fetchSemanticsNodes()
             asked.get() > 0
         }
-        compose.waitForIdle()
+        // The answer needs time to reach the page.
+        val quiet = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(TestWaits.QUIET_MS)
+        compose.waitFor {
+            compose.onAllNodesWithText("MAPS_KEY").fetchSemanticsNodes()
+            System.nanoTime() > quiet
+        }
         row("MAPS_KEY", "All bots").assertExists()
         compose.onAllNodesWithText("The Vault could not be loaded.").assertCountEquals(0)
     }
