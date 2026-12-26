@@ -23,7 +23,7 @@ final class QuestionCardUITests: XCTestCase {
         // The earlier question shows the words it was answered with.
         XCTAssertTrue(app.staticTexts["Friday, after lunch"].exists)
 
-        let input = app.descendants(matching: .any)["message-input"]
+        let input = messageInput(app)
         XCTAssertEqual(input.placeholderValue, "Answer Mochi…")
         screenshot("Flat question with no options", in: app)
 
@@ -46,7 +46,7 @@ final class QuestionCardUITests: XCTestCase {
         XCTAssertEqual(field.placeholderValue, "Type your own answer")
         XCTAssertGreaterThanOrEqual(field.frame.minY, last.frame.maxY, "under the options")
 
-        XCTAssertEqual(app.descendants(matching: .any)["message-input"].placeholderValue, "Answer Pip…")
+        XCTAssertEqual(messageInput(app).placeholderValue, "Answer Pip…")
         screenshot("Flat question with options and an answer field", in: app)
     }
 
@@ -60,7 +60,7 @@ final class QuestionCardUITests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any)["question-answer-field"].exists)
         XCTAssertFalse(app.buttons["Other"].exists, "no lone Other row to tap first")
         XCTAssertTrue(app.buttons["Submit answer"].exists)
-        XCTAssertEqual(app.descendants(matching: .any)["message-input"].placeholderValue, "Answer Juniper…")
+        XCTAssertEqual(messageInput(app).placeholderValue, "Answer Juniper…")
         screenshot("Structured question with no options", in: app)
     }
 
@@ -101,7 +101,7 @@ final class QuestionCardUITests: XCTestCase {
             app.terminate()
             app.launch()
         }
-        let input = app.descendants(matching: .any)["message-input"]
+        let input = messageInput(app)
         // A restored chat may be another bot's: go back to the roster first.
         if input.waitForExistence(timeout: 3), input.placeholderValue != placeholder,
            app.buttons[back].exists {
@@ -118,6 +118,15 @@ final class QuestionCardUITests: XCTestCase {
         }
         XCTAssertTrue(input.exists, "\(bot)'s chat opened")
         return app
+    }
+
+    /// The box around the field has the same identifier.
+    @MainActor
+    private func messageInput(_ app: XCUIApplication) -> XCUIElement {
+        app.descendants(matching: .any).matching(NSPredicate(
+            format: "identifier == %@ AND elementType IN %@", "message-input",
+            [XCUIElement.ElementType.textField.rawValue, XCUIElement.ElementType.textView.rawValue]
+        )).firstMatch
     }
 
     @MainActor

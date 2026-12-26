@@ -1,0 +1,7 @@
+Inbox: a card leaves as soon as you answer it. Swipe left for Later. If an answer is not sent, the card says so.
+Use the app in Indonesian.
+See the Board: add a todo and move cards.
+Reply in a thread in group chats.
+In Advanced mode, Settings has pages for AI, your bots, data and spending.
+Archive or duplicate a bot. Pause a whole department.
+Read PDF files and play videos.
