@@ -691,6 +691,23 @@ class CompanionClient internal constructor(
         if (error.code == 403 || error.code == 404) null else throw error
     }
 
+    /** The deleted conversations. Null when this computer does not tell a phone, such as an older one. */
+    suspend fun trash(): List<TrashedThread>? = try {
+        TrashedThread.listOf(send<JsonObject>(makeRequest("GET", "/api/trash")))
+    } catch (error: APIError.Status) {
+        if (error.code == 403 || error.code == 404) null else throw error
+    }
+
+    /** Takes a conversation out of the Trash. The frame holds its bot or group, with the conversation back in it. */
+    suspend fun restore(thread: TrashedThread): Frame {
+        val owner = if (thread.isGroup) "groups" else "bots"
+        val request = makeRequest(
+            "POST",
+            "/api/$owner/${segment(thread.ownerId)}/tasks/${segment(thread.threadId)}/restore",
+        )
+        return if (thread.isGroup) Frame.Room(send<RoomResponse>(request).group) else Frame.Bot(send<BotResponse>(request).bot)
+    }
+
     /**
      * The spending of [period] by bot and by model. Null when this computer has no such route for a phone, such as an
      * older one. [today] is the day in UTC.

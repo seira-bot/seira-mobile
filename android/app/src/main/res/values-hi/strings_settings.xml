@@ -187,4 +187,14 @@
     <string name="spending_bot">बॉट</string>
     <string name="spending_model">मॉडल</string>
     <string name="spending_private_bot">निजी बॉट</string>
+    <string name="data_settings_trash">ट्रैश</string>
+    <string name="data_settings_trash_empty">ट्रैश में कुछ नहीं है।</string>
+    <string name="data_settings_trash_failed">ट्रैश लोड नहीं हो सका।</string>
+    <string name="data_settings_trash_refused">यह नहीं हो सका। फिर से कोशिश करें।</string>
+    <string name="data_settings_trash_untitled">बिना शीर्षक की बातचीत</string>
+    <string name="data_settings_trash_note">हटाई गई बातचीत यहाँ 30 दिन रहती हैं, फिर हमेशा के लिए हटा दी जाती हैं। किसी को अभी हटाने के लिए कंप्यूटर का उपयोग करें।</string>
+    <plurals name="data_settings_trash_days">
+        <item quantity="one">%1$d दिन में हमेशा के लिए हट जाएगी</item>
+        <item quantity="other">%1$d दिन में हमेशा के लिए हट जाएगी</item>
+    </plurals>
 </resources>

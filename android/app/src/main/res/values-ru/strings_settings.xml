@@ -189,4 +189,16 @@
     <string name="spending_bot">Бот</string>
     <string name="spending_model">Модель</string>
     <string name="spending_private_bot">Личный бот</string>
+    <string name="data_settings_trash">Корзина</string>
+    <string name="data_settings_trash_empty">В Корзине ничего нет.</string>
+    <string name="data_settings_trash_failed">Не удалось загрузить Корзину.</string>
+    <string name="data_settings_trash_refused">Не получилось. Попробуйте ещё раз.</string>
+    <string name="data_settings_trash_untitled">Переписка без названия</string>
+    <string name="data_settings_trash_note">Удалённые переписки хранятся здесь 30 дней, затем удаляются навсегда. Чтобы удалить переписку сейчас, используйте компьютер.</string>
+    <plurals name="data_settings_trash_days">
+        <item quantity="one">Будет удалена навсегда через %1$d день</item>
+        <item quantity="few">Будет удалена навсегда через %1$d дня</item>
+        <item quantity="many">Будет удалена навсегда через %1$d дней</item>
+        <item quantity="other">Будет удалена навсегда через %1$d дня</item>
+    </plurals>
 </resources>

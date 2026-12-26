@@ -187,4 +187,14 @@
     <string name="spending_bot">Bot</string>
     <string name="spending_model">Modelo</string>
     <string name="spending_private_bot">Bot privado</string>
+    <string name="data_settings_trash">Papelera</string>
+    <string name="data_settings_trash_empty">No hay nada en la Papelera.</string>
+    <string name="data_settings_trash_failed">No se pudo cargar la Papelera.</string>
+    <string name="data_settings_trash_refused">No funcionó. Inténtalo de nuevo.</string>
+    <string name="data_settings_trash_untitled">Conversación sin título</string>
+    <string name="data_settings_trash_note">Las conversaciones eliminadas se quedan aquí 30 días y después se borran para siempre. Para borrar una ahora, usa la computadora.</string>
+    <plurals name="data_settings_trash_days">
+        <item quantity="one">Se borra para siempre en %1$d día</item>
+        <item quantity="other">Se borra para siempre en %1$d días</item>
+    </plurals>
 </resources>

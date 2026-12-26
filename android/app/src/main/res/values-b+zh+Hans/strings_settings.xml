@@ -186,4 +186,13 @@
     <string name="spending_bot">机器人</string>
     <string name="spending_model">模型</string>
     <string name="spending_private_bot">私人机器人</string>
+    <string name="data_settings_trash">回收站</string>
+    <string name="data_settings_trash_empty">回收站里没有内容。</string>
+    <string name="data_settings_trash_failed">无法加载回收站。</string>
+    <string name="data_settings_trash_refused">没有成功。请再试一次。</string>
+    <string name="data_settings_trash_untitled">未命名对话</string>
+    <string name="data_settings_trash_note">删除的对话会在这里保留 30 天，之后将被永久删除。如需立即删除，请使用电脑。</string>
+    <plurals name="data_settings_trash_days">
+        <item quantity="other">%1$d 天后永久删除</item>
+    </plurals>
 </resources>

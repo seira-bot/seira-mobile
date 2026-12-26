@@ -189,4 +189,16 @@
     <string name="spending_bot">Бот</string>
     <string name="spending_model">Модель</string>
     <string name="spending_private_bot">Приватний бот</string>
+    <string name="data_settings_trash">Кошик</string>
+    <string name="data_settings_trash_empty">У Кошику нічого немає.</string>
+    <string name="data_settings_trash_failed">Не вдалося завантажити Кошик.</string>
+    <string name="data_settings_trash_refused">Не вийшло. Спробуйте ще раз.</string>
+    <string name="data_settings_trash_untitled">Розмова без назви</string>
+    <string name="data_settings_trash_note">Видалені розмови зберігаються тут 30 днів, а потім видаляються назавжди. Щоб видалити розмову зараз, скористайтеся комп’ютером.</string>
+    <plurals name="data_settings_trash_days">
+        <item quantity="one">Буде видалено назавжди через %1$d день</item>
+        <item quantity="few">Буде видалено назавжди через %1$d дні</item>
+        <item quantity="many">Буде видалено назавжди через %1$d днів</item>
+        <item quantity="other">Буде видалено назавжди через %1$d дня</item>
+    </plurals>
 </resources>

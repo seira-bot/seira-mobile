@@ -186,4 +186,13 @@
     <string name="spending_bot">Bot</string>
     <string name="spending_model">Mô hình</string>
     <string name="spending_private_bot">Bot riêng tư</string>
+    <string name="data_settings_trash">Thùng rác</string>
+    <string name="data_settings_trash_empty">Thùng rác trống.</string>
+    <string name="data_settings_trash_failed">Không tải được Thùng rác.</string>
+    <string name="data_settings_trash_refused">Không được. Hãy thử lại.</string>
+    <string name="data_settings_trash_untitled">Cuộc trò chuyện không tên</string>
+    <string name="data_settings_trash_note">Các cuộc trò chuyện đã xóa nằm ở đây 30 ngày, sau đó bị xóa vĩnh viễn. Để xóa ngay, hãy dùng máy tính.</string>
+    <plurals name="data_settings_trash_days">
+        <item quantity="other">Sẽ bị xóa vĩnh viễn sau %1$d ngày</item>
+    </plurals>
 </resources>
