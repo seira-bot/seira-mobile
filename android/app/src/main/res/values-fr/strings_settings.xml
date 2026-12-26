@@ -163,6 +163,16 @@
     <string name="data_settings_measuring">Mesure en cours…</string>
     <string name="data_settings_space_failed">L\'espace n\'a pas pu être mesuré.</string>
     <string name="data_settings_space_note">Effacez l\'historique et libérez de l\'espace sur l\'ordinateur.</string>
+    <string name="phone_devices_title">Téléphone et appareils</string>
+    <string name="phone_devices_note">Les téléphones s\'associent et se retirent sur l\'ordinateur, dans Paramètres → Téléphone et appareils.</string>
+    <string name="phone_devices_paired">Téléphones associés</string>
+    <string name="phone_devices_this_phone">Ce téléphone</string>
+    <string name="phone_devices_last_seen">Vu pour la dernière fois : %1$s</string>
+    <string name="phone_devices_only_self">Ce téléphone n\'a pas l\'autorisation de voir les autres téléphones associés.</string>
+    <string name="phone_devices_ways">Comment ton téléphone atteint cet ordinateur</string>
+    <string name="phone_devices_anywhere">Partout</string>
+    <string name="phone_devices_load_failed">Impossible de charger les téléphones associés.</string>
+    <string name="phone_devices_not_sent">Cet ordinateur n\'envoie pas ses téléphones associés. Mets à jour Seira sur l\'ordinateur pour les voir. S\'ils n\'apparaissent toujours pas, associe à nouveau ce téléphone.</string>
     <string name="vault_title">Coffre</string>
     <string name="vault_note">Le coffre se modifie sur l\'ordinateur. Les mots de passe et les secrets ne sont jamais envoyés à ce téléphone.</string>
     <string name="vault_load_failed">Impossible de charger le coffre.</string>

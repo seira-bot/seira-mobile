@@ -163,6 +163,16 @@
     <string name="data_settings_measuring">Measuring…</string>
     <string name="data_settings_space_failed">The space could not be measured.</string>
     <string name="data_settings_space_note">Clear history and free up space on the computer.</string>
+    <string name="phone_devices_title">Phone &amp; devices</string>
+    <string name="phone_devices_note">Phones are paired and removed on the computer, in Settings → Phone &amp; devices.</string>
+    <string name="phone_devices_paired">Paired phones</string>
+    <string name="phone_devices_this_phone">This phone</string>
+    <string name="phone_devices_last_seen">Last seen %1$s</string>
+    <string name="phone_devices_only_self">This phone has no permission to see the other paired phones.</string>
+    <string name="phone_devices_ways">How your phone reaches this computer</string>
+    <string name="phone_devices_anywhere">Anywhere</string>
+    <string name="phone_devices_load_failed">The paired phones could not be loaded.</string>
+    <string name="phone_devices_not_sent">This computer does not send its paired phones. Update Seira on the computer to see them. If they still do not show, pair this phone again.</string>
     <string name="vault_title">Vault</string>
     <string name="vault_note">The Vault is changed on the computer. Passwords and secrets are never sent to this phone.</string>
     <string name="vault_load_failed">The Vault could not be loaded.</string>

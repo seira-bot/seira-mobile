@@ -163,6 +163,16 @@
     <string name="data_settings_measuring">Midiendo…</string>
     <string name="data_settings_space_failed">No se pudo medir el espacio.</string>
     <string name="data_settings_space_note">Borra el historial y libera espacio en el ordenador.</string>
+    <string name="phone_devices_title">Teléfono y dispositivos</string>
+    <string name="phone_devices_note">Los teléfonos se emparejan y se quitan en el ordenador, en Ajustes → Teléfono y dispositivos.</string>
+    <string name="phone_devices_paired">Teléfonos emparejados</string>
+    <string name="phone_devices_this_phone">Este teléfono</string>
+    <string name="phone_devices_last_seen">Visto por última vez: %1$s</string>
+    <string name="phone_devices_only_self">Este teléfono no tiene permiso para ver los demás teléfonos emparejados.</string>
+    <string name="phone_devices_ways">Cómo llega tu teléfono a este ordenador</string>
+    <string name="phone_devices_anywhere">Cualquier lugar</string>
+    <string name="phone_devices_load_failed">No se pudieron cargar los teléfonos emparejados.</string>
+    <string name="phone_devices_not_sent">Este ordenador no envía sus teléfonos emparejados. Actualiza Seira en el ordenador para verlos. Si siguen sin aparecer, vuelve a emparejar este teléfono.</string>
     <string name="vault_title">Caja fuerte</string>
     <string name="vault_note">La caja fuerte se cambia en el ordenador. Las contraseñas y los secretos nunca se envían a este teléfono.</string>
     <string name="vault_load_failed">No se pudo cargar la caja fuerte.</string>

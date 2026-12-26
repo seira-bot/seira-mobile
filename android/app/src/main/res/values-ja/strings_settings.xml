@@ -162,6 +162,16 @@
     <string name="data_settings_measuring">測定中…</string>
     <string name="data_settings_space_failed">容量を測定できませんでした。</string>
     <string name="data_settings_space_note">履歴の消去と空き容量の確保はコンピュータで行います。</string>
+    <string name="phone_devices_title">スマホとデバイス</string>
+    <string name="phone_devices_note">スマートフォンのペアリングと削除は、コンピューターの「設定」→「スマホとデバイス」で行います。</string>
+    <string name="phone_devices_paired">ペアリング済みのスマートフォン</string>
+    <string name="phone_devices_this_phone">このスマートフォン</string>
+    <string name="phone_devices_last_seen">最後に確認：%1$s</string>
+    <string name="phone_devices_only_self">このスマートフォンには、ほかのペアリング済みスマートフォンを見る権限がありません。</string>
+    <string name="phone_devices_ways">スマートフォンからこのコンピューターへのつなぎ方</string>
+    <string name="phone_devices_anywhere">どこからでも</string>
+    <string name="phone_devices_load_failed">ペアリング済みのスマートフォンを読み込めませんでした。</string>
+    <string name="phone_devices_not_sent">このコンピューターはペアリング済みのスマートフォンを送信しません。表示するには、コンピューターの Seira を更新してください。それでも表示されない場合は、このスマートフォンをもう一度ペアリングしてください。</string>
     <string name="vault_title">保管庫</string>
     <string name="vault_note">保管庫はコンピューターで変更します。パスワードとシークレットがこのスマートフォンに送信されることはありません。</string>
     <string name="vault_load_failed">保管庫を読み込めませんでした。</string>

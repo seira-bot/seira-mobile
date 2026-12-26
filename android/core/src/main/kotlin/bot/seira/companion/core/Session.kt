@@ -4354,6 +4354,22 @@ class Session(
         }
     }
 
+    /** The paired phones. The page alone holds them. A failure is no action error: the page says it in place. */
+    suspend fun loadPairedPhones(): PairedPhonesResult {
+        val (activeClient, binding) = bound() ?: return PairedPhonesResult.Failed
+        return try {
+            val phones = activeClient.pairedPhones()
+            when {
+                !binding.stillCurrent() -> PairedPhonesResult.Failed
+                phones == null -> PairedPhonesResult.NotAvailable
+                else -> PairedPhonesResult.Phones(phones)
+            }
+        } catch (error: APIError) {
+            if (binding.stillCurrent() && error.isUnauthorized) binding.markUnauthorized()
+            PairedPhonesResult.Failed
+        }
+    }
+
     /** The names in the Vault. The page alone holds them. A failure is no action error: the page says it in place. */
     suspend fun loadVaultNames(): VaultResult {
         val (activeClient, binding) = bound() ?: return VaultResult.Failed

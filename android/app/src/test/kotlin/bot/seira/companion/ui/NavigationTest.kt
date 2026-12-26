@@ -217,6 +217,7 @@ class NavigationTest {
             Destination.YouAndBots,
             Destination.Announcements,
             Destination.DesktopSettings,
+            Destination.PhoneDevices,
             Destination.Vault,
             Destination.Spending,
             Destination.ImportExport,

@@ -163,6 +163,16 @@
     <string name="data_settings_measuring">मापा जा रहा है…</string>
     <string name="data_settings_space_failed">जगह मापी नहीं जा सकी।</string>
     <string name="data_settings_space_note">इतिहास हटाना और जगह खाली करना कंप्यूटर पर होता है।</string>
+    <string name="phone_devices_title">फ़ोन और डिवाइस</string>
+    <string name="phone_devices_note">फ़ोन कंप्यूटर पर सेटिंग्स → फ़ोन और डिवाइस में जोड़े और हटाए जाते हैं।</string>
+    <string name="phone_devices_paired">जुड़े हुए फ़ोन</string>
+    <string name="phone_devices_this_phone">यह फ़ोन</string>
+    <string name="phone_devices_last_seen">आख़िरी बार देखा गया: %1$s</string>
+    <string name="phone_devices_only_self">इस फ़ोन को बाकी जुड़े हुए फ़ोन देखने की अनुमति नहीं है।</string>
+    <string name="phone_devices_ways">आपका फ़ोन इस कंप्यूटर तक कैसे पहुँचता है</string>
+    <string name="phone_devices_anywhere">कहीं से भी</string>
+    <string name="phone_devices_load_failed">जुड़े हुए फ़ोन लोड नहीं हो सके।</string>
+    <string name="phone_devices_not_sent">यह कंप्यूटर अपने जुड़े हुए फ़ोन नहीं भेजता। इन्हें देखने के लिए कंप्यूटर पर Seira अपडेट करें। अगर ये फिर भी न दिखें, तो इस फ़ोन को दोबारा जोड़ें।</string>
     <string name="vault_title">वॉल्ट</string>
     <string name="vault_note">वॉल्ट कंप्यूटर पर बदला जाता है। पासवर्ड और सीक्रेट इस फ़ोन पर कभी नहीं भेजे जाते।</string>
     <string name="vault_load_failed">वॉल्ट लोड नहीं हो सका।</string>

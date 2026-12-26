@@ -163,6 +163,16 @@
     <string name="data_settings_measuring">Wird gemessen…</string>
     <string name="data_settings_space_failed">Der Speicherplatz konnte nicht gemessen werden.</string>
     <string name="data_settings_space_note">Verlauf löschen und Speicherplatz freigeben kannst du am Computer.</string>
+    <string name="phone_devices_title">Telefon &amp; Geräte</string>
+    <string name="phone_devices_note">Handys werden am Computer gekoppelt und entfernt, unter Einstellungen → Telefon &amp; Geräte.</string>
+    <string name="phone_devices_paired">Gekoppelte Handys</string>
+    <string name="phone_devices_this_phone">Dieses Handy</string>
+    <string name="phone_devices_last_seen">Zuletzt gesehen: %1$s</string>
+    <string name="phone_devices_only_self">Dieses Handy darf die anderen gekoppelten Handys nicht sehen.</string>
+    <string name="phone_devices_ways">Wie dein Handy diesen Computer erreicht</string>
+    <string name="phone_devices_anywhere">Überall</string>
+    <string name="phone_devices_load_failed">Die gekoppelten Handys konnten nicht geladen werden.</string>
+    <string name="phone_devices_not_sent">Dieser Computer sendet seine gekoppelten Handys nicht. Aktualisiere Seira auf dem Computer, um sie zu sehen. Wenn sie dann noch fehlen, kopple dieses Handy neu.</string>
     <string name="vault_title">Tresor</string>
     <string name="vault_note">Der Tresor wird am Computer geändert. Passwörter und Geheimnisse werden nie an dieses Handy gesendet.</string>
     <string name="vault_load_failed">Der Tresor konnte nicht geladen werden.</string>

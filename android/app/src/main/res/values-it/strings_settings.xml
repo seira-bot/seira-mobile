@@ -163,6 +163,16 @@
     <string name="data_settings_measuring">Misurazione in corso…</string>
     <string name="data_settings_space_failed">Impossibile misurare lo spazio.</string>
     <string name="data_settings_space_note">Cancella la cronologia e libera spazio sul computer.</string>
+    <string name="phone_devices_title">Telefono e dispositivi</string>
+    <string name="phone_devices_note">I telefoni si abbinano e si rimuovono sul computer, in Impostazioni → Telefono e dispositivi.</string>
+    <string name="phone_devices_paired">Telefoni abbinati</string>
+    <string name="phone_devices_this_phone">Questo telefono</string>
+    <string name="phone_devices_last_seen">Ultimo accesso: %1$s</string>
+    <string name="phone_devices_only_self">Questo telefono non ha il permesso di vedere gli altri telefoni abbinati.</string>
+    <string name="phone_devices_ways">Come il telefono raggiunge questo computer</string>
+    <string name="phone_devices_anywhere">Ovunque</string>
+    <string name="phone_devices_load_failed">Impossibile caricare i telefoni abbinati.</string>
+    <string name="phone_devices_not_sent">Questo computer non invia i telefoni abbinati. Aggiorna Seira sul computer per vederli. Se ancora non compaiono, abbina di nuovo questo telefono.</string>
     <string name="vault_title">Cassaforte</string>
     <string name="vault_note">La cassaforte si modifica sul computer. Password e segreti non vengono mai inviati a questo telefono.</string>
     <string name="vault_load_failed">Impossibile caricare la cassaforte.</string>

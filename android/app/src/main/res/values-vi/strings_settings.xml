@@ -162,6 +162,16 @@
     <string name="data_settings_measuring">Đang đo…</string>
     <string name="data_settings_space_failed">Không thể đo dung lượng.</string>
     <string name="data_settings_space_note">Xóa lịch sử và giải phóng dung lượng trên máy tính.</string>
+    <string name="phone_devices_title">Điện thoại và thiết bị</string>
+    <string name="phone_devices_note">Điện thoại được ghép nối và gỡ bỏ trên máy tính, trong Cài đặt → Điện thoại và thiết bị.</string>
+    <string name="phone_devices_paired">Điện thoại đã ghép nối</string>
+    <string name="phone_devices_this_phone">Điện thoại này</string>
+    <string name="phone_devices_last_seen">Hoạt động lần cuối: %1$s</string>
+    <string name="phone_devices_only_self">Điện thoại này không có quyền xem các điện thoại đã ghép nối khác.</string>
+    <string name="phone_devices_ways">Cách điện thoại kết nối tới máy tính này</string>
+    <string name="phone_devices_anywhere">Mọi nơi</string>
+    <string name="phone_devices_load_failed">Không thể tải các điện thoại đã ghép nối.</string>
+    <string name="phone_devices_not_sent">Máy tính này không gửi các điện thoại đã ghép nối của nó. Hãy cập nhật Seira trên máy tính để xem. Nếu vẫn không hiển thị, hãy ghép nối lại điện thoại này.</string>
     <string name="vault_title">Kho bảo mật</string>
     <string name="vault_note">Kho bảo mật được thay đổi trên máy tính. Mật khẩu và bí mật không bao giờ được gửi đến điện thoại này.</string>
     <string name="vault_load_failed">Không thể tải kho bảo mật.</string>

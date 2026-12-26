@@ -163,6 +163,16 @@
     <string name="data_settings_measuring">Ölçülüyor…</string>
     <string name="data_settings_space_failed">Alan ölçülemedi.</string>
     <string name="data_settings_space_note">Geçmişi temizleme ve yer açma işlemleri bilgisayarda yapılır.</string>
+    <string name="phone_devices_title">Telefon ve cihazlar</string>
+    <string name="phone_devices_note">Telefonlar bilgisayarda, Ayarlar → Telefon ve cihazlar bölümünde eşleştirilir ve kaldırılır.</string>
+    <string name="phone_devices_paired">Eşleştirilmiş telefonlar</string>
+    <string name="phone_devices_this_phone">Bu telefon</string>
+    <string name="phone_devices_last_seen">Son görülme: %1$s</string>
+    <string name="phone_devices_only_self">Bu telefonun eşleştirilmiş diğer telefonları görme izni yok.</string>
+    <string name="phone_devices_ways">Telefonun bu bilgisayara nasıl ulaşır</string>
+    <string name="phone_devices_anywhere">Her yerden</string>
+    <string name="phone_devices_load_failed">Eşleştirilmiş telefonlar yüklenemedi.</string>
+    <string name="phone_devices_not_sent">Bu bilgisayar eşleştirilmiş telefonlarını göndermiyor. Görmek için bilgisayardaki Seira\'yı güncelle. Yine de görünmezlerse bu telefonu yeniden eşleştir.</string>
     <string name="vault_title">Kasa</string>
     <string name="vault_note">Kasa bilgisayarda değiştirilir. Parolalar ve gizli bilgiler bu telefona asla gönderilmez.</string>
     <string name="vault_load_failed">Kasa yüklenemedi.</string>

@@ -165,6 +165,16 @@
     <string name="data_settings_measuring">Mierzenie…</string>
     <string name="data_settings_space_failed">Nie udało się zmierzyć miejsca.</string>
     <string name="data_settings_space_note">Historię wyczyścisz, a miejsce zwolnisz na komputerze.</string>
+    <string name="phone_devices_title">Telefon i urządzenia</string>
+    <string name="phone_devices_note">Telefony paruje się i usuwa na komputerze, w Ustawienia → Telefon i urządzenia.</string>
+    <string name="phone_devices_paired">Sparowane telefony</string>
+    <string name="phone_devices_this_phone">Ten telefon</string>
+    <string name="phone_devices_last_seen">Ostatnio widziano: %1$s</string>
+    <string name="phone_devices_only_self">Ten telefon nie ma uprawnień, aby zobaczyć inne sparowane telefony.</string>
+    <string name="phone_devices_ways">Jak telefon łączy się z tym komputerem</string>
+    <string name="phone_devices_anywhere">Z dowolnego miejsca</string>
+    <string name="phone_devices_load_failed">Nie udało się wczytać sparowanych telefonów.</string>
+    <string name="phone_devices_not_sent">Ten komputer nie wysyła swoich sparowanych telefonów. Zaktualizuj Seirę na komputerze, aby je zobaczyć. Jeśli nadal ich nie widać, sparuj ten telefon ponownie.</string>
     <string name="vault_title">Sejf</string>
     <string name="vault_note">Sejf zmienia się na komputerze. Hasła i sekrety nigdy nie są wysyłane na ten telefon.</string>
     <string name="vault_load_failed">Nie udało się wczytać sejfu.</string>

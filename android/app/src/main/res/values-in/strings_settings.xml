@@ -162,6 +162,16 @@
     <string name="data_settings_measuring">Mengukur…</string>
     <string name="data_settings_space_failed">Ruang tidak bisa diukur.</string>
     <string name="data_settings_space_note">Hapus riwayat dan kosongkan ruang di komputer.</string>
+    <string name="phone_devices_title">Ponsel &amp; perangkat</string>
+    <string name="phone_devices_note">Ponsel dipasangkan dan dihapus di komputer, di Pengaturan → Ponsel &amp; perangkat.</string>
+    <string name="phone_devices_paired">Ponsel yang dipasangkan</string>
+    <string name="phone_devices_this_phone">Ponsel ini</string>
+    <string name="phone_devices_last_seen">Terakhir terlihat %1$s</string>
+    <string name="phone_devices_only_self">Ponsel ini tidak punya izin untuk melihat ponsel lain yang dipasangkan.</string>
+    <string name="phone_devices_ways">Cara ponselmu terhubung ke komputer ini</string>
+    <string name="phone_devices_anywhere">Di mana saja</string>
+    <string name="phone_devices_load_failed">Ponsel yang dipasangkan tidak bisa dimuat.</string>
+    <string name="phone_devices_not_sent">Komputer ini tidak mengirim daftar ponsel yang dipasangkan. Perbarui Seira di komputer untuk melihatnya. Kalau masih belum tampil, pasangkan ulang ponsel ini.</string>
     <string name="vault_title">Brankas</string>
     <string name="vault_note">Brankas diubah di komputer. Kata sandi dan rahasia tidak pernah dikirim ke ponsel ini.</string>
     <string name="vault_load_failed">Brankas tidak bisa dimuat.</string>

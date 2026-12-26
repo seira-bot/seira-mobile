@@ -162,6 +162,16 @@
     <string name="data_settings_measuring">측정 중…</string>
     <string name="data_settings_space_failed">공간을 측정하지 못했습니다.</string>
     <string name="data_settings_space_note">기록 삭제와 공간 확보는 컴퓨터에서 할 수 있습니다.</string>
+    <string name="phone_devices_title">휴대폰 및 기기</string>
+    <string name="phone_devices_note">휴대폰 페어링과 삭제는 컴퓨터의 설정 → 휴대폰 및 기기에서 합니다.</string>
+    <string name="phone_devices_paired">페어링된 휴대폰</string>
+    <string name="phone_devices_this_phone">이 휴대폰</string>
+    <string name="phone_devices_last_seen">마지막 접속: %1$s</string>
+    <string name="phone_devices_only_self">이 휴대폰에는 페어링된 다른 휴대폰을 볼 권한이 없어요.</string>
+    <string name="phone_devices_ways">휴대폰이 이 컴퓨터에 연결되는 방법</string>
+    <string name="phone_devices_anywhere">어디서나</string>
+    <string name="phone_devices_load_failed">페어링된 휴대폰을 불러오지 못했습니다.</string>
+    <string name="phone_devices_not_sent">이 컴퓨터는 페어링된 휴대폰을 보내지 않아요. 보려면 컴퓨터의 Seira를 업데이트하세요. 그래도 보이지 않으면 이 휴대폰을 다시 페어링하세요.</string>
     <string name="vault_title">보관함</string>
     <string name="vault_note">보관함은 컴퓨터에서 변경합니다. 비밀번호와 비밀 값은 이 휴대폰으로 절대 전송되지 않아요.</string>
     <string name="vault_load_failed">보관함을 불러오지 못했습니다.</string>

@@ -536,6 +536,7 @@ internal fun PairedScreen(
                     onOpenConnectedApps = { navigator.push(Destination.ConnectedApps) }.takeIf { canAdminister },
                     onOpenAiUsage = { navigator.push(Destination.AiUsage) }.takeIf { canAdminister },
                     onOpenComputers = { navigator.push(Destination.Computers) },
+                    onOpenPhoneDevices = { navigator.push(Destination.PhoneDevices) },
                     onOpenAiSettings = { navigator.push(Destination.AiSettings) }.takeIf { canAdminister },
                     onOpenYouAndBots = { navigator.push(Destination.YouAndBots) },
                     onOpenAnnouncements = { navigator.push(Destination.Announcements) },
@@ -562,6 +563,7 @@ internal fun PairedScreen(
                 Destination.YouAndBots -> YouAndBotsScreen(onBack = navigator::pop)
                 Destination.Announcements -> AnnouncementsScreen(onBack = navigator::pop)
                 Destination.DesktopSettings -> DesktopSettingsScreen(onBack = navigator::pop)
+                Destination.PhoneDevices -> PhoneDevicesScreen(onBack = navigator::pop)
                 Destination.Vault -> VaultScreen(onBack = navigator::pop)
                 Destination.Spending -> SpendingScreen(onBack = navigator::pop)
                 Destination.ImportExport -> ImportExportScreen(onBack = navigator::pop)

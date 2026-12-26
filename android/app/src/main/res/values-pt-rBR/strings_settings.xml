@@ -163,6 +163,16 @@
     <string name="data_settings_measuring">Medindo…</string>
     <string name="data_settings_space_failed">Não foi possível medir o espaço.</string>
     <string name="data_settings_space_note">Limpe o histórico e libere espaço no computador.</string>
+    <string name="phone_devices_title">Celular e dispositivos</string>
+    <string name="phone_devices_note">Os celulares são pareados e removidos no computador, em Configurações → Celular e dispositivos.</string>
+    <string name="phone_devices_paired">Celulares pareados</string>
+    <string name="phone_devices_this_phone">Este celular</string>
+    <string name="phone_devices_last_seen">Visto por último: %1$s</string>
+    <string name="phone_devices_only_self">Este celular não tem permissão para ver os outros celulares pareados.</string>
+    <string name="phone_devices_ways">Como seu celular chega a este computador</string>
+    <string name="phone_devices_anywhere">Qualquer lugar</string>
+    <string name="phone_devices_load_failed">Não foi possível carregar os celulares pareados.</string>
+    <string name="phone_devices_not_sent">Este computador não envia os celulares pareados. Atualize o Seira no computador para vê-los. Se ainda não aparecerem, pareie este celular de novo.</string>
     <string name="vault_title">Cofre</string>
     <string name="vault_note">O cofre é mudado no computador. Senhas e segredos nunca são enviados para este celular.</string>
     <string name="vault_load_failed">Não foi possível carregar o cofre.</string>

@@ -205,6 +205,23 @@ class HomeDrawerScopeTest {
     }
 
     @Test
+    fun advancedModeOpensThePhoneAndDevicesPageForEveryPairing() {
+        openDrawer(listOf("client"), wholeApp = true)
+        openSettings()
+        assertEquals(0, count("Phone & devices"))
+
+        compose.runOnIdle { scene.environment.chatPreferences.setAdvancedMode(true) }
+        compose.waitFor { count("Phone & devices") == 1 }
+        compose.onNodeWithText("Phone & devices").performScrollTo().performClick()
+        compose.waitFor {
+            count(
+                "This computer does not send its paired phones. Update Seira on the computer to see them. " +
+                    "If they still do not show, pair this phone again.",
+            ) == 1
+        }
+    }
+
+    @Test
     fun advancedModeOpensTheVaultPageForAnAdminPairing() {
         openDrawer(listOf("admin", "client"), wholeApp = true)
         openSettings()

@@ -94,6 +94,7 @@ internal fun SettingsScreen(
     callsEnabled: Boolean = BuildConfig.LIVE_CALLS,
     alwaysOnAvailable: Boolean = BuildConfig.ALWAYS_ON,
     onOpenComputers: (() -> Unit)? = null,
+    onOpenPhoneDevices: (() -> Unit)? = null,
     onOpenAiSettings: (() -> Unit)? = null,
     onOpenYouAndBots: (() -> Unit)? = null,
     onOpenAnnouncements: (() -> Unit)? = null,
@@ -183,6 +184,7 @@ internal fun SettingsScreen(
         }
     }
 
+    val showsPhoneDevices = onOpenPhoneDevices != null && advancedMode && connection != null
     val showsAiSettings = onOpenAiSettings != null && connection != null && advancedMode
     val showsYouAndBots = onOpenYouAndBots != null && connection != null && advancedMode
     val showsDesktopSettings = onOpenDesktopSettings != null && advancedMode && connection != null
@@ -223,8 +225,9 @@ internal fun SettingsScreen(
             val groups = SettingsLayout.groups(
                 showsComputer = bound != null || onConnect != null,
                 paired = bound != null,
-                showsWorkspace = onOpenRoutines != null || showsAiUsage || showsAiSettings || showsYouAndBots ||
-                    showsDesktopSettings || showsVault || showsSpending || showsImportExport || showsDataSettings,
+                showsWorkspace = onOpenRoutines != null || showsAiUsage || showsPhoneDevices || showsAiSettings ||
+                    showsYouAndBots || showsDesktopSettings || showsVault || showsSpending || showsImportExport ||
+                    showsDataSettings,
                 showsPrivacy = showsApps,
                 updatesAvailable = updatesAvailable,
                 showsPhoneApps = bound != null && environment.phoneApps != null,
@@ -463,8 +466,17 @@ internal fun SettingsScreen(
                                     trailing = { Chevron() },
                                 )
                             }
-                            if (showsAiSettings) {
+                            if (showsPhoneDevices) {
                                 if (onOpenRoutines != null || showsAiUsage) RowDivider(50.dp)
+                                DesignRow(
+                                    title = stringResource(R.string.phone_devices_title),
+                                    icon = SeiraIcons.Smartphone,
+                                    onClick = onOpenPhoneDevices,
+                                    trailing = { Chevron() },
+                                )
+                            }
+                            if (showsAiSettings) {
+                                if (onOpenRoutines != null || showsAiUsage || showsPhoneDevices) RowDivider(50.dp)
                                 DesignRow(
                                     title = stringResource(R.string.ai_settings_title),
                                     icon = SeiraIcons.Sparkles,
@@ -473,7 +485,9 @@ internal fun SettingsScreen(
                                 )
                             }
                             if (showsYouAndBots) {
-                                if (onOpenRoutines != null || showsAiUsage || showsAiSettings) RowDivider(50.dp)
+                                if (onOpenRoutines != null || showsAiUsage || showsPhoneDevices || showsAiSettings) {
+                                    RowDivider(50.dp)
+                                }
                                 DesignRow(
                                     title = stringResource(R.string.you_and_bots_title),
                                     icon = SeiraIcons.Users,
@@ -482,7 +496,10 @@ internal fun SettingsScreen(
                                 )
                             }
                             if (showsDesktopSettings) {
-                                if (onOpenRoutines != null || showsAiUsage || showsAiSettings || showsYouAndBots) {
+                                if (
+                                    onOpenRoutines != null || showsAiUsage || showsPhoneDevices || showsAiSettings ||
+                                    showsYouAndBots
+                                ) {
                                     RowDivider(50.dp)
                                 }
                                 DesignRow(
@@ -494,8 +511,8 @@ internal fun SettingsScreen(
                             }
                             if (showsVault) {
                                 if (
-                                    onOpenRoutines != null || showsAiUsage || showsAiSettings || showsYouAndBots ||
-                                    showsDesktopSettings
+                                    onOpenRoutines != null || showsAiUsage || showsPhoneDevices || showsAiSettings ||
+                                    showsYouAndBots || showsDesktopSettings
                                 ) {
                                     RowDivider(50.dp)
                                 }
@@ -508,8 +525,8 @@ internal fun SettingsScreen(
                             }
                             if (showsSpending) {
                                 if (
-                                    onOpenRoutines != null || showsAiUsage || showsAiSettings || showsYouAndBots ||
-                                    showsDesktopSettings || showsVault
+                                    onOpenRoutines != null || showsAiUsage || showsPhoneDevices || showsAiSettings ||
+                                    showsYouAndBots || showsDesktopSettings || showsVault
                                 ) {
                                     RowDivider(50.dp)
                                 }
@@ -522,8 +539,8 @@ internal fun SettingsScreen(
                             }
                             if (showsImportExport) {
                                 if (
-                                    onOpenRoutines != null || showsAiUsage || showsAiSettings || showsYouAndBots ||
-                                    showsDesktopSettings || showsVault || showsSpending
+                                    onOpenRoutines != null || showsAiUsage || showsPhoneDevices || showsAiSettings ||
+                                    showsYouAndBots || showsDesktopSettings || showsVault || showsSpending
                                 ) {
                                     RowDivider(50.dp)
                                 }
@@ -536,8 +553,8 @@ internal fun SettingsScreen(
                             }
                             if (showsDataSettings) {
                                 if (
-                                    onOpenRoutines != null || showsAiUsage || showsAiSettings || showsYouAndBots ||
-                                    showsDesktopSettings || showsVault || showsSpending || showsImportExport
+                                    onOpenRoutines != null || showsAiUsage || showsPhoneDevices || showsAiSettings ||
+                                    showsYouAndBots || showsDesktopSettings || showsVault || showsSpending || showsImportExport
                                 ) {
                                     RowDivider(50.dp)
                                 }

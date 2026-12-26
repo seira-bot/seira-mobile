@@ -162,6 +162,16 @@
     <string name="data_settings_measuring">正在测量…</string>
     <string name="data_settings_space_failed">无法测量空间。</string>
     <string name="data_settings_space_note">请在电脑上清除历史记录和释放空间。</string>
+    <string name="phone_devices_title">手机和设备</string>
+    <string name="phone_devices_note">手机的配对和移除请在电脑上的“设置 → 手机和设备”中进行。</string>
+    <string name="phone_devices_paired">已配对的手机</string>
+    <string name="phone_devices_this_phone">这部手机</string>
+    <string name="phone_devices_last_seen">最后在线：%1$s</string>
+    <string name="phone_devices_only_self">这部手机没有权限查看其他已配对的手机。</string>
+    <string name="phone_devices_ways">你的手机如何连接到这台电脑</string>
+    <string name="phone_devices_anywhere">任何地方</string>
+    <string name="phone_devices_load_failed">无法加载已配对的手机。</string>
+    <string name="phone_devices_not_sent">这台电脑不会发送已配对的手机。请更新电脑上的 Seira 以查看。如果仍未显示，请重新配对这部手机。</string>
     <string name="vault_title">保险库</string>
     <string name="vault_note">保险库请在电脑上更改。密码和机密绝不会发送到这部手机。</string>
     <string name="vault_load_failed">无法加载保险库。</string>

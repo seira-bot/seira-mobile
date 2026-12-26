@@ -56,6 +56,9 @@ sealed interface Destination {
     /** Settings → Workspace → Desktops & browser, in Advanced mode. */
     data object DesktopSettings : Destination
 
+    /** Settings → Workspace → Phone & devices, in Advanced mode. */
+    data object PhoneDevices : Destination
+
     /** Settings → Workspace → Vault, in Advanced mode for an admin pairing. */
     data object Vault : Destination
 
@@ -170,6 +173,7 @@ internal val Destination.namesOneComputer: Boolean
         Destination.YouAndBots,
         Destination.Announcements,
         Destination.DesktopSettings,
+        Destination.PhoneDevices,
         Destination.Vault,
         Destination.Spending,
         Destination.ImportExport,
@@ -394,6 +398,7 @@ class CompanionNavigator(
         private const val YOU_AND_BOTS = "you-and-bots"
         private const val ANNOUNCEMENTS = "announcements"
         private const val DESKTOP_SETTINGS = "desktop-settings"
+        private const val PHONE_DEVICES = "phone-devices"
         private const val VAULT = "vault"
         private const val SPENDING = "spending"
         private const val IMPORT_EXPORT = "import-export"
@@ -437,6 +442,7 @@ class CompanionNavigator(
                 Destination.YouAndBots -> YOU_AND_BOTS
                 Destination.Announcements -> ANNOUNCEMENTS
                 Destination.DesktopSettings -> DESKTOP_SETTINGS
+                Destination.PhoneDevices -> PHONE_DEVICES
                 Destination.Vault -> VAULT
                 Destination.Spending -> SPENDING
                 Destination.ImportExport -> IMPORT_EXPORT
@@ -479,6 +485,7 @@ class CompanionNavigator(
                 it == YOU_AND_BOTS -> Destination.YouAndBots
                 it == ANNOUNCEMENTS -> Destination.Announcements
                 it == DESKTOP_SETTINGS -> Destination.DesktopSettings
+                it == PHONE_DEVICES -> Destination.PhoneDevices
                 it == VAULT -> Destination.Vault
                 it == SPENDING -> Destination.Spending
                 it == IMPORT_EXPORT -> Destination.ImportExport

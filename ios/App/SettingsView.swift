@@ -425,6 +425,7 @@ struct SettingsView: View {
                         }
                         .buttonStyle(SettingsRowButtonStyle())
                     }
+                    if advancedMode { phoneDevicesRow }
                     aiSettingsRow
                     youAndBotsRow
                     if advancedMode { desktopSettingsRow }
@@ -435,6 +436,17 @@ struct SettingsView: View {
                 }
             }
         }
+    }
+
+    @ViewBuilder private var phoneDevicesRow: some View {
+        SettingsDivider()
+        NavigationLink {
+            PhoneDevicesView()
+        } label: {
+            SettingsLinkLabel(symbol: "iphone", title: "Phone & devices")
+        }
+        .buttonStyle(SettingsRowButtonStyle())
+        .accessibilityIdentifier("phone-devices")
     }
 
     @ViewBuilder private var aiSettingsRow: some View {

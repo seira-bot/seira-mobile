@@ -162,6 +162,16 @@
     <string name="data_settings_measuring">正在測量…</string>
     <string name="data_settings_space_failed">無法測量空間。</string>
     <string name="data_settings_space_note">請在電腦上清除歷史記錄和釋放空間。</string>
+    <string name="phone_devices_title">手機和裝置</string>
+    <string name="phone_devices_note">手機的配對和移除請在電腦上的「設定 → 手機和裝置」中進行。</string>
+    <string name="phone_devices_paired">已配對的手機</string>
+    <string name="phone_devices_this_phone">這支手機</string>
+    <string name="phone_devices_last_seen">上次出現：%1$s</string>
+    <string name="phone_devices_only_self">這支手機沒有權限查看其他已配對的手機。</string>
+    <string name="phone_devices_ways">你的手機如何連到這台電腦</string>
+    <string name="phone_devices_anywhere">任何地方</string>
+    <string name="phone_devices_load_failed">無法載入已配對的手機。</string>
+    <string name="phone_devices_not_sent">這台電腦不會傳送已配對的手機。請更新電腦上的 Seira 以查看。如果仍未顯示，請重新配對這支手機。</string>
     <string name="vault_title">保險庫</string>
     <string name="vault_note">保險庫請在電腦上變更。密碼和密鑰絕不會傳送到這支手機。</string>
     <string name="vault_load_failed">無法載入保險庫。</string>

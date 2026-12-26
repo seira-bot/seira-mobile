@@ -3605,6 +3605,26 @@ final class Session: ObservableObject {
         }
     }
 
+    enum PairedPhonesLoad: Equatable {
+        case phones(PairedPhones)
+        /// This computer does not tell a phone, or tells it in a shape that this app does not know.
+        case unavailable
+        case failed
+    }
+
+    /// The paired phones. The page alone holds them. A failure never goes to
+    /// `actionError`: the page says it in place.
+    func loadPairedPhones() async -> PairedPhonesLoad {
+        guard let client, let binding = accessBinding() else { return .failed }
+        do {
+            let phones = try await withClient(client) { try await $0.pairedPhones() }
+            guard isServing(binding) else { return .failed }
+            return phones.map(PairedPhonesLoad.phones) ?? .unavailable
+        } catch {
+            return .failed
+        }
+    }
+
     enum VaultLoad: Equatable {
         case names(VaultNames)
         /// This computer does not tell a phone, or tells it in a shape that this app does not know.
