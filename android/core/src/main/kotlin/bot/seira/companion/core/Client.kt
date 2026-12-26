@@ -1225,6 +1225,14 @@ class CompanionClient internal constructor(
         return send<BotResponse>(request).bot
     }
 
+    /** The computer makes the copy. The same [retryKey] answers with the same copy. */
+    suspend fun duplicateBot(botId: String, retryKey: String): Bot {
+        val body = buildJsonObject { put("retryKey", retryKey) }
+        val request = makeRequest("POST", "/api/bots/${segment(botId)}/duplicate", body = body)
+            .newBuilder().header(PAIRED_DEVICE_HEADER, "1").build()
+        return send<BotResponse>(request).bot
+    }
+
     /** Take the built-in bot off the sidebar or put it back. The server refuses this for any other bot. */
     suspend fun setSidebarHidden(botId: String, hidden: Boolean): Bot {
         val request = makeRequest("PATCH", "/api/bots/${segment(botId)}", body = buildJsonObject { put("sidebarHidden", hidden) })

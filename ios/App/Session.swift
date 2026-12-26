@@ -63,6 +63,10 @@ final class Session: ObservableObject {
     var canArchiveBots: Bool {
         status == .live && canAdminister && pairedWithServer && archiveAccess.map(isServing) == true
     }
+    @Published private var duplicateAccess: AccessBinding?
+    var canDuplicateBots: Bool { status == .live && duplicateAccess.map(isServing) == true }
+    /// The retry key of each copy not yet answered with a bot, by computer and source bot.
+    private var duplicateKeys: [String: String] = [:]
     var canDeleteDepartment: Bool { status == .live && pairedWithServer && canAdminister }
     /// The access that may pause a department now; nil when the computer is not live or the person is no admin.
     var departmentPauseAccess: AccessBinding? { status == .live && canAdminister ? accessBinding() : nil }
@@ -1373,7 +1377,8 @@ final class Session: ObservableObject {
         connection saved: Connection,
         client testClient: CompanionClient,
         state initialState: CompanionState = CompanionState(),
-        botArchiveRestore: Bool = false
+        botArchiveRestore: Bool = false,
+        botDuplicate: Bool = false
     ) {
         runtimeGeneration += 1
         restorePending = false
@@ -1382,6 +1387,7 @@ final class Session: ObservableObject {
         state = initialState
         status = .live
         archiveAccess = botArchiveRestore ? accessBinding() : nil
+        duplicateAccess = botDuplicate ? accessBinding() : nil
         showSavedCopy()
     }
 
@@ -1538,6 +1544,7 @@ final class Session: ObservableObject {
     func disconnect() {
         saveCopyNow()
         archiveAccess = nil
+        duplicateAccess = nil
         resetCredentialEntry()
         streamTask?.cancel()
         streamTask = nil
@@ -1592,6 +1599,7 @@ final class Session: ObservableObject {
             guard let client else { return }
             var relayWait: UInt64 = 0
             archiveAccess = nil
+            duplicateAccess = nil
             status = .connecting
             // A server connection first checks it is still the same server.
             // The descriptor is public, so this spends no credential; a
@@ -1631,7 +1639,7 @@ final class Session: ObservableObject {
                 for try await batch in eventBatches(events) {
                     if Task.isCancelled { return }
 
-                    if let first = batch.first, case let .hello(cursor, resumed, botArchiveRestore) = first.frame {
+                    if let first = batch.first, case let .hello(cursor, resumed, botArchiveRestore, botDuplicate) = first.frame {
                         receivedHello = true
                         log.info("stream live, resumed=\(resumed, privacy: .public)")
                         // false means the server could not replay the gap —
@@ -1654,6 +1662,7 @@ final class Session: ObservableObject {
                         reportGeneration &+= 1
                         status = .live
                         archiveAccess = botArchiveRestore ? accessBinding() : nil
+                        duplicateAccess = botDuplicate ? accessBinding() : nil
                         readBoardSoon()
                         readAutomationsSoon()
                         // Remember what actually carried the stream for
@@ -2005,6 +2014,7 @@ final class Session: ObservableObject {
         log.error("the computer's transport key is not the pinned one")
         encrypted?.refuse()
         archiveAccess = nil
+        duplicateAccess = nil
         streamGeneration += 1
         streamTask?.cancel()
         streamTask = nil
@@ -3599,6 +3609,31 @@ final class Session: ObservableObject {
             return .saved
         } catch APIError.status(code: 403, message: _) {
             return !Task.isCancelled && isCurrent(expected) && status != .unauthorized ? .forbidden : .failed
+        } catch {
+            return .failed
+        }
+    }
+
+    enum DuplicateResult: Equatable {
+        case made(Bot)
+        /// The computer said no, in its own words.
+        case refused(String)
+        case failed
+    }
+
+    func duplicateBot(botId: String) async -> DuplicateResult {
+        guard canDuplicateBots, let client else { return .failed }
+        let binding = bindRuntime()
+        let slot = "\(client.connection.id)|\(botId)"
+        let retryKey = duplicateKeys[slot] ?? UUID().uuidString
+        duplicateKeys[slot] = retryKey
+        do {
+            let copy = try await ready(client).duplicateBot(botId: botId, retryKey: retryKey)
+            duplicateKeys[slot] = nil
+            guard commit(.bot(copy), for: binding) else { return .failed }
+            return .made(copy)
+        } catch let APIError.status(_, message?) {
+            return isCurrent(binding) && status != .unauthorized ? .refused(message) : .failed
         } catch {
             return .failed
         }
