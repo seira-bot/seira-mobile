@@ -247,8 +247,8 @@ class InlineMarkdownTest {
             "[~~secret](http://a.co) word~~" to "[",
         )) {
             val spans = InlineMarkdown.parse(source)
-            assertEquals(source, shown, InlineMarkdown.plain(spans.filter { it.spoiler == null }))
-            assertTrue(source, spans.any { it.spoiler != null })
+            assertEquals(shown, InlineMarkdown.plain(spans.filter { it.spoiler == null }), source)
+            assertTrue(spans.any { it.spoiler != null }, source)
         }
     }
 
@@ -271,7 +271,7 @@ class InlineMarkdownTest {
             "~~secret a](b~~)",
         )) {
             val shown = InlineMarkdown.plain(InlineMarkdown.parse(source).filter { it.spoiler == null })
-            assertTrue("$source: $shown", "secret" !in shown)
+            assertTrue("secret" !in shown, "$source: $shown")
         }
     }
 
@@ -282,7 +282,7 @@ class InlineMarkdownTest {
         val started = System.nanoTime()
         InlineMarkdown.parse(source)
         val millis = (System.nanoTime() - started) / 1_000_000
-        assertTrue("took $millis ms", millis < 10_000)
+        assertTrue(millis < 10_000, "took $millis ms")
     }
 
     @Test
