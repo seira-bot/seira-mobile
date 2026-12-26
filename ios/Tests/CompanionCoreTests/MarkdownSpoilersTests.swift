@@ -61,6 +61,25 @@ final class MarkdownSpoilersTests: XCTestCase {
         }
     }
 
+    func testADoubleTildeInCodeOrALinkAddressDoesNotStandInForTheCloser() throws {
+        for tail in ["`x~~`", "[x](http://a/~~b)", "<http://a/b~~>"] {
+            let text = try shown(MarkdownAutolinks.rewrite("~~secret https://example.com/a~~(note) \(tail)"))
+            XCTAssertFalse(text.contains("secret"), text)
+        }
+    }
+
+    func testACloserOutsideEmphasisDoesNotUncoverASpoilerInsideIt() throws {
+        for mark in ["*", "**", "_"] {
+            let source = "\(mark)~~secret https://example.com/a~~(note) y\(mark) x~~"
+            let text = try shown(MarkdownAutolinks.rewrite(source))
+            XCTAssertFalse(text.contains("secret"), text)
+        }
+    }
+
+    func testAParenthesisInAnAngleDestinationDoesNotEndTheAddress() throws {
+        XCTAssertEqual(try shown("~~see [x](<http://a/)~~b>) end~~"), "[reveal]")
+    }
+
     func testEachSpoilerHasItsOwnKeyAndTheKeySurvivesItsLink() throws {
         let keys = MarkdownSpoilers.keys(in: try parsed("~~a b~~ and ~~a b~~"), scope: "2")
         XCTAssertEqual(keys, ["2:0:a b", "2:1:a b"])
