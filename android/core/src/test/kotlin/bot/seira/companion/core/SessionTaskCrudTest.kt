@@ -92,6 +92,24 @@ class SessionTaskCrudTest {
     }
 
     @Test
+    fun aRestoreFromTheTrashShowsAtOnceAndNeverReportsAnActionError() = runTest {
+        val host = bot("b1", "task-1", "task-1")
+        val session = session { Fleet(listOf(host), emptyList()) }
+        val thread = TrashedThread(false, "b1", "b1", "task-2", "Task 2", 9.0)
+
+        server.enqueue(json("""{"bot":${CompanionJson.encodeToString(bot("b1", "task-1", "task-1", "task-2"))}}"""))
+        assertEquals(TrashRestoreResult.Restored, session.restoreFromTrash(thread))
+        assertEquals("POST /api/bots/b1/tasks/task-2/restore", server.takeRequest().let { "${it.method} ${it.path}" })
+        assertEquals(listOf("task-1", "task-2"), session.state.value.bots.single().tasks?.map { it.threadId })
+
+        for ((code, result) in listOf(404 to TrashRestoreResult.Refused, 409 to TrashRestoreResult.Refused, 502 to TrashRestoreResult.Unknown)) {
+            server.enqueue(json("""{"error":"Not restored"}""", code))
+            assertEquals(result, session.restoreFromTrash(thread), "$code")
+        }
+        assertNull(session.actionError)
+    }
+
+    @Test
     fun cancellationAfterTheErrorWriteStillThrowsRatherThanYieldingTheFallback() = runTest {
         val session = session()
         val caller = Job()
