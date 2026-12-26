@@ -126,6 +126,47 @@ final class MarkdownSpoilersTests: XCTestCase {
         XCTAssertEqual(try shown("~~see [x](<http://a/)~~b>) end~~"), "[reveal]")
     }
 
+    func testEmphasisAndLinksDoNotCutASpoiler() throws {
+        for source in [
+            "*~~code 2*3 secret~~*", "*~~secret* word~~", "_~~secret_ word~~", "**~~secret** word~~",
+            "[~~secret](http://a.co) word~~",
+        ] {
+            let text = try shown(MarkdownAutolinks.rewrite(source))
+            XCTAssertTrue(text.contains("[reveal]"), "\(source): \(text)")
+            XCTAssertFalse(text.contains("secret"), "\(source): \(text)")
+        }
+    }
+
+    func testAnAddressThatIsNotALinkDoesNotHideASpoilerCloser() throws {
+        for source in [
+            "~~secret [x](<a)~~ and b > c)", "~~secret [x](<b<c)~~ d>)", "~~secret [x](<a) b~~> c) z",
+            "~~secret [1](see page 2~~)", "~~secret <3:x~~>", "~~secret a](b~~)",
+        ] {
+            let text = try shown(MarkdownAutolinks.rewrite(source))
+            XCTAssertTrue(text.contains("[reveal]"), "\(source): \(text)")
+            XCTAssertFalse(text.contains("secret"), "\(source): \(text)")
+        }
+    }
+
+    func testAValidLinkAddressStillKeepsItsTildes() {
+        for source in [
+            #"[a](https://example.com/(~~b~~) "t~~")"#, "[a]( <b c~~> 'd' )", "[[a]](u~~v~~)", "<ab:~~c~~>",
+        ] {
+            XCTAssertEqual(MarkdownSpoilers.mark(source), source)
+        }
+    }
+
+    func testABareAddressThatRunsOverACloserIsNotALink() throws {
+        for source in ["~~.https://example.com/secret~~x", "~~see www.example.com~~/b"] {
+            let marked = MarkdownAutolinks.rewrite(source)
+            XCTAssertFalse(try shown(marked).contains("secret"), source)
+            for link in try linksOutsideSpoilers(marked) {
+                XCTAssertFalse(link.absoluteString.contains("secret"), source)
+                XCTAssertFalse(link.absoluteString.uppercased().contains("%F4%8F%BF"), source)
+            }
+        }
+    }
+
     func testEachSpoilerHasItsOwnKeyAndTheKeySurvivesItsLink() throws {
         let keys = MarkdownSpoilers.keys(in: try parsed("~~a b~~ and ~~a b~~"), scope: "2")
         XCTAssertEqual(keys, ["2:0:a b", "2:1:a b"])
