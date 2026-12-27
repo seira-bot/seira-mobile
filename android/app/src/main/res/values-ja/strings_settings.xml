@@ -189,7 +189,7 @@
     <string name="people_devices">デバイス: %1$d</string>
     <string name="people_plan">プラン</string>
     <string name="people_places">使用中の枠</string>
-    <string name="people_places_of">%2$d 件中 %1$d 件</string>
+    <string name="people_places_of">%2$d 人中 %1$d 人</string>
     <string name="people_places_no_limit">%1$d、上限なし</string>
     <string name="people_load_failed">ユーザーを読み込めませんでした。</string>
     <string name="people_not_sent">このコンピューターはユーザーのリストを送信しません。表示するには、コンピューターの Seira とこのアプリを更新してください。</string>

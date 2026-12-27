@@ -1,10 +1,11 @@
 {
   "state": "listed",
   "people": [
-    { "entry": "ada@example.com", "role": "admin", "lastSeenAt": 1798264800000, "devices": 2 },
+    { "entry": "ada@example.com", "role": "admin", "lastSeenAt": 1798264800000, "devices": 2, "later": true },
     { "entry": "@example.org", "role": "member", "lastSeenAt": null, "devices": 0 },
     { "entry": "bo@example.com", "role": "member", "lastSeenAt": null, "devices": 0 },
     { "entry": "cy@example.org", "role": "member", "lastSeenAt": 1798250400000, "devices": 1, "via": "@example.org" }
   ],
-  "places": { "used": 3, "limit": 5 }
+  "places": { "used": 3, "limit": 5, "later": true },
+  "later": true
 }

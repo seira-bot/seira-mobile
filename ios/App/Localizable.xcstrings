@@ -342,13 +342,13 @@
         "id": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pernah masuk di sini"
+            "value": "Masuk di sini"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Já entraram aqui"
+            "value": "Com sessão iniciada aqui"
           }
         },
         "zh-Hans": {

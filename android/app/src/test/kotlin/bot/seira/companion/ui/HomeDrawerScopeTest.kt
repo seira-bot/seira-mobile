@@ -19,6 +19,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import bot.seira.companion.TestWaits
 import bot.seira.companion.core.Connection
 import bot.seira.companion.core.Frame
 import bot.seira.companion.core.StreamFrame
@@ -26,6 +27,7 @@ import bot.seira.companion.storage.ChatPreferences
 import bot.seira.companion.ui.home.HomeShell
 import bot.seira.companion.waitFor
 import java.util.concurrent.ConcurrentLinkedQueue
+import java.util.concurrent.TimeUnit
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlinx.coroutines.awaitCancellation
@@ -190,7 +192,12 @@ class HomeDrawerScopeTest {
         assertEquals(0, count("Vault"))
         assertEquals(0, count("Spending"))
         assertEquals(0, count("Import & export"))
+
+        // The People row waits for an answer of the computer, so its absence shows only after a while.
+        val quiet = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(TestWaits.QUIET_MS)
+        compose.waitFor { count("People") > 0 || System.nanoTime() > quiet }
         assertEquals(0, count("People"))
+        assertFalse("/api/people/summary" in paths, "a client-only pairing asked who can sign in")
     }
 
     @Test

@@ -136,13 +136,15 @@ class PeopleScreenTest {
         compose.onNodeWithText("People").performScrollTo().performClick()
     }
 
-    /** The time of [entry]'s last visit is two hours ago. */
+    private fun ago(minutes: Long) = System.currentTimeMillis() - Duration.ofMinutes(minutes).toMillis()
+
+    /** [entry] was here two hours ago. The clock of the computer runs ahead for the last person. */
     private fun answer(entry: String = "ada@example.com", state: String = "listed", rest: String = "") = json(
         """{"state":"$state","people":[
-              {"entry":"$entry","role":"admin","lastSeenAt":${System.currentTimeMillis() - 7_260_000},"devices":2},
+              {"entry":"$entry","role":"admin","lastSeenAt":${ago(minutes = 121)},"devices":2},
               {"entry":"@example.org","role":"member","lastSeenAt":null,"devices":0},
               {"entry":"bo@example.com","role":"member","lastSeenAt":null,"devices":0},
-              {"entry":"cy@example.org","role":"member","lastSeenAt":${System.currentTimeMillis() + 7_260_000},"devices":1,"via":"@example.org"}]$rest}""",
+              {"entry":"cy@example.org","role":"member","lastSeenAt":${ago(minutes = -121)},"devices":1,"via":"@example.org"}]$rest}""",
     )
 
     private fun noList(state: String) = json("""{"state":"$state","people":[]}""")

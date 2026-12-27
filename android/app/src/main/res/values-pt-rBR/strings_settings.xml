@@ -179,7 +179,7 @@
     <string name="people_team_cloud">A lista de pessoas de uma Team Cloud não fica aqui. Os bots que cada pessoa pode usar são definidos no computador, em Configurações → Pessoas.</string>
     <string name="people_only_you">Só você pode entrar aqui agora, então não há lista de pessoas.</string>
     <string name="people_listed">Quem pode entrar</string>
-    <string name="people_signed_in">Já entraram aqui</string>
+    <string name="people_signed_in">Com sessão iniciada aqui</string>
     <string name="people_empty">Ainda não há ninguém na lista.</string>
     <string name="people_nobody_signed_in">Ninguém entrou aqui ainda.</string>
     <string name="people_everyone_at">Todos em %1$s</string>

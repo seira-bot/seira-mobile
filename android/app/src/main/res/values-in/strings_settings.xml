@@ -178,7 +178,7 @@
     <string name="people_team_cloud">Daftar orang untuk Team Cloud tidak disimpan di sini. Bot yang boleh dipakai tiap orang diatur di komputer, di Pengaturan → Orang.</string>
     <string name="people_only_you">Saat ini hanya kamu yang bisa masuk di sini, jadi tidak ada daftar orang.</string>
     <string name="people_listed">Siapa yang bisa masuk</string>
-    <string name="people_signed_in">Pernah masuk di sini</string>
+    <string name="people_signed_in">Masuk di sini</string>
     <string name="people_empty">Belum ada siapa pun di daftar.</string>
     <string name="people_nobody_signed_in">Belum ada yang masuk di sini.</string>
     <string name="people_everyone_at">Semua orang di %1$s</string>
