@@ -264,6 +264,12 @@ class Session(
     private val _archiveAccess = MutableStateFlow<AccessBinding?>(null)
     val archiveAccess: StateFlow<AccessBinding?> = _archiveAccess.asStateFlow()
 
+    private val _duplicateAccess = MutableStateFlow<AccessBinding?>(null)
+    val duplicateAccess: StateFlow<AccessBinding?> = _duplicateAccess.asStateFlow()
+
+    /** The retry key of each copy not yet answered with a bot, by computer and source bot. */
+    private val duplicateKeys = mutableMapOf<Pair<String?, String>, String>()
+
     private val _board = MutableStateFlow(BoardState())
 
     /** The Board of the active computer. A change of runtime starts it over. */
@@ -381,6 +387,7 @@ class Session(
     /** Moves the epoch on. Call only inside [runtimeLock], together with the change that retires the runtime. */
     private fun retireRuntimeLocked() {
         _archiveAccess.value = null
+        _duplicateAccess.value = null
         _board.value = BoardState()
         _workflows.value = WorkflowsState()
         automationProblems.reset()
@@ -1438,6 +1445,7 @@ class Session(
         synchronized(runtimeLock) {
             streamGeneration += 1
             _archiveAccess.value = null
+            _duplicateAccess.value = null
             _status.notVerified.value = true
             _status.value = Status.Unauthorized
         }
@@ -1504,7 +1512,12 @@ class Session(
     /** Counts the times the computer moved to another workspace; a screen that shows the old one leaves when it changes. */
     val workspaceEpoch: StateFlow<Int> = _workspaceEpoch.asStateFlow()
 
-    /** The picker reads through this and nothing else: it holds no pin, moves none, and starts no switch. */
+    private val workspaceSwitch = WorkspaceSwitchFlow()
+
+    /** The workspace of the last reload since this phone asked for a switch, so one switch reloads once. Guarded by [gate]. */
+    private var reloadedEnvironment: String? = null
+
+    /** The picker reads and opens workspaces through this and nothing else. It holds no pin and moves none. */
     val workspaceSource: WorkspaceSource = object : WorkspaceSource {
         override suspend fun workspaces(pairingId: String): List<PhoneWorkspace>? {
             val active = client?.takeIf { _connection.value?.id == pairingId } ?: throw StalePairing()
@@ -1516,6 +1529,49 @@ class Session(
 
         override suspend fun workspaceChanged(pairingId: String, environmentId: String?) =
             reloadAfterWorkspaceChange(pairingId, environmentId)
+
+        // The proof of a finished switch names the id of this phone.
+        override fun canOpen(pairingId: String): Boolean = _connection.value?.let {
+            it.id == pairingId && it.needsEncryptedSession && !it.companionDeviceId.isNullOrEmpty()
+        } == true
+
+        override suspend fun openWorkspace(
+            pairingId: String,
+            workspaceId: String,
+            now: Boolean,
+        ): WorkspaceSwitchResult {
+            gate.withLock { reloadedEnvironment = null }
+            return switching(pairingId) { workspaceSwitch.start(workspaceId, it, now) }
+        }
+
+        override suspend fun cancelSwitch(pairingId: String, workspaceId: String): WorkspaceSwitchResult =
+            switching(pairingId) { workspaceSwitch.cancel(workspaceId, it) }
+
+        override fun canCancelSwitch(pairingId: String): Boolean = workspaceSwitch.canCancel && canOpen(pairingId)
+
+        override suspend fun finishSwitch(pairingId: String): WorkspaceSwitchResult? =
+            if (switchTarget(pairingId) != null) switching(pairingId, workspaceSwitch::finish) else null
+
+        override fun switchTarget(pairingId: String): String? = workspaceSwitch.target?.takeIf { canOpen(pairingId) }
+    }
+
+    /**
+     * Runs one step of a switch and shows the new workspace when the computer proved it.
+     *
+     * Security invariant: a step runs only in the encrypted session of the active pairing. A result that comes after the
+     * pairing changed touches nothing.
+     */
+    private suspend fun switching(
+        pairingId: String,
+        step: suspend (E2eLink) -> WorkspaceSwitchResult,
+    ): WorkspaceSwitchResult {
+        val active = client?.takeIf { _connection.value?.id == pairingId } ?: throw StalePairing()
+        val transport = active.transport ?: throw StalePairing()
+        val result = step(transport.open())
+        if (result is WorkspaceSwitchResult.Switched && !reload(pairingId, result.environmentId, active)) {
+            throw StalePairing()
+        }
+        return result
     }
 
     private class StalePairing : Exception("The computer changed while the list was read.")
@@ -1525,9 +1581,24 @@ class Session(
      * one, read the new one from the start, and tell the screens through [workspaceEpoch].
      */
     suspend fun reloadAfterWorkspaceChange(pairingId: String, environmentId: String? = null) {
+        reload(pairingId, environmentId, switchedOn = null)
+    }
+
+    /**
+     * [switchedOn] is the client that a switch of this phone finished on, or null for a change that the list showed.
+     * False means that the pairing changed since, and nothing was reloaded.
+     */
+    private suspend fun reload(pairingId: String, environmentId: String?, switchedOn: CompanionClient?): Boolean =
         gate.withLock {
             // Only the pairing that saw the change may reload: a stale picker never resets another computer.
-            if (client == null || _connection.value?.id != pairingId) return@withLock
+            if (client == null || _connection.value?.id != pairingId) return false
+            if (switchedOn != null) {
+                if (client !== switchedOn) return false
+                if (reloadedEnvironment == environmentId) return true
+            }
+            reloadedEnvironment = environmentId
+            // Without a stream the app is not on the screen: the next connect starts it.
+            val isStreaming = streamJob != null
             forgetPreparedCredentials { true }
             _credentialResetGeneration.update { it + 1 }
             attachmentDownloads.clear()
@@ -1543,17 +1614,17 @@ class Session(
             reconnectDelaySeconds = 0
             streamGeneration += 1
             val generation = streamGeneration
-            _status.value = Status.Connecting
+            if (isStreaming) _status.value = Status.Connecting
             savedCopies?.let {
                 // Security invariant: from here on a copy of the old workspace does not open for this pairing.
                 it.showWorkspace(pairingId, environmentId)
                 showSavedCopyLocked()
                 // The app left the screen while the disk was read: the next connect starts the stream.
-                if (streamGeneration != generation) return@withLock
+                if (streamGeneration != generation) return true
             }
-            streamJob = launchStream(generation)
+            if (isStreaming) streamJob = launchStream(generation)
+            true
         }
-    }
 
     private fun restartStream() {
         scope.launch {
@@ -1579,6 +1650,7 @@ class Session(
         synchronized(runtimeLock) {
             streamGeneration += 1
             _archiveAccess.value = null
+            _duplicateAccess.value = null
             if (_status.value is Status.Live) {
                 _status.value = Status.Offline(LOST_CONNECTION_MESSAGE)
             }
@@ -1597,6 +1669,7 @@ class Session(
             val activeClient = synchronized(runtimeLock) {
                 if (generation != streamGeneration) return
                 _archiveAccess.value = null
+                _duplicateAccess.value = null
                 val current = client ?: return
                 // Security invariant: a pinned pairing never streams outside the encrypted session.
                 if (_connection.value?.needsEncryptedSession == true && current.transport == null) {
@@ -1660,6 +1733,8 @@ class Session(
                                 } else {
                                     null
                                 }
+                                // The computer sends the flag only to a phone that may duplicate.
+                                _duplicateAccess.value = if (hello.botDuplicate && activeClient === client) accessBinding() else null
                             }
                             recoveryJob?.cancel()
                             recoveryJob = streamScope.launch {
@@ -1743,7 +1818,10 @@ class Session(
                 _status.value = Status.Offline(_routeAdvice.value?.text ?: message)
             } finally {
                 synchronized(runtimeLock) {
-                    if (generation == streamGeneration) _archiveAccess.value = null
+                    if (generation == streamGeneration) {
+                        _archiveAccess.value = null
+                        _duplicateAccess.value = null
+                    }
                 }
                 turnRecovery.compareAndSet(recovery, null)
                 recoveryJob?.cancel()
@@ -2470,38 +2548,19 @@ class Session(
         choice: String,
         rememberingPermission: Boolean = true,
     ): String? {
-        val requestId = card.requestId ?: return null
-        if (
-            rememberingPermission &&
-            card.shouldRememberPermission(choice) &&
-            chat is Chat.BotChat
-        ) {
-            alwaysAllow(chat.bot, card)
-        }
-        return answer(
-            threadId = chat.threadId,
-            requestId = requestId,
-            choice = choice,
-            isPermission = card.isPermission,
-            reviewedSha256 = card.skillRequest?.reviewedSha256,
-            behavior = card.responseBehavior(choice),
-        )
+        if (card.requestId == null) return null
+        return (submit(chat, card, choice, rememberingPermission = rememberingPermission) as? AskResult.Taken)?.outcome
     }
 
     /** Allows [card] for the rest of the provider session. Sends nothing unless the card offers it. */
     suspend fun allowForSession(chat: Chat, card: OptionCard, advancedMode: Boolean): String? {
         val requestId = card.requestId ?: return null
         if (!card.offersSessionAllow(advancedMode)) return null
-        var outcome: String? = null
-        perform {
-            outcome = it.respond(
-                threadId = chat.threadId,
-                requestId = requestId,
-                behavior = "allow",
-                always = true,
-            )
-        }
-        return outcome
+        return (
+            sendAnswer(chat.threadId, requestId) {
+                it.respond(threadId = chat.threadId, requestId = requestId, behavior = "allow", always = true)
+            } as? AskResult.Taken
+            )?.outcome
     }
 
     suspend fun answer(
@@ -2512,18 +2571,129 @@ class Session(
         reviewedSha256: String? = null,
         behavior: String? = null,
     ): String? {
-        var outcome: String? = null
-        perform {
-            outcome = it.answer(
-                option = choice,
-                isPermission = isPermission,
-                threadId = threadId,
-                requestId = requestId,
-                behavior = behavior,
-                reviewedSha256 = reviewedSha256,
-            )
+        return (submit(threadId, requestId, choice, isPermission, reviewedSha256, behavior) as? AskResult.Taken)?.outcome
+    }
+
+    /**
+     * [answer], with what became of it, for a card that shows a failure itself. With [quietly], nothing else shows it.
+     */
+    suspend fun submit(
+        chat: Chat,
+        card: OptionCard,
+        choice: String,
+        quietly: Boolean = false,
+        rememberingPermission: Boolean = true,
+    ): AskResult {
+        val requestId = card.requestId ?: return AskResult.Taken("unavailable")
+        if (rememberingPermission && card.shouldRememberPermission(choice) && chat is Chat.BotChat) alwaysAllow(chat.bot, card)
+        return submit(
+            threadId = chat.threadId,
+            requestId = requestId,
+            choice = choice,
+            isPermission = card.isPermission,
+            reviewedSha256 = card.skillRequest?.reviewedSha256,
+            behavior = card.responseBehavior(choice),
+            quietly = quietly,
+        )
+    }
+
+    suspend fun submit(
+        threadId: String,
+        requestId: String,
+        choice: String,
+        isPermission: Boolean,
+        reviewedSha256: String? = null,
+        behavior: String? = null,
+        quietly: Boolean = false,
+    ): AskResult = sendAnswer(threadId, requestId, quietly) {
+        it.answer(
+            option = choice,
+            isPermission = isPermission,
+            threadId = threadId,
+            requestId = requestId,
+            behavior = behavior,
+            reviewedSha256 = reviewedSha256,
+        )
+    }
+
+    /** Sends one answer to its end, also when the screen that sent it goes away, and settles the card at once. */
+    private suspend fun sendAnswer(
+        threadId: String,
+        requestId: String,
+        quietly: Boolean = false,
+        send: suspend (CompanionClient) -> String?,
+    ): AskResult = withContext(NonCancellable) {
+        val (activeClient, binding) = bound() ?: return@withContext AskResult.Failed(OFFLINE_MESSAGE)
+        try {
+            val outcome = send(activeClient)
+            binding.settle(threadId, requestId)
+            AskResult.Taken(outcome)
+        } catch (error: Throwable) {
+            // The computer can refuse because the request closed: its list tells.
+            _askSignals.update { it + 1 }
+            if (error is APIError && error.isUnauthorized) {
+                binding.markUnauthorized()
+            } else if (!quietly) {
+                binding.reportError(error.message)
+            }
+            AskResult.Failed(error.message ?: OFFLINE_MESSAGE)
         }
-        return outcome
+    }
+
+    private fun RuntimeBinding.settle(threadId: String, requestId: String) {
+        if (commit { it.settleAsk(requestId, threadId) }) refreshBadge()
+        _askSignals.update { it + 1 }
+    }
+
+    private val _askSignals = MutableStateFlow(0)
+
+    /** Counts the answers this phone sent, which change the computer's list of open cards. */
+    val askSignals: StateFlow<Int> = _askSignals.asStateFlow()
+
+    private val askReads = Mutex()
+
+    /** Reads which cards wait for the person. A failure is silent: the phone keeps what it knew. */
+    suspend fun loadOpenAsks(): AsksRead = askReads.withLock {
+        val (activeClient, binding) = bound() ?: return AsksRead.FAILED
+        val held = _state.value.heldAsks()
+        val readAt = System.currentTimeMillis()
+        val read = try {
+            val list = activeClient.openAsks()
+            binding.commit { it.withOpenAsks(list, held, readAt) }
+            if (!list.complete) loadWaitingChats(activeClient, binding)
+            AsksRead.LOADED
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: APIError) {
+            if (error.isUnauthorized) binding.markUnauthorized()
+            if (error is APIError.Status && (error.code == 403 || error.code == 404)) {
+                binding.commit { it.withoutOpenAsks() }
+                loadWaitingChats(activeClient, binding)
+                AsksRead.UNAVAILABLE
+            } else {
+                AsksRead.FAILED
+            }
+        } catch (_: Throwable) {
+            AsksRead.FAILED
+        }
+        refreshBadge()
+        read
+    }
+
+    /** Without a complete list, a chat that waits has its card only in its own messages. The fleet leaves out most chats. */
+    private suspend fun loadWaitingChats(activeClient: CompanionClient, binding: RuntimeBinding) {
+        val state = _state.value
+        val missing = state.waitingChats().map(ChatTarget::threadId).filterNot(state::hasLoadedPage).take(MAX_WAITING_CHATS)
+        for (threadId in missing) {
+            try {
+                val page = activeClient.messages(threadId)
+                binding.commit { it.merge(page, threadId) }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Throwable) {
+                continue
+            }
+        }
     }
 
     /**
@@ -2541,6 +2711,7 @@ class Session(
                 behavior = "answer",
                 message = answer,
             )
+            binding.settle(chat.threadId, requestId)
             if (outcome == "unavailable") TypedAnswerResult.Gone else TypedAnswerResult.Answered
         } catch (error: CancellationException) {
             throw error
@@ -2615,6 +2786,35 @@ class Session(
             } else {
                 ArchiveResult.FAILED
             }
+        }
+    }
+
+    sealed interface DuplicateResult {
+        data class Made(val bot: Bot) : DuplicateResult
+        /** The computer said no, in its own words. */
+        data class Refused(val message: String) : DuplicateResult
+        data object Failed : DuplicateResult
+    }
+
+    suspend fun duplicateBot(botId: String): DuplicateResult {
+        val expected = _duplicateAccess.value ?: return DuplicateResult.Failed
+        val slot: Pair<String?, String>
+        val retryKey: String
+        val activeClient = synchronized(runtimeLock) {
+            if (_status.value != Status.Live || !isServing(expected)) return DuplicateResult.Failed
+            slot = _connection.value?.id to botId
+            retryKey = duplicateKeys.getOrPut(slot) { java.util.UUID.randomUUID().toString() }
+            clientFor(expected) ?: return DuplicateResult.Failed
+        }
+        return try {
+            val copy = activeClient.duplicateBot(botId, retryKey)
+            currentCoroutineContext().ensureActive()
+            synchronized(runtimeLock) { duplicateKeys.remove(slot) }
+            if (expected.runtime.commit { it.apply(Frame.Bot(copy)) }) DuplicateResult.Made(copy) else DuplicateResult.Failed
+        } catch (error: Throwable) {
+            if (error is CancellationException) throw error
+            val refusal = (error as? APIError.Status)?.serverMessage
+            if (refusal != null && isServing(expected)) DuplicateResult.Refused(refusal) else DuplicateResult.Failed
         }
     }
 
@@ -3247,6 +3447,25 @@ class Session(
         return Chat.RoomChat(_state.value.rooms.firstOrNull { it.id == room.id } ?: switched)
     }
 
+    /** Brings the open [chat] to the message that holds a card. The chat opens without this, so a failure is silent. */
+    fun focusAsk(chat: Chat, messageId: String) {
+        scope.launch {
+            val (activeClient, binding) = bound() ?: return@launch
+            if (_state.value.transcript(chat.threadId).any { it.id == messageId }) {
+                binding.commitFocused(messageId) { it }
+                return@launch
+            }
+            try {
+                val page = activeClient.messagesAround(chat.threadId, messageId)
+                binding.commitFocused(messageId) { it.merge(page, chat.threadId) }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Throwable) {
+                return@launch
+            }
+        }
+    }
+
     fun consumeFocus(messageId: String) {
         if (_focusedMessageId.value == messageId) _focusedMessageId.value = null
     }
@@ -3509,6 +3728,24 @@ class Session(
             if (!quietly) binding.reportError(error.message)
             null
         }
+    }
+
+    /**
+     * Change the backup models or the prompt cache of one bot. The request runs in the session's
+     * scope, so a page that closes does not stop a change that is on its way.
+     */
+    suspend fun changeBotModelSettings(botId: String, change: BotModelChange): BotModelResult {
+        val failed = BotModelResult.Refused(BotModelRefusal.Failed)
+        val (activeClient, binding) = bound() ?: return failed
+        return scope.async {
+            try {
+                val updated = activeClient.changeBotModelSettings(botId, change)
+                if (binding.commit { it.apply(Frame.Bot(updated)) }) BotModelResult.Changed(updated) else failed
+            } catch (error: Throwable) {
+                if (error is kotlinx.coroutines.CancellationException) throw error
+                if (binding.stillCurrent()) BotModelResult.Refused(BotModelSettings.refusal(error)) else failed
+            }
+        }.await()
     }
 
     /** Pin or mark unread. True only after the computer answers; the bot then shows its new state. */
@@ -3931,6 +4168,19 @@ class Session(
         null
     }
 
+    /** Null after a failed load, or when the phone changed its computer before the answer. */
+    suspend fun loadAiSettings(): AiSettings? {
+        val (activeClient, binding) = bound() ?: return null
+        return try {
+            activeClient.aiSettings().takeIf { binding.stillCurrent() }
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            if (error is APIError && error.isUnauthorized && binding.stillCurrent()) binding.markUnauthorized()
+            null
+        }
+    }
+
     /** What was already answered. A failure is the screen's to ignore, with no action error. */
     suspend fun loadAnsweredAsks(): AnsweredAsksResult {
         val (activeClient, binding) = bound() ?: return AnsweredAsksResult.Failed
@@ -4106,6 +4356,115 @@ class Session(
         }
     }
 
+    /** The space that the bots use. A failure is no action error: the page says it in place. */
+    suspend fun loadStorageReport(): StorageResult {
+        val (activeClient, binding) = bound() ?: return StorageResult.Failed
+        return try {
+            val report = activeClient.storageReport()
+            when {
+                !binding.stillCurrent() -> StorageResult.Failed
+                report == null -> StorageResult.NotAvailable
+                else -> StorageResult.Report(report)
+            }
+        } catch (error: APIError) {
+            if (binding.stillCurrent() && error.isUnauthorized) binding.markUnauthorized()
+            StorageResult.Failed
+        }
+    }
+
+    /** The paired phones. The page alone holds them. A failure is no action error: the page says it in place. */
+    suspend fun loadPairedPhones(): PairedPhonesResult {
+        val (activeClient, binding) = bound() ?: return PairedPhonesResult.Failed
+        return try {
+            val phones = activeClient.pairedPhones()
+            when {
+                !binding.stillCurrent() -> PairedPhonesResult.Failed
+                phones == null -> PairedPhonesResult.NotAvailable
+                else -> PairedPhonesResult.Phones(phones)
+            }
+        } catch (error: APIError) {
+            if (binding.stillCurrent() && error.isUnauthorized) binding.markUnauthorized()
+            PairedPhonesResult.Failed
+        }
+    }
+
+    /** Who can sign in. The page alone holds the list. A failure is no action error: the page says it in place. */
+    suspend fun loadPeople(): PeopleResult {
+        val (activeClient, binding) = bound() ?: return PeopleResult.Failed
+        return try {
+            val summary = activeClient.peopleSummary()
+            when {
+                !binding.stillCurrent() -> PeopleResult.Failed
+                summary == null -> PeopleResult.NotAvailable
+                else -> PeopleResult.People(summary)
+            }
+        } catch (error: APIError) {
+            if (binding.stillCurrent() && error.isUnauthorized) binding.markUnauthorized()
+            PeopleResult.Failed
+        }
+    }
+
+    /** The names in the Vault. The page alone holds them. A failure is no action error: the page says it in place. */
+    suspend fun loadVaultNames(): VaultResult {
+        val (activeClient, binding) = bound() ?: return VaultResult.Failed
+        return try {
+            val names = activeClient.vaultNames()
+            when {
+                !binding.stillCurrent() -> VaultResult.Failed
+                names == null -> VaultResult.NotAvailable
+                else -> VaultResult.Names(names)
+            }
+        } catch (error: APIError) {
+            if (binding.stillCurrent() && error.isUnauthorized) binding.markUnauthorized()
+            VaultResult.Failed
+        }
+    }
+
+    /** The deleted conversations. A failure is no action error: the page says it in place. */
+    suspend fun loadTrash(): TrashResult {
+        val (activeClient, binding) = bound() ?: return TrashResult.Failed
+        return try {
+            val threads = activeClient.trash()
+            when {
+                !binding.stillCurrent() -> TrashResult.Failed
+                threads == null -> TrashResult.NotAvailable
+                else -> TrashResult.Threads(threads)
+            }
+        } catch (error: APIError) {
+            if (binding.stillCurrent() && error.isUnauthorized) binding.markUnauthorized()
+            TrashResult.Failed
+        }
+    }
+
+    /** Brings a conversation back into its bot or group. A failure is no action error: the page says it in place. */
+    suspend fun restoreFromTrash(thread: TrashedThread): TrashRestoreResult {
+        val (activeClient, binding) = bound() ?: return TrashRestoreResult.Unknown
+        return try {
+            val updated = activeClient.restore(thread)
+            currentCoroutineContext().ensureActive()
+            if (binding.commit { it.apply(updated) }) TrashRestoreResult.Restored else TrashRestoreResult.Unknown
+        } catch (error: APIError) {
+            if (binding.stillCurrent() && error.isUnauthorized) binding.markUnauthorized()
+            if (error is APIError.Status && error.code in 400..499) TrashRestoreResult.Refused else TrashRestoreResult.Unknown
+        }
+    }
+
+    /** The spending of one period. A failure is no action error: the page says it in place. */
+    suspend fun loadSpending(period: SpendingPeriod): SpendingResult {
+        val (activeClient, binding) = bound() ?: return SpendingResult.Failed
+        return try {
+            val report = activeClient.spendingReport(period)
+            when {
+                !binding.stillCurrent() -> SpendingResult.Failed
+                report == null -> SpendingResult.NotAvailable
+                else -> SpendingResult.Report(report)
+            }
+        } catch (error: APIError) {
+            if (binding.stillCurrent() && error.isUnauthorized) binding.markUnauthorized()
+            SpendingResult.Failed
+        }
+    }
+
     /** The brief deck. Success with null means this computer has none; a failure leaves the caller's last deck as it was. */
     suspend fun loadBriefing(binding: AccessBinding): Result<BriefingView?> {
         val activeClient = clientFor(binding) ?: return Result.failure(IllegalStateException("not serving"))
@@ -4173,6 +4532,20 @@ class Session(
         }
     }
 
+    /** The routines, or null when the computer did not give them. It reports no action error: the page says it in place. */
+    suspend fun workflowRoutines(): List<Routine>? {
+        val (activeClient, binding) = bound() ?: return null
+        return try {
+            val answer = readAutomations(binding) { activeClient.routines() }
+            currentCoroutineContext().ensureActive()
+            answer.routines.takeIf { binding.stillCurrent() }
+        } catch (error: Throwable) {
+            if (error is CancellationException) throw error
+            if (error is APIError && error.isUnauthorized) binding.markUnauthorized()
+            null
+        }
+    }
+
     private suspend fun readAutomations(binding: RuntimeBinding, read: suspend () -> RoutinesResponse): RoutinesResponse {
         val number = automationProblems.startRead()
         val answer = read()
@@ -4207,10 +4580,8 @@ class Session(
         }
     }
 
-    /** Reads the Board into [board]. A failure shows there, with no action error. */
-    suspend fun loadBoard() {
-        readBoard()
-    }
+    /** Reads the Board into [board], and says whether the computer sent it. A failure shows there, with no action error. */
+    suspend fun loadBoard(): Boolean = readBoard() is BoardAnswer.View
 
     /** What this read got, also when a newer read replaced it. Null when the phone left the computer. */
     private suspend fun readBoard(): BoardAnswer? {
@@ -4716,6 +5087,7 @@ class Session(
         const val NO_ENCRYPTED_ROUTE_MESSAGE =
             "This phone has no encrypted way to reach your computer. Pair again on the same Wi-Fi as the computer."
         private const val MAX_APP_LABEL = 40
+        private const val MAX_WAITING_CHATS = 20
         const val RELOAD_MEMORY_MESSAGE = "Reload this memory and try again."
         const val QUEUED_STEER_UNSUPPORTED_MESSAGE =
             "This computer is too old to send a queued message into a running turn. Update Seira on it."

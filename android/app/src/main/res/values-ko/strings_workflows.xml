@@ -12,6 +12,7 @@
     <string name="workflows_runs">실행</string>
     <string name="workflows_no_runs">아직 실행이 없습니다</string>
     <string name="workflows_runs_load_failed">실행 목록을 불러오지 못했습니다. 인터넷 연결을 확인하고 다시 시도하세요.</string>
+    <string name="workflows_routines_load_failed">루틴을 불러오지 못했습니다. 인터넷 연결을 확인하고 다시 시도하세요.</string>
     <string name="workflows_run_bot">실행을 맡은 봇</string>
     <string name="workflows_kind_input">이벤트 데이터</string>
     <string name="workflows_kind_rule">규칙</string>

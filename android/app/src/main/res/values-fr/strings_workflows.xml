@@ -12,6 +12,7 @@
     <string name="workflows_runs">Exécutions</string>
     <string name="workflows_no_runs">Aucune exécution pour le moment</string>
     <string name="workflows_runs_load_failed">Impossible de charger les exécutions. Vérifiez votre connexion et réessayez.</string>
+    <string name="workflows_routines_load_failed">Impossible de charger les routines. Vérifiez votre connexion et réessayez.</string>
     <string name="workflows_run_bot">Le bot qui a fait l’exécution</string>
     <string name="workflows_kind_input">Données de l’événement</string>
     <string name="workflows_kind_rule">Règle</string>

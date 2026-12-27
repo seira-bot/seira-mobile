@@ -1,2 +1,8 @@
-File names and preview hints are easier to read in messages you send, with or without bot colors.
-Seira asks you to confirm a delayed call after a connection loss. Switching computers cancels the pending call.
+Inbox: a card leaves as soon as you answer it. Swipe left for Later. If an answer is not sent, the card says so.
+The Inbox also lists failed runs and stuck work, and shows what was decided.
+See the Board: add a todo and move cards.
+Reply in a thread in group chats.
+Swipe an approval card in a chat to answer it. You confirm before it is sent.
+In Advanced mode, admins get Settings pages for AI, bots, data and spending.
+Archive or duplicate a bot. Pause a whole department.
+Turn on format buttons for the message box in the + sheet.

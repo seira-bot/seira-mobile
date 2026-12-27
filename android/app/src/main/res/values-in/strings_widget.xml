@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_required">Isi %1$s dulu.</string>
+    <string name="widget_send_failed">Tidak bisa mengirim. Coba lagi.</string>
+    <string name="widget_sending">Mengirim…</string>
+    <string name="widget_sent">Terkirim</string>
+    <string name="widget_settled_line">%1$s · %2$s</string>
+    <string name="widget_hide_details">Sembunyikan detail</string>
+    <string name="widget_other">Lainnya</string>
+    <string name="widget_other_hint">Jawabanmu sendiri</string>
+    <string name="widget_show_image">Tampilkan gambar</string>
+    <string name="widget_chart">Grafik: %1$s</string>
+    <string name="widget_choose">Pilih…</string>
+    <string name="widget_not_set">Belum diatur</string>
+    <string name="widget_selected">Dipilih</string>
+</resources>

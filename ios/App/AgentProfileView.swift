@@ -190,51 +190,21 @@ struct AgentProfileView: View {
         }
     }
 
+    /// The bot itself; `current` carries the model of one thread.
+    private var record: Bot { session.state.bot(bot.id) ?? bot }
+
     @ViewBuilder private var backupModelsRow: some View {
-        if let backups = BotModelSettings.backups(of: current, canAdminister: session.canAdminister) {
-            computerSetting("Backup models for this bot") {
-                if backups.isEmpty {
-                    Text("None")
-                }
-                ForEach(Array(backups.enumerated()), id: \.offset) { index, backup in
-                    Text(verbatim: "\(index + 1). \(BotModelSettings.label(for: backup, in: instances))")
-                }
-            }
-            .accessibilityIdentifier("profile-backup-models")
+        if let backups = BotModelSettings.backups(of: record, canAdminister: session.canAdminister) {
+            BackupModelsEditor(
+                bot: record, saved: backups, instances: instances, loaded: modelsLoaded, config: config
+            )
         }
     }
 
     @ViewBuilder private var keepWarmRow: some View {
-        if let choice = BotModelSettings.keepWarm(of: current, config: config) {
-            computerSetting("Keep prompt cache warm") {
-                Text(keepWarmLabel(choice))
-            }
-            .accessibilityIdentifier("profile-keep-warm")
-        }
-    }
-
-    private func computerSetting<Value: View>(
-        _ title: LocalizedStringKey,
-        @ViewBuilder value: () -> Value
-    ) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(title)
-            value()
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-            Text("Change this on the computer.")
-                .font(.footnote)
-                .foregroundStyle(.secondary)
-        }
-        .accessibilityElement(children: .combine)
-    }
-
-    private func keepWarmLabel(_ choice: KeepWarmChoice) -> LocalizedStringKey {
-        switch choice {
-        case .followsOn: return "Same as Settings (On)"
-        case .followsOff: return "Same as Settings (Off)"
-        case .on: return "On (prompt cache)"
-        case .off: return "Off (prompt cache)"
+        if let choice = BotModelSettings.keepWarm(of: record, config: config),
+           let workspaceOn = BotModelSettings.workspaceKeepsWarm(config) {
+            KeepWarmEditor(botId: record.id, saved: choice, workspaceOn: workspaceOn)
         }
     }
 

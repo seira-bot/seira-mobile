@@ -17,4 +17,12 @@
     <string name="composer_format_quote">引用</string>
     <string name="composer_format_list">列表</string>
     <string name="composer_format_link">链接</string>
+    <string name="composer_tool_call_mode">通话模式</string>
+    <string name="composer_call_mode_live">实时</string>
+    <string name="composer_call_mode_live_hint">像平常一样对话，随时可以打断；工作仍由机器人完成。</string>
+    <string name="composer_call_mode_turns">轮流说话</string>
+    <string name="composer_call_mode_used_here">此手机使用此模式。</string>
+    <string name="composer_call_mode_turns_where">在电脑上的 Seira 中使用。</string>
+    <string name="composer_call_mode_no_key">电脑上没有用于实时通话的密钥。</string>
+    <string name="composer_call_mode_on_this_phone">此手机正在通话中。</string>
 </resources>

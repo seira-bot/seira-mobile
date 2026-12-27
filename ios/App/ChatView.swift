@@ -179,6 +179,8 @@ struct ChatView: View {
     @State private var worksOnConfig: ConfigStatus?
     /// The runtime the + sheet's Works on row was tapped on.
     @State private var worksOnRuntime: RuntimeBinding?
+    /// The runtime the + sheet's Call mode row was tapped on.
+    @State private var callModeRuntime: RuntimeBinding?
     @State private var copiedNotice = false
     @State private var showingPhotoPicker = false
     @State private var showingFileImporter = false
@@ -488,6 +490,7 @@ struct ChatView: View {
             bot: advancedMode ? currentBot : nil, threadId: threadId, plusOpen: showingPlus,
             config: $worksOnConfig, shownRuntime: $worksOnRuntime
         ))
+        .modifier(CallModeSupport(isBot: currentBot != nil, threadId: threadId, shownRuntime: $callModeRuntime))
         .task(id: teachGateKey) { await refreshTeachGate() }
         .onValueChange(of: selectedThreadWasRemoved) { removed in
             if removed { dismiss() }
@@ -1379,7 +1382,7 @@ struct ChatView: View {
     /// device holds the line. A call that stopped on some other chat does
     /// not hide it: that notice is only visible there.
     private var canStartLiveCall: Bool {
-        liveCall.machine.allowsStart(onThread: threadId) && session.state.liveCall?.isRunning != true
+        liveCall.machine.offersCall(onThread: threadId, line: session.state.liveCall)
     }
 
     // MARK: - Header
@@ -1618,7 +1621,17 @@ struct ChatView: View {
                 id: "tool-approval", systemImage: "shield", title: "Before \(current.name) acts",
                 subtitle: mode.title
             ) { openApprovalMode() }
+        case .callMode:
+            return AddToChatAction(
+                id: "tool-call-mode", systemImage: "phone", title: "Call mode", subtitle: "Live"
+            ) { openCallMode() }
         }
+    }
+
+    private func openCallMode() {
+        dictation.stop()
+        composerFocused = false
+        callModeRuntime = session.currentRuntimeBinding()
     }
 
     private func openWorksOn() {
@@ -3964,6 +3977,8 @@ struct CardView: View {
             .seiraCard(radius: 22)
             .modifier(CardSwipeFrame(enabled: canSwipe(card), swiping: $swiping, onDecision: arm))
             .feedback(.success, trigger: card.outcome?.isPositive == true)
+            // An answer the computer took stays taken when the card scrolls away before its patch arrives.
+            .onAppear { if card.isPending, actions.isSettled(card) { answering = true } }
         }
     }
 
@@ -3987,11 +4002,14 @@ struct CardView: View {
         Haptics.selection()
         answering = true
         Task {
+            var taken = false
             await answer.send { card, choice, runtime in
-                await actions.answer(card, choice: choice, rememberingPermission: false, confirmedFor: runtime)
+                taken = await actions.answer(
+                    card, choice: choice, rememberingPermission: false, confirmedFor: runtime
+                ).isTaken
             }
             armed = nil
-            answering = false
+            answering = taken
         }
     }
 
@@ -4141,8 +4159,7 @@ struct CardView: View {
                 Haptics.selection()
                 answering = true
                 Task {
-                    await actions.allowForSession(card, advancedMode: advancedMode)
-                    answering = false
+                    answering = await actions.allowForSession(card, advancedMode: advancedMode).isTaken
                 }
             } label: {
                 Text("Allow for this session")
@@ -4193,8 +4210,7 @@ struct CardView: View {
                 answering = true
                 Task {
                     await actions.alwaysAllow(card)
-                    await actions.answer(card, choice: allow, rememberingPermission: false)
-                    answering = false
+                    answering = await actions.answer(card, choice: allow, rememberingPermission: false).isTaken
                 }
             }
             .font(.seira(12, .regular, relativeTo: .caption))
@@ -4256,8 +4272,7 @@ struct CardView: View {
         Haptics.selection()
         answering = true
         Task {
-            await actions.answer(card, choice: option)
-            answering = false
+            answering = await actions.answer(card, choice: option).isTaken
         }
     }
 

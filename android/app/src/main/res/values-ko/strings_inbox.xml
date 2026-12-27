@@ -26,4 +26,12 @@
     <string name="inbox_decided_allowed">허용됨</string>
     <string name="inbox_decided_denied">거부됨</string>
     <string name="inbox_decided_by">%1$s 님이 답변</string>
+    <string name="inbox_swipe_answer">답변</string>
+    <string name="inbox_position">%2$d개 중 %1$d번째</string>
+    <string name="inbox_later_waiting">나중에 · %1$d개 대기 중</string>
+    <string name="inbox_later_show">표시</string>
+    <string name="inbox_all_later_title">모두 나중으로 미뤘습니다</string>
+    <string name="inbox_all_later_body">이 카드는 답변할 때까지 여기에 남아 있습니다.</string>
+    <string name="inbox_not_sent">답변이 전송되지 않았습니다</string>
+    <string name="inbox_already_closed">이미 닫힌 요청이라 답변이 사용되지 않았습니다.</string>
 </resources>

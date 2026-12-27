@@ -40,8 +40,8 @@ import bot.seira.companion.ui.theme.SeiraType
 
 /**
  * What the "New chat" button opens: a new group, a new bot, organizing bots
- * into a section, the community templates (an admin in Advanced mode), and a
- * new chat with any bot on the list below.
+ * into a section, the community templates and Import (an admin in Advanced
+ * mode), and a new chat with any bot on the list below.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -50,11 +50,13 @@ internal fun NewChatSheet(
     canCreateBot: Boolean,
     canOrganize: Boolean,
     showTemplates: Boolean = false,
+    showImport: Boolean = false,
     onBot: (Bot) -> Unit,
     onNewGroup: () -> Unit,
     onNewBot: () -> Unit,
     onOrganize: () -> Unit,
     onTemplates: () -> Unit = {},
+    onImport: () -> Unit = {},
     /** Null hides the row: a Live call holds the microphone. */
     onWalkie: (() -> Unit)? = null,
     onDismiss: () -> Unit,
@@ -104,6 +106,11 @@ internal fun NewChatSheet(
             if (showTemplates) {
                 item(key = "templates") {
                     ActionRow(SeiraIcons.File, stringResource(R.string.templates_title), "new-chat-templates", enabled = true, onClick = onTemplates)
+                }
+            }
+            if (showImport) {
+                item(key = "import") {
+                    ActionRow(SeiraIcons.ArrowLeftRight, stringResource(R.string.new_chat_import), "new-chat-import", enabled = true, onClick = onImport)
                 }
             }
             if (bots.isNotEmpty()) {

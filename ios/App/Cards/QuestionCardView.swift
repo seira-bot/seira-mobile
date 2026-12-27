@@ -93,6 +93,7 @@ struct QuestionCardView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .seiraCard(radius: 22)
             .feedback(.success, trigger: settled)
+            .onAppear { if sent == nil, actions.isSettled(card) { sent = String(localized: "Answered") } }
         }
     }
 
@@ -320,7 +321,8 @@ struct QuestionCardView: View {
         Task {
             // A question only ever answers with text; the harness rejects an
             // allow/deny on one, so this never takes the permission path.
-            await actions.answerQuestion(requestId: requestId, choice: answer)
+            // An answer that did not arrive leaves the picks for another try.
+            if !(await actions.answerQuestion(requestId: requestId, choice: answer)).isTaken { sent = nil }
             answering = false
         }
     }

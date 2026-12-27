@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="intro_skip">Lewati</string>
+    <string name="intro_team_title">Seluruh tim AI-mu,|dalam satu chat.</string>
+    <string name="intro_team_body">Beri tahu Seira apa yang kamu perlukan. Tiap bagian diteruskan ke bot yang tepat.</string>
+    <string name="intro_computer_title">Bot yang bekerja|di komputer sungguhan.</string>
+    <string name="intro_computer_body">Mereka menjelajah, membuat, dan merapikan file, di cloud atau di komputermu sendiri.</string>
+    <string name="intro_answers_title">Kamu menjawab|saat bot bertanya.</string>
+    <string name="intro_routines_title">Rutinitas yang berjalan|saat kamu pergi.</string>
+    <string name="intro_routines_body">Atur sekali. Tim-mu melapor sesuai jadwal.</string>
+    <string name="intro_meet_title">Kenalan dengan|tim AI-mu.</string>
+</resources>

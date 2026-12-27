@@ -1394,6 +1394,11 @@ public struct CompanionClient: Sendable {
         ).items
     }
 
+    /// What waits for the person, as the desktop's Inbox lists it. A computer without the list answers 403 or 404.
+    public func openAsks() async throws -> OpenAsks {
+        try await send(try makeRequest("GET", "/api/inbox"), as: InboxResponse.self).openAsks
+    }
+
     /// One folder of a Team Cloud's files; "" is the top. Off a Team Cloud the server answers 404.
     public func teamFiles(path: String) async throws -> TeamFilesListing {
         try await send(
@@ -1664,6 +1669,14 @@ public struct CompanionClient: Sendable {
         try await createBot(NewBot())
     }
 
+    /// The computer makes the copy. The same `retryKey` answers with the same copy.
+    public func duplicateBot(botId: String, retryKey: String) async throws -> Bot {
+        guard Self.validRouteID(botId) else { throw APIError.badURL }
+        var request = try makeRequest("POST", "/api/bots/\(botId)/duplicate", body: ["retryKey": retryKey])
+        request.setValue("1", forHTTPHeaderField: "x-seira-companion")
+        return try await send(request, as: BotResponse.self).bot
+    }
+
     /// The paired-device profile contract is deliberately narrower than the
     /// desktop's general bot PATCH. No execution policy or provider secret can
     /// be reached through this request.
@@ -1746,6 +1759,14 @@ public struct CompanionClient: Sendable {
         return try await send(
             try makeRequest("PATCH", "/api/bots/\(botId)/model", encodedBody: selection),
             as: BotResponse.self
+        ).bot
+    }
+
+    /// Changes the backup models or the prompt cache of one bot. No other field goes out. Admin pairing only.
+    public func changeBotModelSettings(botId: String, change: BotModelChange) async throws -> Bot {
+        guard Self.validRouteID(botId) else { throw APIError.badURL }
+        return try await send(
+            try makeRequest("PATCH", "/api/bots/\(botId)/model", body: change.body), as: BotResponse.self
         ).bot
     }
 

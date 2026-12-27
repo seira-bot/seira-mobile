@@ -1,2 +1,8 @@
-Nama berkas dan petunjuk pratinjau lebih mudah dibaca di pesan yang kamu kirim, baik dengan warna bot maupun warna bawaan.
-Seira meminta konfirmasi ulang jika panggilan tertunda karena koneksi terputus. Berpindah komputer membatalkan permintaan panggilan itu.
+Kotak masuk: kartu langsung hilang setelah kamu jawab. Geser ke kiri untuk Nanti. Kalau jawaban belum terkirim, kartu memberi tahu.
+Kotak masuk juga menampilkan rutinitas yang gagal, pekerjaan yang macet, dan apa yang sudah diputuskan.
+Lihat Papan: tambah tugas dan pindahkan kartu.
+Balas di utas dalam chat grup.
+Geser kartu persetujuan di chat untuk menjawab. Kamu konfirmasi dulu sebelum terkirim.
+Di Mode Lanjutan, admin punya halaman AI, bot, data, dan pengeluaran di Pengaturan.
+Arsipkan atau duplikat bot. Jeda satu departemen.
+Nyalakan tombol format untuk kotak pesan di lembar +.

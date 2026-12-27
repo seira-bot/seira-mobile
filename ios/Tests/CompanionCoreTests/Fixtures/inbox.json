@@ -1,0 +1,38 @@
+{
+  "botId": null,
+  "threadId": null,
+  "rows": [
+    {
+      "id": "fixture-id-1",
+      "kind": "ask",
+      "tab": "needs-you",
+      "from": {
+        "name": "Mango",
+        "botId": "fixture-id-2"
+      },
+      "origin": {
+        "botId": "fixture-id-2",
+        "threadId": "fixture-id-3",
+        "title": "Send the launch email, fixture question card pl…",
+        "messageId": "fixture-id-1"
+      },
+      "text": "Which list gets the launch email?",
+      "at": 1700000000000,
+      "unread": true,
+      "card": {
+        "title": "Your bot has a question",
+        "subtitle": "Which list gets the launch email?",
+        "options": [
+          "Warm leads",
+          "All leads"
+        ],
+        "requestId": "fixture-id-4",
+        "requestType": "question"
+      }
+    }
+  ],
+  "anchor": null,
+  "summarizer": {
+    "botId": "fixture-id-5"
+  }
+}

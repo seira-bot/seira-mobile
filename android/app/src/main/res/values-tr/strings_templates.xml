@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="new_chat_import">İçe aktar</string>
     <string name="templates_title">Şablonlar</string>
     <string name="templates_subtitle">Hazır bir playbook ile başlayın ya da kendinizinkini getirin.</string>
     <string name="templates_search">Şablonlarda ara</string>

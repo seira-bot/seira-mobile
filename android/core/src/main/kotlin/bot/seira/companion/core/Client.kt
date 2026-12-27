@@ -7,6 +7,8 @@ import java.net.NetworkInterface
 import java.net.SocketTimeoutException
 import java.net.URI
 import java.net.UnknownHostException
+import java.time.LocalDate
+import java.time.ZoneOffset
 import java.util.UUID
 import java.util.concurrent.TimeUnit
 import kotlin.coroutines.resume
@@ -351,14 +353,15 @@ class CompanionClient internal constructor(
      * `POST /api/live/session` waits on the Mac, which waits on OpenAI (up to
      * 20 s), behind a sidecar that allows 30 s for headers. The action client
      * gives up at 20 s, which would abandon a call the Mac is still creating.
+     * `GET /api/storage` waits as long while the computer measures.
      */
-    private val liveSessionClient = guardedClient.newBuilder()
+    private val sidecarWaitClient = guardedClient.newBuilder()
         .followRedirects(baseClient.followRedirects && !connection.pairedWithServer)
         .followSslRedirects(baseClient.followSslRedirects && !connection.pairedWithServer)
         .dns(endpoint?.dns ?: baseClient.dns)
-        .callTimeout(LIVE_SESSION_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+        .callTimeout(SIDECAR_WAIT_TIMEOUT_SECONDS, TimeUnit.SECONDS)
         .connectTimeout(ACTION_TIMEOUT_SECONDS, TimeUnit.SECONDS)
-        .readTimeout(LIVE_SESSION_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+        .readTimeout(SIDECAR_WAIT_TIMEOUT_SECONDS, TimeUnit.SECONDS)
         .writeTimeout(ACTION_TIMEOUT_SECONDS, TimeUnit.SECONDS)
         .build()
 
@@ -506,6 +509,13 @@ class CompanionClient internal constructor(
 
     suspend fun config(): ConfigStatus = send(makeRequest("GET", "/api/config"))
 
+    /** Both answers can hold private values, so neither leaves this function. */
+    suspend fun aiSettings(): AiSettings = coroutineScope {
+        val config = async { send<JsonObject>(makeRequest("GET", "/api/config")) }
+        val instances = async { send<JsonObject>(makeRequest("GET", "/api/instances")) }
+        AiSettings.of(config.await(), instances.await())
+    }
+
     private val draftClient by lazy {
         actionClient.newBuilder().cache(null).retryOnConnectionFailure(false)
             .followRedirects(false).followSslRedirects(false).build()
@@ -617,6 +627,9 @@ class CompanionClient internal constructor(
         )
     }
 
+    /** The cards that wait for the person, as the desktop's Inbox lists them. A computer without the list answers 404. */
+    suspend fun openAsks(): OpenAsks = send<InboxResponse>(makeRequest("GET", "/api/inbox")).openAsks
+
     /** What was answered in the last 30 days, newest first. A computer without the list answers 404. */
     suspend fun answeredAsks(): List<AnsweredAsk> =
         send<AnsweredAsksResponse>(makeRequest("GET", "/api/needs-you/answered")).items
@@ -672,6 +685,80 @@ class CompanionClient internal constructor(
     }
 
     /**
+     * The space that the bots use. Null when this computer does not tell a phone, such as an older one. The computer
+     * measures when it is asked, so this read waits as long as the sidecar does.
+     */
+    suspend fun storageReport(): StorageReport? = try {
+        StorageReport.of(send<JsonObject>(makeRequest("GET", "/api/storage"), sidecarWaitClient))
+    } catch (error: APIError.Status) {
+        if (error.code == 403 || error.code == 404) null else throw error
+    }
+
+    /** The phones that are paired with this computer. Null when it has no such route for a phone, such as an older one. */
+    suspend fun pairedPhones(): PairedPhones? = try {
+        PairedPhones.of(send<JsonObject>(makeRequest("GET", "/api/companion/devices")))
+    } catch (error: APIError.Status) {
+        if (error.code == 403 || error.code == 404) null else throw error
+    }
+
+    /** Who can sign in to this computer. Null when it has no such route for a phone, such as an older one. */
+    suspend fun peopleSummary(): PeopleSummary? = try {
+        PeopleSummary.of(send<JsonObject>(makeRequest("GET", "/api/people/summary")))
+    } catch (error: APIError.Status) {
+        if (error.code == 404) null else throw error
+    }
+
+    /** The names in the Vault. Null when this computer has no such route for a phone, such as an older one. */
+    suspend fun vaultNames(): VaultNames? = try {
+        VaultNames.of(send<JsonObject>(makeRequest("GET", "/api/vault")))
+    } catch (error: APIError.Status) {
+        if (error.code == 404) null else throw error
+    }
+
+    /** The deleted conversations. Null when this computer does not tell a phone, such as an older one. */
+    suspend fun trash(): List<TrashedThread>? = try {
+        TrashedThread.listOf(send<JsonObject>(makeRequest("GET", "/api/trash")))
+    } catch (error: APIError.Status) {
+        if (error.code == 403 || error.code == 404) null else throw error
+    }
+
+    /** Takes a conversation out of the Trash. The frame holds its bot or group, with the conversation back in it. */
+    suspend fun restore(thread: TrashedThread): Frame {
+        val owner = if (thread.isGroup) "groups" else "bots"
+        val request = makeRequest(
+            "POST",
+            "/api/$owner/${segment(thread.ownerId)}/tasks/${segment(thread.threadId)}/restore",
+        )
+        return if (thread.isGroup) Frame.Room(send<RoomResponse>(request).group) else Frame.Bot(send<BotResponse>(request).bot)
+    }
+
+    /**
+     * The spending of [period] by bot and by model. Null when this computer has no such route for a phone, such as an
+     * older one. [today] is the day in UTC.
+     */
+    suspend fun spendingReport(
+        period: SpendingPeriod,
+        today: LocalDate = LocalDate.now(ZoneOffset.UTC),
+    ): SpendingReport? {
+        val (from, to) = period.days(today)
+        val query = listOf("from" to "$from", "to" to "$to", "groupBy" to "bot", "splitBy" to "model")
+        val answer = try {
+            send<JsonObject>(makeRequest("GET", "/api/usage", query))
+        } catch (error: APIError.Status) {
+            if (error.code == 404) return null else throw error
+        }
+        val report = SpendingReport.of(answer)
+        if (report == null || report.models.isEmpty()) return report
+        // The spending is complete without the names, so it shows the ids of the models when these do not come.
+        val offered = try {
+            instances()
+        } catch (_: APIError) {
+            return report
+        }
+        return SpendingReport.of(answer, SpendingReport.modelNames(offered))
+    }
+
+    /**
      * The announcements for this person, newest first. Null when this computer has no such page for this phone: an
      * older one, a branded build, or an owner who turned announcements off. [facts] needs no part that the computer
      * itself tells.
@@ -724,14 +811,33 @@ class CompanionClient internal constructor(
     )
 
     /**
-     * Starts a switch and keeps the operation the computer answers with. Only a pairing with a server gets the identity
+     * Starts a switch and keeps the operation the computer answers with. [now] opens a workspace that waits at once: the
+     * computer stops the work it waits for. Only a pairing with a server gets the identity
      * check of [perform]. [WorkspaceSwitchFlow] calls this inside an [E2eLink], which names the computer by its key.
      */
-    suspend fun startWorkspaceSwitch(id: String): PhoneWorkspaceSwitchResponse {
+    suspend fun startWorkspaceSwitch(id: String, now: Boolean = false): PhoneWorkspaceSwitchResponse {
+        val body = buildJsonObject {
+            put("id", id)
+            if (now) put("now", true)
+        }
         val answer = send<PhoneWorkspaceSwitchResponse>(
-            makeRequest("POST", "/api/phones/self/workspaces/switch", body = buildJsonObject { put("id", id) }),
+            makeRequest("POST", "/api/phones/self/workspaces/switch", body = body),
         )
         return answer.copy(workspaces = WorkspacePolicy.normalized(answer.workspaces))
+    }
+
+    /** Ends one switch of this phone while it waits, by the operation id. 404 (unknown or expired) gives null. */
+    suspend fun cancelWorkspaceSwitch(operationId: String): PhoneWorkspaceSwitchResponse? = try {
+        val answer = send<PhoneWorkspaceSwitchResponse>(
+            makeRequest(
+                "POST",
+                "/api/phones/self/workspaces/switch/${segment(operationId)}/cancel",
+                body = buildJsonObject {},
+            ),
+        )
+        answer.copy(workspaces = WorkspacePolicy.normalized(answer.workspaces))
+    } catch (error: APIError.Status) {
+        if (error.code == 404) null else throw error
     }
 
     /** Reads one switch by the operation id. 404 (unknown, expired or not this phone's) gives null. */
@@ -1160,6 +1266,14 @@ class CompanionClient internal constructor(
         return send<BotResponse>(request).bot
     }
 
+    /** The computer makes the copy. The same [retryKey] answers with the same copy. */
+    suspend fun duplicateBot(botId: String, retryKey: String): Bot {
+        val body = buildJsonObject { put("retryKey", retryKey) }
+        val request = makeRequest("POST", "/api/bots/${segment(botId)}/duplicate", body = body)
+            .newBuilder().header(PAIRED_DEVICE_HEADER, "1").build()
+        return send<BotResponse>(request).bot
+    }
+
     /** Take the built-in bot off the sidebar or put it back. The server refuses this for any other bot. */
     suspend fun setSidebarHidden(botId: String, hidden: Boolean): Bot {
         val request = makeRequest("PATCH", "/api/bots/${segment(botId)}", body = buildJsonObject { put("sidebarHidden", hidden) })
@@ -1215,6 +1329,10 @@ class CompanionClient internal constructor(
             makeRequest("PATCH", path, body = body),
         ).bot
     }
+
+    /** Changes the backup models or the prompt cache of one bot. No other field goes out. Admin pairing only. */
+    suspend fun changeBotModelSettings(botId: String, change: BotModelChange): Bot =
+        send<BotResponse>(makeRequest("PATCH", "/api/bots/${segment(botId)}/model", body = change.body)).bot
 
     /** Upload a shared image as raw bytes; [uploadId] makes an interrupted retry idempotent. */
     suspend fun uploadImage(data: ByteArray, mime: String, uploadId: String? = null): String {
@@ -1875,7 +1993,7 @@ class CompanionClient internal constructor(
                 put("client", "android")
             },
         )
-        val raw = perform(request, liveSessionClient)
+        val raw = perform(request, sidecarWaitClient)
         if (raw.code == 409) {
             val conflict = runCatching {
                 CompanionJson.decodeFromString<LiveConflictBody>(raw.data.toString(Charsets.UTF_8))
@@ -2139,7 +2257,7 @@ class CompanionClient internal constructor(
         const val BULK_DELETE_CHUNK = 200
 
         private const val ACTION_TIMEOUT_SECONDS = 20L
-        private const val LIVE_SESSION_TIMEOUT_SECONDS = 35L
+        private const val SIDECAR_WAIT_TIMEOUT_SECONDS = 35L
         private const val CREDENTIAL_TIMEOUT_SECONDS = 115L
         private const val PHONE_JOB_POLL_TIMEOUT_SECONDS = 40L
         private const val AVATAR_GENERATION_TIMEOUT_SECONDS = 150L

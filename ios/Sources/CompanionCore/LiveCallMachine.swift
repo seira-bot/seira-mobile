@@ -186,6 +186,12 @@ public struct LiveCallMachine: Equatable, Sendable {
         !isActive && !concerns(threadId: threadId)
     }
 
+    /// Whether a chat offers a new call: `allowsStart` for this phone, and no
+    /// call running on the computer from any device (`line`).
+    public func offersCall(onThread threadId: String, line: LiveCallState?) -> Bool {
+        allowsStart(onThread: threadId) && line?.isRunning != true
+    }
+
     /// The call the remote bar shows on this chat: one the Mac runs here
     /// that another device holds. Not this phone's own call, whose `ended`
     /// frame may still be on its way (see `lastCallId`), and not a call

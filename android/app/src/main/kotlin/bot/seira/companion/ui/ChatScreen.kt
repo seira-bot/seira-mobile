@@ -85,6 +85,7 @@ import bot.seira.companion.core.AttachmentPolicy
 import bot.seira.companion.core.Bot
 import bot.seira.companion.core.BotSkill
 import bot.seira.companion.SeiraApp
+import bot.seira.companion.core.CallModeRules
 import bot.seira.companion.core.Chat
 import bot.seira.companion.core.SignInOpenTarget
 import bot.seira.companion.core.ComposerMention
@@ -136,6 +137,7 @@ import bot.seira.companion.ui.chat.ReplyQuotes
 import bot.seira.companion.ui.chat.ReplyQuote
 import bot.seira.companion.ui.chat.ReplyTarget
 import bot.seira.companion.ui.chat.composer.ApprovalModeSheet
+import bot.seira.companion.ui.chat.composer.CallModeSheet
 import bot.seira.companion.ui.chat.composer.ComposerHint
 import bot.seira.companion.ui.chat.composer.ComposerPlus
 import bot.seira.companion.ui.chat.composer.GoalChip
@@ -343,6 +345,7 @@ private fun LoadedChat(
     var showingMode by remember(threadId) { mutableStateOf(false) }
     var modeShownFor by remember(threadId) { mutableStateOf<Session.RuntimeBinding?>(null) }
     var worksOnShownFor by remember(threadId) { mutableStateOf<Session.RuntimeBinding?>(null) }
+    var callModeShownFor by remember(threadId) { mutableStateOf<Session.RuntimeBinding?>(null) }
     val advanced by environment.chatPreferences.advancedMode.collectAsState()
     val formatRow by environment.chatPreferences.formatRow.collectAsState()
     var renaming by remember(threadId) { mutableStateOf<RenameDraft?>(null) }
@@ -965,7 +968,7 @@ private fun LoadedChat(
             ChatActionId.INTERRUPT -> if (bot != null) scope.launch { session.interrupt(bot) }
             // The composer tools act on the field, so the sheet below handles them.
             ChatActionId.GOAL, ChatActionId.TEACH, ChatActionId.WORKS_ON, ChatActionId.APPROVAL,
-            ChatActionId.FORMATTING,
+            ChatActionId.CALL_MODE, ChatActionId.FORMATTING,
             -> Unit
         }
         Unit
@@ -1585,7 +1588,7 @@ private fun LoadedChat(
         ChatPlusSheet(
             open = showingPlus,
             chat = chat,
-            actions = remember(chat, pendingApproval, canAddAttachment, hasCamera, advanced, learnAllowed, goalRunning, worksOn) {
+            actions = remember(chat, pendingApproval, canAddAttachment, hasCamera, advanced, learnAllowed, goalRunning, worksOn, callsEnabled) {
                 ComposerPlus.actions(
                     chat,
                     hasPendingApproval = pendingApproval,
@@ -1596,6 +1599,7 @@ private fun LoadedChat(
                     learnAllowed = learnAllowed,
                     goalRunning = goalRunning,
                     worksOn = worksOn,
+                    callsEnabled = callsEnabled,
                 )
             },
             approvalMode = bot?.approvalModeIn(threadId),
@@ -1617,6 +1621,11 @@ private fun LoadedChat(
                         focusManager.clearFocus()
                         modeShownFor = session.runtimeBinding()
                         showingMode = modeShownFor != null
+                    }
+                    ChatActionId.CALL_MODE -> {
+                        dictation.stop()
+                        focusManager.clearFocus()
+                        callModeShownFor = session.runtimeBinding()
                     }
                     ChatActionId.FORMATTING -> {
                         environment.chatPreferences.setFormatRow(!formatRow)
@@ -1692,6 +1701,28 @@ private fun LoadedChat(
                 row = worksOn,
                 change = { ownServer -> session.setWorksOn(bot, ownServer, expected = runtime) },
                 onDismiss = { worksOnShownFor = null },
+            )
+        }
+    }
+
+    callModeShownFor?.let { runtime ->
+        val sameRuntime = callEpoch == runtime.epoch && connection?.id == runtime.connectionId
+        LaunchedEffect(sameRuntime) { if (!sameRuntime) callModeShownFor = null }
+        if (sameRuntime && bot != null) {
+            var configured by remember(runtime) { mutableStateOf<Boolean?>(null) }
+            LaunchedEffect(runtime) { configured = session.liveSettings()?.configured }
+            CallModeSheet(
+                block = CallModeRules.block(
+                    canStart = callAction == ChatCallAction.START,
+                    onThisPhone = callAction == ChatCallAction.OPEN,
+                    line = state.liveCall,
+                    configured = configured,
+                ),
+                onSettings = {
+                    callModeShownFor = null
+                    showingLiveSettings = true
+                },
+                onDismiss = { callModeShownFor = null },
             )
         }
     }

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bug_draft_title">Draf laporan bug</string>
+    <string name="bug_draft_public">Laporan ini akan terbuka untuk umum di GitHub.</string>
+    <string name="bug_draft_same">Ini ditambahkan ke laporan yang sudah ada.</string>
+    <string name="bug_draft_diagnostics">Diagnostik</string>
+    <string name="bug_draft_summary">Versi %1$s · %2$s · Entri aktivitas %3$d</string>
+    <string name="bug_draft_form">Browser-mu menerima isian di bawah. Isinya mungkin lebih pendek dari laporannya. Kirim di GitHub untuk menerbitkannya.</string>
+    <string name="bug_draft_send">Kirim laporan</string>
+    <string name="bug_draft_open">Buka formulir</string>
+    <string name="bug_draft_failed">Tinjau laporannya lagi sebelum melanjutkan.</string>
+    <string name="bug_draft_saved">Laporan masuk antrean di komputer. Komputer akan mengirimkannya nanti.</string>
+    <string name="bug_draft_sent">Laporan terkirim.</string>
+    <string name="bug_draft_joined">Ditambahkan ke laporan yang sudah ada.</string>
+    <string name="bug_draft_opened">Formulir dibuka. Kirim di GitHub untuk menerbitkannya.</string>
+</resources>

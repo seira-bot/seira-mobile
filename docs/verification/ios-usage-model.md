@@ -34,8 +34,9 @@ serves usage.
    "Switch model".
 10. Turn on Advanced mode and open Bot settings. The Model section also shows
     "Backup models for this bot" and "Keep prompt cache warm", with the values
-    from the computer. Each row says to change it on the computer. Turn off
-    Advanced mode: both rows go away.
+    from the computer. Turn off Advanced mode: both go away.
+    [Backup models and prompt cache of a bot](bot-model-settings.md) covers the
+    changes.
 
 ## `--client` phone
 

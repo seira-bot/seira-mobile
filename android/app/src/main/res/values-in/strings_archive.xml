@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="archive_action">Arsipkan</string>
+    <string name="archive_blocked_chief">Pilih Kepala Staf lain dulu</string>
+    <string name="archive_blocked_last">Sisakan setidaknya satu bot aktif</string>
+    <string name="archive_done">%1$s diarsipkan</string>
+    <string name="archive_confirm_title">Arsipkan %1$s?</string>
+    <string name="archive_confirm_body">%1$s hilang dari bilah samping, tetapi semua percakapan tetap disimpan. Kamu bisa memulihkannya kapan saja dari Bot yang diarsipkan.</string>
+    <string name="archived_title">Bot yang diarsipkan</string>
+    <string name="archived_subtitle">Percakapan tetap disimpan sampai kamu memilih untuk menghapus bot.</string>
+    <string name="archived_restore">Pulihkan</string>
+    <string name="archived_restore_all">Pulihkan semua</string>
+    <string name="archived_restored">%1$s dipulihkan</string>
+    <string name="archived_restored_many">%1$d bot dipulihkan</string>
+    <string name="archived_count">%1$d diarsipkan</string>
+    <string name="archive_cancel">Batal</string>
+</resources>

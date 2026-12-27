@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -114,6 +115,52 @@ internal fun ValueWithChevron(value: String) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(value, style = SeiraType.body, color = Seira.colors.ink2)
         Chevron()
+    }
+}
+
+/** A value that the phone shows and only the computer changes. Without a value the row is the title alone. */
+internal data class ReadOnlySetting(val title: String, val value: String? = null)
+
+/** A group of values with no control. Without a value it draws nothing. */
+@Composable
+internal fun ReadOnlySettingsGroup(title: String?, settings: List<ReadOnlySetting>) {
+    if (settings.isEmpty()) return
+    if (title != null) GroupTitle(title) else Spacer(Modifier.height(24.dp))
+    GroupCard {
+        settings.forEachIndexed { index, setting ->
+            if (index > 0) RowDivider()
+            ReadOnlySettingRow(setting)
+        }
+    }
+}
+
+@Composable
+private fun ReadOnlySettingRow(setting: ReadOnlySetting) {
+    val colors = Seira.colors
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 56.dp)
+            .semantics(mergeDescendants = true) {}
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            setting.title,
+            style = SeiraType.bodyMedium.copy(fontSize = 16.sp),
+            color = colors.ink,
+            modifier = Modifier.weight(3f),
+        )
+        if (setting.value != null) {
+            Text(
+                setting.value,
+                style = SeiraType.body,
+                color = colors.ink2,
+                textAlign = TextAlign.End,
+                modifier = Modifier.weight(2f),
+            )
+        }
     }
 }
 

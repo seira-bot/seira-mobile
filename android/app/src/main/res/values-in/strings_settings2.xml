@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings2_computer_subtitle">%1$s · alamat, pemasangan, hubungkan lagi</string>
+    <string name="settings2_theme_label">Tema</string>
+    <string name="settings2_sign_out_title">Keluar?</string>
+    <string name="settings2_sign_out_note">Hanya menghapus pemasangan dari ponsel ini. Pasangkan lagi dengan kode di komputermu.</string>
+    <string name="settings2_sign_out_footer">Hanya menghapus pemasangan dari ponsel ini. Agar ponsel ini sama sekali tidak bisa menjangkau komputer, hapus ponselnya di komputermu.</string>
+    <string name="settings2_apps_remove_title">Hapus %1$s dari %2$s?</string>
+    <string name="settings2_apps_remove_note">Bot-mu kehilangan akses ke akun ini. Kamu bisa menambahkannya lagi nanti.</string>
+    <string name="settings2_apps_remove_content">Hapus %1$s dari %2$s</string>
+    <string name="settings2_apps_remove_failed">Tidak bisa menghapus akun. Coba lagi.</string>
+    <string name="settings2_apps_no_match">Tidak ada aplikasi yang cocok dengan pencarianmu.</string>
+    <string name="settings2_usage_left">Sisa %1$d%%</string>
+    <string name="settings2_usage_resets">Direset %1$s</string>
+    <string name="computers_paired_title">Komputer yang dipasangkan</string>
+    <string name="computers_tap_to_switch">Ketuk untuk beralih</string>
+    <string name="computers_save_address">Simpan alamat</string>
+    <string name="computers_bot_screens_title">Layar bot</string>
+    <string name="computers_bot_screens_note">Melihat atau mengendalikan layar butuh akses komputer untuk ponsel ini.</string>
+    <string name="computers_bot_cloud_desktop">Desktop cloud</string>
+    <string name="computers_bot_working">Bekerja</string>
+    <string name="computers_bot_waiting">Menunggu rekan tim</string>
+    <string name="computers_bot_idle">Senggang</string>
+    <string name="computers_bot_subtitle">%1$s · %2$s</string>
+</resources>

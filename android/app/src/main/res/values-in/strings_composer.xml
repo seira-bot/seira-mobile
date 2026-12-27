@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="composer_hint_group">Pesan untuk grup</string>
+    <string name="composer_mode_title">Persetujuan</string>
+    <string name="composer_mode_unset">Persetujuan</string>
+    <string name="composer_mode_chip_a11y">Mode persetujuan: %1$s. Ketuk untuk mengubah.</string>
+    <string name="composer_mode_selected">Dipilih</string>
+    <string name="composer_mode_ask">Tanya</string>
+    <string name="composer_mode_edits">Edit</string>
+    <string name="composer_mode_auto">Otomatis</string>
+    <string name="composer_mode_full">Penuh</string>
+    <string name="composer_mode_hold_full">Tahan untuk mengaktifkan mode Penuh</string>
+    <string name="composer_mode_custom">Kustom</string>
+    <string name="composer_mode_ask_sub">Bertanya sebelum mengubah apa pun</string>
+    <string name="composer_mode_edits_sub">Mengedit file sendiri dan bertanya untuk hal lainnya</string>
+    <string name="composer_mode_auto_sub">Bekerja sendiri dan hanya bertanya untuk langkah berisiko</string>
+    <string name="composer_mode_full_sub">Tidak pernah bertanya. Bisa melakukan apa saja di komputer</string>
+    <string name="composer_mode_custom_sub">Diatur di aplikasi desktop</string>
+    <string name="composer_mode_refused_full">Akses penuh tidak tersedia di ruang kerja perusahaan bersama.</string>
+    <string name="composer_mode_refused_leave_custom">Untuk keluar dari Kustom, pakai aplikasi desktop.</string>
+    <string name="composer_mode_refused_custom">Kustom diatur di aplikasi desktop.</string>
+    <string name="composer_mode_refused_owner">Hanya pemilik yang bisa mengubah ini.</string>
+    <string name="composer_mode_refused_provider">Bot ini tidak bisa bekerja di tingkat itu.</string>
+    <string name="composer_mode_refused_confirming">Perubahan terakhir masih diproses. Coba lagi sebentar lagi.</string>
+    <string name="composer_mode_refused_other">Tidak bisa mengubah mode persetujuan. Coba lagi.</string>
+    <string name="composer_mode_confirm_title">Aktifkan mode Otomatis?</string>
+    <string name="composer_mode_confirm_body">Di mode Otomatis, bot bekerja sendiri di komputer ini dan hanya bertanya untuk langkah berisiko.</string>
+    <string name="composer_mode_confirm_yes">Aktifkan Otomatis</string>
+    <string name="composer_mode_confirm_no">Nanti saja</string>
+    <string name="composer_goal_chip">Tujuan: %1$s</string>
+    <string name="composer_steer_waiting">Pesan ini belum bisa masuk ke giliran ini. Pesan tetap di antrean.</string>
+    <string name="composer_steer_failed">Tidak bisa mengarahkan pesan ini. Coba lagi.</string>
+    <string name="composer_slash_goal">Tetapkan tujuan dan biarkan bot bekerja sampai selesai</string>
+    <string name="composer_slash_learn">Buat draf skill yang bisa dipakai ulang dari percakapan ini</string>
+    <string name="composer_slash_setup">Biarkan bot ini mewawancaraimu dan menyiapkan dirinya sendiri</string>
+    <string name="composer_slash_burst">Jalankan beberapa tugas sekaligus</string>
+</resources>

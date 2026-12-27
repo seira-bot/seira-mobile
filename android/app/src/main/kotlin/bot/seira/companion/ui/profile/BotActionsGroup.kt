@@ -82,6 +82,7 @@ internal fun BotActionsGroup(bot: Bot, onOpenChat: (ChatTarget) -> Unit = {}) {
     val clipboard = LocalClipboard.current
     var busy by remember { mutableStateOf(false) }
     var answer by remember { mutableStateOf<String?>(null) }
+    var answerFailed by remember { mutableStateOf(false) }
     var answerTick by remember { mutableStateOf(0) }
     var moving by rememberSaveable { mutableStateOf(false) }
     var pause by remember { mutableStateOf<PauseState?>(null) }
@@ -89,6 +90,8 @@ internal fun BotActionsGroup(bot: Bot, onOpenChat: (ChatTarget) -> Unit = {}) {
     var archiveAccess by remember(bot.id) { mutableStateOf<Session.AccessBinding?>(null) }
     val canAdminister = session.canAdminister
     val supportedArchiveAccess by session.archiveAccess.collectAsState()
+
+    val supportedDuplicateAccess by session.duplicateAccess.collectAsState()
 
     LaunchedEffect(canAdminister) {
         if (canAdminister) pause = session.loadPauseState()
@@ -116,8 +119,9 @@ internal fun BotActionsGroup(bot: Bot, onOpenChat: (ChatTarget) -> Unit = {}) {
         answer = null
     }
 
-    fun say(text: String) {
+    fun say(text: String, isError: Boolean = false) {
         answer = text
+        answerFailed = isError
         answerTick++
     }
 
@@ -165,7 +169,8 @@ internal fun BotActionsGroup(bot: Bot, onOpenChat: (ChatTarget) -> Unit = {}) {
     val heldElsewhere = pause?.let { BotActionRules.pauseHeldElsewhere(bot, it) } == true
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         ProfileGroup(title = stringResource(R.string.auto2_actions_group)) {
-            val actions = BotActionRules.visible(bot, canAdminister, pause).filter {
+            val canDuplicate = supportedDuplicateAccess?.let(session::isServing) == true
+            val actions = BotActionRules.visible(bot, canAdminister, pause, canDuplicate).filter {
                 it != BotAction.ARCHIVE || supportedArchiveAccess?.let(session::isServing) == true
             }
             actions.forEachIndexed { index, action ->
@@ -176,6 +181,7 @@ internal fun BotActionsGroup(bot: Bot, onOpenChat: (ChatTarget) -> Unit = {}) {
                     BotAction.MARK_UNREAD -> stringResource(R.string.auto2_mark_unread)
                     BotAction.MARK_ALL_READ -> stringResource(R.string.auto2_mark_all_read)
                     BotAction.MOVE -> stringResource(R.string.auto2_move_department)
+                    BotAction.DUPLICATE -> stringResource(R.string.bot_action_duplicate)
                     BotAction.PAUSE -> stringResource(if (pausedHere) R.string.bot_action_resume else R.string.bot_action_pause)
                     BotAction.PAUSE_ALL -> stringResource(
                         if (everyBotPaused) R.string.bot_action_resume_all else R.string.bot_action_pause_all,
@@ -221,6 +227,24 @@ internal fun BotActionsGroup(bot: Bot, onOpenChat: (ChatTarget) -> Unit = {}) {
                                     }
                                 }
                             }
+                            BotAction.DUPLICATE -> if (!busy) {
+                                busy = true
+                                scope.launch {
+                                    val result = try {
+                                        session.duplicateBot(bot.id)
+                                    } finally {
+                                        busy = false
+                                    }
+                                    when (result) {
+                                        is Session.DuplicateResult.Made -> {
+                                            haptics.play(HapticCue.SUCCESS)
+                                            onOpenChat(ChatTarget.Bot(result.bot.id, result.bot.threadId))
+                                        }
+                                        is Session.DuplicateResult.Refused -> say(result.message, isError = true)
+                                        Session.DuplicateResult.Failed -> say(failed)
+                                    }
+                                }
+                            }
                             BotAction.PAUSE -> setPaused(bot.id, !pausedHere, if (pausedHere) resumedDone else pausedDone)
                             BotAction.PAUSE_ALL -> setPaused(
                                 null,
@@ -249,7 +273,7 @@ internal fun BotActionsGroup(bot: Bot, onOpenChat: (ChatTarget) -> Unit = {}) {
         Text(
             text = answer.orEmpty(),
             style = SeiraType.callout,
-            color = if (answer == failed || answer == changeOnComputer) colors.danger else colors.ink2,
+            color = if (answerFailed || answer == failed || answer == changeOnComputer) colors.danger else colors.ink2,
             modifier = Modifier
                 .padding(horizontal = 4.dp)
                 .heightIn(min = 20.dp)

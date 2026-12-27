@@ -1,0 +1,341 @@
+{
+  "full": {
+    "from": "2026-12-01T00:00:00.000Z",
+    "to": "2026-12-26T00:00:00.000Z",
+    "groupBy": "bot",
+    "splitBy": "model",
+    "groups": [
+      {
+        "key": "bot:bot_builder",
+        "label": "Builder",
+        "turns": 1,
+        "input": 90000,
+        "output": 12000,
+        "cachedInput": 80000,
+        "costUsd": 4.25,
+        "estimatedUsd": null,
+        "unpriced": 0,
+        "billableUsd": null,
+        "barTokens": 22000,
+        "segments": [
+          {
+            "key": "model:claude/claude-opus-5-6",
+            "label": "claude-opus-5-6",
+            "turns": 1,
+            "input": 90000,
+            "output": 12000,
+            "cachedInput": 80000,
+            "costUsd": 4.25,
+            "estimatedUsd": null,
+            "unpriced": 0,
+            "billableUsd": null,
+            "barTokens": 22000
+          }
+        ]
+      },
+      {
+        "key": "bot:bot_scout",
+        "label": "Scout",
+        "turns": 2,
+        "input": 402500,
+        "output": 9500,
+        "cachedInput": 100500,
+        "costUsd": 1.75,
+        "estimatedUsd": 1.5,
+        "unpriced": 0,
+        "billableUsd": null,
+        "barTokens": 311500,
+        "segments": [
+          {
+            "key": "model:codex/gpt-5.6",
+            "label": "gpt-5.6",
+            "turns": 1,
+            "input": 400000,
+            "output": 9000,
+            "cachedInput": 100000,
+            "costUsd": 1.5,
+            "estimatedUsd": 1.5,
+            "unpriced": 0,
+            "billableUsd": null,
+            "barTokens": 309000
+          },
+          {
+            "key": "model:claude/claude-opus-5-6",
+            "label": "claude-opus-5-6",
+            "turns": 1,
+            "input": 2500,
+            "output": 500,
+            "cachedInput": 500,
+            "costUsd": 0.25,
+            "estimatedUsd": null,
+            "unpriced": 0,
+            "billableUsd": null,
+            "barTokens": 2500
+          }
+        ]
+      },
+      {
+        "key": "bot:bot_seira",
+        "label": "Seira",
+        "turns": 1,
+        "input": 700,
+        "output": 140,
+        "cachedInput": 0,
+        "costUsd": null,
+        "estimatedUsd": null,
+        "unpriced": 1,
+        "billableUsd": null,
+        "barTokens": 840,
+        "segments": [
+          {
+            "key": "model:ollama/local-model",
+            "label": "local-model",
+            "turns": 1,
+            "input": 700,
+            "output": 140,
+            "cachedInput": 0,
+            "costUsd": null,
+            "estimatedUsd": null,
+            "unpriced": 1,
+            "billableUsd": null,
+            "barTokens": 840
+          }
+        ]
+      }
+    ],
+    "total": {
+      "key": "total",
+      "label": "total",
+      "turns": 4,
+      "input": 493200,
+      "output": 21640,
+      "cachedInput": 180500,
+      "costUsd": 6,
+      "estimatedUsd": 1.5,
+      "unpriced": 1,
+      "billableUsd": null,
+      "barTokens": 334340
+    },
+    "budget": null,
+    "caps": null,
+    "notBilled": {
+      "usd": 1.5,
+      "turns": 1
+    },
+    "billing": null
+  },
+  "empty": {
+    "from": "2026-12-01T00:00:00.000Z",
+    "to": "2026-12-26T00:00:00.000Z",
+    "groupBy": "bot",
+    "splitBy": "model",
+    "groups": [],
+    "total": {
+      "key": "total",
+      "label": "total",
+      "turns": 0,
+      "input": 0,
+      "output": 0,
+      "cachedInput": 0,
+      "costUsd": null,
+      "estimatedUsd": null,
+      "unpriced": 0,
+      "billableUsd": null,
+      "barTokens": 0
+    },
+    "budget": null,
+    "caps": null,
+    "notBilled": {
+      "usd": 0,
+      "turns": 0
+    },
+    "billing": null
+  },
+  "unpriced": {
+    "from": "2026-12-01T00:00:00.000Z",
+    "to": "2026-12-26T00:00:00.000Z",
+    "groupBy": "bot",
+    "splitBy": "model",
+    "groups": [
+      {
+        "key": "bot:bot_seira",
+        "label": "Seira",
+        "turns": 1,
+        "input": 700,
+        "output": 140,
+        "cachedInput": 0,
+        "costUsd": null,
+        "estimatedUsd": null,
+        "unpriced": 1,
+        "billableUsd": null,
+        "barTokens": 840,
+        "segments": [
+          {
+            "key": "model:ollama/local-model",
+            "label": "local-model",
+            "turns": 1,
+            "input": 700,
+            "output": 140,
+            "cachedInput": 0,
+            "costUsd": null,
+            "estimatedUsd": null,
+            "unpriced": 1,
+            "billableUsd": null,
+            "barTokens": 840
+          }
+        ]
+      }
+    ],
+    "total": {
+      "key": "total",
+      "label": "total",
+      "turns": 1,
+      "input": 700,
+      "output": 140,
+      "cachedInput": 0,
+      "costUsd": null,
+      "estimatedUsd": null,
+      "unpriced": 1,
+      "billableUsd": null,
+      "barTokens": 840
+    },
+    "budget": null,
+    "caps": null,
+    "notBilled": {
+      "usd": 0,
+      "turns": 0
+    },
+    "billing": null
+  },
+  "budget": {
+    "from": "2026-12-01T00:00:00.000Z",
+    "to": "2026-12-26T00:00:00.000Z",
+    "groupBy": "bot",
+    "splitBy": "model",
+    "groups": [
+      {
+        "key": "bot:bot_builder",
+        "label": "Builder",
+        "turns": 1,
+        "input": 90000,
+        "output": 12000,
+        "cachedInput": 80000,
+        "costUsd": 4.25,
+        "estimatedUsd": null,
+        "unpriced": 0,
+        "billableUsd": null,
+        "barTokens": 22000,
+        "segments": [
+          {
+            "key": "model:claude/claude-opus-5-6",
+            "label": "claude-opus-5-6",
+            "turns": 1,
+            "input": 90000,
+            "output": 12000,
+            "cachedInput": 80000,
+            "costUsd": 4.25,
+            "estimatedUsd": null,
+            "unpriced": 0,
+            "billableUsd": null,
+            "barTokens": 22000
+          }
+        ]
+      }
+    ],
+    "total": {
+      "key": "total",
+      "label": "total",
+      "turns": 1,
+      "input": 90000,
+      "output": 12000,
+      "cachedInput": 80000,
+      "costUsd": 4.25,
+      "estimatedUsd": null,
+      "unpriced": 0,
+      "billableUsd": null,
+      "barTokens": 22000
+    },
+    "budget": {
+      "month": "2026-12",
+      "monthlyUsd": 5,
+      "spentUsd": 4.25,
+      "percent": 85,
+      "warnAtPercent": 80,
+      "warn": true,
+      "exceeded": false
+    },
+    "caps": null,
+    "notBilled": {
+      "usd": 0,
+      "turns": 0
+    },
+    "billing": null
+  },
+  "unknown": {
+    "from": "2026-12-01T00:00:00.000Z",
+    "to": "2026-12-26T00:00:00.000Z",
+    "groupBy": "bot",
+    "splitBy": "model",
+    "groups": [
+      {
+        "key": "bot:x",
+        "label": "Broken",
+        "input": "many"
+      },
+      7,
+      {
+        "key": "bot:bot_builder",
+        "label": "Builder",
+        "turns": 1,
+        "input": 90000,
+        "output": 12000,
+        "cachedInput": 80000,
+        "costUsd": 4.25,
+        "estimatedUsd": null,
+        "unpriced": 0,
+        "billableUsd": null,
+        "barTokens": 22000,
+        "segments": [
+          {
+            "key": "model:claude/claude-opus-5-6",
+            "label": "claude-opus-5-6",
+            "turns": 1,
+            "input": 90000,
+            "output": 12000,
+            "cachedInput": 80000,
+            "costUsd": 4.25,
+            "estimatedUsd": null,
+            "unpriced": 0,
+            "billableUsd": null,
+            "barTokens": 22000
+          }
+        ],
+        "later": true
+      }
+    ],
+    "total": {
+      "key": "total",
+      "label": "total",
+      "turns": 1,
+      "input": 90000,
+      "output": 12000,
+      "cachedInput": 80000,
+      "costUsd": 4.25,
+      "estimatedUsd": null,
+      "unpriced": 0,
+      "billableUsd": null,
+      "barTokens": 22000
+    },
+    "budget": {
+      "month": "2026-12"
+    },
+    "caps": {
+      "new": true
+    },
+    "notBilled": "later",
+    "billing": null,
+    "later": [
+      1
+    ]
+  }
+}

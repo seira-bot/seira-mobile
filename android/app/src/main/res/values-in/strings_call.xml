@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="call_screen_back_to_chat">Kembali ke chat</string>
+    <string name="call_screen_live_call">Panggilan Live</string>
+    <string name="call_screen_speaking">%1$s sedang berbicara</string>
+    <string name="call_screen_listening">Mendengarkan</string>
+    <string name="call_screen_muted">Kamu dibisukan</string>
+    <string name="call_screen_you">Kamu</string>
+    <string name="call_screen_mute">Bisukan</string>
+    <string name="call_screen_unmute">Aktifkan suara</string>
+    <string name="call_screen_speaker">Speaker</string>
+    <string name="call_screen_captions">Takarir</string>
+    <string name="call_screen_end">Akhiri</string>
+    <string name="call_screen_end_call">Akhiri panggilan</string>
+    <string name="call_screen_try_again">Coba lagi</string>
+    <string name="call_screen_close">Tutup</string>
+    <string name="call_open_call">Buka panggilan</string>
+    <string name="call_service_channel_name">Panggilan Live</string>
+    <string name="call_service_channel_description">Tampil selama panggilan Live berjalan.</string>
+    <string name="call_service_connecting">Menghubungkan…</string>
+    <string name="call_service_live">Panggilan Live</string>
+    <string name="call_service_hang_up">Akhiri</string>
+    <string name="call_record_title">Panggilan dengan %1$s</string>
+    <string name="call_record_open">%1$s, %2$s. Buka panggilannya.</string>
+    <string name="call_record_partial">Sebagian panggilan ini ada di pesan sebelumnya. Muat pesan sebelumnya untuk melihat semuanya.</string>
+    <string name="call_record_started">Dimulai %1$s</string>
+    <string name="call_record_ended">Berakhir %1$s</string>
+    <string name="call_record_said">Yang kamu katakan</string>
+    <string name="call_record_nothing">Tidak ada ucapan yang dimuat untuk panggilan ini.</string>
+</resources>

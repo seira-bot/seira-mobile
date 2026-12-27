@@ -48,6 +48,8 @@ public enum InboxAction: Equatable, Sendable {
     /// Each option under its own text. `primary` is the plain "Allow" or
     /// "Allow once" option, or nil when the card has none.
     case options(labels: [String], primary: String?)
+    /// One question with one pick. The answer goes out as `reply(to:picking:)`.
+    case pick([AskQuestionOption])
     case answerInChat
 }
 
@@ -57,11 +59,26 @@ public enum InboxLogic {
     /// button goes to the chat.
     public static func action(for card: OptionCard?) -> InboxAction {
         guard let card, card.isPending else { return .answerInChat }
+        if card.questions.count == 1, card.skillRequest == nil, let question = card.questions.first,
+           !question.allowsMultiple, !question.options.isEmpty {
+            return .pick(question.options)
+        }
         if card.skillRequest != nil || !card.questions.isEmpty || card.outboundRequest != nil
             || card.teamMemoryRequest != nil || card.quotaSwitch != nil || card.options.isEmpty {
             return .answerInChat
         }
         return .options(labels: card.options, primary: primaryOption(in: card.options))
+    }
+
+    /// A structured question takes its own answer format, the same one the desktop sends.
+    public static func reply(to card: OptionCard, picking label: String) -> String {
+        AskQuestionAnswer.format(questions: card.questions, answers: [[label]])
+    }
+
+    /// The cards on the stack: without the ones put off, and with an answer that did not arrive first.
+    public static func stack(_ asks: [ChatUpdate], later: [String], unsent: Set<String> = []) -> [ChatUpdate] {
+        let shown = asks.filter { !later.contains($0.askID) }
+        return shown.filter { unsent.contains($0.askID) } + shown.filter { !unsent.contains($0.askID) }
     }
 
     static func primaryOption(in options: [String]) -> String? {

@@ -94,7 +94,16 @@ internal fun SettingsScreen(
     callsEnabled: Boolean = BuildConfig.LIVE_CALLS,
     alwaysOnAvailable: Boolean = BuildConfig.ALWAYS_ON,
     onOpenComputers: (() -> Unit)? = null,
+    onOpenPhoneDevices: (() -> Unit)? = null,
+    onOpenAiSettings: (() -> Unit)? = null,
+    onOpenYouAndBots: (() -> Unit)? = null,
     onOpenAnnouncements: (() -> Unit)? = null,
+    onOpenDesktopSettings: (() -> Unit)? = null,
+    onOpenVault: (() -> Unit)? = null,
+    onOpenSpending: (() -> Unit)? = null,
+    onOpenImportExport: (() -> Unit)? = null,
+    onOpenDataSettings: (() -> Unit)? = null,
+    onOpenPeople: (() -> Unit)? = null,
 ) {
     val environment = LocalCompanion.current
     val session = environment.session
@@ -176,6 +185,15 @@ internal fun SettingsScreen(
         }
     }
 
+    val showsPhoneDevices = onOpenPhoneDevices != null && advancedMode && connection != null
+    val showsAiSettings = onOpenAiSettings != null && connection != null && advancedMode
+    val showsYouAndBots = onOpenYouAndBots != null && connection != null && advancedMode
+    val showsDesktopSettings = onOpenDesktopSettings != null && advancedMode && connection != null
+    val showsVault = onOpenVault != null && advancedMode && connection != null
+    val showsSpending = onOpenSpending != null && advancedMode && connection != null
+    val showsImportExport = onOpenImportExport != null && advancedMode && connection != null
+    val showsDataSettings = onOpenDataSettings != null && advancedMode && connection != null
+    val showsPeople = peopleRow(asks = onOpenPeople != null && advancedMode)
     val announcements = announcementsRow(shown = onOpenAnnouncements != null && advancedMode)
 
     val version = remember {
@@ -209,7 +227,9 @@ internal fun SettingsScreen(
             val groups = SettingsLayout.groups(
                 showsComputer = bound != null || onConnect != null,
                 paired = bound != null,
-                showsWorkspace = onOpenRoutines != null || showsAiUsage,
+                showsWorkspace = onOpenRoutines != null || showsAiUsage || showsPhoneDevices || showsAiSettings ||
+                    showsYouAndBots || showsDesktopSettings || showsVault || showsSpending || showsImportExport ||
+                    showsDataSettings || showsPeople,
                 showsPrivacy = showsApps,
                 updatesAvailable = updatesAvailable,
                 showsPhoneApps = bound != null && environment.phoneApps != null,
@@ -445,6 +465,120 @@ internal fun SettingsScreen(
                                     title = stringResource(R.string.ai_usage_title),
                                     icon = SeiraIcons.Gauge,
                                     onClick = onOpenAiUsage,
+                                    trailing = { Chevron() },
+                                )
+                            }
+                            if (showsPhoneDevices) {
+                                if (onOpenRoutines != null || showsAiUsage) RowDivider(50.dp)
+                                DesignRow(
+                                    title = stringResource(R.string.phone_devices_title),
+                                    icon = SeiraIcons.Smartphone,
+                                    onClick = onOpenPhoneDevices,
+                                    trailing = { Chevron() },
+                                )
+                            }
+                            if (showsAiSettings) {
+                                if (onOpenRoutines != null || showsAiUsage || showsPhoneDevices) RowDivider(50.dp)
+                                DesignRow(
+                                    title = stringResource(R.string.ai_settings_title),
+                                    icon = SeiraIcons.Sparkles,
+                                    onClick = onOpenAiSettings,
+                                    trailing = { Chevron() },
+                                )
+                            }
+                            if (showsYouAndBots) {
+                                if (onOpenRoutines != null || showsAiUsage || showsPhoneDevices || showsAiSettings) {
+                                    RowDivider(50.dp)
+                                }
+                                DesignRow(
+                                    title = stringResource(R.string.you_and_bots_title),
+                                    icon = SeiraIcons.Users,
+                                    onClick = onOpenYouAndBots,
+                                    trailing = { Chevron() },
+                                )
+                            }
+                            if (showsDesktopSettings) {
+                                if (
+                                    onOpenRoutines != null || showsAiUsage || showsPhoneDevices || showsAiSettings ||
+                                    showsYouAndBots
+                                ) {
+                                    RowDivider(50.dp)
+                                }
+                                DesignRow(
+                                    title = stringResource(R.string.desktop_settings_title),
+                                    icon = SeiraIcons.Monitor,
+                                    onClick = onOpenDesktopSettings,
+                                    trailing = { Chevron() },
+                                )
+                            }
+                            if (showsVault) {
+                                if (
+                                    onOpenRoutines != null || showsAiUsage || showsPhoneDevices || showsAiSettings ||
+                                    showsYouAndBots || showsDesktopSettings
+                                ) {
+                                    RowDivider(50.dp)
+                                }
+                                DesignRow(
+                                    title = stringResource(R.string.vault_title),
+                                    icon = SeiraIcons.Lock,
+                                    onClick = onOpenVault,
+                                    trailing = { Chevron() },
+                                )
+                            }
+                            if (showsSpending) {
+                                if (
+                                    onOpenRoutines != null || showsAiUsage || showsPhoneDevices || showsAiSettings ||
+                                    showsYouAndBots || showsDesktopSettings || showsVault
+                                ) {
+                                    RowDivider(50.dp)
+                                }
+                                DesignRow(
+                                    title = stringResource(R.string.spending_title),
+                                    icon = SeiraIcons.BarChart,
+                                    onClick = onOpenSpending,
+                                    trailing = { Chevron() },
+                                )
+                            }
+                            if (showsImportExport) {
+                                if (
+                                    onOpenRoutines != null || showsAiUsage || showsPhoneDevices || showsAiSettings ||
+                                    showsYouAndBots || showsDesktopSettings || showsVault || showsSpending
+                                ) {
+                                    RowDivider(50.dp)
+                                }
+                                DesignRow(
+                                    title = stringResource(R.string.import_export_title),
+                                    icon = SeiraIcons.ArrowLeftRight,
+                                    onClick = onOpenImportExport,
+                                    trailing = { Chevron() },
+                                )
+                            }
+                            if (showsDataSettings) {
+                                if (
+                                    onOpenRoutines != null || showsAiUsage || showsPhoneDevices || showsAiSettings ||
+                                    showsYouAndBots || showsDesktopSettings || showsVault || showsSpending || showsImportExport
+                                ) {
+                                    RowDivider(50.dp)
+                                }
+                                DesignRow(
+                                    title = stringResource(R.string.data_settings_title),
+                                    icon = SeiraIcons.Folder,
+                                    onClick = onOpenDataSettings,
+                                    trailing = { Chevron() },
+                                )
+                            }
+                            if (showsPeople) {
+                                if (
+                                    onOpenRoutines != null || showsAiUsage || showsPhoneDevices || showsAiSettings ||
+                                    showsYouAndBots || showsDesktopSettings || showsVault || showsSpending ||
+                                    showsImportExport || showsDataSettings
+                                ) {
+                                    RowDivider(50.dp)
+                                }
+                                DesignRow(
+                                    title = stringResource(R.string.people_title),
+                                    icon = SeiraIcons.User,
+                                    onClick = onOpenPeople,
                                     trailing = { Chevron() },
                                 )
                             }

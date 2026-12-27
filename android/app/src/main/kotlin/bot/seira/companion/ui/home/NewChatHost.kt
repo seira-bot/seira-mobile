@@ -126,6 +126,7 @@ internal fun NewChatHost(
         canCreateBot = !creatingBot,
         canOrganize = remember(state) { SectionRules.selectable(state).isNotEmpty() },
         showTemplates = advanced && session.canAdminister,
+        showImport = advanced && session.canAdminister,
         onBot = { bot ->
             onDismiss()
             createThread(bot)
@@ -145,6 +146,10 @@ internal fun NewChatHost(
         onTemplates = {
             onDismiss()
             navigator.push(Destination.Templates)
+        },
+        onImport = {
+            onDismiss()
+            navigator.push(Destination.ImportExport)
         },
         onOrganize = {
             onDismiss()

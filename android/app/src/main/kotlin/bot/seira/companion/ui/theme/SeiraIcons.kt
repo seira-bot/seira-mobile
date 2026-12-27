@@ -92,6 +92,11 @@ object SeiraIcons {
         "M4 4h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1Z",
         "M8 20h8 M12 16v4",
     )
+    val Lock = strokeIcon(
+        "Lock",
+        "M6 11h12a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1Z",
+        "M8 11V7a4 4 0 0 1 8 0v4",
+    )
     val Flashlight = strokeIcon("Flashlight", FLASHLIGHT)
     val FlashlightOff = strokeIcon("FlashlightOff", FLASHLIGHT, SLASH)
     val Check = strokeIcon("Check", "M5 12.5l4.5 4.5L19 7.5")
@@ -136,6 +141,7 @@ object SeiraIcons {
     val LogOut = strokeIcon("LogOut", "M9 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h3", "M16 8l4 4-4 4 M20 12H9")
     val Bell = strokeIcon("Bell", "M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15Z", "M10 21h4")
     val Shield = strokeIcon("Shield", "M12 3l7.5 3v5.5c0 4.5-3 7.8-7.5 9.5-4.5-1.7-7.5-5-7.5-9.5V6Z")
+    val ArrowLeftRight = strokeIcon("ArrowLeftRight", "M8 3L4 7l4 4 M4 7h16", "M16 21l4-4-4-4 M20 17H4")
     val Download = strokeIcon("Download", "M12 4v11 M7 10.5l5 5 5-5 M5 20h14")
     val Laptop = strokeIcon(
         "Laptop",
@@ -206,7 +212,7 @@ object SeiraIcons {
             AudioLines, PenSquare, Search, Plus, X, ChevronLeft, ChevronRight, ChevronDown,
             Phone, PhoneOff, Mic, MicOff, Volume2, VolumeOff, Captions, Camera, Image, File, CalendarClock,
             Monitor, Flashlight, FlashlightOff, Check, Sun, Moon, Smartphone, User, LogOut,
-            Bell, Shield, Download, Laptop, BarChart, Menu, MessageCircle, Inbox, Clock, Users, Network,
+            Bell, Shield, ArrowLeftRight, Download, Laptop, BarChart, Menu, MessageCircle, Inbox, Clock, Users, Network,
             BookMarked, Sparkles, Info, Calendar, Sliders, Plug, Gauge, MoreHorizontal, Warning, Globe,
             MapPin,
             TextFormat, Bold, Italic, Code, CodeBlock, Quote, BulletList, Link,

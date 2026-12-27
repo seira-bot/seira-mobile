@@ -98,21 +98,81 @@ public enum MarkdownAutolinks {
         let matches = scan(source)
         if matches.isEmpty { return source }
         let text = Array(source.utf16)
+        let plain = rewrite(text, matches, escapingTildesUpTo: -1)
+        if !source.contains("~~") { return plain }
+        return rewrite(text, matches, escapingTildesUpTo: MarkdownSpoilers.lastCloser(in: plain))
+    }
+
+    /// A label that ends at or before `lastClose`, an offset in the output without any tilde escaped, gets its
+    /// tildes escaped. A label that `lastClose` is in loses its link where a spoiler covers part of the address,
+    /// because the destination would spell out the hidden words.
+    private static func rewrite(_ text: [UInt16], _ matches: [Match], escapingTildesUpTo lastClose: Int) -> String {
         var out = ""
+        var length = 0
         var cursor = 0
+        func append(_ piece: String) {
+            out += piece
+            length += piece.utf16.count
+        }
         for match in matches {
             if match.start < cursor { continue }
-            out += string(text, cursor, match.start)
+            append(string(text, cursor, match.start))
             let raw = string(text, match.start, match.end)
             if let destination = destination(for: match) {
-                out += "[" + label(for: match, raw: match.label ?? raw) + "](" + destination + ")"
+                let spelled = match.label ?? raw
+                let shown = label(for: match, raw: spelled, escapeTilde: false)
+                let end = length + 1 + shown.utf16.count
+                let link = "](" + destination + ")"
+                if length < lastClose, lastClose < end, let replaced = cutLink(match, spelled, shown, after: out) {
+                    out += replaced
+                } else {
+                    let escape = end <= lastClose
+                    out += "[" + (escape ? label(for: match, raw: spelled, escapeTilde: true) : shown) + link
+                }
+                length = end + link.utf16.count
             } else {
-                out += raw
+                append(raw)
             }
             cursor = match.end
         }
-        out += string(text, cursor, text.count)
+        append(string(text, cursor, text.count))
         return out
+    }
+
+    /// What replaces the link of `match` when a spoiler covers part of its address, or nil when none does.
+    private static func cutLink(_ match: Match, _ spelled: String, _ shown: String, after before: String) -> String? {
+        let units = Array(spelled.utf16)
+        let runs = doubleTildes(units)
+        guard let first = runs.first else { return nil }
+        if MarkdownSpoilers.isOpen(atEndOf: before + "[") {
+            let part = string(units, 0, first)
+            let rest = string(units, first, units.count)
+            // An address never ends in a tilde: linking the part would move an escaped one next to the closer.
+            let kept = part.hasSuffix("~") ? unlinked(label(for: match, raw: part, escapeTilde: false)) : rewrite(part)
+            return kept + label(for: match, raw: rest, escapeTilde: false)
+        }
+        return runs.count > 1 ? unlinked(shown) : nil
+    }
+
+    /// GFM links a bare address by itself; an escaped colon prevents that.
+    private static func unlinked(_ label: String) -> String {
+        label.replacingOccurrences(of: "://", with: "\\://")
+    }
+
+    /// Where each unescaped run of exactly two tildes starts.
+    private static func doubleTildes(_ units: [UInt16]) -> [Int] {
+        var starts: [Int] = []
+        var index = 0
+        while index < units.count {
+            if units[index] == backslash, index + 1 < units.count, isAsciiPunctuation(units[index + 1]) {
+                index += 2
+                continue
+            }
+            let run = runLength(units, index, tilde)
+            if run == 2 { starts.append(index) }
+            index += max(run, 1)
+        }
+        return starts
     }
 
     /// A URL string that `LocalMessageLink.resolve(_ url: URL)` reads back as the same address or path.
@@ -129,7 +189,9 @@ public enum MarkdownAutolinks {
         }
     }
 
-    private static func label(for match: Match, raw: String) -> String {
+    /// The label of a web address or POSIX path keeps its `~~` only when no later one can close a spoiler: an address
+    /// also takes in the `~~` of `~~see https://example.com/a~~(note)`, and that one closes the spoiler.
+    private static func label(for match: Match, raw: String, escapeTilde: Bool) -> String {
         if match.code { return raw }
         let windows = match.kind == .windows || match.kind == .unc
         let units = Array(raw.utf16)
@@ -143,7 +205,7 @@ public enum MarkdownAutolinks {
                 index += 2
                 continue
             }
-            let escape = windows ? windowsLabelEscapes.contains(unit) : webLabelEscapes.contains(unit)
+            let escape = windows ? windowsLabelEscapes.contains(unit) : webLabelEscapes.contains(unit) || (escapeTilde && unit == tilde)
             if escape { escaped.append(backslash) }
             escaped.append(unit)
             index += 1

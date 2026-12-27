@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="new_chat_import">导入</string>
     <string name="templates_title">模板</string>
     <string name="templates_subtitle">从一套完整的操作手册开始，或使用你自己的团队。</string>
     <string name="templates_search">搜索模板</string>

@@ -26,4 +26,12 @@
     <string name="inbox_decided_allowed">Дозволено</string>
     <string name="inbox_decided_denied">Відхилено</string>
     <string name="inbox_decided_by">відповідь: %1$s</string>
+    <string name="inbox_swipe_answer">Відповісти</string>
+    <string name="inbox_position">%1$d з %2$d</string>
+    <string name="inbox_later_waiting">Пізніше · очікує: %1$d</string>
+    <string name="inbox_later_show">Показати</string>
+    <string name="inbox_all_later_title">Ви відклали все</string>
+    <string name="inbox_all_later_body">Ці картки чекають тут, доки ви не відповісте.</string>
+    <string name="inbox_not_sent">Вашу відповідь не надіслано</string>
+    <string name="inbox_already_closed">Цей запит уже було закрито, тому вашу відповідь не використано.</string>
 </resources>

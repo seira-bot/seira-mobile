@@ -152,7 +152,7 @@ internal fun NewTodoForm(
             value = title,
             onValueChange = onTitle,
             enabled = editable,
-            label = { Text(stringResource(R.string.mobile_title_768e0c1c)) },
+            label = { Text(stringResource(R.string.chat3_rename_label)) },
             placeholder = { Text(stringResource(R.string.board_todo_title_hint)) },
             isError = title.trim().length > Todos.TITLE_LIMIT,
             supportingText = overLimit(title, Todos.TITLE_LIMIT),

@@ -1649,6 +1649,8 @@ public struct ProviderSnapshot: Codable, Hashable, Sendable {
     public var reason: String?
     public var authenticated: Bool?
     public var version: String?
+    /// "metered" when each use is billed.
+    public var billing: String? = nil
 
     public var isAvailable: Bool { state == "available" }
 }
@@ -1656,6 +1658,12 @@ public struct ProviderSnapshot: Codable, Hashable, Sendable {
 public struct ModelOption: Codable, Hashable, Identifiable, Sendable {
     public var id: String
     public var label: String
+    /// The person typed this model in; it needs no sign-in.
+    public var custom: Bool? = nil
+    /// The organization of the account turned this model off.
+    public var orgBlocked: Bool? = nil
+    /// The version of the provider's program that this model needs, when the installed one is older.
+    public var needsCliUpdate: String? = nil
 }
 
 public struct ModelCatalog: Codable, Hashable, Sendable {
@@ -1691,6 +1699,12 @@ public struct Instance: Codable, Hashable, Identifiable, Sendable {
     public var snapshot: ProviderSnapshot
     public var models: ModelCatalog
     public var capabilities: InstanceCapabilities? = nil
+    /// "subscription", "api" or "custom".
+    public var access: String? = nil
+    /// Present on an AI that a company manages. Only its presence is read.
+    public var managed: JSONValue? = nil
+    /// Present on an AI that Seira's own credit pays for. Only its presence is read.
+    public var trialCredit: JSONValue? = nil
 
     public var id: String { instanceId }
 }
@@ -1738,6 +1752,17 @@ public struct ConfigFlag: Codable, Hashable, Sendable {
 public struct Profile: Codable, Hashable, Sendable {
     public var name: String
     public var email: String
+
+    private enum CodingKeys: String, CodingKey {
+        case name, email
+    }
+
+    /// An unknown shape reads as empty, so it cannot fail the whole config.
+    public init(from decoder: Decoder) throws {
+        let values = try? decoder.container(keyedBy: CodingKeys.self)
+        name = (try? values?.decode(String.self, forKey: .name)) ?? ""
+        email = (try? values?.decode(String.self, forKey: .email)) ?? ""
+    }
 }
 
 public struct VpsStatus: Codable, Hashable, Sendable {
@@ -1761,8 +1786,24 @@ public struct ConfigStatus: Codable, Sendable {
     public var features: ConfigFeatures?
     /// The workspace's prompt-cache setting. Raw, so an unknown shape cannot fail the config; read it through `BotModelSettings`.
     public var cacheKeepWarm: JSONValue?
+    /// Whether accounts take turns at a usage limit. Raw for the same reason; read it through `BotModelSettings`.
+    public var accountRotation: JSONValue?
+    /// The values of the "You and your bots" page. Raw for the same reason; read them through `YouAndBotsSettings`.
+    public var newBots: JSONValue?
+    public var rooms: JSONValue?
+    public var mcp: JSONValue?
+    public var botMemory: JSONValue?
+    public var threads: JSONValue?
+    public var macAppStore: JSONValue?
     /// Present only on a Team Cloud.
     public var team: ConfigTeam?
+    /// What Desktops & browser shows. Raw, so an unknown shape cannot fail the config; read them through `DesktopSettings`.
+    public var browserEngine: JSONValue?
+    public var browserProfiles: JSONValue?
+    public var localVm: JSONValue?
+    public var cloudHome: JSONValue?
+    /// How long the approval history is kept. Raw for the same reason; read it through `DataSettings`, as `threads`.
+    public var decisions: JSONValue?
 
     /// Whether synthesis is available on the paired computer. Deliberately
     /// provider-neutral: under ElevenLabs this is a key on file, while under
@@ -2432,6 +2473,10 @@ extension Message {
 /// The workspace feature switches the phone reads. A missing switch keeps the computer's default.
 public struct ConfigFeatures: Codable, Hashable, Sendable {
     public var skillAuthoring: Bool?
+    /// Raw, so an unknown shape cannot fail the config; read them through `DesktopSettings`.
+    public var browser: JSONValue?
+    public var savedSteps: JSONValue?
+    public var savedStepsHere: JSONValue?
 
     public init(skillAuthoring: Bool? = nil) {
         self.skillAuthoring = skillAuthoring

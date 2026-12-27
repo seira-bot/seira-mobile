@@ -17,6 +17,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.unit.dp
+import bot.seira.companion.core.AskResult
 import bot.seira.companion.core.Bot
 import bot.seira.companion.core.Chat
 import bot.seira.companion.core.ModelSelection
@@ -71,6 +72,10 @@ class DecisionDeckTest {
 
     private var decisions by mutableStateOf(listOf(rhea, pippa, felix))
 
+    private var later by mutableStateOf(emptyList<String>())
+    private var failure: String? = null
+    private val opened = mutableListOf<String>()
+
     private fun show() = compose.setContent {
         CompositionLocalProvider(LocalCompanion provides scene.environment) {
             CompanionTheme(mode = ThemeMode.DARK, darkTheme = true) { Deck() }
@@ -80,11 +85,13 @@ class DecisionDeckTest {
     @Composable
     private fun Deck() = DecisionDeck(
         decisions = decisions,
+        later = later,
+        onLater = { later = it },
         onAnswer = { update, card, choice ->
             sent += "${card.requestId}:$choice"
-            decisions = decisions - update
+            failure?.let(AskResult::Failed) ?: AskResult.Taken(null).also { decisions = decisions - update }
         },
-        onOpenChat = {},
+        onOpenChat = { opened += it.id },
         modifier = Modifier.padding(16.dp),
     )
 
@@ -109,12 +116,56 @@ class DecisionDeckTest {
     }
 
     @Test
-    fun `a swipe left confirms the card's own Deny`() {
+    fun `a swipe left puts the card off and never answers`() {
+        show()
+        compose.onNodeWithText("1 of 3").assertIsDisplayed()
+        swipeTop(right = false)
+        compose.onNodeWithTag(CARD_SWIPE_CONFIRM_TAG).assertDoesNotExist()
+        compose.onNodeWithText("Read the inbox").assertIsDisplayed()
+        compose.onNodeWithText("2 of 3").assertIsDisplayed()
+        compose.onNodeWithText("Later · 1 waiting").assertIsDisplayed()
+        assertEquals(emptyList(), sent)
+        compose.onNodeWithTag("decision-later-show").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Open the bank export").assertIsDisplayed()
+        compose.onNodeWithTag("decision-later-tray").assertDoesNotExist()
+    }
+
+    @Test
+    fun `a card alone can be put off too`() {
+        decisions = listOf(felix)
         show()
         swipeTop(right = false)
-        compose.onNodeWithTag(CARD_SWIPE_CONFIRM_BUTTON_TAG).performClick()
+        compose.onNodeWithTag("decision-all-later").assertIsDisplayed()
+        compose.onNodeWithTag("decision-later-tray").assertIsDisplayed()
+        compose.onNodeWithTag(CARD_SWIPE_FRAME_TAG).assertDoesNotExist()
+        assertEquals(emptyList(), sent)
+    }
+
+    @Test
+    fun `a swipe right on a question opens its chat and the card stays`() {
+        decisions = listOf(felix)
+        show()
+        swipeTop(right = true)
+        assertEquals(listOf(felix.id), opened)
+        assertEquals(emptyList(), sent)
+        compose.onNodeWithText("Which list?").assertIsDisplayed()
+    }
+
+    @Test
+    fun `an answer that fails keeps the card with the reason and a retry`() {
+        failure = "This computer is offline."
+        show()
+        compose.onNodeWithText("Allow").performClick()
         compose.waitForIdle()
-        assertEquals(listOf("r1:Deny"), sent)
+        compose.onNodeWithTag("decision-failed").assertIsDisplayed()
+        compose.onNodeWithText("Open the bank export").assertIsDisplayed()
+        failure = null
+        compose.onNodeWithText("Try again").performClick()
+        compose.waitForIdle()
+        assertEquals(listOf("r1:Allow", "r1:Allow"), sent)
+        compose.onNodeWithTag("decision-failed").assertDoesNotExist()
+        compose.onNodeWithText("Read the inbox").assertIsDisplayed()
     }
 
     @Test
@@ -158,16 +209,12 @@ class DecisionDeckTest {
     }
 
     @Test
-    fun `Not now moves the card to the back and the last card has no Not now`() {
+    fun `Later on the card puts it off`() {
         show()
-        compose.onNodeWithTag("decision-not-now").performClick()
+        compose.onNodeWithTag("decision-later").performClick()
         compose.waitForIdle()
         compose.onNodeWithText("Read the inbox").assertIsDisplayed()
-        decisions = listOf(felix)
-        compose.waitForIdle()
-        compose.onNodeWithText("Which list?").assertIsDisplayed()
-        compose.onNodeWithTag("decision-not-now").assertDoesNotExist()
-        compose.onNodeWithTag(CARD_SWIPE_FRAME_TAG).assertDoesNotExist()
+        compose.onNodeWithTag("decision-later-tray").assertIsDisplayed()
     }
 
     @Test
@@ -183,6 +230,12 @@ class DecisionDeckTest {
     @Test fun deckLight() = capture(ThemeMode.LIGHT)
 
     @Test fun askedDark() = capture(ThemeMode.DARK, "inbox-deck-asked") { swipeTop(right = true) }
+
+    @Test fun failedDark() = capture(ThemeMode.DARK, "inbox-deck-failed") {
+        failure = "This computer is offline."
+        compose.onNodeWithText("Allow").performClick()
+        compose.waitForIdle()
+    }
 
     private fun capture(mode: ThemeMode, name: String = "inbox-deck", before: () -> Unit = {}) {
         compose.captureDesign(name, mode, before) {

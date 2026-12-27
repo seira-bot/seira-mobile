@@ -4,7 +4,7 @@ import UIKit
 /// The prototype's own line icons, drawn on a 24-point grid with a round 1.8-point stroke. Generated from the
 /// design's SVG paths: arcs are cubic curves, every point is absolute.
 enum SeiraIcon: String, CaseIterable {
-    case chat, inbox, clock, laptop, plus, back, close, right, downc, camera, image, file, calendar, monitor, thread, compose, sliders, share, code, goal, teach, shield, board, folder, globe, map, book, plug, gauge, layers, check, copy, retry, pin, trash, pencil, up, bell, help, logout, users, user, qr, search, more, crown, mic, phone, stop, pause, play, key, eye, speaker
+    case chat, inbox, clock, laptop, plus, back, close, right, downc, camera, image, file, calendar, monitor, thread, compose, sliders, share, code, goal, teach, shield, board, folder, globe, map, book, plug, gauge, layers, check, copy, retry, pin, trash, pencil, up, bell, help, logout, users, user, qr, search, more, crown, mic, phone, stop, pause, play, key, eye, speaker, swap
 
     /// Commands as numbers: 0 move x y, 1 line x y, 2 curve x1 y1 x2 y2 x y, 3 close.
     fileprivate var commands: [Double] {
@@ -63,6 +63,7 @@ enum SeiraIcon: String, CaseIterable {
         case .key: return [0, 14, 10, 2, 13.987, 8.339, 12.949, 6.859, 11.392, 6.281, 2, 9.835, 5.703, 8.083, 6.148, 6.99, 7.397, 2, 5.896, 8.647, 5.689, 10.443, 6.468, 11.909, 2, 7.248, 13.375, 8.852, 14.208, 10.5, 14, 1, 13, 16.5, 1, 15.5, 16.5, 1, 15.5, 19, 1, 18, 19, 1, 18, 16.5, 3]
         case .eye: return [0, 2.5, 12, 2, 2.5, 12, 6, 5.5, 12, 5.5, 2, 18, 5.5, 21.5, 12, 21.5, 12, 2, 21.5, 12, 18, 18.5, 12, 18.5, 2, 6, 18.5, 2.5, 12, 2.5, 12, 3, 0, 12, 15, 2, 13.657, 15, 15, 13.657, 15, 12, 2, 15, 10.343, 13.657, 9, 12, 9, 2, 10.343, 9, 9, 10.343, 9, 12, 2, 9, 13.657, 10.343, 15, 12, 15, 3]
         case .speaker: return [0, 4, 10, 1, 4, 14, 1, 8, 14, 1, 13, 18, 1, 13, 6, 1, 8, 10, 3, 0, 16.5, 9, 2, 17.361, 9.759, 17.854, 10.852, 17.854, 12, 2, 17.854, 13.148, 17.361, 14.241, 16.5, 15]
+        case .swap: return [0, 8, 3, 1, 4, 7, 1, 8, 11, 0, 4, 7, 1, 20, 7, 0, 16, 21, 1, 20, 17, 1, 16, 13, 0, 20, 17, 1, 4, 17]
         }
     }
 }

@@ -23,8 +23,9 @@ public struct ConfirmedAnswer: Equatable, Sendable {
     /// belongs to another thread, does not authorize anything.
     public func authorizes(current: RuntimeBinding, in state: CompanionState) -> Bool {
         guard runtime.isCurrent(against: current) else { return false }
-        return state.visibleTranscript(forThread: threadId).contains {
-            $0.card?.requestId == requestId && $0.card?.isPending == true
-        }
+        if state.visibleTranscript(forThread: threadId).contains(where: {
+            $0.card?.requestId == requestId && state.waits($0.card)
+        }) { return true }
+        return state.listedApprovals().contains { $0.threadId == threadId && $0.message.card?.requestId == requestId }
     }
 }

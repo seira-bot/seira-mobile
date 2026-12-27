@@ -10,6 +10,7 @@ import bot.seira.companion.core.ChatSummary
 import bot.seira.companion.core.ChatTarget
 import bot.seira.companion.core.CompanionState
 import bot.seira.companion.core.Message
+import bot.seira.companion.core.AskResult
 import bot.seira.companion.core.OptionCard
 import bot.seira.companion.core.PendingApproval
 import bot.seira.companion.core.Reaction
@@ -202,8 +203,8 @@ enum class ChatActionId {
     PHOTOS, FILES, NEW_TASK, TASKS, WATCH_COMPUTER, SETTINGS, SHARE_MARKDOWN, SHARE_JSON, INTERRUPT,
     CAMERA, LIVE_CALL, SCHEDULE,
 
-    /** Advanced mode only: Work until done, Teach a task, Works on, Before <bot> acts. */
-    GOAL, TEACH, WORKS_ON, APPROVAL,
+    /** Advanced mode only: Work until done, Teach a task, Works on, Before <bot> acts, Call mode. */
+    GOAL, TEACH, WORKS_ON, APPROVAL, CALL_MODE,
 
     /** Opens or closes the format row in the message box. */
     FORMATTING,
@@ -475,13 +476,12 @@ object ApprovalChoices {
  * twice (`ios/App/ChatView.swift`).
  */
 object ApprovalAnswers {
-    suspend fun choose(session: Session, chat: Chat, card: OptionCard, choice: String) {
-        session.answer(chat, card, choice)
-    }
+    suspend fun choose(session: Session, chat: Chat, card: OptionCard, choice: String): AskResult =
+        session.submit(chat, card, choice)
 
-    suspend fun grant(session: Session, chat: Chat.BotChat, card: OptionCard, choice: String) {
+    suspend fun grant(session: Session, chat: Chat.BotChat, card: OptionCard, choice: String): AskResult {
         session.alwaysAllow(chat.bot, card)
-        session.answer(chat, card, choice, rememberingPermission = false)
+        return session.submit(chat, card, choice, rememberingPermission = false)
     }
 }
 

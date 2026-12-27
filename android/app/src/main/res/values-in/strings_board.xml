@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="board_title">Papan</string>
+    <string name="board_column_todo">Akan dikerjakan</string>
+    <string name="board_column_working">Sedang dikerjakan</string>
+    <string name="board_column_needs_you">Perlu kamu</string>
+    <string name="board_column_done">Selesai</string>
+    <string name="board_column_empty">Tidak ada apa-apa di sini</string>
+    <string name="board_empty">Pekerjaan yang kamu serahkan ke bot muncul di sini.</string>
+    <string name="board_state_queued">Antre</string>
+    <string name="board_state_running">Bekerja</string>
+    <string name="board_state_waiting_teammate">Menunggu rekan tim</string>
+    <string name="board_state_needs_input">Bertanya sesuatu kepadamu</string>
+    <string name="board_state_waiting_on_you">Menunggu kamu</string>
+    <string name="board_state_failed">Mengalami masalah</string>
+    <string name="board_state_completed">Selesai</string>
+    <string name="board_state_closed">Ditutup</string>
+    <string name="board_state_closed_by">Ditutup oleh %1$s</string>
+    <string name="board_state_open">Menunggu bot</string>
+    <string name="board_state_scheduled">Terjadwal</string>
+    <string name="board_state_unassigned">Perlu bot</string>
+    <string name="board_state_stuck">Sudah beberapa lama tidak ada kemajuan</string>
+    <string name="board_goal_done">%1$d dari %2$d selesai</string>
+    <plurals name="board_goal_needs_you">
+        <item quantity="other">%1$d perlu kamu</item>
+    </plurals>
+    <string name="board_goal_gone">Tujuan ini sudah tidak ada di Papan.</string>
+    <string name="board_untitled">Utas tanpa judul</string>
+    <string name="board_load_failed">Papan tidak bisa dimuat.</string>
+    <string name="board_not_allowed">Ponsel ini tidak punya izin untuk melihat Papan.</string>
+    <string name="board_move_menu">Pindahkan %1$s</string>
+    <string name="board_move_to_done">Pindahkan ke Selesai</string>
+    <string name="board_move_start">Mulai sekarang</string>
+    <string name="board_move_to_todo">Pindahkan ke Akan dikerjakan</string>
+    <string name="board_move_failed">Kartu ini tidak bisa dipindahkan.</string>
+    <string name="board_move_failed_reason">Kartu ini tidak bisa dipindahkan: %1$s</string>
+    <string name="board_redo_title">Kerjakan lagi pekerjaan ini?</string>
+    <string name="board_redo_text">Hasilnya dihapus, lalu bot mengerjakannya lagi.</string>
+    <string name="board_redo_confirm">Kerjakan lagi</string>
+    <string name="board_todo_add">Tambah tugas</string>
+    <string name="board_todo_title_hint">Apa yang harus dikerjakan bot?</string>
+    <string name="board_todo_note">Catatan (opsional)</string>
+    <string name="board_todo_adding">Menambahkan tugas</string>
+    <string name="board_todo_failed">Tugas ini tidak bisa ditambahkan.</string>
+    <string name="board_todo_failed_reason">Tugas ini tidak bisa ditambahkan: %1$s</string>
+    <string name="board_todo_no_route">Komputer ini belum bisa menerima tugas dari ponsel. Perbarui Seira di komputer itu.</string>
+    <string name="board_todo_not_added">Komputer tidak menjawab, dan tugas ini tidak ada di Papan. Coba lagi.</string>
+    <string name="board_todo_unclear">Komputer tidak menjawab. Tugas ini mungkin sudah ada di Papan, jadi periksa Papan dulu.</string>
+    <string name="board_todo_check">Periksa Papan</string>
+</resources>

@@ -56,6 +56,9 @@ internal class FakeComputer(
     /** The answers inside the session and outside it, by method and path. */
     val answers = ConcurrentHashMap<String, String>()
 
+    /** Answers a request inside the session before [answers] does: a status and a body. */
+    @Volatile var reply: (Seen) -> Pair<Int, String>? = { null }
+
     private val held = CountDownLatch(1)
     private val workers = Executors.newCachedThreadPool { task -> Thread(task).apply { isDaemon = true } }
     private val origin = HttpServer.create(InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0).apply {
@@ -107,7 +110,8 @@ internal class FakeComputer(
     private fun serve(exchange: HttpExchange) {
         val path = exchange.requestURI.path
         val body = exchange.requestBody.readBytes()
-        inside += Seen(exchange.requestMethod, path, exchange.requestHeaders.getFirst("Authorization"), body)
+        val seen = Seen(exchange.requestMethod, path, exchange.requestHeaders.getFirst("Authorization"), body)
+        inside += seen
         val stream = when {
             path == "/api/events" -> HELLO
             path.endsWith("/browser/live") -> "event: ready\ndata: {\"viewerId\":\"viewer-1\"}\n\n"
@@ -119,6 +123,11 @@ internal class FakeComputer(
             exchange.responseBody.write(stream.toByteArray())
             exchange.responseBody.flush()
             held.await()
+            return
+        }
+        reply(seen)?.let { (status, text) ->
+            exchange.sendResponseHeaders(status, text.toByteArray().size.toLong())
+            exchange.responseBody.use { it.write(text.toByteArray()) }
             return
         }
         val answer = answers["${exchange.requestMethod} $path"]
@@ -144,6 +153,7 @@ internal class FakeComputer(
         val closed = CountDownLatch(1)
 
         val isVerified: Boolean get() = synchronized(lock) { session != null }
+        val handshakeHash: ByteArray get() = synchronized(lock) { checkNotNull(session).handshakeHash }
 
         override fun onOpen(webSocket: WebSocket, response: Response) {
             socket = webSocket

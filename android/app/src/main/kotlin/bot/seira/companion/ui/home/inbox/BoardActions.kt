@@ -36,14 +36,21 @@ internal class BoardActions(private val session: Session, private val scope: Cor
         if (to == BoardColumn.TODO) redoing = card else move(card, to)
     }
 
-    suspend fun reload() {
-        session.loadBoard()
+    /**
+     * A read that the person asked for ([byPerson]) removes the messages of the moves that failed before it started. Any
+     * other read keeps them, because the person may not have seen them.
+     */
+    suspend fun reload(byPerson: Boolean = false) {
+        val failedBefore = failures.toMap()
+        if (session.loadBoard() && byPerson) {
+            failedBefore.forEach { (id, failure) -> if (failures[id] === failure) failures -= id }
+        }
         session.checkBoardMoves()
         session.checkTodos()
     }
 
     fun retry() {
-        scope.launch { reload() }
+        scope.launch { reload(byPerson = true) }
     }
 
     private fun move(card: BoardCard, to: BoardColumn) {

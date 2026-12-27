@@ -96,6 +96,7 @@ class SseTest {
         assertEquals("abc12345:0", hello.cursor)
         assertFalse(hello.resumed)
         assertFalse(hello.botArchiveRestore)
+        assertFalse(hello.botDuplicate)
         assertIs<Frame.Message>(frames[1].frame)
         assertEquals(1, frames[1].seq)
     }

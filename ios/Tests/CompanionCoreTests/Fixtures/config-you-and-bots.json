@@ -1,0 +1,23 @@
+{
+  "profile": {
+    "name": "Ada Lovelace",
+    "email": "ada@example.com"
+  },
+  "newBots": {},
+  "rooms": {
+    "turnTimeoutMinutes": 5
+  },
+  "mcp": {
+    "callTimeoutMinutes": 10
+  },
+  "botMemory": {
+    "gb": null,
+    "autoGb": 10,
+    "machineGb": 13.3,
+    "protection": "slice",
+    "envGb": null
+  },
+  "threads": {
+    "maxConcurrentPerBot": 16
+  }
+}

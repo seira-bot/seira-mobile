@@ -17,4 +17,12 @@
     <string name="composer_format_quote">인용</string>
     <string name="composer_format_list">목록</string>
     <string name="composer_format_link">링크</string>
+    <string name="composer_tool_call_mode">통화 모드</string>
+    <string name="composer_call_mode_live">실시간</string>
+    <string name="composer_call_mode_live_hint">자연스럽게 말하고 언제든 끼어들 수 있어요. 일은 여전히 봇이 해요.</string>
+    <string name="composer_call_mode_turns">번갈아 말하기</string>
+    <string name="composer_call_mode_used_here">이 휴대폰에서 사용해요.</string>
+    <string name="composer_call_mode_turns_where">컴퓨터의 Seira에 있어요.</string>
+    <string name="composer_call_mode_no_key">컴퓨터에 실시간 통화용 키가 없어요.</string>
+    <string name="composer_call_mode_on_this_phone">이 휴대폰은 지금 통화 중이에요.</string>
 </resources>

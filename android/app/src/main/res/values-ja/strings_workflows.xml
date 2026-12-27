@@ -12,6 +12,7 @@
     <string name="workflows_runs">実行</string>
     <string name="workflows_no_runs">実行はまだありません</string>
     <string name="workflows_runs_load_failed">実行を読み込めませんでした。接続を確認して、もう一度お試しください。</string>
+    <string name="workflows_routines_load_failed">ルーティンを読み込めませんでした。接続を確認して、もう一度お試しください。</string>
     <string name="workflows_run_bot">実行を担当したボット</string>
     <string name="workflows_kind_input">イベントデータ</string>
     <string name="workflows_kind_rule">ルール</string>

@@ -335,7 +335,7 @@ fun TaskSheet(
     renaming?.let { task ->
         TaskTitleDialog(
             heading = "Rename thread",
-            label = stringResource(R.string.mobile_title_768e0c1c),
+            label = stringResource(R.string.chat3_rename_label),
             title = title,
             onTitleChange = { title = it },
             confirmText = "Save",

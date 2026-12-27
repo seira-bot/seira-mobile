@@ -12,6 +12,7 @@
     <string name="workflows_runs">Durchläufe</string>
     <string name="workflows_no_runs">Noch keine Durchläufe</string>
     <string name="workflows_runs_load_failed">Die Durchläufe konnten nicht geladen werden. Prüfe deine Internetverbindung und versuche es erneut.</string>
+    <string name="workflows_routines_load_failed">Die Routinen konnten nicht geladen werden. Prüfe deine Internetverbindung und versuche es erneut.</string>
     <string name="workflows_run_bot">Der Bot, der den Durchlauf gemacht hat</string>
     <string name="workflows_kind_input">Ereignisdaten</string>
     <string name="workflows_kind_rule">Regel</string>

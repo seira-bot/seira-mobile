@@ -1,10 +1,12 @@
 package bot.seira.companion.ui.chat.composer
 
 import androidx.annotation.StringRes
+import bot.seira.companion.BuildConfig
 import bot.seira.companion.R
 import bot.seira.companion.core.ApprovalMode
 import bot.seira.companion.core.ApprovalModeRefusal
 import bot.seira.companion.core.ApprovalModeResult
+import bot.seira.companion.core.CallModeRules
 import bot.seira.companion.core.Chat
 import bot.seira.companion.core.GoalRuns
 import bot.seira.companion.core.Message
@@ -196,9 +198,10 @@ internal object ComposerPlus {
         learnAllowed: Boolean = false,
         goalRunning: Boolean = false,
         worksOn: WorksOnRow? = null,
+        callsEnabled: Boolean = BuildConfig.LIVE_CALLS,
     ): List<ChatAction> {
         val formatting = ChatAction(ChatActionId.FORMATTING, "Formatting", "Show or hide the format buttons")
-        return tools(chat, advanced, learnAllowed, goalRunning, worksOn) + formatting + ChatActions.sheet(
+        return tools(chat, advanced, learnAllowed, goalRunning, worksOn, callsEnabled) + formatting + ChatActions.sheet(
             chat = chat,
             hasPendingApproval = hasPendingApproval,
             canAddAttachment = canAddAttachment,
@@ -210,9 +213,16 @@ internal object ComposerPlus {
 
     /**
      * The Advanced tools in their order: Work until done (Finish together in a room), Teach a task, where the bot works,
-     * then the thread's approval level. Simple mode gets none of them.
+     * the thread's approval level, then the call mode. Simple mode gets none of them.
      */
-    fun tools(chat: Chat, advanced: Boolean, learnAllowed: Boolean, goalRunning: Boolean, worksOn: WorksOnRow? = null): List<ChatAction> {
+    fun tools(
+        chat: Chat,
+        advanced: Boolean,
+        learnAllowed: Boolean,
+        goalRunning: Boolean,
+        worksOn: WorksOnRow? = null,
+        callsEnabled: Boolean = BuildConfig.LIVE_CALLS,
+    ): List<ChatAction> {
         if (!advanced) return emptyList()
         val isDm = (chat as? Chat.RoomChat)?.room?.dm == true
         return buildList {
@@ -222,6 +232,9 @@ internal object ComposerPlus {
                 add(ChatAction(ChatActionId.WORKS_ON, "Works on", "Where the bot works", readOnly = !worksOn.canChange))
             }
             if (ModeChip.visible(chat)) add(ChatAction(ChatActionId.APPROVAL, "Before it acts", "The approval level for this thread"))
+            if (CallModeRules.shows(chat, advanced, callsEnabled)) {
+                add(ChatAction(ChatActionId.CALL_MODE, "Call mode", "Live"))
+            }
         }
     }
 }

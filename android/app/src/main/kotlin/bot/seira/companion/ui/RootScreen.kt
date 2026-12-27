@@ -417,11 +417,16 @@ internal fun PairedScreen(
     val connection by session.connection.collectAsState()
     val canAdminister = connection?.canAdminister == true
 
+    // A page of the old computer closes after a switch. The effects that open a page say the computer first themselves,
+    // so this one never closes what a tap just opened.
+    LaunchedEffect(connection?.id) { navigator.showComputer(connection?.id) }
+
     // Session already resolved the exact task; the coordinator records the
     // stack and consumes in one commit — keyed on generation so a superseded
     // tap cannot run against a newer pending target.
     LaunchedEffect(resolution?.generation) {
         val held = resolution ?: return@LaunchedEffect
+        navigator.showComputer(session.connection.value?.id)
         onCommit(held, navigator)
     }
 
@@ -531,7 +536,16 @@ internal fun PairedScreen(
                     onOpenConnectedApps = { navigator.push(Destination.ConnectedApps) }.takeIf { canAdminister },
                     onOpenAiUsage = { navigator.push(Destination.AiUsage) }.takeIf { canAdminister },
                     onOpenComputers = { navigator.push(Destination.Computers) },
+                    onOpenPhoneDevices = { navigator.push(Destination.PhoneDevices) },
+                    onOpenAiSettings = { navigator.push(Destination.AiSettings) }.takeIf { canAdminister },
+                    onOpenYouAndBots = { navigator.push(Destination.YouAndBots) },
                     onOpenAnnouncements = { navigator.push(Destination.Announcements) },
+                    onOpenDesktopSettings = { navigator.push(Destination.DesktopSettings) },
+                    onOpenVault = { navigator.push(Destination.Vault) }.takeIf { canAdminister },
+                    onOpenSpending = { navigator.push(Destination.Spending) }.takeIf { canAdminister },
+                    onOpenImportExport = { navigator.push(Destination.ImportExport) }.takeIf { canAdminister },
+                    onOpenDataSettings = { navigator.push(Destination.DataSettings) }.takeIf { canAdminister },
+                    onOpenPeople = { navigator.push(Destination.People) }.takeIf { canAdminister },
                 )
                 Destination.Routines -> TasksRoutinesScreen(
                     onBack = navigator::pop,
@@ -546,7 +560,16 @@ internal fun PairedScreen(
                 )
                 Destination.ConnectedApps -> ConnectedAppsScreen(onBack = navigator::pop)
                 Destination.AiUsage -> AiUsageScreen(onBack = navigator::pop)
+                Destination.AiSettings -> AiSettingsScreen(onBack = navigator::pop)
+                Destination.YouAndBots -> YouAndBotsScreen(onBack = navigator::pop)
                 Destination.Announcements -> AnnouncementsScreen(onBack = navigator::pop)
+                Destination.DesktopSettings -> DesktopSettingsScreen(onBack = navigator::pop)
+                Destination.PhoneDevices -> PhoneDevicesScreen(onBack = navigator::pop)
+                Destination.Vault -> VaultScreen(onBack = navigator::pop)
+                Destination.Spending -> SpendingScreen(onBack = navigator::pop)
+                Destination.ImportExport -> ImportExportScreen(onBack = navigator::pop)
+                Destination.DataSettings -> DataSettingsScreen(onBack = navigator::pop)
+                Destination.People -> PeopleScreen(onBack = navigator::pop)
                 Destination.ArchivedBots -> ArchivedBotsScreen(onBack = navigator::pop)
                 // One branch for both shapes of chat address, so a notification's thread
                 // becoming an addressed chat re-reads the same screen instead of

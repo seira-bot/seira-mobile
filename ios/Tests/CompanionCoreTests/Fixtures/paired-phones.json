@@ -1,0 +1,22 @@
+{
+  "devices": [
+    {
+      "name": "Pixel 10",
+      "pairedAt": 1797600000000,
+      "lastSeenAt": 1798264800000,
+      "you": false,
+      "later": "a field that this app does not know"
+    },
+    {
+      "name": "iPhone 17",
+      "pairedAt": 1796200000000,
+      "lastSeenAt": 1798250400000,
+      "you": true
+    }
+  ],
+  "ways": {
+    "wifi": true,
+    "anywhere": false,
+    "later": true
+  }
+}

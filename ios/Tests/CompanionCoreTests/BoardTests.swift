@@ -71,9 +71,9 @@ final class BoardTests: XCTestCase {
         BoardStub.failure = nil
     }
 
-    private func refresh(_ model: BoardModel) async {
+    private func refresh(_ model: BoardModel, byPerson: Bool = false) async {
         let client = client!
-        await model.refresh(for: binding, current: { self.binding }, read: { try await client.board() })
+        await model.refresh(for: binding, byPerson: byPerson, current: { self.binding }, read: { try await client.board() })
     }
 
     // MARK: - Decoding
@@ -479,6 +479,59 @@ final class BoardTests: XCTestCase {
         XCTAssertFalse(moves.isMoving(card))
         card.column = .working
         XCTAssertNil(moves.failure(of: card), "a card that moved since then shows no old failure")
+    }
+
+    /// The reason of the failed move that the card shows.
+    private func shownReason(_ model: BoardModel, _ id: String = "todo:td3") throws -> String? {
+        let card = try XCTUnwrap(model.state(for: binding).cards?.first { $0.id == id })
+        return model.moves(for: binding).failure(of: card)?.reason
+    }
+
+    private func boardWithARefusedMove() async throws -> BoardModel {
+        let model = try await movableBoard()
+        try answer(409, "board-move-refused")
+        _ = try await move("todo:td3", in: model)
+        XCTAssertNotNil(try shownReason(model))
+        return model
+    }
+
+    func testAReadThatThePersonAskedForRemovesOldFailures() async throws {
+        let model = try await boardWithARefusedMove()
+        try answer(200, "board")
+        await refresh(model, byPerson: true)
+        XCTAssertNil(try shownReason(model))
+        XCTAssertTrue(model.moves(for: binding).isOffered)
+    }
+
+    func testAReadThatTheAppStartsKeepsAFailure() async throws {
+        let model = try await boardWithARefusedMove()
+        try answer(200, "board")
+        await refresh(model)
+        XCTAssertNotNil(try shownReason(model))
+    }
+
+    func testAReadThatFailsKeepsAFailure() async throws {
+        let model = try await boardWithARefusedMove()
+        BoardStub.failure = URLError(.notConnectedToInternet)
+        await refresh(model, byPerson: true)
+        XCTAssertEqual(model.state(for: binding).problem, .failed)
+        XCTAssertNotNil(try shownReason(model))
+    }
+
+    func testAMoveThatFailsDuringTheReadKeepsItsMessage() async throws {
+        // Another card, and the same card again: only the message from before the read goes.
+        for id in ["handoff:h4", "todo:td3"] {
+            let model = try await boardWithARefusedMove()
+            try answer(200, "board")
+            let view = try await client.board()
+            try answer(409, "board-move-refused")
+            await model.refresh(for: binding, byPerson: true, current: { self.binding }) {
+                _ = try await self.move(id, in: model)
+                return view
+            }
+            XCTAssertNotNil(try shownReason(model, id), id)
+            if id != "todo:td3" { XCTAssertNil(try shownReason(model)) }
+        }
     }
 
     func testALostConnectionShowsAFailureWithoutAReason() async throws {

@@ -1022,12 +1022,23 @@ data class ProviderSnapshot(
     val reason: String? = null,
     val authenticated: Boolean? = null,
     val version: String? = null,
+    /** "metered" when each use is billed. */
+    val billing: String? = null,
 ) {
     val isAvailable: Boolean get() = state == "available"
 }
 
 @Serializable
-data class ModelOption(val id: String, val label: String)
+data class ModelOption(
+    val id: String,
+    val label: String,
+    /** The person typed this model in; it needs no sign-in. */
+    val custom: Boolean? = null,
+    /** The organization of the account turned this model off. */
+    val orgBlocked: Boolean? = null,
+    /** The version of the provider's program that this model needs, when the installed one is older. */
+    val needsCliUpdate: String? = null,
+)
 
 @Serializable
 data class ModelCatalog(
@@ -1044,6 +1055,12 @@ data class Instance(
     val models: ModelCatalog,
     /** Older computers omit capabilities; omission is intentionally not permission. */
     val capabilities: InstanceCapabilities? = null,
+    /** "subscription", "api" or "custom". */
+    val access: String? = null,
+    /** Present on an AI that a company manages. Only its presence is read. */
+    val managed: JsonElement? = null,
+    /** Present on an AI that Seira's own credit pays for. Only its presence is read. */
+    val trialCredit: JsonElement? = null,
 ) {
     val id: String get() = instanceId
 }
@@ -1104,8 +1121,33 @@ data class ConfigFlag(
     val provider: String? = null,
 )
 
-@Serializable
+@Serializable(with = ProfileSerializer::class)
 data class Profile(val name: String, val email: String)
+
+/** An unknown shape reads as empty, so it cannot fail the whole config. */
+object ProfileSerializer : KSerializer<Profile> {
+    override val descriptor: SerialDescriptor = buildClassSerialDescriptor("Profile") {
+        element<String>("name", isOptional = true)
+        element<String>("email", isOptional = true)
+    }
+
+    override fun deserialize(decoder: Decoder): Profile {
+        val input = decoder as? JsonDecoder ?: throw SerializationException("Profile can only be decoded from JSON")
+        val fields = input.decodeJsonElement() as? JsonObject
+        fun text(key: String) = (fields?.get(key) as? JsonPrimitive)?.takeIf { it.isString }?.content.orEmpty()
+        return Profile(name = text("name"), email = text("email"))
+    }
+
+    override fun serialize(encoder: Encoder, value: Profile) {
+        val output = encoder as? JsonEncoder ?: throw SerializationException("Profile can only be encoded as JSON")
+        output.encodeJsonElement(
+            buildJsonObject {
+                put("name", value.name)
+                put("email", value.email)
+            },
+        )
+    }
+}
 
 /**
  * The one Live call a paired computer runs — `LiveCallState` in
@@ -1246,8 +1288,24 @@ data class ConfigStatus(
     val reader: String? = null,
     /** The workspace's prompt-cache setting. Raw, so an unknown shape cannot fail the config; read it through [BotModelSettings]. */
     val cacheKeepWarm: JsonElement? = null,
+    /** Whether accounts take turns at a usage limit. Raw for the same reason; read it through [BotModelSettings]. */
+    val accountRotation: JsonElement? = null,
+    /** The values of the "You and your bots" page. Raw for the same reason; read them through [YouAndBotsSettings]. */
+    val newBots: JsonElement? = null,
+    val rooms: JsonElement? = null,
+    val mcp: JsonElement? = null,
+    val botMemory: JsonElement? = null,
+    val threads: JsonElement? = null,
+    val macAppStore: JsonElement? = null,
     /** Present only on a Team Cloud. */
     val team: ConfigTeam? = null,
+    /** What Desktops & browser shows. Raw, so an unknown shape cannot fail the config; read them through [DesktopSettings]. */
+    val browserEngine: JsonElement? = null,
+    val browserProfiles: JsonElement? = null,
+    val localVm: JsonElement? = null,
+    val cloudHome: JsonElement? = null,
+    /** How long the approval history is kept. Raw for the same reason; read it through [DataSettings], as `threads`. */
+    val decisions: JsonElement? = null,
 ) {
     /**
      * "This engine can speak", not "a key is on file" — under the built-in
@@ -2140,7 +2198,13 @@ data class MessageImageAttachment(
 
 /** The workspace feature switches the phone reads. A missing switch keeps the computer's default. */
 @Serializable
-data class ConfigFeatures(val skillAuthoring: Boolean? = null)
+data class ConfigFeatures(
+    val skillAuthoring: Boolean? = null,
+    /** Raw, so an unknown shape cannot fail the config; read them through [DesktopSettings]. */
+    val browser: JsonElement? = null,
+    val savedSteps: JsonElement? = null,
+    val savedStepsHere: JsonElement? = null,
+)
 
 /** `canLearn` in desktop `Composer.tsx`: skill authoring is on and an engine in the chat can run agents. */
 object TeachGate {
