@@ -3625,6 +3625,26 @@ final class Session: ObservableObject {
         }
     }
 
+    enum PeopleLoad: Equatable {
+        case people(PeopleSummary)
+        /// This computer does not tell a phone, or tells it in a shape that this app does not know.
+        case unavailable
+        case failed
+    }
+
+    /// Who can sign in. The page alone holds the list. A failure never goes to
+    /// `actionError`: the page says it in place.
+    func loadPeople() async -> PeopleLoad {
+        guard let client, let binding = accessBinding() else { return .failed }
+        do {
+            let summary = try await withClient(client) { try await $0.peopleSummary() }
+            guard isServing(binding) else { return .failed }
+            return summary.map(PeopleLoad.people) ?? .unavailable
+        } catch {
+            return .failed
+        }
+    }
+
     enum VaultLoad: Equatable {
         case names(VaultNames)
         /// This computer does not tell a phone, or tells it in a shape that this app does not know.

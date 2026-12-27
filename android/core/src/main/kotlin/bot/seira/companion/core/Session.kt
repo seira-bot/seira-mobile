@@ -4388,6 +4388,22 @@ class Session(
         }
     }
 
+    /** Who can sign in. The page alone holds the list. A failure is no action error: the page says it in place. */
+    suspend fun loadPeople(): PeopleResult {
+        val (activeClient, binding) = bound() ?: return PeopleResult.Failed
+        return try {
+            val summary = activeClient.peopleSummary()
+            when {
+                !binding.stillCurrent() -> PeopleResult.Failed
+                summary == null -> PeopleResult.NotAvailable
+                else -> PeopleResult.People(summary)
+            }
+        } catch (error: APIError) {
+            if (binding.stillCurrent() && error.isUnauthorized) binding.markUnauthorized()
+            PeopleResult.Failed
+        }
+    }
+
     /** The names in the Vault. The page alone holds them. A failure is no action error: the page says it in place. */
     suspend fun loadVaultNames(): VaultResult {
         val (activeClient, binding) = bound() ?: return VaultResult.Failed

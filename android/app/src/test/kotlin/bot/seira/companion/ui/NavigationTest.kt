@@ -222,6 +222,7 @@ class NavigationTest {
             Destination.Spending,
             Destination.ImportExport,
             Destination.DataSettings,
+            Destination.People,
             Destination.ArchivedBots,
             Destination.Thread("thread:with:colons"),
             Destination.Computer("bot:with:colons"),

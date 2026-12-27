@@ -103,6 +103,7 @@ internal fun SettingsScreen(
     onOpenSpending: (() -> Unit)? = null,
     onOpenImportExport: (() -> Unit)? = null,
     onOpenDataSettings: (() -> Unit)? = null,
+    onOpenPeople: (() -> Unit)? = null,
 ) {
     val environment = LocalCompanion.current
     val session = environment.session
@@ -192,6 +193,7 @@ internal fun SettingsScreen(
     val showsSpending = onOpenSpending != null && advancedMode && connection != null
     val showsImportExport = onOpenImportExport != null && advancedMode && connection != null
     val showsDataSettings = onOpenDataSettings != null && advancedMode && connection != null
+    val showsPeople = peopleRow(asks = onOpenPeople != null && advancedMode)
     val announcements = announcementsRow(shown = onOpenAnnouncements != null && advancedMode)
 
     val version = remember {
@@ -227,7 +229,7 @@ internal fun SettingsScreen(
                 paired = bound != null,
                 showsWorkspace = onOpenRoutines != null || showsAiUsage || showsPhoneDevices || showsAiSettings ||
                     showsYouAndBots || showsDesktopSettings || showsVault || showsSpending || showsImportExport ||
-                    showsDataSettings,
+                    showsDataSettings || showsPeople,
                 showsPrivacy = showsApps,
                 updatesAvailable = updatesAvailable,
                 showsPhoneApps = bound != null && environment.phoneApps != null,
@@ -562,6 +564,21 @@ internal fun SettingsScreen(
                                     title = stringResource(R.string.data_settings_title),
                                     icon = SeiraIcons.Folder,
                                     onClick = onOpenDataSettings,
+                                    trailing = { Chevron() },
+                                )
+                            }
+                            if (showsPeople) {
+                                if (
+                                    onOpenRoutines != null || showsAiUsage || showsPhoneDevices || showsAiSettings ||
+                                    showsYouAndBots || showsDesktopSettings || showsVault || showsSpending ||
+                                    showsImportExport || showsDataSettings
+                                ) {
+                                    RowDivider(50.dp)
+                                }
+                                DesignRow(
+                                    title = stringResource(R.string.people_title),
+                                    icon = SeiraIcons.User,
+                                    onClick = onOpenPeople,
                                     trailing = { Chevron() },
                                 )
                             }

@@ -701,6 +701,13 @@ class CompanionClient internal constructor(
         if (error.code == 403 || error.code == 404) null else throw error
     }
 
+    /** Who can sign in to this computer. Null when it has no such route for a phone, such as an older one. */
+    suspend fun peopleSummary(): PeopleSummary? = try {
+        PeopleSummary.of(send<JsonObject>(makeRequest("GET", "/api/people/summary")))
+    } catch (error: APIError.Status) {
+        if (error.code == 404) null else throw error
+    }
+
     /** The names in the Vault. Null when this computer has no such route for a phone, such as an older one. */
     suspend fun vaultNames(): VaultNames? = try {
         VaultNames.of(send<JsonObject>(makeRequest("GET", "/api/vault")))

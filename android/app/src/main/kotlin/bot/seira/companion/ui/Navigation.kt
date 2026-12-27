@@ -71,6 +71,9 @@ sealed interface Destination {
     /** Settings → Workspace → Data, in Advanced mode for an admin pairing. */
     data object DataSettings : Destination
 
+    /** Settings → Workspace → People, in Advanced mode for an admin pairing. */
+    data object People : Destination
+
     /** Drawer → Archived bots, in Advanced mode for an admin pairing. */
     data object ArchivedBots : Destination
 
@@ -178,6 +181,7 @@ internal val Destination.namesOneComputer: Boolean
         Destination.Spending,
         Destination.ImportExport,
         Destination.DataSettings,
+        Destination.People,
         Destination.ArchivedBots,
         Destination.Search,
         Destination.Computers,
@@ -403,6 +407,7 @@ class CompanionNavigator(
         private const val SPENDING = "spending"
         private const val IMPORT_EXPORT = "import-export"
         private const val DATA_SETTINGS = "data-settings"
+        private const val PEOPLE = "people"
         private const val ARCHIVED_BOTS = "archived-bots"
         private const val SEARCH = "search"
         private const val BOT_THREADS = "botthreads:"
@@ -447,6 +452,7 @@ class CompanionNavigator(
                 Destination.Spending -> SPENDING
                 Destination.ImportExport -> IMPORT_EXPORT
                 Destination.DataSettings -> DATA_SETTINGS
+                Destination.People -> PEOPLE
                 Destination.ArchivedBots -> ARCHIVED_BOTS
                 Destination.Search -> SEARCH
                 is Destination.Threads -> (if (it.isRoom) ROOM_THREADS else BOT_THREADS) + it.ownerId
@@ -490,6 +496,7 @@ class CompanionNavigator(
                 it == SPENDING -> Destination.Spending
                 it == IMPORT_EXPORT -> Destination.ImportExport
                 it == DATA_SETTINGS -> Destination.DataSettings
+                it == PEOPLE -> Destination.People
                 it == ARCHIVED_BOTS -> Destination.ArchivedBots
                 it == SEARCH -> Destination.Search
                 it.startsWith(BOT_THREADS) -> Destination.Threads(it.removePrefix(BOT_THREADS), false)

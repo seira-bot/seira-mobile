@@ -190,6 +190,7 @@ class HomeDrawerScopeTest {
         assertEquals(0, count("Vault"))
         assertEquals(0, count("Spending"))
         assertEquals(0, count("Import & export"))
+        assertEquals(0, count("People"))
     }
 
     @Test
@@ -258,6 +259,20 @@ class HomeDrawerScopeTest {
         compose.waitFor { count("Data") == 1 }
         compose.onNodeWithText("Data").performScrollTo().performClick()
         compose.waitFor { count("After 90 days") == 1 }
+    }
+
+    @Test
+    fun advancedModeOpensThePeoplePageForAnAdminPairing() {
+        openDrawer(listOf("admin", "client"), wholeApp = true)
+        openSettings()
+        assertEquals(0, count("People"))
+
+        compose.runOnIdle { scene.environment.chatPreferences.setAdvancedMode(true) }
+        compose.waitFor { count("People") == 1 }
+        compose.onNodeWithText("People").performScrollTo().performClick()
+        compose.waitFor {
+            count("This computer does not send its people. Update Seira on the computer and this app to see them.") == 1
+        }
     }
 
     @Test
