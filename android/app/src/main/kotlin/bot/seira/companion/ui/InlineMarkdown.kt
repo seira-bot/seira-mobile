@@ -35,12 +35,15 @@ enum class InlineStyle { BOLD, ITALIC, CODE }
  */
 object InlineMarkdown {
 
+    /** Each nested level is a stack frame, so a message cannot be allowed to choose how many there are. */
+    private const val MAX_DEPTH = 100
+
     fun parse(source: String): List<InlineSpan> {
         var spoilers = 0
         val rewritten = MarkdownAutolinks.rewriteWithAddressLabels(source)
         val scan = scanLinks(rewritten.text)
         val labels = addressLabels(rewritten, scan)
-        return merge(render(rewritten.text, 0, scan, labels, emptySet(), null, null) { spoilers++ })
+        return merge(render(rewritten.text, 0, scan, labels, emptySet(), null, null, 0) { spoilers++ })
     }
 
     /** Flatten the runs back to the text they render. */
@@ -95,6 +98,7 @@ object InlineMarkdown {
         styles: Set<InlineStyle>,
         link: String?,
         spoiler: Int?,
+        depth: Int,
         nextSpoiler: () -> Int,
     ): List<InlineSpan> {
         val out = mutableListOf<InlineSpan>()
@@ -115,6 +119,15 @@ object InlineMarkdown {
             if (character == '\\' && index + 1 < source.length && source[index + 1] in ESCAPABLE) {
                 buffer.append(source[index + 1])
                 index += 2
+                continue
+            }
+
+            // Past the limit links stay as typed, and their addresses must not pair with a `~~` of the text.
+            val tooDeep = depth >= MAX_DEPTH
+            val verbatimEnd = if (tooDeep) level.addressEnd(index) else null
+            if (verbatimEnd != null) {
+                buffer.append(source, index, verbatimEnd)
+                index = verbatimEnd
                 continue
             }
 
@@ -150,6 +163,7 @@ object InlineMarkdown {
                         styles,
                         link,
                         spoiler ?: nextSpoiler(),
+                        depth + 1,
                         nextSpoiler,
                     )
                     val cut = labels.at(offset + close)
@@ -159,7 +173,7 @@ object InlineMarkdown {
                     }
                     // The address holds hidden words, so what is left of its label is text without a link.
                     val rest = source.substring(close + 2, minOf(labels[cut].end - offset, source.length))
-                    out += render(rest, offset + close + 2, scan, labels, styles, link, spoiler, nextSpoiler)
+                    out += render(rest, offset + close + 2, scan, labels, styles, link, spoiler, depth + 1, nextSpoiler)
                     index = labels[cut].linkEnd - offset
                     continue
                 }
@@ -168,7 +182,7 @@ object InlineMarkdown {
                 continue
             }
 
-            if (character == '*' || character == '_') {
+            if (!tooDeep && (character == '*' || character == '_')) {
                 val run = runLength(source, index, character)
                 val width = minOf(run, 3)
                 // `_` does not open or close inside a word — snake_case_names are
@@ -199,6 +213,7 @@ object InlineMarkdown {
                             styles + emphasisStyles(width),
                             link,
                             spoiler,
+                            depth + 1,
                             nextSpoiler,
                         )
                         index = close + width
@@ -217,11 +232,12 @@ object InlineMarkdown {
                     val part = source.substring(index + 1)
                     // A backslash may be one the label added, and then the part does not spell the address.
                     val linked = if ('\\' in part) part else MarkdownAutolinks.rewrite(part)
-                    out += render(linked, 0, scanLinks(linked), AddressLabels.NONE, styles, link, spoiler, nextSpoiler)
+                    val partScan = scanLinks(linked)
+                    out += render(linked, 0, partScan, AddressLabels.NONE, styles, link, spoiler, depth + 1, nextSpoiler)
                     index = source.length
                     continue
                 }
-                val labelEnd = level.labelEnd(index)
+                val labelEnd = if (tooDeep && address == null) -1 else level.labelEnd(index)
                 val tail = if (labelEnd >= 0) parseLinkTail(source, labelEnd + 2) else null
                 if (tail != null) {
                     flush()
@@ -233,6 +249,7 @@ object InlineMarkdown {
                         styles,
                         tail.destination,
                         spoiler,
+                        depth + 1,
                         nextSpoiler,
                     )
                     val hides = address != null && spoiler == null && label.any { it.spoiler != null }

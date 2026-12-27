@@ -238,6 +238,16 @@ class InlineMarkdownTest {
     }
 
     @Test
+    fun `a spoiler stays hidden in a very deep link label`() {
+        val depth = 150
+        for (inner in listOf("~~secret~~", "[a](u~~)x~~secret~~")) {
+            val spans = InlineMarkdown.parse("[".repeat(depth) + inner + "](u)".repeat(depth))
+            assertTrue("secret" !in InlineMarkdown.plain(spans.filter { it.spoiler == null }), inner)
+            assertTrue(spans.any { it.spoiler != null }, inner)
+        }
+    }
+
+    @Test
     fun `emphasis and links do not cut a spoiler`() {
         for ((source, shown) in listOf(
             "*~~code 2*3 secret~~*" to "",
