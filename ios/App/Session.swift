@@ -63,7 +63,13 @@ final class Session: ObservableObject {
     var canArchiveBots: Bool {
         status == .live && canAdminister && pairedWithServer && archiveAccess.map(isServing) == true
     }
+    @Published private var duplicateAccess: AccessBinding?
+    var canDuplicateBots: Bool { status == .live && duplicateAccess.map(isServing) == true }
+    /// The retry key of each copy not yet answered with a bot, by computer and source bot.
+    private var duplicateKeys: [String: String] = [:]
     var canDeleteDepartment: Bool { status == .live && pairedWithServer && canAdminister }
+    /// The access that may pause a department now; nil when the computer is not live or the person is no admin.
+    var departmentPauseAccess: AccessBinding? { status == .live && canAdminister ? accessBinding() : nil }
     var canChangeVoiceEngine: Bool { connection?.canChangeVoiceEngine ?? false }
     /// Paired with a server directly rather than through the companion
     /// sidecar: see `Connection.pairedWithServer`.
@@ -293,13 +299,16 @@ final class Session: ObservableObject {
     private let savedCopyKeeper: SavedCopyKeeper
     private var savedCopyOrder = 0
     private var savedCopyTask: Task<Void, Never>?
+    private let push: RemotePush
 
     init(
         arguments: [String] = ProcessInfo.processInfo.arguments,
         savedCopies: SavedCopyStore = SavedCopyStore(),
         encryptedTransport: Bool = EncryptedTransport.isOn,
-        refusedComputers: RefusedComputers = SeiraSharedConnectionStore.refusedComputers
+        refusedComputers: RefusedComputers = SeiraSharedConnectionStore.refusedComputers,
+        push: RemotePush? = nil
     ) {
+        self.push = push ?? .ofThisBuild()
         self.savedCopies = savedCopies
         self.encryptedTransport = encryptedTransport
         self.refusedComputers = refusedComputers
@@ -315,6 +324,9 @@ final class Session: ObservableObject {
         _ = NotificationCoordinator.shared
         NotificationCoordinator.shared.responseHandler = { [weak self] target in
             Task { @MainActor in await self?.openNotification(target) }
+        }
+        if self.push.registrar.isOn {
+            RemotePush.tokenHandler = { [weak self] token in self?.usePushToken(token) }
         }
         NotificationCoordinator.shared.avatarProvider = { [weak self] botId in
             guard let self, let bot = self.state.bot(botId) else { return nil }
@@ -923,6 +935,7 @@ final class Session: ObservableObject {
         // The new credential may belong to another person: the old copy goes before it can be opened with that credential.
         savedCopies.remove(stored.id)
         try Keychain.save(token, for: stored.id)
+        push.registrar.forget(pairing: stored.id)
         let firstPairing = registry.connections.isEmpty
         var updatedRegistry = registry
         updatedRegistry.upsert(stored)
@@ -1156,6 +1169,7 @@ final class Session: ObservableObject {
             let plain = try? plainClient(for: forgotten, dialing: nil, token: token)
             Task.detached { try? await plain?.logout() }
         }
+        unregisterPush(from: forgotten)
         if wasActive { stopActiveRuntime() }
         preparedPhoneCredentials = preparedPhoneCredentials.filter { $0.value.connectionID != id }
         Keychain.remove(id)
@@ -1175,6 +1189,7 @@ final class Session: ObservableObject {
         restoreSelectedConnection()
         if connection != nil { connect() }
         if connections.isEmpty {
+            push.giveTokenBack()
             UserDefaults.standard.removeObject(
                 forKey: CompanionOnboardingPreferences.pendingNotificationOnboardingKey
             )
@@ -1203,6 +1218,51 @@ final class Session: ObservableObject {
             after: .pairAgain(held: held)
         )
         beginPairing()
+    }
+
+    // MARK: - Push alerts
+
+    func usePushToken(_ token: PushToken) {
+        push.registrar.hold(token)
+        registerForPush()
+    }
+
+    /// Call it when the stream is live, and when the token or a notification switch changed.
+    func registerForPush() {
+        guard push.registrar.isOn, status == .live, let client else { return }
+        let binding = bindRuntime()
+        push.registrar.register(pairing: client.connection.id) { [weak self] in
+            guard let self, self.status == .live, self.isCurrent(binding), let client = self.client else { return nil }
+            return try? await self.ready(client)
+        }
+    }
+
+    /// Call it while the credential of `leaving` and the active client are still here. The request can end after the
+    /// computer is gone from the list.
+    private func unregisterPush(from leaving: Connection) {
+        guard push.registrar.isOn else { return }
+        let isActive = client?.connection.id == leaving.id
+        // An encrypted session that ended needs a new one, below. The present one stays open for a few seconds.
+        if isActive, encrypted?.isOpen != false, let current = encrypted?.client ?? client {
+            push.registrar.unregister(pairing: leaving.id) { current }
+            return
+        }
+        guard let token = isActive ? self.token : try? Keychain.token(for: leaving.id) else {
+            push.registrar.forget(pairing: leaving.id)
+            return
+        }
+        if let plain = try? plainClient(for: leaving, dialing: nil, token: token) {
+            push.registrar.unregister(pairing: leaving.id) { plain }
+            return
+        }
+        let route = EncryptedRoute(
+            connection: leaving, token: token, app: EncryptedRoute.appLabel, refusals: refusedComputers
+        )
+        push.registrar.unregister(pairing: leaving.id) {
+            let session = await route.ready(within: 3)
+            route.retire()
+            return session
+        }
     }
 
     private func clearActiveConnection() {
@@ -1371,7 +1431,8 @@ final class Session: ObservableObject {
         connection saved: Connection,
         client testClient: CompanionClient,
         state initialState: CompanionState = CompanionState(),
-        botArchiveRestore: Bool = false
+        botArchiveRestore: Bool = false,
+        botDuplicate: Bool = false
     ) {
         runtimeGeneration += 1
         restorePending = false
@@ -1380,6 +1441,7 @@ final class Session: ObservableObject {
         state = initialState
         status = .live
         archiveAccess = botArchiveRestore ? accessBinding() : nil
+        duplicateAccess = botDuplicate ? accessBinding() : nil
         showSavedCopy()
     }
 
@@ -1467,6 +1529,7 @@ final class Session: ObservableObject {
         // back before the grace period ran out: keep the stream, drop the task
         endLinger()
         guard client != nil else { return }
+        push.askForToken()
         guard streamTask == nil else {
             readBoardSoon()
             readAutomationsSoon()
@@ -1536,6 +1599,7 @@ final class Session: ObservableObject {
     func disconnect() {
         saveCopyNow()
         archiveAccess = nil
+        duplicateAccess = nil
         resetCredentialEntry()
         streamTask?.cancel()
         streamTask = nil
@@ -1590,6 +1654,7 @@ final class Session: ObservableObject {
             guard let client else { return }
             var relayWait: UInt64 = 0
             archiveAccess = nil
+            duplicateAccess = nil
             status = .connecting
             // A server connection first checks it is still the same server.
             // The descriptor is public, so this spends no credential; a
@@ -1629,7 +1694,7 @@ final class Session: ObservableObject {
                 for try await batch in eventBatches(events) {
                     if Task.isCancelled { return }
 
-                    if let first = batch.first, case let .hello(cursor, resumed, botArchiveRestore) = first.frame {
+                    if let first = batch.first, case let .hello(cursor, resumed, botArchiveRestore, botDuplicate) = first.frame {
                         receivedHello = true
                         log.info("stream live, resumed=\(resumed, privacy: .public)")
                         // false means the server could not replay the gap —
@@ -1645,14 +1710,17 @@ final class Session: ObservableObject {
                         // The computer may have restarted into a version with these routes.
                         if !resumed {
                             boardModel.forgetMoveCheck()
+                            todoModel.forgetCheck()
                             burstRouteAskedFor = nil
                             burstRouteMissingFor = nil
                         }
                         reportGeneration &+= 1
                         status = .live
                         archiveAccess = botArchiveRestore ? accessBinding() : nil
+                        duplicateAccess = botDuplicate ? accessBinding() : nil
                         readBoardSoon()
                         readAutomationsSoon()
+                        registerForPush()
                         // Remember what actually carried the stream for
                         // display and legacy ordering. Typed routes retain
                         // their explicit security priority next launch.
@@ -1794,7 +1862,7 @@ final class Session: ObservableObject {
                 activityUpdates.send(event.threadId)
             }
             if case let .notify(notification) = frame.frame {
-                NotificationCoordinator.shared.deliver(notification, sequence: frame.seq)
+                NotificationCoordinator.shared.deliver(notification, sequence: frame.seq, computer: connection?.id)
             }
         }
         followNeedsYou(after: batch)
@@ -1820,6 +1888,11 @@ final class Session: ObservableObject {
                                 ifCursorMatches: expectedCursor) else { continue }
             log.info("hydrated \(snapshot.fleet.bots.count, privacy: .public) bots, \(snapshot.fleet.groups.count, privacy: .public) rooms")
             updateBadge()
+            // A new connection does not wait out the pause after a lost read.
+            askReadTask?.cancel()
+            askReadTask = nil
+            askListRefused = false
+            readOpenAsksSoon()
             if state.servedFor != nil {
                 checkSavedCopy()
                 scheduleCopySave()
@@ -2002,6 +2075,7 @@ final class Session: ObservableObject {
         log.error("the computer's transport key is not the pinned one")
         encrypted?.refuse()
         archiveAccess = nil
+        duplicateAccess = nil
         streamGeneration += 1
         streamTask?.cancel()
         streamTask = nil
@@ -2438,30 +2512,33 @@ final class Session: ObservableObject {
 
     /// `confirmedFor` is the runtime a dialog showed when the person confirmed. With it, the answer is checked again
     /// at the request boundary: it goes out only while that runtime is the active one and the same request still
-    /// waits in this thread. Otherwise nothing is sent.
+    /// waits in this thread. Otherwise nothing is sent. With `quietly`, the caller shows a failure itself.
+    @discardableResult
     func answer(
         chat: Chat,
         card: OptionCard,
         choice: String,
         rememberingPermission: Bool = true,
-        confirmedFor runtime: RuntimeBinding? = nil
-    ) async {
-        guard let requestId = card.requestId else { return }
+        confirmedFor runtime: RuntimeBinding? = nil,
+        quietly: Bool = false
+    ) async -> AskResult {
+        guard let requestId = card.requestId else { return .notSent }
         if let runtime {
             let confirmed = ConfirmedAnswer(runtime: runtime, threadId: chat.threadId, requestId: requestId)
-            guard confirmed.authorizes(current: bindRuntime(), in: state) else { return }
+            guard confirmed.authorizes(current: bindRuntime(), in: state) else { return .notSent }
         }
         if rememberingPermission, card.shouldRememberPermission(for: choice), case let .bot(bot) = chat {
             await alwaysAllow(bot: bot, card: card)
         }
-        await answer(
+        return await answer(
             threadId: chat.threadId,
             requestId: requestId,
             choice: choice,
             isPermission: card.isPermission,
             behavior: card.responseBehavior(for: choice),
             reviewedSha256: card.skillRequest?.reviewedSha256,
-            confirmedFor: runtime
+            confirmedFor: runtime,
+            quietly: quietly
         )
     }
 
@@ -2625,6 +2702,7 @@ final class Session: ObservableObject {
 
     /// The same answer, from something that only has the ids — the Live
     /// Activity's buttons.
+    @discardableResult
     func answer(
         threadId: String,
         requestId: String,
@@ -2632,17 +2710,18 @@ final class Session: ObservableObject {
         isPermission: Bool,
         behavior preset: String? = nil,
         reviewedSha256: String? = nil,
-        confirmedFor runtime: RuntimeBinding? = nil
-    ) async {
-        // The request boundary: no suspension point lies between this check and the client `perform` takes, and
-        // `perform` checks again after it waited, so the client that sends is the one of the runtime that was confirmed.
+        confirmedFor runtime: RuntimeBinding? = nil,
+        quietly: Bool = false
+    ) async -> AskResult {
+        // The request boundary: no suspension point lies between this check and the client `sendAnswer` takes, and
+        // `sendAnswer` checks again after it waited, so the client that sends is the one of the runtime that was confirmed.
         let confirmed = runtime.map { ConfirmedAnswer(runtime: $0, threadId: threadId, requestId: requestId) }
-        guard confirmed?.authorizes(current: bindRuntime(), in: state) != false else { return }
+        guard confirmed?.authorizes(current: bindRuntime(), in: state) != false else { return .notSent }
 #if DEBUG
-        if answerListingDemo(threadId: threadId, requestId: requestId, choice: choice) { return }
+        if answerListingDemo(threadId: threadId, requestId: requestId, choice: choice) { return .taken(closed: false) }
 #endif
-        await perform(confirmed: confirmed) {
-            _ = try await $0.answer(
+        return await sendAnswer(threadId: threadId, requestId: requestId, confirmed: confirmed, quietly: quietly) {
+            try await $0.answer(
                 option: choice,
                 isPermission: isPermission,
                 threadId: threadId,
@@ -2651,6 +2730,51 @@ final class Session: ObservableObject {
                 reviewedSha256: reviewedSha256
             )
         }
+    }
+
+    /// Sends one answer and settles its card as soon as the computer takes it. `confirmed` is checked again after the
+    /// wait for an encrypted session, right before `send` runs.
+    private func sendAnswer(
+        threadId: String,
+        requestId: String,
+        confirmed: ConfirmedAnswer? = nil,
+        quietly: Bool = false,
+        _ send: (CompanionClient) async throws -> String?
+    ) async -> AskResult {
+        guard var client else { return .failed(String(localized: "This computer is offline.")) }
+        let binding = bindRuntime()
+        if let encrypted {
+            client = await encrypted.ready()
+            guard isCurrent(binding), confirmed?.authorizes(current: bindRuntime(), in: state) != false else { return .notSent }
+        }
+        do {
+            let outcome = try await send(client)
+            if isCurrent(binding) { settleAsk(requestId, threadId: threadId) }
+            return .taken(closed: outcome == "unavailable")
+        } catch {
+            guard isCurrent(binding) else { return .failed(error.localizedDescription) }
+            if (error as? APIError)?.isUnauthorized == true {
+                status = .unauthorized
+            } else {
+                if !quietly { actionError = error.localizedDescription }
+                // The computer can refuse because the request closed: its list tells.
+                readOpenAsksSoon()
+            }
+            return .failed(error.localizedDescription)
+        }
+    }
+
+    private func settleAsk(_ requestId: String, threadId: String) {
+        var settled = state
+        settled.settleAsk(requestId, threadId: threadId)
+        state = settled
+        updateBadge()
+        clearClosedNotifications()
+        readOpenAsksSoon()
+    }
+
+    func isSettled(_ card: OptionCard?) -> Bool {
+        card?.requestId.map(state.settledAsks.contains) == true
     }
 
     /// What became of an answer typed in words.
@@ -2679,6 +2803,7 @@ final class Session: ObservableObject {
                 behavior: "answer",
                 message: answer
             )
+            if runtimeGeneration == runtime { settleAsk(requestId, threadId: chat.threadId) }
             return outcome == "unavailable" ? .gone : .answered
         } catch let error as APIError where error.isUnauthorized {
             if runtimeGeneration == runtime { status = .unauthorized }
@@ -2701,9 +2826,10 @@ final class Session: ObservableObject {
 
     /// Allow this tool for the rest of the session. Sent only when the card says the
     /// computer honors it; the phone never invents the grant.
-    func allowForSession(chat: Chat, card: OptionCard, advancedMode: Bool) async {
-        guard card.offersSessionAllow(advancedMode: advancedMode), let requestId = card.requestId else { return }
-        await perform {
+    @discardableResult
+    func allowForSession(chat: Chat, card: OptionCard, advancedMode: Bool) async -> AskResult {
+        guard card.offersSessionAllow(advancedMode: advancedMode), let requestId = card.requestId else { return .notSent }
+        return await sendAnswer(threadId: chat.threadId, requestId: requestId) {
             try await $0.respond(
                 threadId: chat.threadId,
                 requestId: requestId,
@@ -2862,6 +2988,39 @@ final class Session: ObservableObject {
             if !Task.isCancelled, isServing(expected) { actionError = error.localizedDescription }
             return false
         }
+    }
+
+    /// Which departments are paused; nil when the computer does not say, which also means that it is too old.
+    func loadDepartmentPause(for access: AccessBinding) async -> PauseState? {
+        guard departmentPauseAccess == access else { return nil }
+        let read = try? await withClient { try await $0.departmentPauseState() }
+        return !Task.isCancelled && isServing(access) ? read : nil
+    }
+
+    struct DepartmentPauseResult: Equatable {
+        /// What the computer says now; nil when it could not be read.
+        let state: PauseState?
+        let note: DepartmentPauseNote?
+    }
+
+    /// Pauses or resumes one department with one request. After a failure it reads the state and never sends the
+    /// request again. Nil when `access` ended meanwhile, so the answer is for nobody.
+    func setDepartmentPaused(name: String, paused: Bool, expected access: AccessBinding) async -> DepartmentPauseResult? {
+        guard departmentPauseAccess == access else { return nil }
+        let answer = try? await withClient { try await $0.setDepartmentPaused(name: name, paused: paused) }
+        guard isServing(access) else { return nil }
+        if let answer {
+            return DepartmentPauseResult(
+                state: answer.state,
+                note: DepartmentPauseRules.note(after: answer, department: name, paused: paused, bots: state.bots)
+            )
+        }
+        let read = try? await withClient { try await $0.departmentPauseState() }
+        guard isServing(access) else { return nil }
+        return DepartmentPauseResult(
+            state: read,
+            note: DepartmentPauseRules.note(afterFailure: read, department: name, paused: paused, bots: state.bots)
+        )
     }
 
     func interrupt(bot: Bot) async {
@@ -3418,6 +3577,170 @@ final class Session: ObservableObject {
         }
     }
 
+    enum AnnouncementsLoad {
+        case cards([Announcement])
+        /// This computer has no Announcements page for this phone.
+        case unavailable
+        case failed
+    }
+
+    /// The announcements for this person in `language`, a BCP-47 tag. A
+    /// failure never goes to `actionError`: the page says it in place.
+    func loadAnnouncements(language: String) async -> AnnouncementsLoad {
+        guard let client, let binding = accessBinding() else { return .failed }
+        let facts = AnnouncementFacts(now: Date(), language: language, canAdminister: canAdminister)
+        do {
+            let cards = try await withClient(client) { try await $0.announcements(facts) }
+            guard isServing(binding) else { return .failed }
+            return cards.map(AnnouncementsLoad.cards) ?? .unavailable
+        } catch {
+            return .failed
+        }
+    }
+
+    enum StorageLoad: Equatable {
+        case report(StorageReport)
+        /// This computer does not tell a phone, or tells it in a shape that this app does not know.
+        case unavailable
+        case failed
+    }
+
+    /// The space that the bots use. A failure never goes to `actionError`: the
+    /// page says it in place.
+    func loadStorageReport() async -> StorageLoad {
+        guard let client, let binding = accessBinding() else { return .failed }
+        do {
+            let report = try await withClient(client) { try await $0.storageReport() }
+            guard isServing(binding) else { return .failed }
+            return report.map(StorageLoad.report) ?? .unavailable
+        } catch {
+            return .failed
+        }
+    }
+
+    enum TrashLoad: Equatable {
+        case threads([TrashedThread])
+        /// This computer does not tell a phone, or tells it in a shape that this app does not know.
+        case unavailable
+        case failed
+    }
+
+    /// The deleted conversations. A failure never goes to `actionError`: the
+    /// page says it in place.
+    func loadTrash() async -> TrashLoad {
+        guard let client, let binding = accessBinding() else { return .failed }
+        do {
+            let threads = try await withClient(client) { try await $0.trash() }
+            guard isServing(binding) else { return .failed }
+            return threads.map(TrashLoad.threads) ?? .unavailable
+        } catch {
+            return .failed
+        }
+    }
+
+    enum TrashRestore {
+        case restored
+        /// The computer said no: the conversation is not in the Trash any more, or its removal has started.
+        case refused
+        /// No usable answer, so the computer may have restored it or not.
+        case unknown
+    }
+
+    /// Brings a conversation back into its bot or group. A failure never goes
+    /// to `actionError`: the page says it in place.
+    func restoreFromTrash(_ thread: TrashedThread) async -> TrashRestore {
+        guard let client else { return .unknown }
+        let binding = bindRuntime()
+        do {
+            let updated = try await withClient(client) { try await $0.restore(thread) }
+            return commit(updated, for: binding) ? .restored : .unknown
+        } catch let APIError.status(code, _) where (400..<500).contains(code) {
+            return .refused
+        } catch {
+            return .unknown
+        }
+    }
+
+    enum PairedPhonesLoad: Equatable {
+        case phones(PairedPhones)
+        /// This computer does not tell a phone, or tells it in a shape that this app does not know.
+        case unavailable
+        case failed
+    }
+
+    /// The paired phones. The page alone holds them. A failure never goes to
+    /// `actionError`: the page says it in place.
+    func loadPairedPhones() async -> PairedPhonesLoad {
+        guard let client, let binding = accessBinding() else { return .failed }
+        do {
+            let phones = try await withClient(client) { try await $0.pairedPhones() }
+            guard isServing(binding) else { return .failed }
+            return phones.map(PairedPhonesLoad.phones) ?? .unavailable
+        } catch {
+            return .failed
+        }
+    }
+
+    enum PeopleLoad: Equatable {
+        case people(PeopleSummary)
+        /// This computer does not tell a phone, or tells it in a shape that this app does not know.
+        case unavailable
+        case failed
+    }
+
+    /// Who can sign in. The page alone holds the list. A failure never goes to
+    /// `actionError`: the page says it in place.
+    func loadPeople() async -> PeopleLoad {
+        guard let client, let binding = accessBinding() else { return .failed }
+        do {
+            let summary = try await withClient(client) { try await $0.peopleSummary() }
+            guard isServing(binding) else { return .failed }
+            return summary.map(PeopleLoad.people) ?? .unavailable
+        } catch {
+            return .failed
+        }
+    }
+
+    enum VaultLoad: Equatable {
+        case names(VaultNames)
+        /// This computer does not tell a phone, or tells it in a shape that this app does not know.
+        case unavailable
+        case failed
+    }
+
+    /// The names in the Vault. The page alone holds them. A failure never goes
+    /// to `actionError`: the page says it in place.
+    func loadVaultNames() async -> VaultLoad {
+        guard let client, let binding = accessBinding() else { return .failed }
+        do {
+            let names = try await withClient(client) { try await $0.vaultNames() }
+            guard isServing(binding) else { return .failed }
+            return names.map(VaultLoad.names) ?? .unavailable
+        } catch {
+            return .failed
+        }
+    }
+
+    enum SpendingLoad: Equatable {
+        case report(SpendingReport)
+        /// This computer does not tell a phone, or tells it in a shape that this app does not know.
+        case unavailable
+        case failed
+    }
+
+    /// The spending of one period. A failure never goes to `actionError`: the
+    /// page says it in place.
+    func loadSpending(_ period: SpendingPeriod) async -> SpendingLoad {
+        guard let client, let binding = accessBinding() else { return .failed }
+        do {
+            let report = try await withClient(client) { try await $0.spendingReport(period) }
+            guard isServing(binding) else { return .failed }
+            return report.map(SpendingLoad.report) ?? .unavailable
+        } catch {
+            return .failed
+        }
+    }
+
     /// The model's name as the catalog words it, or its id when the catalog
     /// cannot be read.
     func modelLabel(for selection: ModelSelection) async -> String {
@@ -3438,6 +3761,24 @@ final class Session: ObservableObject {
         } catch {
             if !Task.isCancelled { report(error, for: binding) }
             return nil
+        }
+    }
+
+    enum BotModelOutcome: Equatable {
+        case changed
+        case refused(BotModelRefusal)
+    }
+
+    /// Changes the backup models or the prompt cache of one bot.
+    func changeBotModelSettings(botId: String, change: BotModelChange) async -> BotModelOutcome {
+        guard let client else { return .refused(.failed) }
+        let binding = bindRuntime()
+        do {
+            let updated = try await ready(client).changeBotModelSettings(botId: botId, change: change)
+            return commit(.bot(updated), for: binding) ? .changed : .refused(.failed)
+        } catch {
+            guard isCurrent(binding) else { return .refused(.failed) }
+            return .refused(BotModelSettings.refusal(error))
         }
     }
 
@@ -3502,6 +3843,31 @@ final class Session: ObservableObject {
             return .saved
         } catch APIError.status(code: 403, message: _) {
             return !Task.isCancelled && isCurrent(expected) && status != .unauthorized ? .forbidden : .failed
+        } catch {
+            return .failed
+        }
+    }
+
+    enum DuplicateResult: Equatable {
+        case made(Bot)
+        /// The computer said no, in its own words.
+        case refused(String)
+        case failed
+    }
+
+    func duplicateBot(botId: String) async -> DuplicateResult {
+        guard canDuplicateBots, let client else { return .failed }
+        let binding = bindRuntime()
+        let slot = "\(client.connection.id)|\(botId)"
+        let retryKey = duplicateKeys[slot] ?? UUID().uuidString
+        duplicateKeys[slot] = retryKey
+        do {
+            let copy = try await ready(client).duplicateBot(botId: botId, retryKey: retryKey)
+            duplicateKeys[slot] = nil
+            guard commit(.bot(copy), for: binding) else { return .failed }
+            return .made(copy)
+        } catch let APIError.status(_, message?) {
+            return isCurrent(binding) && status != .unauthorized ? .refused(message) : .failed
         } catch {
             return .failed
         }
@@ -3724,6 +4090,13 @@ final class Session: ObservableObject {
     func configStatus() async -> ConfigStatus? {
         guard let client else { return nil }
         return try? await ready(client).config()
+    }
+
+    /// Nil after a failed load, or when the phone changed its computer before the answer.
+    func loadAiSettings() async -> AiSettings? {
+        guard canAdminister, let client, let binding = accessBinding() else { return nil }
+        let settings = try? await withClient(client) { try await $0.aiSettings() }
+        return isServing(binding) ? settings : nil
     }
 
     // MARK: - Live calls
@@ -4012,14 +4385,18 @@ final class Session: ObservableObject {
     let boardModel = BoardModel()
 
     /// Reads the Board of the computer the app serves. The Board shows a failure in place, never as an alert. While the
-    /// stream is live, a lost read is tried again a few times.
-    func refreshBoard() async {
+    /// stream is live, a lost read is tried again a few times. `byPerson` is for a read that the person asked for.
+    @discardableResult
+    func refreshBoard(byPerson: Bool = false) async -> BoardView? {
         let asked = Set(state.asking().map(\.chat.threadId))
-        await boardModel.refresh(for: accessBinding(), asked: asked, current: { accessBinding() }) {
+        let view = await boardModel.refresh(
+            for: accessBinding(), asked: asked, byPerson: byPerson, current: { accessBinding() }
+        ) {
             try await withClient { try await $0.board() }
         }
         updateBadge()
         if status == .live, streamTask != nil, boardModel.state(for: accessBinding()).wantsAnotherRead { readBoardSoon() }
+        return view
     }
 
     private var boardReadWanted = false
@@ -4045,7 +4422,11 @@ final class Session: ObservableObject {
         guard !batch.allSatisfy({ $0.isTextDelta }) else { return }
         let asking = state.asking()
         let threads = Set(asking.map(\.chat.threadId))
-        if threads != askingThreads || batch.contains(where: { $0.frame.changesNeedsYou }) { readBoardSoon() }
+        if threads != askingThreads || batch.contains(where: { $0.frame.changesNeedsYou }) {
+            readBoardSoon()
+            readOpenAsksSoon()
+            clearClosedNotifications()
+        }
         askingThreads = threads
         updateBadge(asking: asking)
     }
@@ -4056,7 +4437,99 @@ final class Session: ObservableObject {
         guard let binding = accessBinding() else { return }
         let board = boardModel.state(for: binding)
         guard board.isSettled else { return }
-        NotificationCoordinator.shared.setBadge(NeedsYou(updates: asking ?? state.asking(), board: board).count)
+        NotificationCoordinator.shared.setBadge(
+            NeedsYou(updates: asking ?? state.asking(), board: board, moreAsks: state.moreAsks()).count
+        )
+    }
+
+    /// The Inbox cards the person put off, oldest first.
+    @Published var laterAsks: [String] = []
+
+    /// Set when the computer has no list for this phone. A new connection asks again: the computer can be updated.
+    private var askListRefused = false
+    private var askReadWanted = false
+    private var askReadTask: Task<Void, Never>?
+
+    /// Reads which cards wait for the person, from the list the desktop's Inbox shows. A failure is silent: the phone
+    /// keeps what it knew.
+    @discardableResult
+    func loadOpenAsks() async -> AsksRead {
+        let binding = bindRuntime()
+        let held = state.heldAsks()
+        let readAt = Date()
+        do {
+            let list = try await withClient { try await $0.openAsks() }
+            guard isCurrent(binding) else { return .failed }
+            changeOpenAsks { $0.takeOpenAsks(list, held: held, readAt: readAt) }
+            return .loaded
+        } catch APIError.status(let code, _) where code == 403 || code == 404 {
+            guard isCurrent(binding) else { return .failed }
+            askListRefused = true
+            changeOpenAsks { $0.dropOpenAsks() }
+            return .unavailable
+        } catch {
+            return .failed
+        }
+    }
+
+    private func changeOpenAsks(_ change: (inout CompanionState) -> Void) {
+        var updated = state
+        change(&updated)
+        state = updated
+        updateBadge()
+        clearClosedNotifications()
+    }
+
+    /// Reads the list shortly, once for everything that changed together. A lost read is tried again, ever slower.
+    private func readOpenAsksSoon() {
+        askReadWanted = true
+        guard askReadTask == nil else { return }
+        askReadTask = Task { [weak self] in
+            var wait: UInt64 = 1_500_000_000
+            while let self, self.askReadWanted, !self.askListRefused, self.status == .live || self.status == .connecting {
+                self.askReadWanted = false
+                if await self.loadOpenAsks() == .failed {
+                    self.askReadWanted = true
+                    wait = min(wait * 2, 60_000_000_000)
+                } else {
+                    wait = 1_500_000_000
+                }
+                try? await Task.sleep(nanoseconds: wait)
+                if Task.isCancelled { return }
+            }
+            self?.askReadTask = nil
+        }
+    }
+
+    /// An approval or a question that was answered on any device must not stay in Notification Center.
+    private func clearClosedNotifications() {
+        guard let connection else { return }
+        NotificationCoordinator.shared.clearClosedAsks(in: state, computer: connection.id)
+    }
+
+    /// Brings an open chat to the message that holds a card. The chat opens without this, so a failure is silent.
+    func focusAsk(_ messageId: String, inThread threadId: String) {
+        if state.messages[threadId]?.contains(where: { $0.id == messageId }) == true {
+            focusedMessageId = messageId
+            return
+        }
+        let binding = bindRuntime()
+        Task {
+            guard let page = try? await withClient({ try await $0.messages(threadId: threadId, around: messageId) }),
+                  isCurrent(binding) else { return }
+            state.merge(page, intoThread: threadId)
+            focusedMessageId = messageId
+        }
+    }
+
+    /// The chat of an ask, ready to open. A room shows one conversation at a time, so it moves to the one that asks.
+    func chatToOpen(for ask: ChatUpdate) async -> Chat {
+        guard case let .room(asking) = ask.chat, let room = state.rooms.first(where: { $0.id == asking.id }),
+              room.threadId != asking.threadId else { return ask.chat }
+        let binding = bindRuntime()
+        guard let moved = try? await withClient({ try await $0.switchTask(groupId: asking.id, threadId: asking.threadId) }),
+              commit(.room(moved), for: binding) else { return ask.chat }
+        return .room(moved)
     }
 
     /// Asks once per access whether a phone may move Board cards.
@@ -4073,8 +4546,50 @@ final class Session: ObservableObject {
             for: binding,
             current: { accessBinding() },
             send: { id, column in try await withClient { try await $0.moveBoardCard(id, to: column) } },
-            reread: { await refreshBoard() }
+            reread: { _ = await refreshBoard() }
         )
+    }
+
+    let todoModel = TodoModel()
+
+    /// The bot that got the last todo from this phone, on the computer the app serves.
+    var lastTodoBot: String? {
+        get { connection.flatMap { UserDefaults.standard.string(forKey: "board.last-todo-bot.\($0.id)") } }
+        set {
+            guard let connection else { return }
+            UserDefaults.standard.set(newValue, forKey: "board.last-todo-bot.\(connection.id)")
+        }
+    }
+
+    /// Asks once per access whether this phone may add todos, after the Board loaded.
+    func checkTodos() async {
+        let binding = accessBinding()
+        guard boardModel.state(for: binding).cards != nil else { return }
+        await todoModel.check(for: binding, current: { accessBinding() }) {
+            try await withClient { try await $0.askTodoRoute() }
+        }
+    }
+
+    /// Adds one todo; `todoModel` tells how it ends. The request belongs to the session, so a screen that goes away does
+    /// not lose the answer.
+    func addTodo(_ draft: TodoDraft, for binding: AccessBinding?) {
+        Task {
+            await todoModel.add(
+                draft,
+                for: binding,
+                known: boardModel.state(for: binding).todoIds,
+                current: { accessBinding() },
+                send: { todo in try await withClient { try await $0.addTodo(todo) } },
+                readBoard: { await refreshBoard() }
+            )
+        }
+    }
+
+    /// Looks on the Board for the todo whose answer was lost.
+    func checkLostTodo(for binding: AccessBinding?) {
+        Task {
+            await todoModel.checkLost(for: binding, current: { accessBinding() }) { await refreshBoard() }
+        }
     }
 
     // MARK: - Team files

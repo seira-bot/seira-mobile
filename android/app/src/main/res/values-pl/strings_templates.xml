@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="new_chat_import">Importuj</string>
     <string name="templates_title">Szablony</string>
     <string name="templates_subtitle">Zacznij od gotowego scenariusza lub dodaj własny.</string>
     <string name="templates_search">Szukaj szablonów</string>

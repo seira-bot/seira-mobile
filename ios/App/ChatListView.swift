@@ -33,6 +33,7 @@ struct ChatListView: View {
     @State private var renamingDepartment: HomeDepartmentTarget?
     @State private var confirmingDepartmentDeletion: DepartmentDeletion?
     @State private var pendingDepartmentDeletions = PendingDepartmentDeletions()
+    @StateObject private var departmentPause = DepartmentPauseModel()
     @State private var showingWorkspaces = false
     @State private var showingNewBot = false
     @State private var showingNewRoutine = false
@@ -295,6 +296,7 @@ struct ChatListView: View {
                     openGroup: { show(Chat.room($0)) },
                     newSection: { openNewSection() },
                     templates: { show(HomeRoute.templates) },
+                    importing: { show(HomeRoute.importExport) },
                     walkie: { Haptics.selection(); showingWalkie = true },
                     walkieDisabled: liveCall.machine.isActive
                 )
@@ -409,6 +411,7 @@ struct ChatListView: View {
         .frame(maxWidth: CompanionLayout.rosterWidth, maxHeight: .infinity, alignment: .top)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .modifier(HomeLiveCallDisclosure(bot: $disclosingLiveCall, start: startLiveCall))
+        .modifier(DepartmentPauseDialogs(model: departmentPause, covered: !path.isEmpty))
         .modifier(PlanUsageSupport(trigger: "home", showingSheet: $showingPlanUsage))
     }
 
@@ -499,7 +502,7 @@ struct ChatListView: View {
             rosterScroll(waiting: waiting)
         case .inbox:
             InboxTab(
-                board: session.boardModel, open: { show($0) }, openGoal: { show(HomeRoute.boardGoal($0)) },
+                board: session.boardModel, todos: session.todoModel, open: { show($0) }, openGoal: { show(HomeRoute.boardGoal($0)) },
                 openBriefing: { show(HomeRoute.briefing) }
             )
         case .automations:
@@ -530,6 +533,7 @@ struct ChatListView: View {
         case let .workflow(id): WorkflowPage(workflowId: id, runtime: session.currentRuntimeBinding()).id(id)
         case let .workflowRun(id): WorkflowRunPage(runId: id, runtime: session.currentRuntimeBinding()).id(id)
         case let .boardGoal(id): BoardGoalPage(goalId: id, board: session.boardModel).id(id)
+        case .importExport: ImportExportView()
         case .archivedBots: ArchivedBotsPage(runtime: session.currentRuntimeBinding())
         case let .botProfile(botId):
             BotProfilePage(botId: botId, onDeleted: { resetNavigation() }, onMessage: {
@@ -648,6 +652,7 @@ struct ChatListView: View {
         case .routine: showingNewRoutine = true
         case .department: openNewSection()
         case .templates: show(HomeRoute.templates)
+        case .importing: show(HomeRoute.importExport)
         }
     }
 
@@ -731,6 +736,7 @@ struct ChatListView: View {
                     rename: session.canAdminister && session.pairedWithServer && session.status == .live
                         ? { Haptics.selection(); renamingDepartment = target }
                         : nil,
+                    pause: departmentPause.row(name, session: session),
                     delete: departmentDeleteAction(name, access: deleteAccess)
                 )
                 if advancedMode {

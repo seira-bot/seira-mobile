@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="connector_title_mcp">Masuk ke %1$s</string>
+    <string name="connector_connect">Hubungkan dengan aman</string>
+    <string name="connector_sign_in">Masuk</string>
+    <string name="connector_open_again">Buka lagi</string>
+    <string name="connector_try_again">Coba lagi</string>
+    <string name="connector_not_now">Nanti saja</string>
+    <string name="connector_hint_app">Masuk atau masukkan key aplikasi di halaman koneksi yang aman, jangan pernah di chat.</string>
+    <string name="connector_hint_mcp">Masuk di halaman yang terbuka, jangan pernah di chat.</string>
+    <string name="connector_waiting">Menunggu kamu masuk…</string>
+    <string name="connector_requested">Diminta oleh bot-mu</string>
+    <string name="connector_line_connected">%1$s · Terhubung</string>
+    <string name="connector_line_connected_continuing">%1$s · Terhubung · Melanjutkan</string>
+    <string name="connector_line_stopped">%1$s · Dihentikan</string>
+    <string name="connector_continue">Lanjutkan tugas</string>
+    <string name="connector_link_not_opened">Kalau halamannya tidak terbuka, pakai tautan di bawah.</string>
+    <string name="connector_open_page">Buka halaman masuk</string>
+    <string name="connector_bad_link">Tautan masuk ini tidak valid. Coba lagi.</string>
+    <string name="signin_title">Perlu masuk</string>
+    <string name="signin_where_browser">Masuk lewat browser bawaan %1$s. Buka membawamu ke browser itu, dan kendalinya sudah ada padamu.</string>
+    <string name="signin_where_vm">Masuk di desktop pribadi tempat %1$s bekerja. Buka menampilkannya dengan Ambil kendali.</string>
+    <string name="signin_where_cloud">Masuk di desktop cloud tempat %1$s bekerja. Buka menampilkannya dengan Ambil kendali.</string>
+    <string name="signin_where_local">Masuk di komputer tempat Seira berjalan, pada browser yang dipakai %1$s.</string>
+    <string name="signin_private">Kamu mengetik kata sandi sendiri di halaman itu. Seira tidak pernah melihatnya.</string>
+    <string name="signin_reason">“%1$s” — %2$s</string>
+    <string name="signin_line_answered">%1$s · Kamu sudah menjawab di chat</string>
+    <string name="signin_line_replaced">%1$s · Digantikan permintaan yang lebih baru</string>
+    <string name="signin_line_stopped">%1$s · Dihentikan</string>
+    <string name="signin_settled_done">Sudah masuk ke %1$s</string>
+    <string name="signin_settled_declined">Masuk ke %1$s ditolak</string>
+    <string name="signin_settled_saved">Login untuk %1$s tersimpan</string>
+    <string name="signin_follow_resumed">%1$s melanjutkan</string>
+    <string name="signin_follow_stopped">Dihentikan</string>
+    <string name="signin_follow_failed">Gagal melanjutkan</string>
+    <string name="signin_follow_waiting">Menunggu untuk dilanjutkan</string>
+    <string name="signin_card_label">Permintaan masuk dari %1$s untuk %2$s</string>
+</resources>

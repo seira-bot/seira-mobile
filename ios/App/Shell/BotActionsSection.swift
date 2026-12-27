@@ -32,7 +32,9 @@ struct BotActionsSection: View {
     var body: some View {
         if advancedMode {
             Section {
-                ForEach(BotActionRules.visible(for: bot, canAdminister: session.canAdminister, pause: pause).filter {
+                ForEach(BotActionRules.visible(
+                    for: bot, canAdminister: session.canAdminister, pause: pause, canDuplicate: session.canDuplicateBots
+                ).filter {
                     $0 != .archive || session.canArchiveBots
                 }, id: \.self) { action in
                     switch action {
@@ -159,6 +161,7 @@ struct BotActionsSection: View {
     private func title(for action: BotAction) -> LocalizedStringKey {
         switch action {
         case .newThread: return "New thread"
+        case .duplicate: return "Duplicate"
         case .pause: return pausedHere ? "Resume bot" : "Pause bot"
         case .pauseAll: return everyBotPaused ? "Resume every bot" : "Pause every bot"
         case .pin: return BotActionRules.isPinned(bot) ? "Unpin" : "Pin"
@@ -177,6 +180,8 @@ struct BotActionsSection: View {
         switch action {
         case .newThread:
             openNewThread()
+        case .duplicate:
+            duplicate()
         case .pause:
             setPaused(botId: bot.id, paused: !pausedHere, done: pausedHere ? "Resumed" : "Paused")
         case .pauseAll:
@@ -217,6 +222,24 @@ struct BotActionsSection: View {
                 Haptics.success()
                 onOpenChat?(created)
             } else {
+                say("Could not save. Try again.", failed: true)
+            }
+        }
+    }
+
+    private func duplicate() {
+        guard !busy else { return }
+        busy = true
+        Task {
+            let result = await session.duplicateBot(botId: bot.id)
+            busy = false
+            switch result {
+            case let .made(copy):
+                Haptics.success()
+                onOpenChat?(copy)
+            case let .refused(message):
+                announce(message, failed: true)
+            case .failed:
                 say("Could not save. Try again.", failed: true)
             }
         }

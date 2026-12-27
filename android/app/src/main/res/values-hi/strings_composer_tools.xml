@@ -17,4 +17,12 @@
     <string name="composer_format_quote">उद्धरण</string>
     <string name="composer_format_list">सूची</string>
     <string name="composer_format_link">लिंक</string>
+    <string name="composer_tool_call_mode">कॉल मोड</string>
+    <string name="composer_call_mode_live">लाइव</string>
+    <string name="composer_call_mode_live_hint">सहज होकर बात करें और कभी भी बीच में टोकें; काम फिर भी बॉट ही करता है।</string>
+    <string name="composer_call_mode_turns">बारी-बारी से</string>
+    <string name="composer_call_mode_used_here">इस फ़ोन पर यही इस्तेमाल होता है।</string>
+    <string name="composer_call_mode_turns_where">कंप्यूटर पर Seira में।</string>
+    <string name="composer_call_mode_no_key">कंप्यूटर पर लाइव कॉल के लिए कोई कुंजी नहीं है।</string>
+    <string name="composer_call_mode_on_this_phone">इस फ़ोन पर अभी एक कॉल चल रही है।</string>
 </resources>

@@ -25,9 +25,9 @@ final class NotificationCoordinator: NSObject, UNUserNotificationCenterDelegate 
         center.setNotificationCategories(Self.categories)
     }
 
-    /// Security invariant: an alert offers no Approve action. The notification
-    /// frame does not name the request, so the app cannot prove which card an
-    /// alert is about. A person answers in the chat.
+    /// Security invariant: an alert offers no Approve action. A push and an
+    /// older computer do not name the request, so the app cannot prove which
+    /// card an alert is about. A person answers in the chat.
     private static var categories: Set<UNNotificationCategory> {
         let review = UNNotificationAction(
             identifier: reviewActionIdentifier,
@@ -66,13 +66,13 @@ final class NotificationCoordinator: NSObject, UNUserNotificationCenterDelegate 
         (try? await center.requestAuthorization(options: [.alert, .badge, .sound])) == true
     }
 
-    func deliver(_ notification: NotificationFrame, sequence: Int?) {
+    func deliver(_ notification: NotificationFrame, sequence: Int?, computer: String?) {
         guard isEnabled(for: notification) else { return }
         Task { [weak self] in
             guard let self else { return }
             let provider = await self.avatarProvider
             let avatar = await provider?(notification.botId)
-            self.post(notification, sequence: sequence, avatar: avatar)
+            self.post(notification, sequence: sequence, computer: computer, avatar: avatar)
         }
     }
 
@@ -86,7 +86,7 @@ final class NotificationCoordinator: NSObject, UNUserNotificationCenterDelegate 
         return UserDefaults.standard.object(forKey: key) as? Bool ?? true
     }
 
-    private func post(_ notification: NotificationFrame, sequence: Int?, avatar: Data?) {
+    private func post(_ notification: NotificationFrame, sequence: Int?, computer: String?, avatar: Data?) {
         let content = UNMutableNotificationContent()
         content.title = notification.title
         content.body = CloudComputerNotice.words(notification.body)
@@ -98,6 +98,10 @@ final class NotificationCoordinator: NSObject, UNUserNotificationCenterDelegate 
             "botId": notification.botId,
             "kind": notification.kind,
         ]
+        if notification.isBlocking, let requestId = notification.requestId {
+            content.userInfo["requestId"] = requestId
+            content.userInfo[Self.computerKey] = computer
+        }
         if notification.isBlocking { content.interruptionLevel = .timeSensitive }
 
         // A replay after a short disconnect must reconcile a missed alert,
@@ -142,6 +146,26 @@ final class NotificationCoordinator: NSObject, UNUserNotificationCenterDelegate 
             return try content.updating(from: intent)
         } catch {
             return content
+        }
+    }
+
+    private static let computerKey = "computer"
+
+    /// Removes the approvals and questions that have nothing left to ask. `computer` is the one `state` comes from.
+    func clearClosedAsks(in state: CompanionState, computer: String) {
+        let center = center
+        center.getDeliveredNotifications { delivered in
+            let closed = delivered.filter { notification in
+                let info = notification.request.content.userInfo
+                guard let requestId = info["requestId"] as? String, let threadId = info["threadId"] as? String,
+                      let kind = info["kind"] as? String, kind == "approval" || kind == "question" else { return false }
+                return state.isAskClosed(
+                    requestId, threadId: threadId, postedAt: notification.date,
+                    listed: info[Self.computerKey] as? String == computer
+                )
+            }
+            guard !closed.isEmpty else { return }
+            center.removeDeliveredNotifications(withIdentifiers: closed.map(\.request.identifier))
         }
     }
 

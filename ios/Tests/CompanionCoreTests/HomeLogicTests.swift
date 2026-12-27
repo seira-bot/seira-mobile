@@ -92,9 +92,30 @@ final class HomeLogicTests: XCTestCase {
         quota.quotaSwitch = QuotaSwitchCard(messageId: "m1", rootId: nil)
         var asked = base
         asked.questionRequest = QuestionRequestCardData(
-            questions: [AskQuestion(question: "Which?", options: [AskQuestionOption(label: "One")])]
+            questions: [
+                AskQuestion(question: "Which?", options: [AskQuestionOption(label: "One")]),
+                AskQuestion(question: "When?", options: [AskQuestionOption(label: "Now")]),
+            ]
         )
         for card in [outbound, memory, quota, asked] {
+            XCTAssertEqual(InboxLogic.action(for: card), .answerInChat)
+        }
+    }
+
+    func testOneStructuredQuestionWithOnePickIsAnsweredHere() {
+        let question = AskQuestion(question: "Which?", options: [AskQuestionOption(label: "One", detail: "The first")])
+        var card = OptionCard(title: "Question", subtitle: "", options: [], requestId: "q1")
+        card.questionRequest = QuestionRequestCardData(questions: [question])
+        XCTAssertEqual(InboxLogic.action(for: card), .pick(question.options))
+        XCTAssertEqual(
+            InboxLogic.reply(to: card, picking: "One"),
+            AskQuestionAnswer.format(questions: [question], answers: [["One"]])
+        )
+        for other in [
+            AskQuestion(question: "Which?", multiSelect: true, options: question.options),
+            AskQuestion(question: "Why?", options: []),
+        ] {
+            card.questionRequest = QuestionRequestCardData(questions: [other])
             XCTAssertEqual(InboxLogic.action(for: card), .answerInChat)
         }
     }

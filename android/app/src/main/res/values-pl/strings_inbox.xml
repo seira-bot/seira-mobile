@@ -26,4 +26,12 @@
     <string name="inbox_decided_allowed">Zezwolono</string>
     <string name="inbox_decided_denied">Odmówiono</string>
     <string name="inbox_decided_by">przez: %1$s</string>
+    <string name="inbox_swipe_answer">Odpowiedz</string>
+    <string name="inbox_position">%1$d z %2$d</string>
+    <string name="inbox_later_waiting">Później · czeka: %1$d</string>
+    <string name="inbox_later_show">Pokaż</string>
+    <string name="inbox_all_later_title">Wszystko odłożono na później</string>
+    <string name="inbox_all_later_body">Te karty czekają tutaj, aż odpowiesz.</string>
+    <string name="inbox_not_sent">Twoja odpowiedź nie została wysłana</string>
+    <string name="inbox_already_closed">Ta prośba była już zamknięta, więc Twoja odpowiedź nie została użyta.</string>
 </resources>

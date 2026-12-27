@@ -86,6 +86,14 @@ data class CompanionState(
     val openThreadId: String? = null,
     /** Shown read-only until the computer answers. Security invariant: no row or message of it ever joins [bots], [rooms] or [messages]. */
     val savedCopy: SavedCopy? = null,
+    /** What the computer lists as waiting for the person. Null until it answers, and on a computer without the list. */
+    val openAsks: OpenAsks? = null,
+    /** When the phone asked for [openAsks], in the time of this phone. */
+    val openAsksReadAt: Long = 0,
+    /** Requests that this phone answered, with their thread. A hydrate keeps them: an old copy of the card can still arrive. */
+    val settledAsks: Map<String, String> = emptyMap(),
+    /** Requests that the phone holds a card for, and that the computer no longer lists. */
+    val closedAsks: Set<String> = emptySet(),
 ) {
     /** Threads holding at least one queued send. The row label, the Updates
      * pill, and the closed-thread fold all read this, never task activity. */
@@ -264,15 +272,35 @@ data class CompanionState(
             threads.add(bot.threadId)
             bot.tasks.orEmpty().mapTo(threads, BotTask::threadId)
         }
-        rooms.mapTo(threads, Room::threadId)
+        for (room in rooms) {
+            threads.add(room.threadId)
+            room.tasks.orEmpty().mapTo(threads, BotTask::threadId)
+        }
+        // On a team server one request can sit in two chats: where the bot asked, and the person's own inbox.
+        val homes = openAsks?.cards.orEmpty().associate { it.card.requestId to it.threadId }
         buildList<PendingApproval> {
             for (threadId in threads) {
-                if (transcript(threadId).none { it.card?.isPending == true }) continue
-                for (message in visibleTranscript(threadId)) {
-                    if (message.card?.isPending == true) add(PendingApproval(threadId, message))
+                if (transcript(threadId).none { waits(it) }) continue
+                val branch = visibleTranscript(threadId)
+                val passed = if (openAsks?.complete == true) {
+                    emptySet()
+                } else {
+                    passedQuestions(branch, room = roomOwningTask(threadId) != null)
+                }
+                for (message in branch) {
+                    if (!waits(message)) continue
+                    val home = homes[message.card?.requestId]
+                    if (home == null && message.id in passed) continue
+                    if (home == null || home == threadId) add(PendingApproval(threadId, message))
                 }
             }
+            addAll(listedApprovals())
         }.sortedByDescending { it.message.at }
+    }
+
+    private fun waits(message: Message): Boolean {
+        val card = message.card ?: return false
+        return card.isPending && card.requestId !in settledAsks && card.requestId !in closedAsks
     }
 
     val unreadCount: Int

@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="new_chat_import">Importer</string>
     <string name="templates_title">Modèles</string>
     <string name="templates_subtitle">Commencez avec un playbook complet ou apportez le vôtre.</string>
     <string name="templates_search">Rechercher des modèles</string>

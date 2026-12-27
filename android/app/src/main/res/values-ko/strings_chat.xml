@@ -87,6 +87,17 @@
     <string name="chat_works_on_now_own_server">이제 내 서버에서 작업해요.</string>
     <string name="chat_works_on_failed">이 봇의 작업 위치를 바꾸지 못했어요. 다시 시도해 주세요.</string>
     <string name="chat_works_on_forbidden">컴퓨터에서 변경해 주세요.</string>
+    <string name="chat_works_on_title">작업 위치</string>
+    <string name="chat_works_on_place_auto">자동</string>
+    <string name="chat_works_on_place_own_server">내 서버</string>
+    <string name="chat_works_on_place_private_desktop">비공개 데스크톱</string>
+    <string name="chat_works_on_place_browser">브라우저</string>
+    <string name="chat_works_on_place_off">끄기</string>
+    <string name="chat_works_on_where">%1$s의 작업 위치</string>
+    <string name="chat_works_on_busy">%1$s이(가) 작업 중이에요. 끝나면 작업 위치를 바꿀 수 있어요.</string>
+    <string name="chat_works_on_other_places">다른 위치는 컴퓨터에서 바꿔요.</string>
+    <string name="chat_works_on_whole_bot">이 채팅만이 아니라 봇 전체에 적용돼요.</string>
+    <string name="chat_works_on_keeps_place">봇이 꺼져 있을 때를 빼면 이 채팅은 정해 둔 작업 위치를 유지해요.</string>
     <string name="task_suggestions_title">도와드릴 수 있는 작업:</string>
     <string name="task_suggestions_hide">숨기기</string>
     <string name="task_suggestions_start">시작</string>

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="briefing_title">Pagimu</string>
+    <string name="briefing_entry_text">Ada beberapa hal yang menunggumu hari ini.</string>
+    <string name="briefing_skip">Lewati</string>
+    <string name="briefing_later">Nanti</string>
+    <string name="briefing_open">Buka</string>
+    <string name="briefing_done">Semua sudah beres</string>
+    <string name="briefing_open_brief">Buka ringkasanmu</string>
+    <string name="briefing_skipped">Dilewati</string>
+    <string name="briefing_later_done">Dipindah ke ringkasan berikutnya</string>
+    <string name="briefing_undo">Urungkan</string>
+    <string name="briefing_failed">Belum berhasil. Coba lagi.</string>
+    <string name="morning_channel_name">Pagimu</string>
+    <string name="morning_channel_description">Pengingat saat ringkasan pagimu siap.</string>
+    <string name="morning_ready_title">Pagimu sudah siap</string>
+    <string name="morning_ready_text">Buka untuk melihat apa saja yang menunggumu.</string>
+</resources>

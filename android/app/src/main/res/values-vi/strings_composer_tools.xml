@@ -17,4 +17,12 @@
     <string name="composer_format_quote">Trích dẫn</string>
     <string name="composer_format_list">Danh sách</string>
     <string name="composer_format_link">Liên kết</string>
+    <string name="composer_tool_call_mode">Chế độ cuộc gọi</string>
+    <string name="composer_call_mode_live">Live</string>
+    <string name="composer_call_mode_live_hint">Trò chuyện tự nhiên và ngắt lời bất cứ lúc nào; bot vẫn thực hiện công việc.</string>
+    <string name="composer_call_mode_turns">Luân phiên</string>
+    <string name="composer_call_mode_used_here">Dùng trên điện thoại này.</string>
+    <string name="composer_call_mode_turns_where">Có trong Seira trên máy tính.</string>
+    <string name="composer_call_mode_no_key">Máy tính chưa có khóa cho cuộc gọi trực tiếp.</string>
+    <string name="composer_call_mode_on_this_phone">Điện thoại này đang trong một cuộc gọi.</string>
 </resources>

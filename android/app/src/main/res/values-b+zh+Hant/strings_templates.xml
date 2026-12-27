@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="new_chat_import">匯入</string>
     <string name="templates_title">範本</string>
     <string name="templates_subtitle">從完整的工作手冊開始，或匯入你自己的團隊。</string>
     <string name="templates_search">搜尋範本</string>

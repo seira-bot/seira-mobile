@@ -87,6 +87,17 @@
     <string name="chat_works_on_now_own_server">Agora trabalha no seu próprio servidor.</string>
     <string name="chat_works_on_failed">Não foi possível mudar onde este bot trabalha. Tente de novo.</string>
     <string name="chat_works_on_forbidden">Mude isso no computador.</string>
+    <string name="chat_works_on_title">Trabalha em</string>
+    <string name="chat_works_on_place_auto">Auto</string>
+    <string name="chat_works_on_place_own_server">Seu próprio servidor</string>
+    <string name="chat_works_on_place_private_desktop">Desktop privado</string>
+    <string name="chat_works_on_place_browser">Navegador</string>
+    <string name="chat_works_on_place_off">Desligado</string>
+    <string name="chat_works_on_where">Onde %1$s trabalha</string>
+    <string name="chat_works_on_busy">%1$s está trabalhando. Você pode mudar onde ele trabalha quando terminar.</string>
+    <string name="chat_works_on_other_places">Os outros lugares são mudados no computador.</string>
+    <string name="chat_works_on_whole_bot">Isso muda o bot, não só este chat.</string>
+    <string name="chat_works_on_keeps_place">Este chat mantém o lugar escolhido para ele, exceto enquanto o bot estiver desligado.</string>
     <string name="task_suggestions_title">Tarefas em que posso ajudar:</string>
     <string name="task_suggestions_hide">Ocultar</string>
     <string name="task_suggestions_start">Iniciar</string>

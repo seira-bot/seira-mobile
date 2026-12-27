@@ -76,10 +76,11 @@ final class SSETests: XCTestCase {
             try? decoder.decode(StreamFrame.self, from: Data(event.data.utf8))
         }
         XCTAssertEqual(frames.count, 2)
-        guard case let .hello(cursor, resumed, botArchiveRestore) = frames[0].frame else { return XCTFail("expected hello") }
+        guard case let .hello(cursor, resumed, botArchiveRestore, botDuplicate) = frames[0].frame else { return XCTFail("expected hello") }
         XCTAssertEqual(cursor, "abc12345:0")
         XCTAssertFalse(resumed)
         XCTAssertFalse(botArchiveRestore)
+        XCTAssertFalse(botDuplicate)
         guard case .message = frames[1].frame else { return XCTFail("expected message") }
         XCTAssertEqual(frames[1].seq, 1)
     }

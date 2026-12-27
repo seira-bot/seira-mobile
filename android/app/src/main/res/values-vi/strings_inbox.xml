@@ -26,4 +26,12 @@
     <string name="inbox_decided_allowed">Đã cho phép</string>
     <string name="inbox_decided_denied">Đã từ chối</string>
     <string name="inbox_decided_by">bởi %1$s</string>
+    <string name="inbox_swipe_answer">Trả lời</string>
+    <string name="inbox_position">%1$d trên %2$d</string>
+    <string name="inbox_later_waiting">Để sau · %1$d đang chờ</string>
+    <string name="inbox_later_show">Hiện</string>
+    <string name="inbox_all_later_title">Bạn đã để lại tất cả cho sau</string>
+    <string name="inbox_all_later_body">Các thẻ này chờ ở đây cho đến khi bạn trả lời.</string>
+    <string name="inbox_not_sent">Câu trả lời của bạn chưa được gửi</string>
+    <string name="inbox_already_closed">Yêu cầu đó đã đóng nên câu trả lời của bạn không được dùng.</string>
 </resources>

@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import bot.seira.companion.BuildConfig
 import bot.seira.companion.R
 import bot.seira.companion.core.Session
+import bot.seira.companion.core.moreAsks
 import bot.seira.companion.core.needsYou
 import bot.seira.companion.core.ofBots
 import bot.seira.companion.ui.ArchivedBots
@@ -102,7 +103,7 @@ internal fun HomeShell(navigator: CompanionNavigator, callsEnabled: Boolean = Bu
         label = "home-drawer",
     )
 
-    val waiting = remember(state) { state.waitingCount() }
+    val waiting = remember(state) { state.waitingCount() + state.moreAsks() }
     val board by session.board.collectAsState()
     val needsYou = remember(state, board) { state.needsYou(board).count }
     val problemRuns by session.unseenProblemRuns.collectAsState()

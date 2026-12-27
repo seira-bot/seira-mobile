@@ -23,6 +23,8 @@ public struct ChatUpdate: Identifiable, Hashable, Codable {
     public let line: String
     /// The card to answer, when `kind == .needsYou`.
     public let card: OptionCard?
+    /// The message that holds `card`, so a tap can land on it.
+    public var messageId: String?
 
     public var id: String { chat.conversationID }
 
@@ -97,18 +99,18 @@ extension CompanionState {
         asking(pendingApprovals: pendingApprovals)
     }
 
-    private func asking(pendingApprovals: [(threadId: String, message: Message)]) -> [ChatUpdate] {
+    func asking(pendingApprovals: [(threadId: String, message: Message)]) -> [ChatUpdate] {
         var out: [ChatUpdate] = []
         var seen = Set<String>()
 
         // Newest approval first, one per chat: the pill headlines the most
         // recent thing that stopped, and the sheet lists the rest.
         for pending in pendingApprovals {
-            guard let chat = chat(forThread: pending.threadId), seen.insert(chat.conversationID).inserted else { continue }
+            guard let chat = askingChat(forThread: pending.threadId), seen.insert(chat.conversationID).inserted else { continue }
             let card = pending.message.card
             // The short form: a held send reads "Linear · Create linear
             // comment ×2", never its raw arguments.
-            out.append(ChatUpdate(chat: chat, kind: .needsYou, line: card?.previewLine ?? "", card: card))
+            out.append(ChatUpdate(chat: chat, kind: .needsYou, line: card?.previewLine ?? "", card: card, messageId: pending.message.id))
         }
 
         for bot in bots where bot.hidden != true && bot.tasks?.contains(where: { $0.activity == "waiting-on-you" }) == true {
@@ -116,7 +118,7 @@ extension CompanionState {
                 guard let projected = bot.projected(forThread: task.threadId) else { continue }
                 let chat = Chat.bot(projected)
                 guard seen.insert(chat.conversationID).inserted else { continue }
-                out.append(ChatUpdate(chat: chat, kind: .needsYou, line: "Waiting on you", card: nil))
+                out.append(ChatUpdate(chat: chat, kind: .needsYou, line: openAsks?.words[task.threadId] ?? "Waiting on you", card: nil))
             }
         }
         return out

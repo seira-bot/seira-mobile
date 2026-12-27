@@ -12,6 +12,7 @@
     <string name="workflows_runs">執行記錄</string>
     <string name="workflows_no_runs">還沒有執行記錄</string>
     <string name="workflows_runs_load_failed">無法載入執行記錄。請檢查網路連線後再試一次。</string>
+    <string name="workflows_routines_load_failed">無法載入例行任務。請檢查網路連線後再試一次。</string>
     <string name="workflows_run_bot">負責該次執行的機器人</string>
     <string name="workflows_kind_input">事件資料</string>
     <string name="workflows_kind_rule">規則</string>

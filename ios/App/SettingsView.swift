@@ -19,6 +19,9 @@ struct SettingsView: View {
     @AppStorage(PrefKey.liveCaptions) private var liveCaptions = true
     @AppStorage(PrefKey.advancedMode) private var advancedMode = false
     @AppStorage(PrefKey.botColorBubbles) private var botColorBubbles = false
+    @AppStorage(PrefKey.announcementsRead) private var announcementsRead = ""
+    @State private var announcements: KnownAnnouncements?
+    @State private var peopleRowKnown: KnownPeopleRow?
     @ObservedObject private var planUsage = PlanUsageStore.shared
     private let onConnect: (() -> Void)?
 
@@ -56,6 +59,8 @@ struct SettingsView: View {
         .toolbarBackground(.hidden, for: .navigationBar)
         .background(SwipeBackBridge())
         .task { await session.refreshNotificationAuthorization() }
+        .task(id: announcementsRequest) { await loadAnnouncements() }
+        .task(id: peopleRequest) { await loadPeopleRow() }
         .modifier(PlanUsageRefresh(trigger: "settings"))
         .confirmationDialog(
             "Remove this connection?",
@@ -231,6 +236,7 @@ struct SettingsView: View {
         }
         .disabled(!notificationsAreEnabled)
         .opacity(notificationsAreEnabled ? 1 : 0.5)
+        .onValueChange(of: [notifyApprovals, notifyUpdates]) { _ in session.registerForPush() }
     }
 
     @ViewBuilder private var notificationCaptions: some View {
@@ -422,9 +428,163 @@ struct SettingsView: View {
                         }
                         .buttonStyle(SettingsRowButtonStyle())
                     }
+                    if advancedMode { phoneDevicesRow }
+                    aiSettingsRow
+                    youAndBotsRow
+                    if advancedMode { desktopSettingsRow }
+                    vaultRow
+                    spendingRow
+                    importExportRow
+                    dataSettingsRow
+                    peopleRow
                 }
             }
         }
+    }
+
+    @ViewBuilder private var phoneDevicesRow: some View {
+        SettingsDivider()
+        NavigationLink {
+            PhoneDevicesView()
+        } label: {
+            SettingsLinkLabel(symbol: "iphone", title: "Phone & devices")
+        }
+        .buttonStyle(SettingsRowButtonStyle())
+        .accessibilityIdentifier("phone-devices")
+    }
+
+    @ViewBuilder private var aiSettingsRow: some View {
+        if advancedMode && session.canAdminister {
+            SettingsDivider()
+            NavigationLink {
+                AiSettingsView()
+            } label: {
+                SettingsLinkLabel(symbol: "sparkles", title: "AI")
+            }
+            .buttonStyle(SettingsRowButtonStyle())
+            .accessibilityIdentifier("ai-settings")
+        }
+    }
+
+    @ViewBuilder private var youAndBotsRow: some View {
+        if advancedMode {
+            SettingsDivider()
+            NavigationLink {
+                YouAndBotsView()
+            } label: {
+                SettingsLinkLabel(symbol: "person.2", title: "You and your bots")
+            }
+            .buttonStyle(SettingsRowButtonStyle())
+        }
+    }
+
+    @ViewBuilder private var desktopSettingsRow: some View {
+        SettingsDivider()
+        NavigationLink {
+            DesktopSettingsView()
+        } label: {
+            SettingsLinkLabel(symbol: "display", title: "Desktops & browser")
+        }
+        .buttonStyle(SettingsRowButtonStyle())
+        .accessibilityIdentifier("desktop-settings")
+    }
+
+    @ViewBuilder private var vaultRow: some View {
+        if advancedMode && session.canAdminister {
+            SettingsDivider()
+            NavigationLink {
+                VaultView()
+            } label: {
+                SettingsLinkLabel(symbol: "lock", title: "Vault")
+            }
+            .buttonStyle(SettingsRowButtonStyle())
+            .accessibilityIdentifier("vault")
+        }
+    }
+
+    @ViewBuilder private var spendingRow: some View {
+        if advancedMode && session.canAdminister {
+            SettingsDivider()
+            NavigationLink {
+                SpendingView()
+            } label: {
+                SettingsLinkLabel(symbol: "chart.bar", title: "Spending")
+            }
+            .buttonStyle(SettingsRowButtonStyle())
+            .accessibilityIdentifier("spending")
+        }
+    }
+
+    @ViewBuilder private var importExportRow: some View {
+        if advancedMode && session.canAdminister {
+            SettingsDivider()
+            NavigationLink {
+                ImportExportView()
+            } label: {
+                SettingsLinkLabel(symbol: "arrow.left.arrow.right", title: "Import & export")
+            }
+            .buttonStyle(SettingsRowButtonStyle())
+            .accessibilityIdentifier("import-export")
+        }
+    }
+
+    @ViewBuilder private var dataSettingsRow: some View {
+        if advancedMode && session.canAdminister {
+            SettingsDivider()
+            NavigationLink {
+                DataSettingsView()
+            } label: {
+                SettingsLinkLabel(symbol: "externaldrive", title: "Data")
+            }
+            .buttonStyle(SettingsRowButtonStyle())
+            .accessibilityIdentifier("data-settings")
+        }
+    }
+
+    @ViewBuilder private var peopleRow: some View {
+        if advancedMode, session.canAdminister, let known = peopleRowKnown, known.shows,
+           known.connectionId == session.connection?.id, known.workspaceEpoch == session.workspaceEpoch {
+            SettingsDivider()
+            NavigationLink {
+                PeopleView()
+            } label: {
+                SettingsLinkLabel(symbol: "person", title: "People")
+            }
+            .buttonStyle(SettingsRowButtonStyle())
+            .accessibilityIdentifier("people")
+        }
+    }
+
+    private struct PeopleRequest: Equatable {
+        let connectionId: String
+        let workspaceEpoch: Int
+    }
+
+    /// Whether a computer has a People row. Settings keeps this one fact and nothing else of the answer.
+    private struct KnownPeopleRow {
+        let connectionId: String
+        let workspaceEpoch: Int
+        let shows: Bool
+    }
+
+    private var peopleRequest: PeopleRequest? {
+        guard advancedMode, session.canAdminister, session.status == .live, let id = session.connection?.id
+        else { return nil }
+        return PeopleRequest(connectionId: id, workspaceEpoch: session.workspaceEpoch)
+    }
+
+    /// A place that only its owner uses has no People page.
+    private func loadPeopleRow() async {
+        guard let request = peopleRequest else { return }
+        let load = await session.loadPeople()
+        guard !Task.isCancelled, request == peopleRequest else { return }
+        var shows = true
+        if case let .people(summary) = load { shows = !summary.state.isForOnePerson }
+        if load == .failed, let known = peopleRowKnown, known.connectionId == request.connectionId,
+           known.workspaceEpoch == request.workspaceEpoch { return }
+        peopleRowKnown = KnownPeopleRow(
+            connectionId: request.connectionId, workspaceEpoch: request.workspaceEpoch, shows: shows
+        )
     }
 
     private var advancedSection: some View {
@@ -446,7 +606,7 @@ struct SettingsView: View {
         VStack(spacing: 0) {
             SettingsSectionHeader(title: "Help")
             SettingsCard {
-                ForEach(Array(HelpRow.rows(advancedMode: advancedMode).enumerated()), id: \.element) { index, row in
+                ForEach(Array(HelpRow.rows(advancedMode: advancedMode, announcements: shownAnnouncements != nil).enumerated()), id: \.element) { index, row in
                     if index > 0 { SettingsDivider() }
                     helpRow(row)
                 }
@@ -460,6 +620,17 @@ struct SettingsView: View {
             helpLink(symbol: "book", title: "Help Center", url: "https://github.com/seira-bot/seira/tree/main/docs")
         case .whatsNew:
             helpLink(symbol: "sparkles", title: "What's new", url: "https://github.com/seira-bot/seira/releases")
+        case .announcements:
+            NavigationLink {
+                AnnouncementsView()
+            } label: {
+                SettingsLinkLabel(
+                    symbol: "megaphone",
+                    title: "Announcements",
+                    dot: hasUnreadAnnouncements ? "New announcements" : nil
+                )
+            }
+            .buttonStyle(SettingsRowButtonStyle())
         case .faq:
             helpLink(symbol: "questionmark.circle", title: "Questions and answers", url: "https://seira.bot/#faq")
         case .report:
@@ -473,6 +644,49 @@ struct SettingsView: View {
                 SettingsLinkLabel(symbol: "info.circle", title: "About Seira")
             }
             .buttonStyle(SettingsRowButtonStyle())
+        }
+    }
+
+    /// The cards that a computer offered. They stay while it reconnects, so an
+    /// open Announcements page keeps the row that it came from.
+    private struct KnownAnnouncements {
+        let connectionId: String
+        /// Nil when that computer has no Announcements page.
+        let cards: [Announcement]?
+    }
+
+    private struct AnnouncementsRequest: Equatable {
+        let connectionId: String
+        let language: String
+    }
+
+    private var announcementsRequest: AnnouncementsRequest? {
+        guard advancedMode, session.status == .live, let id = session.connection?.id else { return nil }
+        return AnnouncementsRequest(connectionId: id, language: AppLanguage.resolved(language).tag)
+    }
+
+    private var shownAnnouncements: [Announcement]? {
+        announcements?.connectionId == session.connection?.id ? announcements?.cards : nil
+    }
+
+    private var hasUnreadAnnouncements: Bool {
+        guard let id = session.connection?.id, let cards = shownAnnouncements else { return false }
+        return AnnouncementRules.hasUnread(cards, readAt: AnnouncementReadMarks.mark(for: id, in: announcementsRead))
+    }
+
+    private func loadAnnouncements() async {
+        guard let request = announcementsRequest else { return }
+        let loaded = await session.loadAnnouncements(language: request.language)
+        guard !Task.isCancelled else { return }
+        switch loaded {
+        case let .cards(cards):
+            announcements = KnownAnnouncements(connectionId: request.connectionId, cards: cards)
+        case .unavailable:
+            announcements = KnownAnnouncements(connectionId: request.connectionId, cards: nil)
+        case .failed:
+            if announcements?.connectionId != request.connectionId {
+                announcements = KnownAnnouncements(connectionId: request.connectionId, cards: [])
+            }
         }
     }
 

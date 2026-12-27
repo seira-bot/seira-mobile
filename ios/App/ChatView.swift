@@ -176,6 +176,11 @@ struct ChatView: View {
     @State private var showingApprovalMode = false
     /// The runtime the + sheet's approval row was tapped on. The sheet is shown for it and for no other.
     @State private var approvalRuntime: RuntimeBinding?
+    @State private var worksOnConfig: ConfigStatus?
+    /// The runtime the + sheet's Works on row was tapped on.
+    @State private var worksOnRuntime: RuntimeBinding?
+    /// The runtime the + sheet's Call mode row was tapped on.
+    @State private var callModeRuntime: RuntimeBinding?
     @State private var copiedNotice = false
     @State private var showingPhotoPicker = false
     @State private var showingFileImporter = false
@@ -481,6 +486,11 @@ struct ChatView: View {
         .task(id: threadId) { await enterThread() }
         .task(id: threadId) { await session.keepOpen(threadId) }
         .modifier(PlanUsageSupport(trigger: threadId, showingSheet: $showingPlanUsage))
+        .modifier(WorksOnSupport(
+            bot: advancedMode ? currentBot : nil, threadId: threadId, plusOpen: showingPlus,
+            config: $worksOnConfig, shownRuntime: $worksOnRuntime
+        ))
+        .modifier(CallModeSupport(isBot: currentBot != nil, threadId: threadId, shownRuntime: $callModeRuntime))
         .task(id: teachGateKey) { await refreshTeachGate() }
         .onValueChange(of: selectedThreadWasRemoved) { removed in
             if removed { dismiss() }
@@ -1372,7 +1382,7 @@ struct ChatView: View {
     /// device holds the line. A call that stopped on some other chat does
     /// not hide it: that notice is only visible there.
     private var canStartLiveCall: Bool {
-        liveCall.machine.allowsStart(onThread: threadId) && session.state.liveCall?.isRunning != true
+        liveCall.machine.offersCall(onThread: threadId, line: session.state.liveCall)
     }
 
     // MARK: - Header
@@ -1563,8 +1573,13 @@ struct ChatView: View {
     private var toolActions: [AddToChatAction] {
         ChatAdvanced.plusTools(
             current, advanced: advancedMode, learnAllowed: learnAllowed,
-            goalRunning: GoalChip.text(messages) != nil
+            goalRunning: GoalChip.text(messages) != nil, worksOn: worksOnRow != nil
         ).map { toolAction($0) } + [formattingAction]
+    }
+
+    private var worksOnRow: WorksOnRow? {
+        guard advancedMode, let bot = currentBot else { return nil }
+        return session.worksOnRow(bot: bot, threadId: threadId, config: worksOnConfig)
     }
 
     private var formattingAction: AddToChatAction {
@@ -1594,13 +1609,35 @@ struct ChatView: View {
                 id: "tool-teach", systemImage: "graduationcap", title: "Teach a task",
                 subtitle: "Draft a reusable skill from this conversation"
             ) { useTool(.teach) }
+        case .worksOn:
+            let shown = worksOnRow
+            return AddToChatAction(
+                id: "tool-works-on", systemImage: "laptopcomputer", title: "Works on",
+                subtitle: shown?.place.title ?? "Auto", readOnly: shown?.canChange != true
+            ) { openWorksOn() }
         case .approval:
             let mode = currentBot.flatMap { session.approvalMode(bot: $0, threadId: threadId) } ?? .ask
             return AddToChatAction(
                 id: "tool-approval", systemImage: "shield", title: "Before \(current.name) acts",
                 subtitle: mode.title
             ) { openApprovalMode() }
+        case .callMode:
+            return AddToChatAction(
+                id: "tool-call-mode", systemImage: "phone", title: "Call mode", subtitle: "Live"
+            ) { openCallMode() }
         }
+    }
+
+    private func openCallMode() {
+        dictation.stop()
+        composerFocused = false
+        callModeRuntime = session.currentRuntimeBinding()
+    }
+
+    private func openWorksOn() {
+        dictation.stop()
+        composerFocused = false
+        worksOnRuntime = session.currentRuntimeBinding()
     }
 
     private func openApprovalMode() {
@@ -3940,6 +3977,8 @@ struct CardView: View {
             .seiraCard(radius: 22)
             .modifier(CardSwipeFrame(enabled: canSwipe(card), swiping: $swiping, onDecision: arm))
             .feedback(.success, trigger: card.outcome?.isPositive == true)
+            // An answer the computer took stays taken when the card scrolls away before its patch arrives.
+            .onAppear { if card.isPending, actions.isSettled(card) { answering = true } }
         }
     }
 
@@ -3963,11 +4002,14 @@ struct CardView: View {
         Haptics.selection()
         answering = true
         Task {
+            var taken = false
             await answer.send { card, choice, runtime in
-                await actions.answer(card, choice: choice, rememberingPermission: false, confirmedFor: runtime)
+                taken = await actions.answer(
+                    card, choice: choice, rememberingPermission: false, confirmedFor: runtime
+                ).isTaken
             }
             armed = nil
-            answering = false
+            answering = taken
         }
     }
 
@@ -4117,8 +4159,7 @@ struct CardView: View {
                 Haptics.selection()
                 answering = true
                 Task {
-                    await actions.allowForSession(card, advancedMode: advancedMode)
-                    answering = false
+                    answering = await actions.allowForSession(card, advancedMode: advancedMode).isTaken
                 }
             } label: {
                 Text("Allow for this session")
@@ -4169,8 +4210,7 @@ struct CardView: View {
                 answering = true
                 Task {
                     await actions.alwaysAllow(card)
-                    await actions.answer(card, choice: allow, rememberingPermission: false)
-                    answering = false
+                    answering = await actions.answer(card, choice: allow, rememberingPermission: false).isTaken
                 }
             }
             .font(.seira(12, .regular, relativeTo: .caption))
@@ -4232,8 +4272,7 @@ struct CardView: View {
         Haptics.selection()
         answering = true
         Task {
-            await actions.answer(card, choice: option)
-            answering = false
+            answering = await actions.answer(card, choice: option).isTaken
         }
     }
 

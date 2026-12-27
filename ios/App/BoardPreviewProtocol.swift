@@ -2,13 +2,15 @@
 import Foundation
 
 /// Answers the requests of `-board-preview` from made-up data. `-board-preview-kind` picks the answer of the Board:
-/// full, goals, empty, missing, refused or offline. A move of the full Board or of a part of a goal lasts until the app ends. Estates answers for
+/// full, goals, empty, missing, refused or offline. A move of the full Board or of a part of a goal lasts until the app ends, and so
+/// does a new todo of the full Board. A todo with the title "Refuse" is refused. Estates answers for
 /// full and empty, and refuses a delete. Every request is intercepted, so no computer is reached.
 final class BoardPreviewProtocol: URLProtocol {
     override class func canInit(with request: URLRequest) -> Bool { true }
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
 
     private static var moved: [String: String] = [:]
+    private static var added: [[String: Any]] = []
 
     override func startLoading() {
         let kind = UserDefaults.standard.string(forKey: "board-preview-kind") ?? "full"
@@ -25,6 +27,8 @@ final class BoardPreviewProtocol: URLProtocol {
             answer(200, ["cards": Self.goalCards()])
         case ("/api/board/move", "full"), ("/api/board/move", "goals"):
             move()
+        case ("/api/todos", "full"):
+            addTodo()
         case ("/api/published-apps", "full"):
             answer(200, ["apps": Self.estates(), "included": ["used": 1, "max": 3]])
         case ("/api/published-apps", "empty"):
@@ -40,7 +44,21 @@ final class BoardPreviewProtocol: URLProtocol {
 
     override func stopLoading() {}
 
-    private func move() {
+    private func addTodo() {
+        guard let todos = sentBody()?["todos"] as? [[String: String]], let todo = todos.first,
+              let title = todo["title"], let bot = todo["botId"] else {
+            answer(400, ["error": "From a phone, add one todo at a time, with only a title, a note and a bot."])
+            return
+        }
+        if title == "Refuse" {
+            answer(403, ["error": "You cannot give work to this bot."])
+            return
+        }
+        Self.added.append(Self.card("todo:new-\(Self.added.count)", "todo", "open", title, bot: bot, minutes: 0))
+        answer(200, ["todos": [todo]])
+    }
+
+    private func sentBody() -> [String: Any]? {
         var data = request.httpBody ?? Data()
         if data.isEmpty, let stream = request.httpBodyStream {
             stream.open()
@@ -50,8 +68,12 @@ final class BoardPreviewProtocol: URLProtocol {
                 data.append(contentsOf: buffer.prefix(count))
             }
         }
-        let body = (try? JSONSerialization.jsonObject(with: data)) as? [String: String]
-        guard let id = body?["cardId"], let column = body?["column"] else {
+        return (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
+    }
+
+    private func move() {
+        let body = sentBody()
+        guard let id = body?["cardId"] as? String, let column = body?["column"] as? String else {
             answer(400, ["error": "cardId and a column of the Board are required, and reason is at most 200 characters"])
             return
         }
@@ -85,7 +107,7 @@ final class BoardPreviewProtocol: URLProtocol {
 
     private static func cards() -> [[String: Any]] {
         let scout = "preview-scout", pixel = "preview-pixel", forge = "preview-forge"
-        return [
+        return added + [
             card("handoff:1", "todo", "queued", "Draft the launch post", bot: pixel, minutes: 6),
             card("todo:1", "todo", "open", "Find a venue for the team day", bot: "", minutes: 40),
             card("todo:2", "todo", "scheduled", "Renew the domain", bot: scout, minutes: 55),

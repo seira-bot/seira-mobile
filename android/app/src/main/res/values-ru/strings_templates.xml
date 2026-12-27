@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="new_chat_import">Импортировать</string>
     <string name="templates_title">Шаблоны</string>
     <string name="templates_subtitle">Начните с готового сценария или создайте свой.</string>
     <string name="templates_search">Поиск шаблонов</string>

@@ -54,7 +54,7 @@ final class ApprovalSafetyUITests: XCTestCase {
         XCTAssertTrue(app.buttons["tab-inbox"].label.contains("1 waiting"), "nothing was answered")
     }
 
-    /// A left swipe only moves the card; it never answers.
+    /// A left swipe only puts the card off; it never answers, and Show brings the card back.
     @MainActor
     func testLeftSwipeAnswersNothing() {
         let app = launchFleet(advanced: false)
@@ -63,8 +63,12 @@ final class ApprovalSafetyUITests: XCTestCase {
         XCTAssertTrue(card.waitForExistence(timeout: 10))
         card.swipeLeft()
         XCTAssertFalse(confirmation(app, timeout: 2).exists, "a left swipe asks nothing")
-        XCTAssertTrue(card.exists, "the request still waits")
+        XCTAssertTrue(waitUntilGone(card), "the only card left the stack")
+        XCTAssertTrue(app.descendants(matching: .any)["decision-all-later"].exists, "the Inbox says where the card went")
         XCTAssertTrue(app.buttons["tab-inbox"].label.contains("1 waiting"), "nothing was answered")
+        record("Everything put off", app)
+        app.buttons["decision-later-show"].tap()
+        XCTAssertTrue(card.waitForExistence(timeout: 5), "Show brings the card back")
     }
 
     @MainActor

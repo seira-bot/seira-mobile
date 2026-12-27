@@ -122,4 +122,16 @@ final class BotActionRulesTests: XCTestCase {
         XCTAssertFalse(BotActionRules.isPinned(bot(threadId: "t1")))
         XCTAssertTrue(BotActionRules.isPinned(bot(threadId: "t1", pinned: true)))
     }
+
+    func testDuplicateNeedsTheComputersOfferAndAnUnpausedSharedBot() {
+        let plain = bot(threadId: "t1")
+        let known = PauseState()
+        XCTAssertFalse(BotActionRules.visible(for: plain, canAdminister: true, pause: known).contains(.duplicate))
+        XCTAssertTrue(BotActionRules.visible(for: plain, canAdminister: true, pause: known, canDuplicate: true).contains(.duplicate))
+        XCTAssertTrue(BotActionRules.visible(for: plain, canDuplicate: true).contains(.duplicate))
+        XCTAssertFalse(BotActionRules.visible(for: plain, canAdminister: true, pause: nil, canDuplicate: true).contains(.duplicate))
+        var own = plain
+        own.defaultBot = .object(["person": .string("sam@example.com")])
+        XCTAssertFalse(BotActionRules.visible(for: own, canDuplicate: true).contains(.duplicate))
+    }
 }

@@ -16,11 +16,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -29,7 +25,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
@@ -43,12 +41,12 @@ import bot.seira.companion.ui.CharacterMood
 import bot.seira.companion.ui.ChatAvatar
 import bot.seira.companion.ui.ChatUpdate
 import bot.seira.companion.ui.TactileAction
+import bot.seira.companion.ui.localizedMobileCopy
 import bot.seira.companion.ui.localizedUpdateLine
 import bot.seira.companion.ui.play
 import bot.seira.companion.ui.rememberHaptics
 import bot.seira.companion.ui.theme.Seira
 import bot.seira.companion.ui.theme.SeiraType
-import kotlinx.coroutines.launch
 
 /**
  * One decision that waits for the person. [onAnswer] must be the same session call
@@ -58,16 +56,19 @@ import kotlinx.coroutines.launch
 @Composable
 internal fun DecisionCard(
     update: ChatUpdate,
-    onAnswer: suspend (OptionCard, String) -> Unit,
+    onAnswer: (OptionCard, String) -> Unit,
     onOpenChat: () -> Unit,
+    onLater: () -> Unit,
     modifier: Modifier = Modifier,
-    /** Puts the card at the back of the deck; null when nothing waits behind it. */
-    onNotNow: (() -> Unit)? = null,
+    sending: Boolean = false,
+    /** Why the last answer did not arrive. The card still waits. */
+    failure: String? = null,
+    onRetry: () -> Unit = {},
+    /** The place of the card in the deck, as "2 of 3"; null for a card alone. */
+    position: String? = null,
 ) {
     val colors = Seira.colors
-    val scope = rememberCoroutineScope()
     val haptics = rememberHaptics()
-    var answering by remember(update.id) { mutableStateOf(false) }
 
     val card = update.card
     val answer = remember(card) { InboxDecisions.answer(card) }
@@ -102,6 +103,14 @@ internal fun DecisionCard(
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(text = kindLabel, style = SeiraType.caption, color = colors.warning)
+            }
+            if (position != null) {
+                Text(
+                    text = position,
+                    style = SeiraType.caption,
+                    color = colors.ink3,
+                    modifier = Modifier.testTag("decision-position"),
+                )
             }
         }
 
@@ -142,11 +151,7 @@ internal fun DecisionCard(
                 val choose: (String) -> Unit = { option ->
                     if (card != null) {
                         haptics.play(TactileAction.CHOOSE_APPROVAL)
-                        answering = true
-                        scope.launch {
-                            onAnswer(card, option)
-                            answering = false
-                        }
+                        onAnswer(card, InboxDecisions.reply(card, option))
                     }
                 }
                 val sideBySide = card?.stacksOptions == false && answer.labels.size == 2
@@ -156,7 +161,7 @@ internal fun DecisionCard(
                             DecisionButton(
                                 label = option,
                                 filled = option == answer.primary,
-                                enabled = !answering,
+                                enabled = !sending,
                                 onClick = { choose(option) },
                                 modifier = Modifier.weight(1f),
                             )
@@ -171,7 +176,8 @@ internal fun DecisionCard(
                             DecisionButton(
                                 label = option,
                                 filled = option == answer.primary,
-                                enabled = !answering && card != null,
+                                enabled = !sending && card != null,
+                                detail = answer.details[option],
                                 onClick = { choose(option) },
                             )
                         }
@@ -192,6 +198,46 @@ internal fun DecisionCard(
             DecisionAnswer.None -> Unit
         }
 
+        if (sending) {
+            Text(
+                text = stringResource(R.string.mobile_sending_cf765512),
+                style = SeiraType.caption,
+                color = colors.ink3,
+                modifier = Modifier.testTag("decision-sending"),
+            )
+        } else if (failure != null) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .semantics { liveRegion = LiveRegionMode.Polite }
+                    .testTag("decision-failed"),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        text = stringResource(R.string.inbox_not_sent),
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = colors.danger,
+                    )
+                    Text(
+                        text = localizedMobileCopy(failure),
+                        fontSize = 13.sp,
+                        color = colors.ink2,
+                        maxLines = 3,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                DecisionButton(
+                    label = stringResource(R.string.mobile_try_again_042c862e),
+                    filled = false,
+                    enabled = true,
+                    onClick = onRetry,
+                )
+            }
+        }
+
         val openLabel = stringResource(R.string.inbox_open_chat_with, update.chat.name)
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -202,11 +248,11 @@ internal fun DecisionCard(
                 onClick = onOpenChat,
                 modifier = Modifier.semantics { contentDescription = openLabel },
             )
-            if (onNotNow != null) {
+            if (!sending) {
                 DecisionLink(
-                    text = stringResource(R.string.mobile_not_now_e4571490),
-                    onClick = onNotNow,
-                    modifier = Modifier.testTag("decision-not-now"),
+                    text = stringResource(R.string.briefing_later),
+                    onClick = onLater,
+                    modifier = Modifier.testTag("decision-later"),
                 )
             }
         }
@@ -238,26 +284,33 @@ private fun DecisionButton(
     enabled: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    detail: String? = null,
 ) {
     val colors = Seira.colors
-    Box(
+    val shape = if (detail == null) CircleShape else RoundedCornerShape(18.dp)
+    val ink = if (filled) colors.onPrimary else colors.ink
+    Column(
         modifier = modifier
             .heightIn(min = 48.dp)
             .alpha(if (enabled) 1f else 0.5f)
-            .clip(CircleShape)
-            .background(if (filled) colors.primary else Color.Transparent, CircleShape)
-            .then(if (filled) Modifier else Modifier.border(1.dp, colors.line2, CircleShape))
+            .clip(shape)
+            .background(if (filled) colors.primary else Color.Transparent, shape)
+            .then(if (filled) Modifier else Modifier.border(1.dp, colors.line2, shape))
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            .padding(horizontal = 18.dp),
-        contentAlignment = Alignment.Center,
+            .padding(horizontal = 18.dp, vertical = if (detail == null) 0.dp else 8.dp),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = if (detail == null) Alignment.CenterHorizontally else Alignment.Start,
     ) {
         Text(
             text = label,
             fontSize = 14.sp,
             fontWeight = FontWeight.Medium,
-            color = if (filled) colors.onPrimary else colors.ink,
+            color = ink,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
+        if (detail != null) {
+            Text(text = detail, fontSize = 12.5.sp, color = colors.ink2, maxLines = 3, overflow = TextOverflow.Ellipsis)
+        }
     }
 }

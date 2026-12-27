@@ -4,6 +4,7 @@ package bot.seira.companion.core
 enum class HelpRow {
     HELP_CENTER,
     WHATS_NEW,
+    ANNOUNCEMENTS,
     FAQ,
     REPORT,
     PRIVACY,
@@ -11,8 +12,9 @@ enum class HelpRow {
     ;
 
     companion object {
-        fun rows(advancedMode: Boolean): List<HelpRow> =
-            if (advancedMode) entries else listOf(FAQ, REPORT, PRIVACY)
+        /** [announcements] is whether the connected computer offers that page. */
+        fun rows(advancedMode: Boolean, announcements: Boolean): List<HelpRow> =
+            if (advancedMode) entries.filter { it != ANNOUNCEMENTS || announcements } else listOf(FAQ, REPORT, PRIVACY)
     }
 }
 

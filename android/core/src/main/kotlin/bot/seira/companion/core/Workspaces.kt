@@ -45,6 +45,8 @@ data class PhoneWorkspaceSwitch(
     val workspaceId: String,
     val environmentId: String? = null,
     val state: String = "pending",
+    /** The computer can end this switch now, because it waits. An older computer never says so. */
+    val canCancel: Boolean = false,
 ) {
     val isDone: Boolean get() = state == "done"
     val isEnded: Boolean get() = state == "failed" || state == "cancelled" || state == "superseded"

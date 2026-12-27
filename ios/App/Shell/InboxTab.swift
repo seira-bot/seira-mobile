@@ -18,7 +18,14 @@ struct InboxTab: View {
         let open: [String]
     }
 
+    /// The computer that a new todo is for.
+    private struct NewTodo: Identifiable {
+        let id = UUID()
+        let binding: AccessBinding?
+    }
+
     @ObservedObject var board: BoardModel
+    @ObservedObject var todos: TodoModel
     let open: (Chat) -> Void
     let openGoal: (String) -> Void
     var openBriefing: () -> Void = {}
@@ -29,6 +36,7 @@ struct InboxTab: View {
     @State private var runs: [RoutineRun] = []
     @State private var segment = Segment.inbox
     @State private var redo: BoardRedo?
+    @State private var newTodo: NewTodo?
     @State private var decided: [AnsweredAsk] = []
     /// The computer `decided` was read from, so another one never shows it.
     @State private var decidedBinding: AccessBinding?
@@ -40,11 +48,22 @@ struct InboxTab: View {
     var body: some View {
         let shown = board.state(for: session.accessBinding())
         let all = updates
-        let needs = NeedsYou(updates: all, board: shown)
+        let needs = NeedsYou(updates: all, board: shown, moreAsks: session.state.moreAsks())
         let showsBoard = shown.isOffered && segment == .board
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 12) {
-                HomeTitle(text: "Inbox")
+                HStack(alignment: .top, spacing: 0) {
+                    HomeTitle(text: "Inbox")
+                    if showsBoard, todos.isOffered(for: session.accessBinding()), !Todos.bots(session.state.bots).isEmpty {
+                        HomeGroupIconButton(icon: .plus, label: Text("Add a todo")) {
+                            Haptics.selection()
+                            todos.forgetAdd()
+                            newTodo = NewTodo(binding: session.accessBinding())
+                        }
+                        .accessibilityIdentifier("board-todo-add")
+                        .padding(.trailing, HomeRowMetrics.side)
+                    }
+                }
                 if shown.isOffered {
                     SeiraSegments(selection: $segment, options: [(Segment.inbox, "Inbox"), (Segment.board, "Board")])
                         .padding(.horizontal, HomeRowMetrics.side)
@@ -54,7 +73,7 @@ struct InboxTab: View {
                         board: shown,
                         needs: needs,
                         moves: board.moves(for: session.accessBinding()),
-                        retry: { Task { await reloadBoard() } },
+                        retry: { Task { await reloadBoard(byPerson: true) } },
                         move: { move($0) },
                         openGoal: { openGoal($0.id) },
                         open: open
@@ -66,12 +85,12 @@ struct InboxTab: View {
             .padding(.bottom, 12)
         }
         .refreshable {
-            if showsBoard {
-                await reloadBoard()
-            } else {
+            let onBoard = showsBoard
+            await reloadBoard(byPerson: true)
+            if !onBoard {
+                await session.loadOpenAsks()
                 await reload()
                 await reloadDecided()
-                await reloadBoard()
             }
         }
         .task { await reload() }
@@ -87,12 +106,20 @@ struct InboxTab: View {
             guard session.status != .connecting else { return }
             await reloadBoard()
         }
+        .task(id: shown.cards == nil ? nil : session.accessBinding()) {
+            // The Board can also load later, by a read that the session starts itself.
+            guard shown.cards != nil else { return }
+            await session.checkBoardMoves()
+            await session.checkTodos()
+        }
         .modifier(BoardRedoAlert(redo: $redo))
+        .sheet(item: $newTodo) { NewTodoSheet(todos: todos, binding: $0.binding) }
     }
 
-    private func reloadBoard() async {
-        await session.refreshBoard()
+    private func reloadBoard(byPerson: Bool = false) async {
+        await session.refreshBoard(byPerson: byPerson)
         await session.checkBoardMoves()
+        await session.checkTodos()
     }
 
     private func move(_ card: BoardCard) {
@@ -108,13 +135,22 @@ struct InboxTab: View {
         }
         if needs.isCaughtUp, session.state.answered { quietCard }
         if !needs.chats.isEmpty {
-            DecisionDeck(decisions: needs.chats, open: open)
+            DecisionDeck(decisions: session.state.decisions()) { openAsk($0) }
         }
         work(needs.cards)
         if !decided.isEmpty && decidedBinding == session.accessBinding() {
             decidedList
         }
         news(reviews: reviews, finished: finished)
+    }
+
+    /// Opens the chat of a card, on the message that holds it.
+    private func openAsk(_ ask: ChatUpdate) {
+        Task {
+            let chat = await session.chatToOpen(for: ask)
+            open(chat)
+            if let messageId = ask.messageId { session.focusAsk(messageId, inThread: chat.threadId) }
+        }
     }
 
     /// The work of the Board that needs the person, as rows of the list around it.
@@ -339,250 +375,11 @@ struct NeedsYouCount<Content: View>: View {
     @EnvironmentObject private var session: Session
 
     var body: some View {
-        content(NeedsYou(updates: updates, board: board.state(for: session.accessBinding())).count)
-    }
-}
-
-private struct DecisionCard: View {
-    let update: ChatUpdate
-    let open: (Chat) -> Void
-
-    @EnvironmentObject private var session: Session
-    @State private var answering = false
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .top, spacing: 12) {
-                ChatAvatarView(
-                    chat: update.chat, size: 40,
-                    state: CharacterMood.forChat(update.chat, in: session.state),
-                    members: session.state.members(of: update.chat)
-                )
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(verbatim: update.chat.name)
-                        .font(.seira(16, .semibold, relativeTo: .body))
-                        .foregroundStyle(Color.seiraInk)
-                    Text(verbatim: update.line.isEmpty ? " " : update.line)
-                        .font(.seira(14, relativeTo: .subheadline))
-                        .foregroundStyle(Color.seiraInk2)
-                        .lineLimit(4)
-                }
-                Spacer(minLength: 0)
-            }
-            actions
-        }
-        .padding(18)
-        .background(Color.seiraS1, in: RoundedRectangle(cornerRadius: 30, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 30, style: .continuous).strokeBorder(Color.seiraLine, lineWidth: 0.5))
-        .shadow(color: .black.opacity(0.18), radius: 18, y: 8)
-    }
-
-    @ViewBuilder private var actions: some View {
-        switch InboxLogic.action(for: update.card) {
-        case let .options(labels, primary):
-            VStack(alignment: .leading, spacing: 8) {
-                ForEach(labels, id: \.self) { label in
-                    pill(Text(verbatim: label), primary: label == primary) { answer(label) }
-                }
-                pill(Text("Open in chat"), primary: false) { open(update.chat) }
-            }
-        case .answerInChat:
-            pill(Text("Answer in chat"), primary: true) { open(update.chat) }
-        }
-    }
-
-    private func pill(_ label: Text, primary: Bool, action: @escaping () -> Void) -> some View {
-        let fill: Color = primary ? .seiraAcc : .seiraS2
-        let ink: Color = primary ? .seiraOnAcc : .seiraFg
-        return Button(action: action) {
-            label
-                .font(.seira(14, .semibold, relativeTo: .subheadline))
-                .foregroundStyle(ink)
-                .padding(.horizontal, 14)
-                .frame(minHeight: 44)
-                .background(fill, in: Capsule())
-                .contentShape(Capsule())
-        }
-        .buttonStyle(.plain)
-        .disabled(answering)
-    }
-
-    private func answer(_ choice: String) {
-        guard let card = update.card, !answering else { return }
-        Haptics.selection()
-        answering = true
-        Task {
-            await session.answer(chat: update.chat, card: card, choice: choice, rememberingPermission: false)
-            answering = false
-        }
-    }
-}
-
-/// The decisions as a stack of cards, one in front. A swipe never answers: right asks to confirm the
-/// main answer (seira-bot/seira#602), left only moves the card to the back of the stack. The confirmation
-/// shows the request itself and holds only for that request on the runtime it was shown for.
-private struct DecisionDeck: View {
-    let decisions: [ChatUpdate]
-    let open: (Chat) -> Void
-
-    @EnvironmentObject private var session: Session
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var later: [String] = []
-    @State private var dragX: CGFloat = 0
-    @State private var confirming: ChatUpdate?
-    @State private var confirmingRuntime: RuntimeBinding?
-
-    private static let threshold: CGFloat = 110
-
-    private var deck: [ChatUpdate] {
-        let back = later.compactMap { id in decisions.first { $0.id == id } }
-        return decisions.filter { !later.contains($0.id) } + back
-    }
-
-    var body: some View {
-        let cards = deck
-        VStack(spacing: 10) {
-            ZStack(alignment: .top) {
-                ForEach(Array(cards.prefix(3).enumerated().reversed()), id: \.element.id) { index, update in
-                    card(update, index: index)
-                }
-            }
-            .padding(.bottom, CGFloat(min(cards.count, 3) - 1) * 12)
-            hint(count: cards.count)
-        }
-        .padding(.horizontal, HomeRowMetrics.side)
-        .confirmationDialog(
-            Text(confirmTitle),
-            isPresented: Binding(get: { confirming != nil }, set: { if !$0 { endConfirming() } }),
-            titleVisibility: .visible,
-            presenting: confirming
-        ) { update in
-            if case let .options(_, primary?) = InboxLogic.action(for: update.card) {
-                Button { confirm(update, primary) } label: { Text(verbatim: primary) }
-            }
-            Button("Open in chat") { open(update.chat) }
-            Button("Cancel", role: .cancel) {}
-        } message: { update in
-            Text(verbatim: Self.request(update))
-        }
-        // The confirmation belongs to one request on one runtime: it closes when either goes away.
-        .onValueChange(of: session.runtimeGeneration) { _ in endConfirming() }
-        .onValueChange(of: decisions.compactMap { $0.card?.requestId }) { pending in
-            guard let id = confirming?.card?.requestId, !pending.contains(id) else { return }
-            endConfirming()
-        }
-    }
-
-    /// What the person is asked to approve, as the card says it: its title, what it does, the card's line and the tool.
-    static func request(_ update: ChatUpdate) -> String {
-        let card = update.card
-        var shown: [String] = []
-        for part in [card?.title, card?.subtitle, update.line, card?.tool] {
-            let text = part?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-            if !text.isEmpty, !shown.contains(text) { shown.append(text) }
-        }
-        return shown.joined(separator: "\n")
-    }
-
-    private func beginConfirming(_ update: ChatUpdate) {
-        confirmingRuntime = session.currentRuntimeBinding()
-        confirming = update
-    }
-
-    private func endConfirming() {
-        confirming = nil
-        confirmingRuntime = nil
-    }
-
-    /// Sends the answer only if the same request still waits, on the runtime the confirmation was shown for.
-    private func confirm(_ update: ChatUpdate, _ choice: String) {
-        let runtime = confirmingRuntime
-        endConfirming()
-        guard let runtime, session.isCurrent(runtime),
-              let requestId = update.card?.requestId,
-              let current = decisions.first(where: { $0.card?.requestId == requestId }) else {
-            Haptics.notification(.error)
-            return
-        }
-        answer(current, choice, confirmedFor: runtime)
-    }
-
-    private var confirmTitle: String {
-        guard let confirming else { return "" }
-        return String(localized: "Answer \(confirming.chat.name)?")
-    }
-
-    private func card(_ update: ChatUpdate, index: Int) -> some View {
-        let front = index == 0
-        return DecisionCard(update: update, open: open)
-            .accessibilityElement(children: .contain)
-            .accessibilityIdentifier(front ? "decision-card" : "decision-card-behind")
-            .allowsHitTesting(front)
-            .accessibilityHidden(!front)
-            .scaleEffect(1 - CGFloat(index) * 0.05, anchor: .top)
-            .offset(y: CGFloat(index) * 12)
-            .opacity(front ? 1 : 0.75 - Double(index) * 0.2)
-            .offset(x: front ? dragX : 0)
-            .rotationEffect(.degrees(front ? Double(dragX / 28) : 0), anchor: .bottom)
-            .simultaneousGesture(swipe(update))
-            .accessibilityAction(named: Text("Later")) { moveBack(update) }
-    }
-
-    private func swipe(_ update: ChatUpdate) -> some Gesture {
-        DragGesture(minimumDistance: 24)
-            .onChanged { value in
-                guard abs(value.translation.width) > abs(value.translation.height) else { return }
-                dragX = value.translation.width
-            }
-            .onEnded { value in
-                let x = value.translation.width
-                if x > Self.threshold {
-                    Haptics.selection()
-                    if case .options(_, _?) = InboxLogic.action(for: update.card) {
-                        beginConfirming(update)
-                    } else {
-                        open(update.chat)
-                    }
-                } else if x < -Self.threshold {
-                    moveBack(update)
-                }
-                withAnimation(reduceMotion ? nil : .spring(response: 0.42, dampingFraction: 0.72)) { dragX = 0 }
-            }
-    }
-
-    private func moveBack(_ update: ChatUpdate) {
-        guard decisions.count > 1 else { return }
-        Haptics.selection()
-        withAnimation(reduceMotion ? nil : .spring(response: 0.42, dampingFraction: 0.8)) {
-            later.removeAll { $0 == update.id }
-            later.append(update.id)
-        }
-    }
-
-    private func hint(count: Int) -> some View {
-        HStack {
-            Text(verbatim: "← ") + Text("Later")
-            Spacer(minLength: 8)
-            Text(count == 1 ? "1 waiting" : "\(count) waiting")
-            Spacer(minLength: 8)
-            Text("Answer") + Text(verbatim: " →")
-        }
-        .font(.seira(13, relativeTo: .caption))
-        .foregroundStyle(Color.seiraInk3)
-        .padding(.horizontal, 6)
-        .accessibilityHidden(true)
-    }
-
-    /// The task carries the runtime the person confirmed. The session checks it again when the request goes out,
-    /// against the live pending state of this thread and request, and sends nothing if either has changed since.
-    private func answer(_ update: ChatUpdate, _ choice: String, confirmedFor runtime: RuntimeBinding) {
-        guard let card = update.card else { return }
-        Haptics.selection()
-        Task {
-            await session.answer(
-                chat: update.chat, card: card, choice: choice, rememberingPermission: false, confirmedFor: runtime
-            )
-        }
+        content(NeedsYou(
+            updates: updates,
+            board: board.state(for: session.accessBinding()),
+            moreAsks: session.state.moreAsks()
+        ).count)
     }
 }
 

@@ -46,6 +46,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import bot.seira.companion.core.AskQuestion
 import bot.seira.companion.core.AskQuestionAnswer
+import bot.seira.companion.core.AskResult
 import bot.seira.companion.core.Chat
 import bot.seira.companion.core.Message
 import kotlinx.coroutines.launch
@@ -86,6 +87,7 @@ internal fun QuestionCardView(chat: Chat, message: Message, haptics: Haptics) {
     // The harness settles the card, but only after a round trip. Holding the
     // sent answer closes the window where the buttons are still live.
     var sent by remember(message.id) { mutableStateOf<String?>(null) }
+    val taken = remember(message.id) { card.requestId in session.state.value.settledAsks }
 
     fun answersFor(position: Int): List<String> {
         val chosen = picked[position].orEmpty().sorted().toMutableList()
@@ -99,7 +101,7 @@ internal fun QuestionCardView(chat: Chat, message: Message, haptics: Haptics) {
     val current = questions[index]
     val answeredCount = questions.indices.count { answersFor(it).isNotEmpty() }
     val complete = answeredCount == questions.size
-    val settled = card.answered != null || sent != null
+    val settled = card.answered != null || sent != null || taken
 
     fun choose(label: String) {
         if (settled) return
@@ -139,12 +141,14 @@ internal fun QuestionCardView(chat: Chat, message: Message, haptics: Haptics) {
         scope.launch {
             // A question only ever answers with text; the harness rejects an
             // allow/deny on one, so this never takes the permission path.
-            session.answer(
+            val result = session.submit(
                 threadId = chat.threadId,
                 requestId = requestId,
                 choice = answer,
                 isPermission = false,
             )
+            // The answer did not arrive, so the picks stay for another try.
+            if (result is AskResult.Failed) sent = null
             answering = false
         }
     }

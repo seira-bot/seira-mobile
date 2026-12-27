@@ -44,6 +44,36 @@ sealed interface Destination {
     /** Settings → Workspace → AI usage. */
     data object AiUsage : Destination
 
+    /** Settings → Workspace → AI, in Advanced mode for an admin pairing. */
+    data object AiSettings : Destination
+
+    /** Settings → Workspace → You and your bots, in Advanced mode. */
+    data object YouAndBots : Destination
+
+    /** Settings → Help → Announcements, in Advanced mode. */
+    data object Announcements : Destination
+
+    /** Settings → Workspace → Desktops & browser, in Advanced mode. */
+    data object DesktopSettings : Destination
+
+    /** Settings → Workspace → Phone & devices, in Advanced mode. */
+    data object PhoneDevices : Destination
+
+    /** Settings → Workspace → Vault, in Advanced mode for an admin pairing. */
+    data object Vault : Destination
+
+    /** Settings → Workspace → Spending, in Advanced mode for an admin pairing. */
+    data object Spending : Destination
+
+    /** Settings → Workspace → Import & export, in Advanced mode for an admin pairing. */
+    data object ImportExport : Destination
+
+    /** Settings → Workspace → Data, in Advanced mode for an admin pairing. */
+    data object DataSettings : Destination
+
+    /** Settings → Workspace → People, in Advanced mode for an admin pairing. */
+    data object People : Destination
+
     /** Drawer → Archived bots, in Advanced mode for an admin pairing. */
     data object ArchivedBots : Destination
 
@@ -123,6 +153,48 @@ sealed interface Destination {
     data class Thread(val threadId: String) : Conversation
 }
 
+/** Whether this page is addressed by an id of one computer, which means nothing on another one. */
+internal val Destination.namesOneComputer: Boolean
+    get() = when (this) {
+        is Destination.Conversation,
+        is Destination.Threads,
+        is Destination.BotProfile,
+        is Destination.Overview,
+        is Destination.Computer,
+        is Destination.Browser,
+        is Destination.BoardGoal,
+        is Destination.Workflow,
+        is Destination.WorkflowRun,
+        -> true
+        Destination.Roster,
+        Destination.Settings,
+        Destination.Routines,
+        Destination.Calendar,
+        Destination.ConnectedApps,
+        Destination.AiUsage,
+        Destination.AiSettings,
+        Destination.YouAndBots,
+        Destination.Announcements,
+        Destination.DesktopSettings,
+        Destination.PhoneDevices,
+        Destination.Vault,
+        Destination.Spending,
+        Destination.ImportExport,
+        Destination.DataSettings,
+        Destination.People,
+        Destination.ArchivedBots,
+        Destination.Search,
+        Destination.Computers,
+        Destination.Briefing,
+        Destination.Walkie,
+        Destination.Templates,
+        Destination.TeamMap,
+        Destination.TeamMemory,
+        Destination.PublishedApps,
+        Destination.TeamFiles,
+        -> false
+    }
+
 /** Names of the tabs of [Destination.BotProfile]. */
 object BotProfileTabs {
     const val ACTIVITY = "activity"
@@ -141,7 +213,12 @@ class CompanionNavigator(
     homeTab: HomeTab = HomeTab.Chats,
     sectionFilter: String? = null,
     boardOpen: Boolean = false,
+    connectionId: String? = null,
 ) {
+    /** The pairing whose pages are on the stack, or null before the first one is known. */
+    var connectionId: String? = connectionId
+        private set
+
     var stack: List<Destination> by mutableStateOf(initial.ifEmpty { listOf(Destination.Roster) })
         private set
 
@@ -156,6 +233,9 @@ class CompanionNavigator(
     /** Whether the Inbox tab is on its Board. */
     var boardOpen: Boolean by mutableStateOf(boardOpen)
         private set
+
+    /** The Inbox cards the person put off, oldest first. */
+    var laterAsks: List<String> by mutableStateOf(emptyList())
 
     /** Turn the Inbox tab to its Board, or back to the list of what needs the person. */
     fun showBoard(show: Boolean) {
@@ -263,6 +343,18 @@ class CompanionNavigator(
         boardOpen = false
     }
 
+    /**
+     * The pages that follow are of the computer [id]. When the stack held another one, the pages that name something of
+     * that computer close, and the rest stays. Call it before a page of [id] opens: a later call for the same computer
+     * closes nothing.
+     */
+    fun showComputer(id: String?) {
+        if (id == null || id == connectionId) return
+        val switched = connectionId != null
+        connectionId = id
+        if (switched) stack = stack.filterNot { it.namesOneComputer }.ifEmpty { listOf(Destination.Roster) }
+    }
+
     /** The morning notification lands on the deck, with the roster behind it. */
     fun openBriefing() {
         stack = listOf(Destination.Roster, Destination.Briefing)
@@ -306,6 +398,16 @@ class CompanionNavigator(
         private const val CALENDAR = "calendar"
         private const val CONNECTED_APPS = "connected-apps"
         private const val AI_USAGE = "ai-usage"
+        private const val AI_SETTINGS = "ai-settings"
+        private const val YOU_AND_BOTS = "you-and-bots"
+        private const val ANNOUNCEMENTS = "announcements"
+        private const val DESKTOP_SETTINGS = "desktop-settings"
+        private const val PHONE_DEVICES = "phone-devices"
+        private const val VAULT = "vault"
+        private const val SPENDING = "spending"
+        private const val IMPORT_EXPORT = "import-export"
+        private const val DATA_SETTINGS = "data-settings"
+        private const val PEOPLE = "people"
         private const val ARCHIVED_BOTS = "archived-bots"
         private const val SEARCH = "search"
         private const val BOT_THREADS = "botthreads:"
@@ -325,6 +427,7 @@ class CompanionNavigator(
         private const val SECTION = "section:"
         private const val BOARD_OPEN = "board-open"
         private const val BOARD_GOAL = "boardgoal:"
+        private const val CONNECTION = "connection:"
         private const val THREAD = "thread:"
         private const val COMPUTER = "computer:"
         private const val BROWSER = "browser:"
@@ -340,6 +443,16 @@ class CompanionNavigator(
                 Destination.Calendar -> CALENDAR
                 Destination.ConnectedApps -> CONNECTED_APPS
                 Destination.AiUsage -> AI_USAGE
+                Destination.AiSettings -> AI_SETTINGS
+                Destination.YouAndBots -> YOU_AND_BOTS
+                Destination.Announcements -> ANNOUNCEMENTS
+                Destination.DesktopSettings -> DESKTOP_SETTINGS
+                Destination.PhoneDevices -> PHONE_DEVICES
+                Destination.Vault -> VAULT
+                Destination.Spending -> SPENDING
+                Destination.ImportExport -> IMPORT_EXPORT
+                Destination.DataSettings -> DATA_SETTINGS
+                Destination.People -> PEOPLE
                 Destination.ArchivedBots -> ARCHIVED_BOTS
                 Destination.Search -> SEARCH
                 is Destination.Threads -> (if (it.isRoom) ROOM_THREADS else BOT_THREADS) + it.ownerId
@@ -374,6 +487,16 @@ class CompanionNavigator(
                 it == CALENDAR -> Destination.Calendar
                 it == CONNECTED_APPS -> Destination.ConnectedApps
                 it == AI_USAGE -> Destination.AiUsage
+                it == AI_SETTINGS -> Destination.AiSettings
+                it == YOU_AND_BOTS -> Destination.YouAndBots
+                it == ANNOUNCEMENTS -> Destination.Announcements
+                it == DESKTOP_SETTINGS -> Destination.DesktopSettings
+                it == PHONE_DEVICES -> Destination.PhoneDevices
+                it == VAULT -> Destination.Vault
+                it == SPENDING -> Destination.Spending
+                it == IMPORT_EXPORT -> Destination.ImportExport
+                it == DATA_SETTINGS -> Destination.DataSettings
+                it == PEOPLE -> Destination.People
                 it == ARCHIVED_BOTS -> Destination.ArchivedBots
                 it == SEARCH -> Destination.Search
                 it.startsWith(BOT_THREADS) -> Destination.Threads(it.removePrefix(BOT_THREADS), false)
@@ -435,7 +558,7 @@ class CompanionNavigator(
          * [rememberSaveable] runs its init and the next bond starts on roster.
          */
         fun saver(bondGeneration: Int): Saver<CompanionNavigator, List<String>> = Saver(
-            save = { encodeWithBond(it.stack, bondGeneration, it.homeTab, it.sectionFilter, it.boardOpen) },
+            save = { encodeWithBond(it.stack, bondGeneration, it.homeTab, it.sectionFilter, it.boardOpen, it.connectionId) },
             restore = { restoreForGeneration(it, bondGeneration) },
         )
 
@@ -454,7 +577,8 @@ class CompanionNavigator(
                 ?.let { name -> HomeTab.entries.firstOrNull { it.name == name } }
                 ?: HomeTab.Chats
             val section = rest.firstOrNull { it.startsWith(SECTION) }?.removePrefix(SECTION)
-            return CompanionNavigator(decode(rest), tab, section, boardOpen = BOARD_OPEN in rest)
+            val connection = rest.firstOrNull { it.startsWith(CONNECTION) }?.removePrefix(CONNECTION)
+            return CompanionNavigator(decode(rest), tab, section, boardOpen = BOARD_OPEN in rest, connectionId = connection)
         }
 
         /**
@@ -467,9 +591,10 @@ class CompanionNavigator(
             homeTab: HomeTab = HomeTab.Chats,
             sectionFilter: String? = null,
             boardOpen: Boolean = false,
+            connectionId: String? = null,
         ): List<String> =
             listOf(BOND_MARKER + bondGeneration, TAB + homeTab.name) +
-                listOfNotNull(sectionFilter?.let { SECTION + it }, BOARD_OPEN.takeIf { boardOpen }) +
+                listOfNotNull(sectionFilter?.let { SECTION + it }, BOARD_OPEN.takeIf { boardOpen }, connectionId?.let { CONNECTION + it }) +
                 encode(stack)
     }
 }

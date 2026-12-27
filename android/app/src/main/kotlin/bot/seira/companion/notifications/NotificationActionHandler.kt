@@ -44,6 +44,7 @@ class NotificationActionHandler(
     }
 
     suspend fun approve(request: ApproveRequest): Boolean {
+        poster.keepForOutcome(request.tag)
         var failure: String? = null
         val outcome = attempt(ApprovalOutcome.FAILED) {
             failure = computerFailure(request.pairing)
@@ -72,6 +73,7 @@ class NotificationActionHandler(
     }
 
     suspend fun reply(request: ReplyRequest, text: String): Boolean {
+        poster.keepForOutcome(request.tag)
         var failure: String? = null
         val sent = attempt(false) {
             failure = computerFailure(request.pairing)

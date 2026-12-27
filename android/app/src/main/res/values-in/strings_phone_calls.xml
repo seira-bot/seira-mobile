@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="phone_call_incoming">Panggilan masuk</string>
+    <string name="phone_call_answer">Jawab</string>
+    <string name="phone_call_decline">Tolak</string>
+    <string name="phone_call_missed">Panggilan tak terjawab dari %1$s</string>
+    <string name="phone_call_kind">Panggilan</string>
+    <string name="phone_call_channel">Panggilan dari bot</string>
+    <string name="phone_call_full_screen">Izinkan panggilan layar penuh</string>
+    <string name="phone_call_full_screen_body">Tanpa ini, ponsel yang terkunci hanya menampilkan panggilan sebagai notifikasi.</string>
+    <string name="phone_call_switch">Beralih dan panggil</string>
+    <string name="phone_call_switch_body">Panggilan ini dari bot di %1$s. Beralih ke komputer itu dan mulai panggilan Live?</string>
+</resources>

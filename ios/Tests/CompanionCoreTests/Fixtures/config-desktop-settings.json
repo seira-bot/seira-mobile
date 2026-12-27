@@ -1,0 +1,22 @@
+{
+  "vps": {
+    "configured": false
+  },
+  "localVm": {
+    "mode": "shared",
+    "maxInstances": 2,
+    "idleTimeoutMinutes": 480,
+    "preserveInstalledApps": false
+  },
+  "features": {
+    "browser": true,
+    "savedSteps": true,
+    "savedStepsHere": false
+  },
+  "browserEngine": {
+    "kind": "engine",
+    "myChrome": false,
+    "engine": "chrome"
+  },
+  "browserProfiles": []
+}

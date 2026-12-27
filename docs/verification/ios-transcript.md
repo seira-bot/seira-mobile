@@ -61,6 +61,39 @@ the card without Open.
 - By hand: ask for the Apps panel on a phone with an admin pairing, then on a
   phone without one. Only the first shows Open.
 
+## Works on in the + sheet
+
+With Advanced mode on, the + sheet of a direct chat has a **Works on** row
+between Teach a task and Before <bot> acts. It shows where the bot works. A place
+that was chosen for this chat only wins over the place of the bot.
+
+- `WorksOnRowTests` checks every value, the read-only row, a working bot, a place
+  chosen for one chat, and the new value after a change. `WorksOnChoiceTests` and
+  `WorksOnClientTests` check a 403 and a refusal in the server's words.
+  `AdvancedChatTests` checks the order, a group and Basic mode.
+- By hand, with a phone paired with `seira pair`: tap Works on, then Work
+  without a computer. The sheet and the row show Off. While the bot works, the
+  choices are off and the sheet says why. With `seira pair --client`, or with a
+  phone paired through the desktop app, the row shows the value and is no button.
+
+## Call mode in the + sheet
+
+With Advanced mode on, the + sheet of a direct chat has a **Call mode** row after
+Before <bot> acts, with the value Live. It opens a sheet: Live is what a phone
+uses, Take turns is in Seira on the computer, and a row opens the Live call
+settings. When a call cannot start, the sheet says why: this phone is on a call,
+another device is on a call, or the computer has no key for Live calls.
+
+When the last call of this chat stopped and its bar is still there, the sheet says
+the same reason as the bar.
+
+- `CallModeRulesTests` checks Advanced and Simple mode, a direct chat and a group,
+  the rule of the call button, and each reason. `AdvancedChatTests` checks the order.
+- By hand: remove the OpenAI key on the computer and open the sheet. It says that
+  the computer has no key. Start a call on the computer. The sheet says that the
+  computer is on a call. Tap Live call settings, then Done: the Call mode sheet
+  is still there.
+
 ## Burst card
 
 A line of kind `burst` shows a preview with Run, Edit and Cancel. After Run it

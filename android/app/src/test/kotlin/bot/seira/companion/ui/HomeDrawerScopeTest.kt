@@ -15,8 +15,11 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import bot.seira.companion.TestWaits
 import bot.seira.companion.core.Connection
 import bot.seira.companion.core.Frame
 import bot.seira.companion.core.StreamFrame
@@ -24,6 +27,7 @@ import bot.seira.companion.storage.ChatPreferences
 import bot.seira.companion.ui.home.HomeShell
 import bot.seira.companion.waitFor
 import java.util.concurrent.ConcurrentLinkedQueue
+import java.util.concurrent.TimeUnit
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlinx.coroutines.awaitCancellation
@@ -57,6 +61,9 @@ class HomeDrawerScopeTest {
     private lateinit var scene: WiringScene
     private val paths = ConcurrentLinkedQueue<String>()
 
+    @Volatile
+    private var config = """{"threads":{"maxConcurrentPerBot":3},"continueAfterLimit":{"enabled":true}}"""
+
     @Before
     fun start() {
         server = MockWebServer()
@@ -68,6 +75,12 @@ class HomeDrawerScopeTest {
                     "/.well-known/seira/environment", "/.well-known/openmausbot/environment" -> MockResponse()
                         .setHeader("Content-Type", "application/json")
                         .setBody("""{"environmentId":"environment-1","label":"Fixture"}""")
+                    "/api/config" -> MockResponse()
+                        .setHeader("Content-Type", "application/json")
+                        .setBody(config)
+                    "/api/instances" -> MockResponse()
+                        .setHeader("Content-Type", "application/json")
+                        .setBody("""{"instances":[{"instanceId":"codex","displayName":"Codex","snapshot":{"state":"available"}}]}""")
                     "/api/limit-resets" -> MockResponse()
                         .setHeader("Content-Type", "application/json")
                         .setBody("""{"checkedAt":1,"engines":[{"engine":"a","name":"A","driver":"claude","usedPercent":1}]}""")
@@ -143,6 +156,147 @@ class HomeDrawerScopeTest {
     }
 
     @Test
+    fun advancedModeOpensYouAndYourBotsFromSettings() {
+        openDrawer(listOf("client"), wholeApp = true)
+        openSettings()
+        assertEquals(0, count("You and your bots"))
+
+        compose.runOnIdle { scene.environment.chatPreferences.setAdvancedMode(true) }
+        compose.waitFor { count("You and your bots") == 1 }
+        compose.onNodeWithText("You and your bots").performScrollTo().performClick()
+        compose.waitFor { count("These are changed on the computer.") == 1 }
+        compose.onNodeWithText("Parallel threads").assertExists()
+    }
+
+    @Test
+    fun advancedModeOpensTheAiPageForAnAdminPairing() {
+        openDrawer(listOf("admin", "client"), wholeApp = true)
+        openSettings()
+        assertEquals(0, count("AI"))
+
+        compose.runOnIdle { scene.environment.chatPreferences.setAdvancedMode(true) }
+        compose.waitFor { count("AI") == 1 }
+        compose.onNodeWithText("AI").performScrollTo().performClick()
+        compose.waitFor { count("Continue work after the limit resets") == 1 }
+        assertEquals(1, count("Codex"))
+    }
+
+    @Test
+    fun aClientOnlyPairingHasNoAiPage() {
+        openDrawer(listOf("client"), wholeApp = true)
+        openSettings()
+        compose.runOnIdle { scene.environment.chatPreferences.setAdvancedMode(true) }
+        compose.waitFor { count("You and your bots") == 1 }
+        assertEquals(0, count("AI"))
+        assertEquals(0, count("Data"))
+        assertEquals(0, count("Vault"))
+        assertEquals(0, count("Spending"))
+        assertEquals(0, count("Import & export"))
+
+        // The People row waits for an answer of the computer, so its absence shows only after a while.
+        val quiet = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(TestWaits.QUIET_MS)
+        compose.waitFor { count("People") > 0 || System.nanoTime() > quiet }
+        assertEquals(0, count("People"))
+        assertFalse("/api/people/summary" in paths, "a client-only pairing asked who can sign in")
+    }
+
+    @Test
+    fun advancedModeOpensTheImportAndExportPageForAnAdminPairing() {
+        openDrawer(listOf("admin", "client"), wholeApp = true)
+        openSettings()
+        assertEquals(0, count("Import & export"))
+
+        compose.runOnIdle { scene.environment.chatPreferences.setAdvancedMode(true) }
+        compose.waitFor { count("Import & export") == 1 }
+        compose.onNodeWithText("Import & export").performScrollTo().performClick()
+        compose.waitFor { count("Export full backup") == 1 }
+    }
+
+    @Test
+    fun advancedModeOpensThePhoneAndDevicesPageForEveryPairing() {
+        openDrawer(listOf("client"), wholeApp = true)
+        openSettings()
+        assertEquals(0, count("Phone & devices"))
+
+        compose.runOnIdle { scene.environment.chatPreferences.setAdvancedMode(true) }
+        compose.waitFor { count("Phone & devices") == 1 }
+        compose.onNodeWithText("Phone & devices").performScrollTo().performClick()
+        compose.waitFor {
+            count(
+                "This computer does not send its paired phones. Update Seira on the computer to see them. " +
+                    "If they still do not show, pair this phone again.",
+            ) == 1
+        }
+    }
+
+    @Test
+    fun advancedModeOpensTheVaultPageForAnAdminPairing() {
+        openDrawer(listOf("admin", "client"), wholeApp = true)
+        openSettings()
+        assertEquals(0, count("Vault"))
+
+        compose.runOnIdle { scene.environment.chatPreferences.setAdvancedMode(true) }
+        compose.waitFor { count("Vault") == 1 }
+        compose.onNodeWithText("Vault").performScrollTo().performClick()
+        compose.waitFor {
+            count("This computer does not send the names in its Vault. Update Seira on the computer to see them.") == 1
+        }
+    }
+
+    @Test
+    fun advancedModeOpensTheSpendingPageForAnAdminPairing() {
+        openDrawer(listOf("admin", "client"), wholeApp = true)
+        openSettings()
+        assertEquals(0, count("Spending"))
+
+        compose.runOnIdle { scene.environment.chatPreferences.setAdvancedMode(true) }
+        compose.waitFor { count("Spending") == 1 }
+        compose.onNodeWithText("Spending").performScrollTo().performClick()
+        compose.waitFor { count("This computer does not send its spending. Update Seira on the computer to see it.") == 1 }
+    }
+
+    @Test
+    fun advancedModeOpensTheDataPageForAnAdminPairing() {
+        config = """{"threads":{"cleanupDays":90}}"""
+        openDrawer(listOf("admin", "client"), wholeApp = true)
+        openSettings()
+        assertEquals(0, count("Data"))
+
+        compose.runOnIdle { scene.environment.chatPreferences.setAdvancedMode(true) }
+        compose.waitFor { count("Data") == 1 }
+        compose.onNodeWithText("Data").performScrollTo().performClick()
+        compose.waitFor { count("After 90 days") == 1 }
+    }
+
+    @Test
+    fun advancedModeOpensThePeoplePageForAnAdminPairing() {
+        openDrawer(listOf("admin", "client"), wholeApp = true)
+        openSettings()
+        assertEquals(0, count("People"))
+
+        compose.runOnIdle { scene.environment.chatPreferences.setAdvancedMode(true) }
+        compose.waitFor { count("People") == 1 }
+        compose.onNodeWithText("People").performScrollTo().performClick()
+        compose.waitFor {
+            count("This computer does not send its people. Update Seira on the computer and this app to see them.") == 1
+        }
+    }
+
+    @Test
+    fun aTeamMemberWhoIsNoAdminSeesNoLimits() {
+        config = """{"team":{"id":"t1","name":"Studio"},"profile":{"name":"Ada Lovelace","email":""},
+            "threads":{"maxConcurrentPerBot":3}}"""
+        openDrawer(listOf("client"), wholeApp = true)
+        openSettings()
+        compose.runOnIdle { scene.environment.chatPreferences.setAdvancedMode(true) }
+        compose.waitFor { count("You and your bots") == 1 }
+        compose.onNodeWithText("You and your bots").performScrollTo().performClick()
+        compose.waitFor { count("Ada Lovelace") == 1 }
+        assertEquals(0, count("Limits"))
+        assertEquals(0, count("Parallel threads"))
+    }
+
+    @Test
     fun newChatOpensWalkieAndBackReturnsHome() {
         openDrawer(listOf("client"), wholeApp = true)
         compose.onNodeWithTag("home-drawer-new").performClick()
@@ -151,6 +305,44 @@ class HomeDrawerScopeTest {
         compose.onNodeWithTag("walkie-bot.${RosterFixture.CHIEF}").assertExists()
         compose.onNodeWithContentDescription("Back").performClick()
         compose.waitFor { compose.onAllNodes(hasTestTag("home-menu")).fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    @Test
+    fun newChatOpensImportAfterTemplatesAndBackReturnsHome() {
+        openDrawer(listOf("admin", "client"), wholeApp = true)
+        compose.runOnIdle { scene.environment.chatPreferences.setAdvancedMode(true) }
+        compose.onNodeWithTag("home-drawer-new").performClick()
+        compose.waitFor { tagged("new-chat-import") == 1 }
+        val tops = listOf("new-chat-templates", "new-chat-import", "new-chat-with.${RosterFixture.CHIEF}")
+            .map { compose.onNodeWithTag(it).fetchSemanticsNode().positionInRoot.y }
+        assertEquals(tops.sorted().distinct(), tops)
+        compose.onNodeWithTag("new-chat-import").performClick()
+        compose.waitFor { count("Export full backup") == 1 }
+
+        compose.onNodeWithContentDescription("Back").performClick()
+        compose.waitFor { tagged("home-menu") == 1 }
+        assertEquals(0, count("Export full backup"))
+        assertEquals(0, count("Your computer"))
+    }
+
+    @Test
+    fun newChatHasNoImportInSimpleMode() {
+        openDrawer(listOf("admin", "client"), wholeApp = true)
+        compose.onNodeWithTag("home-drawer-new").performClick()
+        compose.waitFor { tagged("new-chat-group") == 1 }
+        assertEquals(0, tagged("new-chat-import"))
+
+        compose.runOnIdle { scene.environment.chatPreferences.setAdvancedMode(true) }
+        compose.waitFor { tagged("new-chat-import") == 1 }
+    }
+
+    @Test
+    fun newChatHasNoImportForAClientOnlyPairing() {
+        openDrawer(listOf("client"), wholeApp = true)
+        compose.runOnIdle { scene.environment.chatPreferences.setAdvancedMode(true) }
+        compose.onNodeWithTag("home-drawer-new").performClick()
+        compose.waitFor { tagged("new-chat-group") == 1 }
+        assertEquals(0, tagged("new-chat-import"))
     }
 
     private fun openDrawer(scopes: List<String>, wholeApp: Boolean = false) {
@@ -205,6 +397,8 @@ class HomeDrawerScopeTest {
     }
 
     private fun count(label: String): Int = compose.onAllNodes(hasText(label)).fetchSemanticsNodes().size
+
+    private fun tagged(tag: String): Int = compose.onAllNodes(hasTestTag(tag)).fetchSemanticsNodes().size
 
     private fun rows(label: String): Int = compose
         .onAllNodes(hasText(label) and hasAnyAncestor(hasTestTag("home-drawer")))

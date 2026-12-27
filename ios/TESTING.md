@@ -388,8 +388,8 @@ connect."). `-live-call-preview-no-audio` shows the same drop offline.
 Not built yet, so not bugs:
 
 - **Nothing arrives after the app is terminated.** Live and replayed notification
-  frames now become native alerts and badges, but closed-app push still needs an
-  APNs relay with project-owned Apple credentials.
+  frames now become native alerts and badges, but closed-app push is off. See
+  `docs/verification/ios-push.md`.
 - **No spoken replies outside a Live call, and no routine management.** Composer
   dictation, Live calls (Stage 6), tasks, SQLite transcript search/export,
   reactions, message copying, and edit/version switching are available from

@@ -4,8 +4,11 @@ import bot.seira.companion.core.Bot
 import bot.seira.companion.core.BotTask
 import bot.seira.companion.core.PauseState
 import bot.seira.companion.core.isDefaultBot
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 
-internal enum class BotAction { NEW_THREAD, PIN, MARK_UNREAD, MARK_ALL_READ, MOVE, PAUSE, PAUSE_ALL, COPY_ID, SIDEBAR, ARCHIVE, DELETE_ALL }
+internal enum class BotAction { NEW_THREAD, PIN, MARK_UNREAD, MARK_ALL_READ, MOVE, DUPLICATE, PAUSE, PAUSE_ALL, COPY_ID, SIDEBAR, ARCHIVE, DELETE_ALL }
 
 /** Why Archive is off, in desktop's words. */
 internal enum class ArchiveBlock { CHIEF, LAST }
@@ -16,12 +19,20 @@ internal object BotActionRules {
      * Every action, in order. Copy needs a conversation to name. Pausing is
      * for an admin, and only once the phone knows who is paused.
      */
-    fun visible(bot: Bot, canAdminister: Boolean = false, pause: PauseState? = null): List<BotAction> = buildList {
+    fun visible(
+        bot: Bot,
+        canAdminister: Boolean = false,
+        pause: PauseState? = null,
+        canDuplicate: Boolean = false,
+    ): List<BotAction> = buildList {
         add(BotAction.NEW_THREAD)
         add(BotAction.PIN)
         add(BotAction.MARK_UNREAD)
         add(BotAction.MARK_ALL_READ)
         add(BotAction.MOVE)
+        // An admin's row waits for the pause state, so a paused bot never shows it.
+        val paused = pause?.held(bot.id) ?: canAdminister
+        if (canDuplicate && !paused && !isPersonal(bot)) add(BotAction.DUPLICATE)
         if (canAdminister && pause != null) {
             add(BotAction.PAUSE)
             add(BotAction.PAUSE_ALL)
@@ -42,6 +53,12 @@ internal object BotActionRules {
     fun isChief(bot: Bot): Boolean = bot.chiefOfStaff == true
 
     fun isDefault(bot: Bot): Boolean = bot.isDefaultBot
+
+    /** A person's own Seira, which the computer never copies. */
+    fun isPersonal(bot: Bot): Boolean {
+        val person = (bot.defaultBot as? JsonObject)?.get("person") as? JsonPrimitive
+        return !person?.contentOrNull.isNullOrEmpty()
+    }
 
     /** Desktop keeps a Chief of Staff and the last active bot out of the archive. */
     fun archiveBlock(bot: Bot, bots: List<Bot>): ArchiveBlock? = when {

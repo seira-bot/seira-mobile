@@ -265,6 +265,7 @@ struct DepartmentMenuButton: View {
     let addBots: () -> Void
     let newBot: () -> Void
     var rename: (() -> Void)? = nil
+    var pause: DepartmentPauseRow? = nil
     var delete: (() -> Void)? = nil
 
     var body: some View {
@@ -273,6 +274,16 @@ struct DepartmentMenuButton: View {
             Button(action: newBot) { Label { Text("New bot here") } icon: { SeiraIcon.user.menuImage() } }
             if let rename {
                 Button(action: rename) { Label("Rename", systemImage: "pencil") }
+            }
+            if let pause {
+                Button(action: pause.action) {
+                    Label {
+                        Text(pause.paused ? "Resume department" : "Pause department")
+                    } icon: {
+                        Image(systemName: pause.paused ? "play" : "pause")
+                    }
+                }
+                .disabled(pause.running)
             }
             if let delete {
                 Button(role: .destructive, action: delete) {

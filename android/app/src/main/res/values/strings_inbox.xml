@@ -26,4 +26,12 @@
     <string name="inbox_decided_allowed">Allowed</string>
     <string name="inbox_decided_denied">Denied</string>
     <string name="inbox_decided_by">by %1$s</string>
+    <string name="inbox_swipe_answer">Answer</string>
+    <string name="inbox_position">%1$d of %2$d</string>
+    <string name="inbox_later_waiting">Later · %1$d waiting</string>
+    <string name="inbox_later_show">Show</string>
+    <string name="inbox_all_later_title">You put everything off</string>
+    <string name="inbox_all_later_body">These cards wait here until you answer them.</string>
+    <string name="inbox_not_sent">Your answer was not sent</string>
+    <string name="inbox_already_closed">That request was already closed, so your answer was not used.</string>
 </resources>

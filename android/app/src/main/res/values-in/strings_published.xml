@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="published_apps_title">Estates</string>
+    <string name="published_apps_empty_title">Belum ada Estates</string>
+    <string name="published_apps_empty_body">Situs, aplikasi, dan halaman yang dipublikasikan bot-mu muncul di sini, masing-masing dengan tautannya sendiri. Minta bot membuat situs atau aplikasi lalu memublikasikannya.</string>
+    <string name="published_apps_load_failed">Estates-mu tidak bisa dimuat.</string>
+    <string name="published_apps_access_public">Publik</string>
+    <string name="published_apps_access_netlify_team">Hanya tim Netlify-mu</string>
+    <string name="published_apps_access_link">Siapa pun yang punya tautan</string>
+    <string name="published_apps_ask">Minta %1$s mengubahnya</string>
+    <string name="published_apps_manage">Kelola di Netlify</string>
+    <string name="published_apps_delete_title">Hapus “%1$s”?</string>
+    <string name="published_apps_delete_body">Tautannya tidak akan berfungsi lagi untuk siapa pun. Tindakan ini tidak bisa dibatalkan.</string>
+    <string name="published_apps_delete_failed">Aplikasi ini tidak bisa dihapus. Coba lagi.</string>
+    <string name="published_apps_delete_forbidden">Kamu tidak bisa menghapus aplikasi ini karena bukan milikmu.</string>
+    <string name="published_apps_delete_no_token">Aplikasi ini tidak bisa dihapus dari sini: tidak ada token Netlify tersimpan yang bisa dipakai. Hapus di Netlify.</string>
+    <string name="published_apps_delete_token_refused">Aplikasi ini tidak bisa dihapus dari sini: Netlify menolak token yang tersimpan. Hapus di Netlify.</string>
+    <string name="published_apps_source_included">Hosting bawaan paket</string>
+    <string name="published_apps_source_netlify">Netlify-mu</string>
+    <string name="published_apps_source_page">Halaman Seira</string>
+    <string name="published_apps_status_taken_down">Diturunkan</string>
+    <string name="published_apps_status_not_live">Belum online</string>
+    <string name="published_apps_included">%1$d dari %2$d aplikasi yang termasuk dalam paketmu</string>
+    <string name="published_apps_open">Buka</string>
+    <string name="published_apps_copy_link">Salin tautan</string>
+    <string name="published_apps_copied">Disalin</string>
+    <string name="published_apps_delete">Hapus</string>
+    <string name="published_apps_cancel">Batal</string>
+</resources>

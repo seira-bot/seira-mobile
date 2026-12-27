@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="phone_apps_title">Aplikasi ponsel</string>
+    <string name="phone_apps_calendar">Kalender</string>
+    <string name="phone_apps_calendar_body">Bot bisa membaca dan mengubah kalender di ponsel ini.</string>
+    <string name="phone_apps_reminders">Pengingat dan alarm</string>
+    <string name="phone_apps_reminders_body">Bot bisa memasang pengingat, alarm, dan panggilan yang berdering di ponsel ini.</string>
+    <string name="phone_apps_calendar_access">Izinkan akses kalender</string>
+    <string name="phone_apps_notifications_access">Izinkan notifikasi</string>
+    <string name="phone_apps_access_body">Bot tidak bisa memakai ini sampai kamu mengizinkannya di Android.</string>
+    <string name="phone_apps_exact">Izinkan alarm tepat waktu</string>
+    <string name="phone_apps_exact_body">Tanpa ini, alarm bisa berbunyi terlambat beberapa menit.</string>
+    <string name="phone_apps_upcoming">Dipasang oleh bot-mu</string>
+    <string name="phone_apps_computer">Pilihan ini hanya untuk bot di %1$s. Setiap komputer punya pilihannya sendiri.</string>
+    <string name="phone_apps_note">Berfungsi selama Seira terhubung. Pilih apa yang boleh dilakukan setiap bot di pengaturannya di komputermu.</string>
+    <string name="phone_apps_reminder">Pengingat</string>
+    <string name="phone_apps_alarm">Alarm</string>
+    <string name="phone_apps_done">Selesai</string>
+    <string name="phone_apps_snooze">Tunda 10 mnt</string>
+    <string name="phone_apps_delete">Hapus %1$s</string>
+    <string name="phone_apps_reminders_channel">Pengingat dari bot</string>
+    <string name="phone_apps_alarms_channel">Alarm dari bot</string>
+</resources>

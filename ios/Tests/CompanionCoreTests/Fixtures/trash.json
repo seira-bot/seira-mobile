@@ -1,0 +1,30 @@
+{
+  "threads": [
+    {
+      "kind": "bot",
+      "ownerId": "12c49abf-db4f-4010-9365-801a1c40f84b",
+      "ownerName": "Scout",
+      "task": {
+        "threadId": "23fc248b-76b9-4973-9b84-52cd65d2d199",
+        "title": "Trip to Bandung",
+        "createdAt": 1798293310074,
+        "updatedAt": 1798293310074,
+        "trashedAt": 1798293310150
+      },
+      "purgeAt": 1800885310150
+    },
+    {
+      "kind": "room",
+      "ownerId": "aa577351-6200-4cf7-9813-2425402961ea",
+      "ownerName": "Launch",
+      "task": {
+        "threadId": "8b8cc94a-c6da-4c73-a1bf-6e77298b42f4",
+        "title": "Launch plan",
+        "createdAt": 1798293310083,
+        "updatedAt": 1798293310083,
+        "trashedAt": 1798293310123
+      },
+      "purgeAt": 1800885310123
+    }
+  ]
+}

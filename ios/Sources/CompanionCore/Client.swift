@@ -888,6 +888,15 @@ public struct CompanionClient: Sendable {
         try Self.check(response, data)
     }
 
+    /// Sends a request that must not count as done by mistake. A failed connection keeps its `URLError`, which tells
+    /// whether the request left the phone, and a redirect is a failure: following one can turn the request into a read.
+    func sendOnce(_ request: URLRequest) async throws -> Data {
+        try gate?.check()
+        let (data, response) = try await session.data(for: request, delegate: RejectRedirects())
+        try Self.check(response, data)
+        return data
+    }
+
     /// A send that succeeded is a send that succeeded: the harness's own
     /// message for it arrives on the event stream, so the receipt here is
     /// best-effort state. A body this build cannot read means "not queued"
@@ -1385,6 +1394,11 @@ public struct CompanionClient: Sendable {
         ).items
     }
 
+    /// What waits for the person, as the desktop's Inbox lists it. A computer without the list answers 403 or 404.
+    public func openAsks() async throws -> OpenAsks {
+        try await send(try makeRequest("GET", "/api/inbox"), as: InboxResponse.self).openAsks
+    }
+
     /// One folder of a Team Cloud's files; "" is the top. Off a Team Cloud the server answers 404.
     public func teamFiles(path: String) async throws -> TeamFilesListing {
         try await send(
@@ -1655,6 +1669,14 @@ public struct CompanionClient: Sendable {
         try await createBot(NewBot())
     }
 
+    /// The computer makes the copy. The same `retryKey` answers with the same copy.
+    public func duplicateBot(botId: String, retryKey: String) async throws -> Bot {
+        guard Self.validRouteID(botId) else { throw APIError.badURL }
+        var request = try makeRequest("POST", "/api/bots/\(botId)/duplicate", body: ["retryKey": retryKey])
+        request.setValue("1", forHTTPHeaderField: "x-seira-companion")
+        return try await send(request, as: BotResponse.self).bot
+    }
+
     /// The paired-device profile contract is deliberately narrower than the
     /// desktop's general bot PATCH. No execution policy or provider secret can
     /// be reached through this request.
@@ -1737,6 +1759,14 @@ public struct CompanionClient: Sendable {
         return try await send(
             try makeRequest("PATCH", "/api/bots/\(botId)/model", encodedBody: selection),
             as: BotResponse.self
+        ).bot
+    }
+
+    /// Changes the backup models or the prompt cache of one bot. No other field goes out. Admin pairing only.
+    public func changeBotModelSettings(botId: String, change: BotModelChange) async throws -> Bot {
+        guard Self.validRouteID(botId) else { throw APIError.badURL }
+        return try await send(
+            try makeRequest("PATCH", "/api/bots/\(botId)/model", body: change.body), as: BotResponse.self
         ).bot
     }
 
@@ -1961,6 +1991,21 @@ public struct CompanionClient: Sendable {
         )
         request.setValue("1", forHTTPHeaderField: "x-seira-companion")
         return try await send(request, as: SectionListResponse.self).sections
+    }
+
+    /// What is paused, as far as this phone may see it. A computer without the route answers 404.
+    public func departmentPauseState() async throws -> PauseState {
+        var request = try makeRequest("GET", "/api/sidebar-sections/paused")
+        request.setValue("1", forHTTPHeaderField: "x-seira-companion")
+        return try await send(request, as: PauseState.self)
+    }
+
+    /// Pauses or resumes one department in one request. Pausing stops the work that runs; the paired-device
+    /// header keeps the computer's access checks on.
+    public func setDepartmentPaused(name: String, paused: Bool) async throws -> DepartmentPauseAnswer {
+        var request = try makeRequest("POST", "/api/sidebar-sections/paused", body: ["name": name, "paused": paused])
+        request.setValue("1", forHTTPHeaderField: "x-seira-companion")
+        return try await send(request, as: DepartmentPauseAnswer.self)
     }
 
     @discardableResult

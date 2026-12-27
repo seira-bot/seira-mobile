@@ -1,0 +1,12 @@
+{
+  "threads": {
+    "maxConcurrentPerBot": 16,
+    "eventLogMaxBytes": 52428800,
+    "eventLogRetentionDays": 30,
+    "cleanupDays": 90
+  },
+  "decisions": {
+    "retentionDays": 180,
+    "fixed": true
+  }
+}

@@ -41,6 +41,11 @@ enum AppLanguage: String, CaseIterable, Identifiable {
         self == .system ? nil : Locale(identifier: rawValue)
     }
 
+    /// The language to choose a text in that a computer sent, as a BCP-47 tag.
+    var tag: String {
+        self == .system ? Locale.preferredLanguages.first ?? "en" : rawValue
+    }
+
     static func resolved(_ stored: String) -> AppLanguage {
         AppLanguage(rawValue: stored) ?? .system
     }
