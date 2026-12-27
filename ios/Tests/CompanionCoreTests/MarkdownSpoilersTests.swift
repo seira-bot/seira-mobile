@@ -167,6 +167,20 @@ final class MarkdownSpoilersTests: XCTestCase {
         }
     }
 
+    func testAnAddressThatDoesNotDecodeDoesNotCarryHiddenWords() throws {
+        for source in ["~~.https://example.com/secret%FF~~x", "~~.https://example.com/%FFsecret~~x"] {
+            let marked = MarkdownAutolinks.rewrite(source)
+            for link in try parsed(marked).runs.compactMap({ $0.link }) {
+                let address = link.absoluteString
+                print("parsed link \(address), decodes: \(address.removingPercentEncoding != nil)")
+            }
+            for link in try linksOutsideSpoilers(marked) {
+                XCTAssertFalse(link.absoluteString.contains("secret"), source)
+                XCTAssertFalse(link.absoluteString.uppercased().contains("%F4%8F%BF"), source)
+            }
+        }
+    }
+
     func testEachSpoilerHasItsOwnKeyAndTheKeySurvivesItsLink() throws {
         let keys = MarkdownSpoilers.keys(in: try parsed("~~a b~~ and ~~a b~~"), scope: "2")
         XCTAssertEqual(keys, ["2:0:a b", "2:1:a b"])

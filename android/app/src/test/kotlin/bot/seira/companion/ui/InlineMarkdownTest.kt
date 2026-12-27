@@ -248,6 +248,14 @@ class InlineMarkdownTest {
     }
 
     @Test
+    fun `spoilers that close inside addresses do not nest without limit`() {
+        val spans = InlineMarkdown.parse("~~a ".repeat(2000) + "https://e.co/a~~b ".repeat(2000))
+        val visible = InlineMarkdown.plain(spans.filter { it.spoiler == null })
+        assertTrue("a " !in visible && "e.co" !in visible, visible.take(200))
+        assertTrue(spans.any { it.spoiler != null })
+    }
+
+    @Test
     fun `emphasis and links do not cut a spoiler`() {
         for ((source, shown) in listOf(
             "*~~code 2*3 secret~~*" to "",

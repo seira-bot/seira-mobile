@@ -125,8 +125,14 @@ public enum MarkdownSpoilers {
         var out = text
         for run in text.runs {
             guard let link = run.link else { continue }
-            let address = (link.absoluteString.removingPercentEncoding ?? link.absoluteString).unicodeScalars
-            if address.contains(open) || address.contains(close) { out[run.range].link = nil }
+            // One byte that is not UTF-8, such as %FF, makes removingPercentEncoding return nil for the whole address.
+            let address = link.absoluteString
+            let decoded = (address.removingPercentEncoding ?? address).unicodeScalars
+            let marked = [open, close].contains { marker in
+                let encoded = String(marker).addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? ""
+                return decoded.contains(marker) || address.range(of: encoded, options: .caseInsensitive) != nil
+            }
+            if marked { out[run.range].link = nil }
         }
         return out
     }

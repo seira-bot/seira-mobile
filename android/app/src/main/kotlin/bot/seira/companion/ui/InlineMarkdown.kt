@@ -152,7 +152,8 @@ object InlineMarkdown {
 
             if (character == '~') {
                 val run = runLength(source, index, '~')
-                val close = level.spoilerClose(index)
+                // Past the limit a spoiler inside a spoiler adds nothing: its words are hidden already.
+                val close = if (tooDeep && spoiler != null) -1 else level.spoilerClose(index)
                 if (close >= 0) {
                     flush()
                     out += render(
