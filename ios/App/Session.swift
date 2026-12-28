@@ -1713,6 +1713,7 @@ final class Session: ObservableObject {
                             todoModel.forgetCheck()
                             burstRouteAskedFor = nil
                             burstRouteMissingFor = nil
+                            workflowWordsMissingFor = nil
                         }
                         reportGeneration &+= 1
                         status = .live
@@ -4826,6 +4827,38 @@ final class Session: ObservableObject {
             return .started(try await withClient { try await $0.runWorkflowStepAgain(runId: runId, stepId: stepId) })
         } catch {
             return WorkflowAgainOutcome(error: error)
+        }
+    }
+
+    /// The runtime whose computer answered that it takes no change of a workflow's words.
+    private var workflowWordsMissingFor: RuntimeBinding?
+
+    /// Whether a workflow page offers to change the words of a step on this computer.
+    func offersWorkflowWords(on binding: RuntimeBinding) async -> Bool {
+        guard isCurrent(binding) else { return false }
+        let version = await computerVersion()
+        return isCurrent(binding) && workflowWordsMissingFor != binding && WorkflowWords.mayBeTaken(byVersion: version)
+    }
+
+    /// Saves new words from a workflow page, which shows a failure itself.
+    func saveWorkflowWords(_ edit: WorkflowWordsEdit, on binding: RuntimeBinding) async -> WorkflowWordsEdit {
+        let id = edit.workflow.id
+        return await edit.saved(
+            send: { change in await self.changeWorkflowWords(id, change, on: binding) },
+            read: { await self.workflow(id, on: binding) }
+        )
+    }
+
+    private func changeWorkflowWords(
+        _ id: String, _ change: WorkflowWordsChange, on binding: RuntimeBinding
+    ) async -> WorkflowWordsOutcome {
+        guard isCurrent(binding) else { return .failed }
+        do {
+            return .saved(try await withClient { try await $0.changeWorkflowWords(id: id, change) })
+        } catch {
+            let outcome = WorkflowWordsOutcome(error: error)
+            if outcome == .noRoute, isCurrent(binding) { workflowWordsMissingFor = binding }
+            return outcome
         }
     }
 

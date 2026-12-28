@@ -172,7 +172,8 @@ public enum AnnouncementRules {
         }
     }
 
-    private static func compare(_ left: String?, _ right: String?) -> Int? {
+    /// Nil when one of the two is not a plain version.
+    static func compare(_ left: String?, _ right: String?) -> Int? {
         guard let a = version(left), let b = version(right) else { return nil }
         for (x, y) in zip(a, b) where x != y { return x < y ? -1 : 1 }
         return 0

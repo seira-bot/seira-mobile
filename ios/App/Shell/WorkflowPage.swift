@@ -19,7 +19,7 @@ struct WorkflowNotice: View {
     }
 }
 
-/// One workflow: the routines that run it, its steps and its runs. Nothing here changes the workflow.
+/// One workflow: the routines that run it, its steps and its runs. Only the words of a step can change here.
 struct WorkflowPage: View {
     static let activeRefresh = Duration.seconds(5)
 
@@ -31,6 +31,8 @@ struct WorkflowPage: View {
     @State private var routines: [Routine]?
     @State private var starting = false
     @State private var startFailed = false
+    @State private var offersWords = false
+    @State private var editing: WorkflowWordsEdit?
 
     init(workflowId: String, runtime: RuntimeBinding) {
         self.workflowId = workflowId
@@ -45,6 +47,12 @@ struct WorkflowPage: View {
             .seiraPageChrome()
             .overlay { if workflow == nil { ProgressView() } }
             .refreshable { await load() }
+            .sheet(item: $editing) { edit in
+                WorkflowWordsSheet(edit: edit, runtime: runtime) { ended in
+                    if ended.problem == .noRoute { offersWords = false }
+                    if ended.workflow.updatedAt > workflow?.value?.updatedAt ?? 0 { workflow = .found(ended.workflow) }
+                }
+            }
             .task { await load() }
             .task(id: working) {
                 while working, (try? await Task.sleep(for: Self.activeRefresh)) != nil {
@@ -68,9 +76,7 @@ struct WorkflowPage: View {
             )
         case let .found(workflow)?:
             startSection(workflow)
-            Section("Steps") {
-                ForEach(workflow.graph.ordered + workflow.graph.notes) { stepRow($0, in: workflow.graph) }
-            }
+            stepsSection(workflow)
             runsContent(workflow)
         }
     }
@@ -100,21 +106,64 @@ struct WorkflowPage: View {
         }
     }
 
+    private func stepsSection(_ workflow: Workflow) -> some View {
+        let steps = workflow.graph.ordered + workflow.graph.notes
+        let canChange = offersWords && steps.contains { $0.words != nil }
+        return Section {
+            ForEach(steps) { step in
+                if canChange, step.words != nil {
+                    editableRow(step, in: workflow)
+                } else {
+                    stepRow(step, in: workflow.graph)
+                }
+            }
+        } header: {
+            Text("Steps")
+        } footer: {
+            Text(canChange
+                ? "Everything else in this workflow can be changed on the computer."
+                : "This workflow can be changed on the computer.")
+                .accessibilityIdentifier("workflow-on-computer")
+        }
+    }
+
+    private func editableRow(_ step: WorkflowStep, in workflow: Workflow) -> some View {
+        Button { editing = WorkflowWordsEdit(stepId: step.id, in: workflow) } label: {
+            HStack(spacing: 12) {
+                stepText(step, in: workflow.graph)
+                Spacer(minLength: 0)
+                Image(systemName: "pencil")
+                    .foregroundStyle(Color.seiraInk2)
+                    .accessibilityLabel(Text("Edit"))
+            }
+            .multilineTextAlignment(.leading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("workflow-step-\(step.id)")
+    }
+
     private func stepRow(_ step: WorkflowStep, in graph: WorkflowGraph) -> some View {
+        stepText(step, in: graph)
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("workflow-step-\(step.id)")
+    }
+
+    private func stepText(_ step: WorkflowStep, in graph: WorkflowGraph) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(verbatim: WorkflowRules.stepTitle(step, botName)).foregroundStyle(Color.seiraInk)
             Text(verbatim: details(step, in: graph))
                 .font(.footnote)
                 .foregroundStyle(Color.seiraInk2)
         }
-        .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("workflow-step-\(step.id)")
     }
 
     private func details(_ step: WorkflowStep, in graph: WorkflowGraph) -> String {
         var lines = [WorkflowRules.kindText(step.knownKind)]
         let instruction = (step.instruction ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         if step.knownKind == .bot, !instruction.isEmpty { lines.append(instruction) }
+        let message = WorkflowRules.shortened(step.text)
+        if step.knownKind == .post, step.destination != nil, !message.isEmpty { lines.append(message) }
         for connection in graph.connections where connection.from == step.id {
             guard let next = graph.step(connection.to) else { continue }
             let title = WorkflowRules.stepTitle(next, botName)
@@ -170,10 +219,16 @@ struct WorkflowPage: View {
     private func retry() { Task { await load() } }
 
     private func load() async {
+        let session = session
+        let binding = runtime
+        async let offered = session.offersWorkflowWords(on: binding)
         let found = await session.workflow(workflowId, on: runtime)
         guard !Task.isCancelled else { return }
         workflow = found.orLast(workflow)
         await loadRuns()
+        let offers = await offered
+        guard !Task.isCancelled else { return }
+        offersWords = offers
         if let read = await session.workflowRoutines(on: runtime), !Task.isCancelled { routines = read }
     }
 

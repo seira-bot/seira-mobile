@@ -214,6 +214,26 @@ enum WorkflowRules {
         }
     }
 
+    /// Why the new words of a step are not saved.
+    static func wordsProblemText(_ problem: WorkflowWordsEdit.Problem) -> String {
+        switch problem {
+        case .changed:
+            return String(localized: "This workflow changed in the meantime. The new version is loaded and your text is still here. Save again to use your text.")
+        case .changedUnread:
+            return String(localized: "This workflow changed in the meantime, and the new version could not be loaded. Your text is still here. Try again.")
+        case .stepGone:
+            return String(localized: "This step is no longer in the workflow. Your text is still here, so you can copy it.")
+        case .gone:
+            return String(localized: "This workflow is gone. It may have been deleted on the computer.")
+        case let .refused(reason: reason?):
+            return String(localized: "Couldn't save: \(reason)")
+        case .refused(reason: nil), .failed:
+            return String(localized: "Couldn't save. Try again.")
+        case .noRoute:
+            return String(localized: "This computer can't take this change from a phone yet. Update Seira on it.")
+        }
+    }
+
     static func againText(_ outcome: WorkflowAgainOutcome, stepTitle: String) -> String {
         switch outcome {
         case .started:

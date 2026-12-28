@@ -2,16 +2,28 @@
 import Foundation
 
 /// Answers the requests of `-workflow-preview` from made-up data. `-workflow-preview-kind` picks the answer of the
-/// workflow routes: full, empty, missing, refused or offline. Every request is intercepted, so no computer is reached.
+/// workflow routes: full, empty, missing, refused or offline. The kinds `words-changed`, `words-refused`, `words-missing`
+/// and `words-old` are `full` with another answer to new words of a step: the workflow changed in the meantime, a
+/// refusal, no route, or a computer whose version has no route. Every request is intercepted, so no computer is reached.
 final class WorkflowPreviewProtocol: URLProtocol {
+    private static let othersWords = "Put the digest on the website and pin it."
+    private static let wordsLock = NSLock()
+    private static var newWords: [String: String] = [:]
+
     override class func canInit(with request: URLRequest) -> Bool { true }
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
 
     override func startLoading() {
-        let kind = UserDefaults.standard.string(forKey: "workflow-preview-kind") ?? "full"
+        let asked = UserDefaults.standard.string(forKey: "workflow-preview-kind") ?? "full"
+        let kind = asked.hasPrefix("words-") ? "full" : asked
         let path = request.url?.path ?? ""
         if path == "/api/routines" {
             answer(200, ["routines": kind == "full" ? [Self.routine()] : [], "runs": [[String: Any]]()])
+        } else if path == "/api/health", asked == "words-old" {
+            answer(200, ["version": "0.1.246"])
+        } else if path == "/api/workflows/preview-digest/words", kind == "full", asked != "words-missing" {
+            let (status, body) = Self.wordsAnswer(asked, Self.body(of: request))
+            answer(status, body)
         } else if path.hasPrefix("/api/workflow"), kind == "offline" {
             client?.urlProtocol(self, didFailWithError: URLError(.cannotConnectToHost))
         } else if path.hasPrefix("/api/workflow"), kind == "refused" {
@@ -35,6 +47,43 @@ final class WorkflowPreviewProtocol: URLProtocol {
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
         client?.urlProtocol(self, didLoad: (try? JSONSerialization.data(withJSONObject: body)) ?? Data())
         client?.urlProtocolDidFinishLoading(self)
+    }
+
+    private static func body(of request: URLRequest) -> [String: Any] {
+        var data = request.httpBody ?? Data()
+        if let stream = request.httpBodyStream {
+            stream.open()
+            defer { stream.close() }
+            var buffer = [UInt8](repeating: 0, count: 4_096)
+            while true {
+                let count = stream.read(&buffer, maxLength: buffer.count)
+                guard count > 0 else { break }
+                data.append(contentsOf: buffer[0..<count])
+            }
+        }
+        return (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] ?? [:]
+    }
+
+    private static func wordsAnswer(_ kind: String, _ body: [String: Any]) -> (Int, [String: Any]) {
+        if kind == "words-refused" {
+            return (403, ["error": "You can chat with Forge, but not change it."])
+        }
+        if kind == "words-changed", words(of: "publish") == nil {
+            keep(othersWords, for: "publish")
+            return (409, ["error": "This workflow changed. Reload it and try again.", "code": "workflow_changed"])
+        }
+        for step in body["steps"] as? [[String: Any]] ?? [] {
+            if let id = step["id"] as? String, let text = step["text"] as? String { keep(text, for: id) }
+        }
+        return (200, ["workflow": digest()])
+    }
+
+    private static func words(of stepId: String) -> String? {
+        wordsLock.withLock { newWords[stepId] }
+    }
+
+    private static func keep(_ text: String, for stepId: String) {
+        wordsLock.withLock { newWords[stepId] = text }
     }
 
     private static func fullAnswer(_ path: String) -> (Int, [String: Any])? {
@@ -85,10 +134,22 @@ final class WorkflowPreviewProtocol: URLProtocol {
 
     private static func digest() -> [String: Any] {
         var workflow = graph()
+        var changed = false
+        var steps = workflow["steps"] as? [[String: Any]] ?? []
+        for index in steps.indices {
+            guard let id = steps[index]["id"] as? String, let text = words(of: id) else { continue }
+            changed = true
+            switch steps[index]["kind"] as? String {
+            case "check": steps[index]["question"] = text
+            case "post": steps[index]["text"] = text
+            default: steps[index]["instruction"] = text
+            }
+        }
+        workflow["steps"] = steps
         workflow["id"] = "preview-digest"
         workflow["name"] = "Weekly digest"
         workflow["createdAt"] = minutesAgo(9_000)
-        workflow["updatedAt"] = minutesAgo(9_000)
+        workflow["updatedAt"] = minutesAgo(changed ? 0 : 9_000)
         return workflow
     }
 

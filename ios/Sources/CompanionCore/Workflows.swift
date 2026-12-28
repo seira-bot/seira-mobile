@@ -266,7 +266,7 @@ private struct WorkflowsResponse: Decodable {
     }
 }
 
-private struct WorkflowResponse: Decodable {
+struct WorkflowResponse: Decodable {
     let workflow: Workflow
 }
 

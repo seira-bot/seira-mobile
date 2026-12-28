@@ -1,0 +1,73 @@
+{
+  "request": {
+    "updatedAt": 1700000000000,
+    "steps": [
+      {
+        "id": "write",
+        "text": "Write them up in five lines."
+      }
+    ]
+  },
+  "saved": {
+    "status": 200,
+    "body": {
+      "workflow": {
+        "id": "fixture-workflow",
+        "name": "Findings",
+        "steps": [
+          {
+            "id": "collect",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "kind": "bot",
+            "botId": "fixture-bot-scout",
+            "instruction": "Collect the findings."
+          },
+          {
+            "id": "write",
+            "position": {
+              "x": 280,
+              "y": 0
+            },
+            "kind": "bot",
+            "botId": "fixture-bot-writer",
+            "instruction": "Write them up in five lines."
+          }
+        ],
+        "connections": [
+          {
+            "id": "collect-write",
+            "from": "collect",
+            "to": "write"
+          }
+        ],
+        "createdAt": 1700000000000,
+        "updatedAt": 1700000012000
+      }
+    }
+  },
+  "stale": {
+    "status": 409,
+    "body": {
+      "error": "This workflow changed. Reload it and try again.",
+      "code": "workflow_changed"
+    }
+  },
+  "refused": {
+    "status": 400,
+    "body": {
+      "error": "Writer: tell the bot what to do in this step.",
+      "code": "workflow_instruction_missing",
+      "stepId": "write",
+      "problems": [
+        {
+          "code": "workflow_instruction_missing",
+          "stepId": "write",
+          "message": "Writer: tell the bot what to do in this step."
+        }
+      ]
+    }
+  }
+}
