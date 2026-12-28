@@ -77,4 +77,19 @@
     <string name="workflows_result_took">Mất %1$s</string>
     <string name="workflows_result_open_chat">Mở cuộc trò chuyện</string>
     <string name="workflows_result_in_chat">Kết quả đầy đủ có trong cuộc trò chuyện.</string>
+    <string name="workflows_words_note">Hãy thay đổi các phần khác của quy trình làm việc này trên máy tính.</string>
+    <string name="workflows_words_instruction">Hướng dẫn</string>
+    <string name="workflows_words_question">Câu hỏi</string>
+    <string name="workflows_words_text">Văn bản</string>
+    <string name="workflows_words_too_long">Văn bản này quá dài.</string>
+    <string name="workflows_words_changed">Quy trình làm việc này đã thay đổi trong lúc đó. Văn bản của bạn vẫn còn ở đây. Hãy kiểm tra rồi lưu lại.</string>
+    <string name="workflows_words_now">Bước này hiện ghi: %1$s</string>
+    <string name="workflows_words_refused">Máy tính không lưu văn bản này.</string>
+    <string name="workflows_words_update">Cần phiên bản Seira mới hơn trên máy tính. Văn bản của bạn vẫn còn ở đây. Hãy cập nhật Seira trên đó rồi thử lại.</string>
+    <string name="workflows_words_failed">Không lưu được văn bản. Hãy kiểm tra kết nối mạng rồi thử lại.</string>
+    <string name="workflows_words_step_gone">Bước này không còn trong quy trình làm việc. Hãy sao chép văn bản nếu bạn vẫn cần.</string>
+    <string name="workflows_words_discard_title">Bỏ văn bản của bạn?</string>
+    <string name="workflows_words_discard_body">Bạn có văn bản chưa lưu.</string>
+    <string name="workflows_words_discard">Bỏ</string>
+    <string name="workflows_words_keep">Tiếp tục chỉnh sửa</string>
 </resources>

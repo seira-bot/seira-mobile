@@ -77,4 +77,19 @@
     <string name="workflows_result_took">लगा समय: %1$s</string>
     <string name="workflows_result_open_chat">चैट खोलें</string>
     <string name="workflows_result_in_chat">पूरा नतीजा चैट में है।</string>
+    <string name="workflows_words_note">इस वर्कफ़्लो के बाकी हिस्से अपने कंप्यूटर पर बदलें।</string>
+    <string name="workflows_words_instruction">निर्देश</string>
+    <string name="workflows_words_question">सवाल</string>
+    <string name="workflows_words_text">टेक्स्ट</string>
+    <string name="workflows_words_too_long">यह टेक्स्ट बहुत लंबा है।</string>
+    <string name="workflows_words_changed">इस बीच यह वर्कफ़्लो बदल गया। आपका टेक्स्ट अब भी यहाँ है। उसे देख लें, फिर दोबारा सेव करें।</string>
+    <string name="workflows_words_now">चरण में अब लिखा है: %1$s</string>
+    <string name="workflows_words_refused">कंप्यूटर ने यह टेक्स्ट सेव नहीं किया।</string>
+    <string name="workflows_words_update">इसके लिए आपके कंप्यूटर पर Seira का नया वर्शन चाहिए। आपका टेक्स्ट अब भी यहाँ है। वहाँ Seira अपडेट करें, फिर दोबारा कोशिश करें।</string>
+    <string name="workflows_words_failed">टेक्स्ट सेव नहीं हो सका। देखें कि आप ऑनलाइन हैं और दोबारा कोशिश करें।</string>
+    <string name="workflows_words_step_gone">यह चरण अब वर्कफ़्लो में नहीं है। अगर आपको अपना टेक्स्ट चाहिए तो उसे कॉपी कर लें।</string>
+    <string name="workflows_words_discard_title">अपना टेक्स्ट हटा दें?</string>
+    <string name="workflows_words_discard_body">आपका कुछ टेक्स्ट सेव नहीं हुआ है।</string>
+    <string name="workflows_words_discard">हटा दें</string>
+    <string name="workflows_words_keep">बदलना जारी रखें</string>
 </resources>

@@ -15,7 +15,9 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.decodeFromString
+import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 
@@ -189,6 +191,82 @@ class WorkflowsTest {
             server.enqueue(json("{}", code))
             assertEquals<WorkflowAgainOutcome>(outcome, session.runWorkflowStepAgain("fixture-run-failed", "write"))
         }
+    }
+
+    @Test
+    fun onlyTheWordsOfBotCheckAndPostStepsCanChange() {
+        val workflow = decodeFixture<WorkflowResponse>("workflow").workflow
+        assertEquals("Write them up.", workflow.steps.last().words?.take(14))
+        fun step(kind: String) = WorkflowStep(id = "s", kind = kind)
+        assertEquals("", step("bot").words)
+        for (kind in listOf("input", "rule", "wait", "note", "dance")) {
+            assertNull(step(kind).words, kind)
+            assertFalse(step(kind).acceptsWords("text"), kind)
+        }
+        for (kind in listOf("bot", "check")) assertFalse(step(kind).acceptsWords(" \n"), kind)
+        assertTrue(step("post").acceptsWords(""))
+        for ((kind, most) in listOf("bot" to 20_000, "check" to 2_000, "post" to 20_000)) {
+            assertTrue(step(kind).acceptsWords("a".repeat(most)), kind)
+            assertFalse(step(kind).acceptsWords("a".repeat(most + 1)), kind)
+        }
+    }
+
+    @Test
+    fun theVersionTellsWhetherWordsCanChange() {
+        assertEquals(
+            listOf(false, false, true, true, null, null),
+            listOf("0.1.99", "0.1.246", "0.1.247", "0.2.0", "later", null).map(WorkflowWords::supportedBy),
+        )
+    }
+
+    @Test
+    fun changedWordsSendOnlyThemAndTheRevisionThatWasRead() = runTest {
+        val session = session()
+        val workflow = decodeFixture<WorkflowResponse>("workflow").workflow.copy(updatedAt = 1_700_000_000_000.0)
+        val texts = mapOf("write" to "Write them up in five lines.")
+
+        server.enqueue(words("saved"))
+        val saved = assertIs<WorkflowWordsOutcome.Saved>(session.changeWorkflowWords(workflow, texts)).workflow
+        assertEquals("Write them up in five lines.", saved.graph.step("write")?.instruction)
+        assertEquals(1_700_000_011_000.0, saved.updatedAt)
+        val request = server.takeRequest()
+        assertEquals("PATCH /api/workflows/fixture-workflow/words", "${request.method} ${request.path}")
+        assertEquals(wordsFixture().getValue("request"), CompanionJson.parseToJsonElement(request.body.readUtf8()))
+
+        server.enqueue(words("stale"))
+        assertEquals<WorkflowWordsOutcome>(WorkflowWordsOutcome.Changed, session.changeWorkflowWords(workflow, texts))
+        server.enqueue(words("refused"))
+        assertEquals<WorkflowWordsOutcome>(
+            WorkflowWordsOutcome.Refused("Writer: tell the bot what to do in this step."),
+            session.changeWorkflowWords(workflow, texts),
+        )
+        server.enqueue(json("{}", 500))
+        assertEquals<WorkflowWordsOutcome>(WorkflowWordsOutcome.Failed, session.changeWorkflowWords(workflow, texts))
+    }
+
+    @Test
+    fun anOlderComputerIsNotARefusal() = runTest {
+        val session = session()
+        val workflow = decodeFixture<WorkflowResponse>("workflow").workflow
+        suspend fun outcome(code: Int, error: String, version: String?): WorkflowWordsOutcome {
+            server.enqueue(json("""{"error":"$error"}""", code))
+            server.enqueue(if (version == null) json("{}", 500) else json("""{"version":"$version"}"""))
+            return session.changeWorkflowWords(workflow, mapOf("write" to "Shorter."))
+        }
+        val noRoute = "no route: PATCH /api/workflows/fixture-workflow/words"
+        assertEquals<WorkflowWordsOutcome>(WorkflowWordsOutcome.Unsupported, outcome(404, noRoute, null))
+        assertEquals<WorkflowWordsOutcome>(WorkflowWordsOutcome.Unsupported, outcome(403, "pair this device", "0.1.246"))
+        assertEquals<WorkflowWordsOutcome>(WorkflowWordsOutcome.Unsupported, outcome(404, "not found", "0.1.246"))
+        assertEquals<WorkflowWordsOutcome>(WorkflowWordsOutcome.Gone, outcome(404, "no such workflow", "0.1.247"))
+        assertEquals<WorkflowWordsOutcome>(WorkflowWordsOutcome.Refused("Only an admin."), outcome(403, "Only an admin.", "0.1.247"))
+        assertEquals<WorkflowWordsOutcome>(WorkflowWordsOutcome.Refused("Only an admin."), outcome(403, "Only an admin.", null))
+    }
+
+    private fun wordsFixture() = CompanionJson.parseToJsonElement(fixtureText("workflow-words")).jsonObject
+
+    /** One of the answers to a change of words. */
+    private fun words(answer: String): MockResponse = wordsFixture().getValue(answer).jsonObject.let {
+        json(it.getValue("body").toString(), it.getValue("status").jsonPrimitive.int)
     }
 
     private suspend fun TestScope.session(): Session {

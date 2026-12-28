@@ -77,4 +77,19 @@
     <string name="workflows_result_took">耗時 %1$s</string>
     <string name="workflows_result_open_chat">開啟聊天</string>
     <string name="workflows_result_in_chat">完整結果在聊天中。</string>
+    <string name="workflows_words_note">請在電腦上變更此工作流程的其他部分。</string>
+    <string name="workflows_words_instruction">指示</string>
+    <string name="workflows_words_question">問題</string>
+    <string name="workflows_words_text">文字</string>
+    <string name="workflows_words_too_long">這段文字太長。</string>
+    <string name="workflows_words_changed">此工作流程在這段期間已變更。你的文字仍在這裡。請檢查後再次儲存。</string>
+    <string name="workflows_words_now">該步驟現在的內容：%1$s</string>
+    <string name="workflows_words_refused">電腦沒有儲存這段文字。</string>
+    <string name="workflows_words_update">這需要電腦上有較新版本的 Seira。你的文字仍在這裡。請在電腦上更新 Seira，然後再試一次。</string>
+    <string name="workflows_words_failed">無法儲存文字。請檢查網路連線後再試一次。</string>
+    <string name="workflows_words_step_gone">此步驟已不在工作流程中。如果仍需要，請複製你的文字。</string>
+    <string name="workflows_words_discard_title">捨棄你的文字？</string>
+    <string name="workflows_words_discard_body">你有尚未儲存的文字。</string>
+    <string name="workflows_words_discard">捨棄</string>
+    <string name="workflows_words_keep">繼續編輯</string>
 </resources>

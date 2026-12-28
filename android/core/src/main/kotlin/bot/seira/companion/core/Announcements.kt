@@ -151,7 +151,8 @@ object AnnouncementRules {
         }
     }
 
-    private fun compare(left: String?, right: String?): Int? {
+    /** Below, at or above zero as [left] is older than, the same as or newer than [right]; null when one is no version. */
+    internal fun compare(left: String?, right: String?): Int? {
         val a = version(left) ?: return null
         val b = version(right) ?: return null
         return a.zip(b).map { (x, y) -> x.compareTo(y) }.firstOrNull { it != 0 } ?: 0

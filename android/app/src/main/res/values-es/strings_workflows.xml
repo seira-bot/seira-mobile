@@ -77,4 +77,19 @@
     <string name="workflows_result_took">Tardó %1$s</string>
     <string name="workflows_result_open_chat">Abrir el chat</string>
     <string name="workflows_result_in_chat">El resultado completo está en el chat.</string>
+    <string name="workflows_words_note">Cambia las demás partes de este flujo de trabajo en tu computadora.</string>
+    <string name="workflows_words_instruction">Instrucción</string>
+    <string name="workflows_words_question">Pregunta</string>
+    <string name="workflows_words_text">Texto</string>
+    <string name="workflows_words_too_long">Este texto es demasiado largo.</string>
+    <string name="workflows_words_changed">Este flujo de trabajo ha cambiado mientras tanto. Tu texto sigue aquí. Revísalo y guarda de nuevo.</string>
+    <string name="workflows_words_now">El paso ahora dice: %1$s</string>
+    <string name="workflows_words_refused">La computadora no guardó este texto.</string>
+    <string name="workflows_words_update">Esto necesita una versión más reciente de Seira en tu computadora. Tu texto sigue aquí. Actualiza Seira allí e inténtalo de nuevo.</string>
+    <string name="workflows_words_failed">No se pudo guardar el texto. Comprueba que tienes conexión e inténtalo de nuevo.</string>
+    <string name="workflows_words_step_gone">Este paso ya no está en el flujo de trabajo. Copia tu texto si todavía lo necesitas.</string>
+    <string name="workflows_words_discard_title">¿Descartar tu texto?</string>
+    <string name="workflows_words_discard_body">Tienes texto sin guardar.</string>
+    <string name="workflows_words_discard">Descartar</string>
+    <string name="workflows_words_keep">Seguir editando</string>
 </resources>

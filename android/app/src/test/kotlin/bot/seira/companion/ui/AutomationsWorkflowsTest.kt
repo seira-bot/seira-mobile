@@ -10,12 +10,16 @@ import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasProgressBarRangeInfo
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeDown
 import bot.seira.companion.core.CompanionJson
@@ -40,7 +44,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.launch
+import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import okhttp3.mockwebserver.Dispatcher
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
@@ -68,6 +74,7 @@ class AutomationsWorkflowsTest {
     /** Answers by method and path. Everything else is a route the computer does not have. */
     private val answers = ConcurrentHashMap<String, MockResponse>()
     private val asked = CopyOnWriteArrayList<String>()
+    private val bodies = ConcurrentHashMap<String, String>()
     private lateinit var server: MockWebServer
     private lateinit var scene: WiringScene
     private lateinit var navigator: CompanionNavigator
@@ -78,11 +85,13 @@ class AutomationsWorkflowsTest {
         server.dispatcher = object : Dispatcher() {
             override fun dispatch(request: RecordedRequest): MockResponse {
                 val call = "${request.method} ${request.path}"
+                bodies[call] = request.body.readUtf8()
                 asked += call
                 return answers[call.substringBefore('?')] ?: MockResponse().setResponseCode(404)
             }
         }
         server.start()
+        answers["GET /api/health"] = json("""{"version":"0.1.247"}""")
         answers["GET /api/routines"] = json(ROUTINES)
         answers["GET /api/workflows"] = fixture("workflows")
         answers["GET /api/workflows/fixture-workflow"] = fixture("workflow")
@@ -240,6 +249,201 @@ class AutomationsWorkflowsTest {
     }
 
     @Test
+    fun theWordsOfAStepAreSavedAndTheRowShowsThem() {
+        answers[WORDS] = words("saved")
+        show { One() }
+        edit("write", "Write them up in five lines.")
+        compose.onNodeWithTag("workflow-words-save-write").performClick()
+        waitForNoTag("workflow-words-write")
+
+        assertEquals(wordsFixture().getValue("request"), CompanionJson.parseToJsonElement(bodies.getValue(WORDS)))
+        compose.onNodeWithText("Write them up in five lines.", substring = true).assertIsDisplayed()
+        compose.onNodeWithTag("workflow-words-edit-write").assertIsDisplayed()
+    }
+
+    @Test
+    fun onlyBotCheckAndPostStepsCanBeEdited() {
+        answers["GET /api/workflows/fixture-workflow"] = json(EVERY_KIND)
+        show { One() }
+        waitForTag("workflow-words-edit-bot")
+        for (id in listOf("check", "post")) compose.onNodeWithTag("workflow-words-edit-$id").assertIsDisplayed()
+        for (id in listOf("wait", "rule", "note")) {
+            compose.onNodeWithTag("workflow-step-$id").assertIsDisplayed()
+            compose.onNodeWithTag("workflow-words-edit-$id").assertDoesNotExist()
+        }
+        compose.onNodeWithText("Change the other parts of this workflow on your computer.").assertIsDisplayed()
+    }
+
+    @Test
+    fun aRefusedTextStaysWithTheReason() {
+        answers[WORDS] = words("refused")
+        show { One() }
+        edit("write", "Shorter.")
+        compose.onNodeWithTag("workflow-words-save-write").performClick()
+        waitForTag("workflow-words-notice-write")
+        compose.onNodeWithText("tell the bot what to do in this step.", substring = true).assertIsDisplayed()
+        compose.onNodeWithTag("workflow-words-write").assertTextContains("Shorter.")
+    }
+
+    @Test
+    fun aTextForAWorkflowThatChangedStaysNextToTheNewerWords() {
+        answers[WORDS] = words("stale")
+        show { One() }
+        edit("write", "Shorter.")
+        answers["GET /api/workflows/fixture-workflow"] = json(newer("Write them up for the board."))
+        compose.onNodeWithTag("workflow-words-save-write").performClick()
+        waitForTag("workflow-words-notice-write")
+        compose.onNodeWithText("Write them up for the board.", substring = true).assertIsDisplayed()
+        compose.onNodeWithTag("workflow-words-write").assertTextContains("Shorter.")
+
+        answers[WORDS] = words("saved")
+        compose.onNodeWithTag("workflow-words-save-write").performClick()
+        waitForNoTag("workflow-words-write")
+        val sent = CompanionJson.parseToJsonElement(bodies.getValue(WORDS)).jsonObject.getValue("updatedAt")
+        assertEquals("1700000005000", sent.jsonPrimitive.content, "the second save names the newer revision")
+    }
+
+    @Test
+    fun wordsThatAReloadBroughtAreNotOverwrittenUnseen() {
+        answers[WORDS] = words("saved")
+        show { One() }
+        edit("write", "Shorter.")
+        answers["GET /api/workflows/fixture-workflow"] = json(newer("Write them up for the board."))
+        pullToRefresh()
+        compose.onNodeWithTag("workflow-words-save-write").performClick()
+        waitForTag("workflow-words-notice-write")
+        assertEquals(0, asked.count { it == WORDS })
+        compose.onNodeWithTag("workflow-words-write").assertTextContains("Shorter.")
+    }
+
+    @Test
+    fun aSaveWhoseAnswerGotLostCountsAsSaved() {
+        answers[WORDS] = words("stale")
+        show { One() }
+        edit("write", "Shorter.")
+        answers["GET /api/workflows/fixture-workflow"] = json(newer("Shorter."))
+        compose.onNodeWithTag("workflow-words-save-write").performClick()
+        waitForNoTag("workflow-words-write")
+        compose.onNodeWithTag("workflow-words-notice-write").assertDoesNotExist()
+    }
+
+    @Test
+    fun aTextForAStepThatIsGoneCanStillBeCopied() {
+        answers[WORDS] = words("stale")
+        show { One() }
+        edit("write", "Shorter.")
+        answers["GET /api/workflows/fixture-workflow"] = json(EVERY_KIND)
+        compose.onNodeWithTag("workflow-words-save-write").performClick()
+        waitForTag("workflow-step-check")
+        compose.onNodeWithTag("workflow-words-write").assertTextContains("Shorter.")
+        compose.onNodeWithTag("workflow-words-save-write").assertDoesNotExist()
+        compose.onNodeWithTag("workflow-words-notice-write").assertIsDisplayed()
+    }
+
+    @Test
+    fun anOlderComputerOffersNoEditing() {
+        answers["GET /api/health"] = json("""{"version":"0.1.246"}""")
+        show { One() }
+        waitForTag("workflow-start-fixture-routine")
+        compose.waitForIdle()
+        compose.onNodeWithTag("workflow-step-write").assertIsDisplayed()
+        compose.onNodeWithTag("workflow-words-edit-write").assertDoesNotExist()
+        compose.onNodeWithText("Change the other parts of this workflow on your computer.").assertDoesNotExist()
+    }
+
+    @Test
+    fun aComputerWithoutTheRouteKeepsTheTextAndHidesEditing() {
+        answers.remove("GET /api/health")
+        answers[WORDS] = json("""{"error":"no route: PATCH /api/workflows/fixture-workflow/words"}""", code = 404)
+        show { One() }
+        edit("write", "Shorter.")
+        compose.onNodeWithTag("workflow-words-save-write").performClick()
+        waitForTag("workflow-words-notice-write")
+        compose.onNodeWithText("This needs a newer Seira on your computer.", substring = true).assertIsDisplayed()
+        compose.onNodeWithTag("workflow-words-write").assertTextContains("Shorter.")
+        compose.onNodeWithTag("workflow-words-save-write").assertDoesNotExist()
+        compose.onNodeWithTag("workflow-words-edit-collect").assertDoesNotExist()
+    }
+
+    @Test
+    fun anEmptyOrTooLongInstructionCannotBeSaved() {
+        show { One() }
+        edit("write", " ")
+        compose.onNodeWithTag("workflow-words-save-write").assertIsNotEnabled()
+        compose.onNodeWithTag("workflow-words-write").performTextReplacement("a".repeat(20_001))
+        waitForTag("workflow-words-notice-write")
+        compose.onNodeWithTag("workflow-words-save-write").assertIsNotEnabled()
+        compose.onNodeWithTag("workflow-words-write").performTextReplacement("Shorter.")
+        compose.onNodeWithTag("workflow-words-save-write").assertIsEnabled()
+    }
+
+    @Test
+    fun openingARunAsksBeforeATextIsLost() {
+        val opened = mutableListOf<String>()
+        show { WorkflowScreen("fixture-workflow", onBack = {}, onOpenRun = { opened += it }) }
+        waitForTag("workflow-run-fixture-run-failed")
+        edit("write", "Shorter.")
+        compose.onNodeWithTag("workflow-run-fixture-run-failed").performClick()
+        waitForTag("workflow-words-keep")
+        compose.onNodeWithTag("workflow-words-keep").performClick()
+        waitForNoTag("workflow-words-keep")
+        assertTrue(opened.isEmpty())
+        compose.onNodeWithTag("workflow-words-write").assertTextContains("Shorter.")
+
+        compose.onNodeWithTag("workflow-run-fixture-run-failed").performClick()
+        waitForTag("workflow-words-discard")
+        compose.onNodeWithTag("workflow-words-discard").performClick()
+        compose.waitForIdle()
+        assertEquals(listOf("fixture-run-failed"), opened)
+    }
+
+    @Test
+    fun captureChangedWordsLight() = captureChangedWords(ThemeMode.LIGHT)
+
+    @Test
+    fun captureChangedWordsDark() = captureChangedWords(ThemeMode.DARK)
+
+    private fun captureChangedWords(mode: ThemeMode) {
+        answers[WORDS] = words("stale")
+        start()
+        val written = compose.captureDesign(
+            "workflow-words",
+            mode,
+            beforeCapture = {
+                edit("write", "Write them up in five lines.")
+                answers["GET /api/workflows/fixture-workflow"] = json(newer("Write them up for the board."))
+                compose.onNodeWithTag("workflow-words-save-write").performClick()
+                waitForTag("workflow-words-notice-write")
+            },
+        ) { Scene { One() } }
+        assertTrue(written.length() > 0)
+    }
+
+    /** Opens the text of a step and types [text]. */
+    private fun edit(stepId: String, text: String) {
+        waitForTag("workflow-words-edit-$stepId")
+        compose.onNodeWithTag("workflow-words-edit-$stepId").performClick()
+        waitForTag("workflow-words-$stepId")
+        compose.onNodeWithTag("workflow-words-$stepId").performTextReplacement(text)
+        compose.waitForIdle()
+    }
+
+    private fun waitForNoTag(tag: String) = compose.waitFor {
+        compose.onAllNodesWithTag(tag).fetchSemanticsNodes().isEmpty()
+    }
+
+    private fun wordsFixture() = CompanionJson.parseToJsonElement(fixtureText("workflow-words")).jsonObject
+
+    private fun words(answer: String): MockResponse = wordsFixture().getValue(answer).jsonObject.let {
+        json(it.getValue("body").toString(), it.getValue("status").jsonPrimitive.int)
+    }
+
+    /** The fixture workflow after another person changed the step `write`. */
+    private fun newer(instruction: String): String = fixtureText("workflow")
+        .replace("Write them up.", instruction)
+        .replace("\"updatedAt\": 1700000000000", "\"updatedAt\": 1700000005000")
+
+    @Test
     fun captureTheListLight() = capture("workflows-list", ThemeMode.LIGHT, "workflow-row-fixture-workflow") { Home() }
 
     @Test
@@ -363,6 +567,14 @@ class AutomationsWorkflowsTest {
 
     private companion object {
         const val SEEN = "POST /api/routine-runs/run-1/seen"
+        const val WORDS = "PATCH /api/workflows/fixture-workflow/words"
+        const val EVERY_KIND = """{"workflow":{"id":"fixture-workflow","name":"Findings","steps":[
+            {"id":"bot","kind":"bot","botId":"fixture-bot-scout","instruction":"Collect the findings."},
+            {"id":"check","kind":"check","question":"Is there anything new?"},
+            {"id":"post","kind":"post","text":"Here is the news."},
+            {"id":"wait","kind":"wait","minutes":60},
+            {"id":"rule","kind":"rule","field":"count","operator":"gt","value":3},
+            {"id":"note","kind":"note","text":"Ask Quill."}],"connections":[],"createdAt":1.0,"updatedAt":1700000005000}}"""
         const val AGAIN = "POST /api/workflow-runs/fixture-run-failed/steps/write/run-again"
         const val ROUTINES = """{"routines":[{"id":"fixture-routine","name":"Morning findings","prompt":"",
             "botId":"fixture-bot-scout","runOn":"maus","enabled":true,"schedule":{"type":"daily","time":"09:00"},

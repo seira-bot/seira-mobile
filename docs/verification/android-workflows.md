@@ -5,7 +5,9 @@ workflow opens its steps and its runs, and a run opens what each step did. The
 app reads `GET /api/workflows`, `GET /api/workflows/:id`,
 `GET /api/workflows/:id/runs` and `GET /api/workflow-runs/:runId`. A failed step
 starts again with `POST /api/workflow-runs/:runId/steps/:stepId/run-again`. The
-phone does not edit workflows. The tests use made-up data and a loopback server.
+phone changes only the instruction of a bot step, the question of an AI check and the
+text of a **Post results** step, with `PATCH /api/workflows/:id/words`. The computer has
+this route from the release after v0.1.246. The tests use made-up data and a loopback server.
 Do not pair a verification build with a live desktop.
 
 ## Tests
@@ -19,7 +21,7 @@ From `android/`:
 
 `WorkflowsTest` reads the server fixtures `workflow*.json`: a list, an empty
 list, one workflow, its runs, a failed run, the completed run that followed it,
-and both answers to a run again. `AutomationsWorkflowsTest` drives the real
+both answers to a run again, and the answers to a change of a step's words. `AutomationsWorkflowsTest` drives the real
 Automations tab and both screens. It also writes them, light and dark, to
 `app/build/design-screens/`.
 
@@ -44,6 +46,16 @@ Automations tab and both screens. It also writes them, light and dark, to
    now** stay. Open another workflow: a text says that the routines did not load, with
    **Try again**. It does not say that no routine runs the workflow.
 10. Older computer without workflows: the Automations tab has no **Workflows**.
+11. Tap **Edit** at a bot step, change its instruction and tap **Save**: the row shows
+    the new text, and so does the workflow on the computer. A wait, a rule, a note and
+    an event step have no **Edit**.
+12. Tap **Edit**, type a text, change the same step on the computer, then tap **Save**
+    on the phone: a text says that the workflow changed, the row shows the text of the
+    computer, and your text stays. Tap **Save** again: your text is saved.
+13. Type a text and go back, or open a run: the app asks before it drops the text.
+14. Turn the phone with an unsaved text: the text stays.
+15. Open the keyboard on a step at the bottom of the page: the field stays in view.
+16. Computer with v0.1.246 or older: no step has **Edit**.
 
 ## The dot of the Automations tab
 

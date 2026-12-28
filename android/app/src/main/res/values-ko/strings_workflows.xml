@@ -77,4 +77,19 @@
     <string name="workflows_result_took">소요 시간: %1$s</string>
     <string name="workflows_result_open_chat">채팅 열기</string>
     <string name="workflows_result_in_chat">전체 결과는 채팅에 있습니다.</string>
+    <string name="workflows_words_note">이 워크플로의 다른 부분은 컴퓨터에서 변경하세요.</string>
+    <string name="workflows_words_instruction">지시</string>
+    <string name="workflows_words_question">질문</string>
+    <string name="workflows_words_text">텍스트</string>
+    <string name="workflows_words_too_long">텍스트가 너무 깁니다.</string>
+    <string name="workflows_words_changed">그사이에 이 워크플로가 변경되었습니다. 입력한 텍스트는 그대로 있습니다. 확인한 뒤 다시 저장하세요.</string>
+    <string name="workflows_words_now">단계의 현재 내용: %1$s</string>
+    <string name="workflows_words_refused">컴퓨터가 이 텍스트를 저장하지 않았습니다.</string>
+    <string name="workflows_words_update">컴퓨터에 더 새로운 Seira가 필요합니다. 입력한 텍스트는 그대로 있습니다. 컴퓨터에서 Seira를 업데이트한 뒤 다시 시도하세요.</string>
+    <string name="workflows_words_failed">텍스트를 저장하지 못했습니다. 온라인 상태인지 확인하고 다시 시도하세요.</string>
+    <string name="workflows_words_step_gone">이 단계는 더 이상 워크플로에 없습니다. 아직 필요하면 텍스트를 복사하세요.</string>
+    <string name="workflows_words_discard_title">텍스트를 버릴까요?</string>
+    <string name="workflows_words_discard_body">저장하지 않은 텍스트가 있습니다.</string>
+    <string name="workflows_words_discard">버리기</string>
+    <string name="workflows_words_keep">계속 편집</string>
 </resources>

@@ -77,4 +77,19 @@
     <string name="workflows_result_took">所要時間: %1$s</string>
     <string name="workflows_result_open_chat">チャットを開く</string>
     <string name="workflows_result_in_chat">結果の全文はチャットにあります。</string>
+    <string name="workflows_words_note">このワークフローのほかの部分は、パソコンで変更してください。</string>
+    <string name="workflows_words_instruction">指示</string>
+    <string name="workflows_words_question">質問</string>
+    <string name="workflows_words_text">テキスト</string>
+    <string name="workflows_words_too_long">このテキストは長すぎます。</string>
+    <string name="workflows_words_changed">その間にこのワークフローが変更されました。入力したテキストは残っています。確認してから、もう一度保存してください。</string>
+    <string name="workflows_words_now">ステップの現在の内容: %1$s</string>
+    <string name="workflows_words_refused">パソコンはこのテキストを保存しませんでした。</string>
+    <string name="workflows_words_update">パソコンのSeiraを新しいバージョンにする必要があります。入力したテキストは残っています。パソコンでSeiraを更新してから、もう一度お試しください。</string>
+    <string name="workflows_words_failed">テキストを保存できませんでした。オンラインであることを確認して、もう一度お試しください。</string>
+    <string name="workflows_words_step_gone">このステップはワークフローにもうありません。必要な場合はテキストをコピーしてください。</string>
+    <string name="workflows_words_discard_title">テキストを破棄しますか?</string>
+    <string name="workflows_words_discard_body">保存していないテキストがあります。</string>
+    <string name="workflows_words_discard">破棄</string>
+    <string name="workflows_words_keep">編集を続ける</string>
 </resources>

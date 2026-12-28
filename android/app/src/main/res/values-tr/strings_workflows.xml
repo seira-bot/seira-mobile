@@ -77,4 +77,19 @@
     <string name="workflows_result_took">Geçen süre: %1$s</string>
     <string name="workflows_result_open_chat">Sohbeti aç</string>
     <string name="workflows_result_in_chat">Sonucun tamamı sohbette.</string>
+    <string name="workflows_words_note">Bu iş akışının diğer bölümlerini bilgisayarında değiştir.</string>
+    <string name="workflows_words_instruction">Talimat</string>
+    <string name="workflows_words_question">Soru</string>
+    <string name="workflows_words_text">Metin</string>
+    <string name="workflows_words_too_long">Bu metin çok uzun.</string>
+    <string name="workflows_words_changed">Bu iş akışı bu arada değişti. Metnin hâlâ burada. Kontrol et, sonra yeniden kaydet.</string>
+    <string name="workflows_words_now">Adımda şimdi yazan: %1$s</string>
+    <string name="workflows_words_refused">Bilgisayar bu metni kaydetmedi.</string>
+    <string name="workflows_words_update">Bunun için bilgisayarında daha yeni bir Seira gerekiyor. Metnin hâlâ burada. Seira’yı orada güncelle, sonra yeniden dene.</string>
+    <string name="workflows_words_failed">Metin kaydedilemedi. Çevrimiçi olduğunu kontrol edip yeniden dene.</string>
+    <string name="workflows_words_step_gone">Bu adım artık iş akışında yok. Hâlâ gerekiyorsa metnini kopyala.</string>
+    <string name="workflows_words_discard_title">Metnin silinsin mi?</string>
+    <string name="workflows_words_discard_body">Kaydedilmemiş metnin var.</string>
+    <string name="workflows_words_discard">Sil</string>
+    <string name="workflows_words_keep">Düzenlemeye devam et</string>
 </resources>

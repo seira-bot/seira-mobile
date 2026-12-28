@@ -55,6 +55,23 @@ data class WorkflowStep(
 ) {
     val knownKind: WorkflowStepKind? get() = WorkflowStepKind.entries.firstOrNull { it.wire == kind }
 
+    /** The text of this step that a phone may change; null for a step that only the computer changes. */
+    val words: String?
+        get() = when (knownKind) {
+            WorkflowStepKind.BOT -> instruction.orEmpty()
+            WorkflowStepKind.CHECK -> question.orEmpty()
+            WorkflowStepKind.POST -> text.orEmpty()
+            else -> null
+        }
+
+    /** Whether the computer takes [text] as the new words of this step. */
+    fun acceptsWords(text: String): Boolean = when (knownKind) {
+        WorkflowStepKind.BOT -> text.isNotBlank() && text.length <= WorkflowWords.TEXT_MAX
+        WorkflowStepKind.CHECK -> text.isNotBlank() && text.length <= WorkflowWords.QUESTION_MAX
+        WorkflowStepKind.POST -> text.length <= WorkflowWords.TEXT_MAX
+        else -> false
+    }
+
     /** The value a rule compares with, as text. */
     val valueText: String? get() = (value as? JsonPrimitive)?.contentOrNull
 
@@ -270,6 +287,55 @@ sealed interface WorkflowRead<out T> {
             404 -> Gone
             403 -> Refused
             else -> Failed
+        }
+    }
+}
+
+/** The words of workflow steps that a phone may change: `PATCH /api/workflows/:id/words`. */
+object WorkflowWords {
+    const val TEXT_MAX = 20_000
+    const val QUESTION_MAX = 2_000
+
+    /** The last release without the route. */
+    private const val LAST_WITHOUT = "0.1.246"
+
+    /** Whether a computer of this version has the route; null when the version does not say. */
+    fun supportedBy(computerVersion: String?): Boolean? =
+        AnnouncementRules.compare(computerVersion, LAST_WITHOUT)?.let { it > 0 }
+}
+
+/** How a change of a step's words ended. */
+sealed interface WorkflowWordsOutcome {
+    data class Saved(val workflow: Workflow) : WorkflowWordsOutcome
+
+    /** The workflow is newer than the one this phone read, also when an earlier save landed and its answer got lost. */
+    data object Changed : WorkflowWordsOutcome
+
+    /** Nothing changed. [reason] is the computer's own words, or null when it gave none. */
+    data class Refused(val reason: String?) : WorkflowWordsOutcome
+
+    /** The computer is too old for this. */
+    data object Unsupported : WorkflowWordsOutcome
+
+    data object Gone : WorkflowWordsOutcome
+
+    data object Failed : WorkflowWordsOutcome
+
+    companion object {
+        /** [computerVersion] tells an older computer, which answers 403 or 404, from a refusal. */
+        fun of(error: Throwable, computerVersion: String?): WorkflowWordsOutcome {
+            val status = error as? APIError.Status ?: return Failed
+            val hasNoRoute = status.code == 404 && status.serverMessage?.startsWith("no route:") == true
+            return when (status.code) {
+                409 -> Changed
+                400 -> Refused(status.serverMessage)
+                403, 404 -> when {
+                    hasNoRoute || WorkflowWords.supportedBy(computerVersion) == false -> Unsupported
+                    status.code == 404 -> Gone
+                    else -> Refused(status.serverMessage)
+                }
+                else -> Failed
+            }
         }
     }
 }

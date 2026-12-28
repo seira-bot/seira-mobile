@@ -77,4 +77,19 @@
     <string name="workflows_result_took">Тривалість: %1$s</string>
     <string name="workflows_result_open_chat">Відкрити чат</string>
     <string name="workflows_result_in_chat">Повний результат є в чаті.</string>
+    <string name="workflows_words_note">Інші частини цього робочого процесу змінюйте на комп’ютері.</string>
+    <string name="workflows_words_instruction">Інструкція</string>
+    <string name="workflows_words_question">Запитання</string>
+    <string name="workflows_words_text">Текст</string>
+    <string name="workflows_words_too_long">Цей текст задовгий.</string>
+    <string name="workflows_words_changed">Тим часом цей робочий процес змінився. Ваш текст досі тут. Перевірте його та збережіть знову.</string>
+    <string name="workflows_words_now">Зараз у кроці написано: %1$s</string>
+    <string name="workflows_words_refused">Комп’ютер не зберіг цей текст.</string>
+    <string name="workflows_words_update">Потрібна новіша версія Seira на комп’ютері. Ваш текст досі тут. Оновіть там Seira та спробуйте знову.</string>
+    <string name="workflows_words_failed">Не вдалося зберегти текст. Перевірте підключення до інтернету та спробуйте знову.</string>
+    <string name="workflows_words_step_gone">Цього кроку більше немає в робочому процесі. Скопіюйте текст, якщо він вам ще потрібен.</string>
+    <string name="workflows_words_discard_title">Відкинути ваш текст?</string>
+    <string name="workflows_words_discard_body">У вас є незбережений текст.</string>
+    <string name="workflows_words_discard">Відкинути</string>
+    <string name="workflows_words_keep">Продовжити редагування</string>
 </resources>
