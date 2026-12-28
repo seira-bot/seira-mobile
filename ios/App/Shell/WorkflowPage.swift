@@ -52,7 +52,7 @@ struct WorkflowPage: View {
             .sheet(item: $editing, onDismiss: rereadIfNeeded) { edit in
                 WorkflowWordsSheet(edit: edit, runtime: runtime) { ended in
                     if ended.problem == .noRoute { offersWords = false }
-                    rereadAfterEdit = ended.problem == .gone || ended.problem == .failed
+                    rereadAfterEdit = ended.problem == .gone || ended.problem == .failed || ended.problem == .changedUnread
                     if ended.workflow.updatedAt > workflow?.value?.updatedAt ?? 0 { workflow = .found(ended.workflow) }
                 }
             }

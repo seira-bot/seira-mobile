@@ -18,9 +18,10 @@ final class WorkflowUITests: XCTestCase {
         scroll(to: run, in: app)
         recordScreenshot("Workflow runs", in: app)
 
+        let tapped = run.frame
         run.tap()
         let status = app.staticTexts["workflow-run-status"]
-        XCTAssertTrue(status.waitForExistence(timeout: 10))
+        XCTAssertTrue(status.waitForExistence(timeout: 10), "tapped \(tapped) in \(app.frame): \(app.debugDescription)")
         XCTAssertEqual(status.label, "Failed at Forge")
         recordScreenshot("Workflow run", in: app)
         let again = app.buttons["workflow-again-publish"]
@@ -139,7 +140,9 @@ final class WorkflowUITests: XCTestCase {
 
     @MainActor
     private func scroll(to element: XCUIElement, in app: XCUIApplication) {
-        for _ in 0..<6 where !(element.exists && element.isHittable) { app.swipeUp() }
+        // Clear of the tab bar too: a row behind it can count as hittable while the bar takes the tap.
+        let clear = app.frame.maxY - 140
+        for _ in 0..<6 where !(element.exists && element.isHittable && element.frame.maxY < clear) { app.swipeUp() }
         XCTAssertTrue(element.waitForExistence(timeout: 5))
     }
 
