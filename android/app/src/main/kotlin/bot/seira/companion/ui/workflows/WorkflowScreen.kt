@@ -71,7 +71,7 @@ internal fun WorkflowScreen(workflowId: String, onBack: () -> Unit, onOpenRun: (
     val editor = rememberSaveable(workflowId, saver = WordsEditor.Saver) { WordsEditor() }
     // Null until the computer told its version. An unknown version offers the change: the save tells.
     var canChangeWords by remember(workflowId) { mutableStateOf<Boolean?>(null) }
-    var leaving by remember(workflowId) { mutableStateOf<(() -> Unit)?>(null) }
+    var leaving by remember(workflowId) { mutableStateOf(false) }
     // A read that started before a save must not bring the old words back.
     val order = remember(workflowId) { ReadOrder() }
 
@@ -100,32 +100,26 @@ internal fun WorkflowScreen(workflowId: String, onBack: () -> Unit, onOpenRun: (
         }
     }
 
-    fun leave(action: () -> Unit) {
-        if (editor.isUnsaved) leaving = action else action()
+    fun leave() {
+        leaving = false
+        editor.clear()
+        onBack()
     }
-    BackHandler(enabled = editor.isUnsaved) { leave(onBack) }
-    leaving?.let { action ->
-        DiscardWordsDialog(
-            onKeep = { leaving = null },
-            onDiscard = {
-                leaving = null
-                action()
-            },
-        )
-    }
+    BackHandler(enabled = editor.isUnsaved) { leaving = true }
+    if (leaving) DiscardWordsDialog(onKeep = { leaving = false }, onDiscard = { leave() })
 
     val found = (workflow as? WorkflowRead.Found)?.value
     WorkflowPage(
         title = found?.name ?: stringResource(R.string.workflows_title),
         tag = "workflow-screen",
-        onBack = { leave(onBack) },
+        onBack = { if (editor.isUnsaved) leaving = true else leave() },
         onRefresh = { reload() },
     ) {
         if (found == null) {
             WorkflowReadNotice(workflow, gone = R.string.workflows_gone, failed = R.string.workflows_load_failed) {
                 scope.launch { reload() }
             }
-            if (workflow == WorkflowRead.Gone || workflow == WorkflowRead.Refused) LeftoverWords(editor, editor.drafts)
+            if (workflow != null) LeftoverWords(editor, editor.drafts, areGone = workflow == WorkflowRead.Gone)
             return@WorkflowPage
         }
         val botName: (String) -> String? = { state.bot(it)?.name }
@@ -190,7 +184,7 @@ internal fun WorkflowScreen(workflowId: String, onBack: () -> Unit, onOpenRun: (
                 }
             }
         }
-        LeftoverWords(editor, editor.drafts.filter { found.graph.step(it.stepId)?.words == null })
+        LeftoverWords(editor, editor.drafts.filter { found.graph.step(it.stepId)?.words == null }, areGone = true)
         ProfileGroup(title = stringResource(R.string.workflows_runs)) {
             val list = (runs as? WorkflowRead.Found)?.value
             when {
@@ -203,7 +197,7 @@ internal fun WorkflowScreen(workflowId: String, onBack: () -> Unit, onOpenRun: (
                     ProfileRow(
                         title = timeText(run.createdAt),
                         subtitle = runStatusText(run, found.graph, botName),
-                        onClick = { leave { onOpenRun(run.runId) } },
+                        onClick = { onOpenRun(run.runId) },
                         modifier = Modifier.testTag("workflow-run-${run.runId}"),
                     )
                 }
@@ -222,14 +216,14 @@ private class ReadOrder {
     fun finish(number: Int): Boolean = (number > finished).also { if (it) finished = number }
 }
 
-/** Texts for steps that are no longer there, so that the person can still copy them. */
+/** Texts for steps that the page does not show, so that the person can still copy them. */
 @Composable
-private fun LeftoverWords(editor: WordsEditor, drafts: List<WordsDraft>) {
+private fun LeftoverWords(editor: WordsEditor, drafts: List<WordsDraft>, areGone: Boolean) {
     if (drafts.isEmpty()) return
     ProfileGroup(title = null) {
         drafts.forEach { draft ->
             Spacer(Modifier.height(12.dp))
-            WordsField(editor, draft, step = null, canSave = false, onSave = {})
+            WordsField(editor, draft, step = null, canSave = false, isGone = areGone, onSave = {})
         }
     }
 }

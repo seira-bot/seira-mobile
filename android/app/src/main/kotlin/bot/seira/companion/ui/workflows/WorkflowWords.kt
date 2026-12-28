@@ -32,8 +32,11 @@ import bot.seira.companion.core.WorkflowWordsOutcome
 import bot.seira.companion.ui.theme.Seira
 import bot.seira.companion.ui.theme.SeiraType
 
-/** The text that a person types for one step. [seen] is what the step said when the person last had it in view. */
-internal data class WordsDraft(val stepId: String, val seen: String, val text: String)
+/**
+ * The text that a person types for one step. [seen] is what the step said when the person last had it in view, and
+ * [isNewer] says that those words came while the person typed.
+ */
+internal data class WordsDraft(val stepId: String, val seen: String, val text: String, val isNewer: Boolean = false)
 
 /** The texts that a person changes on one workflow page. A text stays until it is saved or the person drops it. */
 internal class WordsEditor(initial: List<WordsDraft> = emptyList()) {
@@ -54,6 +57,11 @@ internal class WordsEditor(initial: List<WordsDraft> = emptyList()) {
     }
 
     fun type(stepId: String, text: String) = change(stepId) { it.copy(text = text) }
+
+    fun clear() {
+        drafts = emptyList()
+        outcomes.clear()
+    }
 
     fun close(stepId: String) {
         drafts = drafts.filter { it.stepId != stepId }
@@ -90,8 +98,9 @@ internal class WordsEditor(initial: List<WordsDraft> = emptyList()) {
                     if (now == draft.text) close(stepId) else keep(stepId, now ?: draft.seen)
                 }
                 WorkflowWordsOutcome.Gone -> {
-                    outcomes[stepId] = outcome
-                    reload()
+                    // A workflow that is still there was not what the 404 meant.
+                    val isThere = reload()?.graph?.step(stepId)?.words != null
+                    outcomes[stepId] = if (isThere) WorkflowWordsOutcome.Failed else outcome
                 }
                 else -> outcomes[stepId] = outcome
             }
@@ -102,7 +111,7 @@ internal class WordsEditor(initial: List<WordsDraft> = emptyList()) {
 
     /** Keeps the person's text next to the newer words of the step. */
     private fun keep(stepId: String, words: String) {
-        change(stepId) { it.copy(seen = words) }
+        change(stepId) { it.copy(seen = words, isNewer = it.isNewer || words != it.seen) }
         outcomes[stepId] = WorkflowWordsOutcome.Changed
     }
 
@@ -112,15 +121,27 @@ internal class WordsEditor(initial: List<WordsDraft> = emptyList()) {
 
     companion object {
         val Saver: Saver<WordsEditor, Any> = listSaver(
-            save = { editor -> editor.drafts.flatMap { listOf(it.stepId, it.seen, it.text) } },
-            restore = { saved -> WordsEditor(saved.chunked(3) { (stepId, seen, text) -> WordsDraft(stepId, seen, text) }) },
+            save = { editor -> editor.drafts.flatMap { listOf(it.stepId, it.seen, it.text, it.isNewer.toString()) } },
+            restore = { saved ->
+                WordsEditor(saved.chunked(4) { (stepId, seen, text, isNewer) -> WordsDraft(stepId, seen, text, isNewer.toBoolean()) })
+            },
         )
     }
 }
 
-/** The text field of one step. [step] is null when the step is no longer in the workflow, [canSave] false on an older computer. */
+/**
+ * The text field of one step. [step] is null when the page does not show the step, and [isGone] says that the computer
+ * no longer has it. [canSave] is false on an older computer.
+ */
 @Composable
-internal fun WordsField(editor: WordsEditor, draft: WordsDraft, step: WorkflowStep?, canSave: Boolean, onSave: () -> Unit) {
+internal fun WordsField(
+    editor: WordsEditor,
+    draft: WordsDraft,
+    step: WorkflowStep?,
+    canSave: Boolean,
+    isGone: Boolean = false,
+    onSave: () -> Unit,
+) {
     val colors = Seira.colors
     val saving = editor.saving == draft.stepId
     val tooLong = step != null && draft.text.isNotBlank() && !step.acceptsWords(draft.text)
@@ -148,7 +169,7 @@ internal fun WordsField(editor: WordsEditor, draft: WordsDraft, step: WorkflowSt
             maxLines = 10,
             modifier = Modifier.fillMaxWidth().testTag("workflow-words-${draft.stepId}"),
         )
-        val problem = if (tooLong) stringResource(R.string.workflows_words_too_long) else wordsNotice(editor.outcomes[draft.stepId], draft, step)
+        val problem = if (tooLong) stringResource(R.string.workflows_words_too_long) else wordsNotice(editor.outcomes[draft.stepId], draft, step, isGone)
         problem?.let {
             Text(
                 text = it,
@@ -181,20 +202,21 @@ internal fun WordsField(editor: WordsEditor, draft: WordsDraft, step: WorkflowSt
 }
 
 @Composable
-private fun wordsNotice(outcome: WorkflowWordsOutcome?, draft: WordsDraft, step: WorkflowStep?): String? = when {
+private fun wordsNotice(outcome: WorkflowWordsOutcome?, draft: WordsDraft, step: WorkflowStep?, isGone: Boolean): String? = when {
     outcome == WorkflowWordsOutcome.Unsupported -> stringResource(R.string.workflows_words_update)
-    step == null || outcome == WorkflowWordsOutcome.Gone -> stringResource(R.string.workflows_words_step_gone)
-    outcome == WorkflowWordsOutcome.Changed -> listOfNotNull(
-        stringResource(R.string.workflows_words_changed),
-        // The row above shows all of a bot's instruction, and only the start of the other texts.
-        draft.seen.takeIf { step.knownKind != WorkflowStepKind.BOT && it.isNotBlank() }
-            ?.let { stringResource(R.string.workflows_words_now, it) },
-    ).joinToString("\n")
+    isGone -> stringResource(R.string.workflows_words_step_gone)
+    step == null -> null
     outcome is WorkflowWordsOutcome.Refused -> listOfNotNull(
         stringResource(R.string.workflows_words_refused),
         outcome.reason?.trim()?.takeIf { it.isNotEmpty() },
     ).joinToString("\n")
     outcome == WorkflowWordsOutcome.Failed -> stringResource(R.string.workflows_words_failed)
+    outcome == WorkflowWordsOutcome.Changed || draft.isNewer -> listOfNotNull(
+        stringResource(R.string.workflows_words_changed),
+        // The row above shows all of a bot's instruction, and only the start of the other texts.
+        draft.seen.takeIf { draft.isNewer && step.knownKind != WorkflowStepKind.BOT && it.isNotBlank() }
+            ?.let { stringResource(R.string.workflows_words_now, it) },
+    ).joinToString("\n")
     else -> null
 }
 

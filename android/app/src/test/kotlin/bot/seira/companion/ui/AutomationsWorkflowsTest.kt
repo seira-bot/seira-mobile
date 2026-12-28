@@ -14,8 +14,10 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasProgressBarRangeInfo
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -36,6 +38,7 @@ import bot.seira.companion.waitFor
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.TimeUnit
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -378,23 +381,61 @@ class AutomationsWorkflowsTest {
     }
 
     @Test
-    fun openingARunAsksBeforeATextIsLost() {
-        val opened = mutableListOf<String>()
-        show { WorkflowScreen("fixture-workflow", onBack = {}, onOpenRun = { opened += it }) }
-        waitForTag("workflow-run-fixture-run-failed")
+    fun goingBackAsksBeforeATextIsLost() {
+        var closed = 0
+        show { WorkflowScreen("fixture-workflow", onBack = { closed++ }, onOpenRun = {}) }
         edit("write", "Shorter.")
-        compose.onNodeWithTag("workflow-run-fixture-run-failed").performClick()
+        compose.onNodeWithContentDescription("Back").performClick()
         waitForTag("workflow-words-keep")
         compose.onNodeWithTag("workflow-words-keep").performClick()
         waitForNoTag("workflow-words-keep")
-        assertTrue(opened.isEmpty())
+        assertEquals(0, closed)
         compose.onNodeWithTag("workflow-words-write").assertTextContains("Shorter.")
 
-        compose.onNodeWithTag("workflow-run-fixture-run-failed").performClick()
+        compose.onNodeWithContentDescription("Back").performClick()
         waitForTag("workflow-words-discard")
         compose.onNodeWithTag("workflow-words-discard").performClick()
         compose.waitForIdle()
-        assertEquals(listOf("fixture-run-failed"), opened)
+        assertEquals(1, closed)
+        compose.onNodeWithTag("workflow-words-write").assertDoesNotExist()
+    }
+
+    @Test
+    fun aTextAndTheNewerWordsNextToItSurviveARestart() {
+        start()
+        answers["GET /api/workflows/fixture-workflow"] = json(EVERY_KIND)
+        answers[WORDS] = words("stale")
+        val restoration = StateRestorationTester(compose)
+        restoration.setContent { CompanionTheme(mode = ThemeMode.LIGHT, darkTheme = false) { Scene { One() } } }
+        edit("check", "Is it urgent?")
+        answers["GET /api/workflows/fixture-workflow"] = json(EVERY_KIND.replace("Is there anything new?", "Is there anything big?"))
+        compose.onNodeWithTag("workflow-words-save-check").performClick()
+        waitForTag("workflow-words-notice-check")
+
+        restoration.emulateSavedInstanceStateRestore()
+        waitForTag("workflow-words-notice-check")
+        compose.onNodeWithText("The step now says: Is there anything big?", substring = true).assertIsDisplayed()
+        compose.onNodeWithTag("workflow-words-check").assertTextContains("Is it urgent?")
+    }
+
+    @Test
+    fun aReadFromBeforeTheSaveDoesNotBringTheOldWordsBack() {
+        answers[WORDS] = words("saved")
+        show { One() }
+        edit("write", "Write them up in five lines.")
+        val read = "GET /api/workflows/fixture-workflow"
+        val before = asked.count { it == read }
+        val routinesBefore = routineReads()
+        answers[read] = fixture("workflow").setHeadersDelay(3, TimeUnit.SECONDS)
+        compose.onNodeWithTag("workflow-screen").performTouchInput { swipeDown(startY = centerY) }
+        compose.waitFor { asked.count { it == read } > before }
+        compose.onNodeWithTag("workflow-words-save-write").performClick()
+        waitForNoTag("workflow-words-write")
+        assertEquals(routinesBefore, routineReads(), "the slow read is still open")
+
+        compose.waitFor { routineReads() > routinesBefore }
+        compose.waitForIdle()
+        compose.onNodeWithText("Write them up in five lines.", substring = true).assertIsDisplayed()
     }
 
     @Test
