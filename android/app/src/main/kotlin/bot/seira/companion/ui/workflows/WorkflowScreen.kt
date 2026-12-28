@@ -105,14 +105,15 @@ internal fun WorkflowScreen(workflowId: String, onBack: () -> Unit, onOpenRun: (
         editor.clear()
         onBack()
     }
-    BackHandler(enabled = editor.isUnsaved) { leaving = true }
+    val goBack = { if (editor.isUnsaved) leaving = true else leave() }
+    BackHandler(enabled = editor.drafts.isNotEmpty(), onBack = goBack)
     if (leaving) DiscardWordsDialog(onKeep = { leaving = false }, onDiscard = { leave() })
 
     val found = (workflow as? WorkflowRead.Found)?.value
     WorkflowPage(
         title = found?.name ?: stringResource(R.string.workflows_title),
         tag = "workflow-screen",
-        onBack = { if (editor.isUnsaved) leaving = true else leave() },
+        onBack = goBack,
         onRefresh = { reload() },
     ) {
         if (found == null) {

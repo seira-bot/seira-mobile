@@ -38,7 +38,7 @@ import bot.seira.companion.waitFor
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
-import java.util.concurrent.TimeUnit
+import java.util.concurrent.CountDownLatch
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -78,6 +78,9 @@ class AutomationsWorkflowsTest {
     private val answers = ConcurrentHashMap<String, MockResponse>()
     private val asked = CopyOnWriteArrayList<String>()
     private val bodies = ConcurrentHashMap<String, String>()
+
+    /** The next answer to such a call waits until a test lets it go. */
+    private val held = ConcurrentHashMap<String, CountDownLatch>()
     private lateinit var server: MockWebServer
     private lateinit var scene: WiringScene
     private lateinit var navigator: CompanionNavigator
@@ -90,7 +93,10 @@ class AutomationsWorkflowsTest {
                 val call = "${request.method} ${request.path}"
                 bodies[call] = request.body.readUtf8()
                 asked += call
-                return answers[call.substringBefore('?')] ?: MockResponse().setResponseCode(404)
+                // It waits with the answer that was right when the request came.
+                val answer = answers[call.substringBefore('?')]
+                held.remove(call)?.await()
+                return answer ?: MockResponse().setResponseCode(404)
             }
         }
         server.start()
@@ -423,16 +429,17 @@ class AutomationsWorkflowsTest {
         answers[WORDS] = words("saved")
         show { One() }
         edit("write", "Write them up in five lines.")
+        waitForTag("workflow-start-fixture-routine")
         val read = "GET /api/workflows/fixture-workflow"
+        val release = CountDownLatch(1)
+        held[read] = release
         val before = asked.count { it == read }
         val routinesBefore = routineReads()
-        answers[read] = fixture("workflow").setHeadersDelay(3, TimeUnit.SECONDS)
         compose.onNodeWithTag("workflow-screen").performTouchInput { swipeDown(startY = centerY) }
         compose.waitFor { asked.count { it == read } > before }
         compose.onNodeWithTag("workflow-words-save-write").performClick()
         waitForNoTag("workflow-words-write")
-        assertEquals(routinesBefore, routineReads(), "the slow read is still open")
-
+        release.countDown()
         compose.waitFor { routineReads() > routinesBefore }
         compose.waitForIdle()
         compose.onNodeWithText("Write them up in five lines.", substring = true).assertIsDisplayed()

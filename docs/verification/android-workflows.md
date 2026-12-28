@@ -53,7 +53,8 @@ Automations tab and both screens. It also writes them, light and dark, to
     on the phone: a text says that the workflow changed, the row shows the text of the
     computer, and your text stays. Tap **Save** again: your text is saved.
 13. Type a text and go back: the app asks before it drops the text. Type a text and open
-    a run or a chat from a notification, then go back: the text is still there.
+    a run, then go back: the text is still there. Do the same with a chat from a
+    notification, then open the workflow again.
 14. Turn the phone with an unsaved text: the text stays.
 15. Open the keyboard on a step at the bottom of the page: the field stays in view.
 16. Computer with v0.1.246 or older: no step has **Edit**.
