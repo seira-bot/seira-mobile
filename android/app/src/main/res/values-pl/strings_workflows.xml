@@ -77,4 +77,19 @@
     <string name="workflows_result_took">Czas trwania: %1$s</string>
     <string name="workflows_result_open_chat">Otwórz czat</string>
     <string name="workflows_result_in_chat">Pełny wynik jest na czacie.</string>
+    <string name="workflows_words_note">Pozostałe części tego przepływu pracy zmienisz na komputerze.</string>
+    <string name="workflows_words_instruction">Instrukcja</string>
+    <string name="workflows_words_question">Pytanie</string>
+    <string name="workflows_words_text">Tekst</string>
+    <string name="workflows_words_too_long">Ten tekst jest za długi.</string>
+    <string name="workflows_words_changed">W międzyczasie ten przepływ pracy się zmienił. Twój tekst nadal tu jest. Sprawdź go i zapisz ponownie.</string>
+    <string name="workflows_words_now">Krok zawiera teraz: %1$s</string>
+    <string name="workflows_words_refused">Komputer nie zapisał tego tekstu.</string>
+    <string name="workflows_words_update">Potrzebna jest nowsza wersja Seira na komputerze. Twój tekst nadal tu jest. Zaktualizuj tam Seira i spróbuj ponownie.</string>
+    <string name="workflows_words_failed">Nie udało się zapisać tekstu. Sprawdź połączenie z internetem i spróbuj ponownie.</string>
+    <string name="workflows_words_step_gone">Tego kroku nie ma już w przepływie pracy. Skopiuj tekst, jeśli nadal go potrzebujesz.</string>
+    <string name="workflows_words_discard_title">Odrzucić tekst?</string>
+    <string name="workflows_words_discard_body">Masz niezapisany tekst.</string>
+    <string name="workflows_words_discard">Odrzuć</string>
+    <string name="workflows_words_keep">Edytuj dalej</string>
 </resources>

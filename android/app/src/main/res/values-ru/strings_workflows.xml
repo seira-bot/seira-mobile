@@ -77,4 +77,19 @@
     <string name="workflows_result_took">Длительность: %1$s</string>
     <string name="workflows_result_open_chat">Открыть чат</string>
     <string name="workflows_result_in_chat">Полный результат находится в чате.</string>
+    <string name="workflows_words_note">Остальные части этого рабочего процесса меняйте на компьютере.</string>
+    <string name="workflows_words_instruction">Инструкция</string>
+    <string name="workflows_words_question">Вопрос</string>
+    <string name="workflows_words_text">Текст</string>
+    <string name="workflows_words_too_long">Этот текст слишком длинный.</string>
+    <string name="workflows_words_changed">Тем временем этот рабочий процесс изменился. Ваш текст всё ещё здесь. Проверьте его и сохраните снова.</string>
+    <string name="workflows_words_now">Сейчас в шаге написано: %1$s</string>
+    <string name="workflows_words_refused">Компьютер не сохранил этот текст.</string>
+    <string name="workflows_words_update">Нужна более новая версия Seira на компьютере. Ваш текст всё ещё здесь. Обновите там Seira и попробуйте снова.</string>
+    <string name="workflows_words_failed">Не удалось сохранить текст. Проверьте подключение к интернету и попробуйте снова.</string>
+    <string name="workflows_words_step_gone">Этого шага больше нет в рабочем процессе. Скопируйте текст, если он вам ещё нужен.</string>
+    <string name="workflows_words_discard_title">Удалить ваш текст?</string>
+    <string name="workflows_words_discard_body">У вас есть несохранённый текст.</string>
+    <string name="workflows_words_discard">Удалить</string>
+    <string name="workflows_words_keep">Продолжить редактирование</string>
 </resources>

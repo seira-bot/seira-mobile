@@ -55,6 +55,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -454,6 +455,8 @@ internal fun PairedScreen(
         }
     }
 
+    val workflowPages = rememberSaveableStateHolder()
+
     // The banner follows a call to every screen but its own chat, and pushes
     // whatever is on screen down by its height rather than covering it.
     Column(modifier = Modifier.fillMaxSize()) {
@@ -498,11 +501,14 @@ internal fun PairedScreen(
                 )
                 Destination.TeamMemory -> TeamMemoryScreen(onBack = navigator::pop)
                 Destination.TeamFiles -> TeamFilesScreen(onBack = navigator::pop)
-                is Destination.Workflow -> WorkflowScreen(
-                    workflowId = destination.workflowId,
-                    onBack = navigator::pop,
-                    onOpenRun = { navigator.push(Destination.WorkflowRun(it)) },
-                )
+                // A text that the person types there stays while another screen opens above it, also from a notification.
+                is Destination.Workflow -> workflowPages.SaveableStateProvider("${connection?.id}/${destination.workflowId}") {
+                    WorkflowScreen(
+                        workflowId = destination.workflowId,
+                        onBack = navigator::pop,
+                        onOpenRun = { navigator.push(Destination.WorkflowRun(it)) },
+                    )
+                }
                 is Destination.WorkflowRun -> WorkflowRunScreen(
                     runId = destination.runId,
                     onBack = navigator::pop,

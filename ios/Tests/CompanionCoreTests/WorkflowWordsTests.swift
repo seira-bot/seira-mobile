@@ -144,7 +144,8 @@ final class WorkflowWordsTests: XCTestCase {
 
         XCTAssertTrue(ended.isSaved)
         XCTAssertNil(ended.problem)
-        XCTAssertEqual(ended.workflow.updatedAt, 1_700_000_012_000)
+        let saved = try XCTUnwrap(object(answer("saved").body)["workflow"] as? [String: Any])
+        XCTAssertEqual(ended.workflow.updatedAt, saved["updatedAt"] as? Double)
         XCTAssertEqual(ended.step?.words, "Write them up in five lines.")
     }
 

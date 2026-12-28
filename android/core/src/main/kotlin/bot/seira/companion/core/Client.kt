@@ -930,6 +930,28 @@ class CompanionClient internal constructor(
     suspend fun workflowRun(runId: String): WorkflowRun =
         send<WorkflowRunResponse>(makeRequest("GET", "/api/workflow-runs/${segment(runId)}")).run
 
+    /** Changes the words of the steps in [texts], by step id. [updatedAt] is the one of the workflow that the person read. */
+    suspend fun changeWorkflowWords(id: String, updatedAt: Double, texts: Map<String, String>): Workflow = send<WorkflowResponse>(
+        makeRequest(
+            "PATCH",
+            "/api/workflows/${segment(id)}/words",
+            body = buildJsonObject {
+                put("updatedAt", updatedAt.toLong())
+                put(
+                    "steps",
+                    JsonArray(
+                        texts.map { (stepId, text) ->
+                            buildJsonObject {
+                                put("id", stepId)
+                                put("text", text)
+                            }
+                        },
+                    ),
+                )
+            },
+        ),
+    ).workflow
+
     /** Starts a new run at a step that failed. The answer is the run of the routine that holds the workflow. */
     suspend fun runWorkflowStepAgain(runId: String, stepId: String): RoutineRun = send<RoutineRunResponse>(
         makeRequest("POST", "/api/workflow-runs/${segment(runId)}/steps/${segment(stepId)}/run-again"),

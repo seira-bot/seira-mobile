@@ -77,4 +77,19 @@
     <string name="workflows_result_took">Durée : %1$s</string>
     <string name="workflows_result_open_chat">Ouvrir la discussion</string>
     <string name="workflows_result_in_chat">Le résultat complet est dans la discussion.</string>
+    <string name="workflows_words_note">Modifiez les autres parties de ce workflow sur votre ordinateur.</string>
+    <string name="workflows_words_instruction">Instruction</string>
+    <string name="workflows_words_question">Question</string>
+    <string name="workflows_words_text">Texte</string>
+    <string name="workflows_words_too_long">Ce texte est trop long.</string>
+    <string name="workflows_words_changed">Ce workflow a changé entre-temps. Votre texte est toujours là. Vérifiez-le, puis enregistrez à nouveau.</string>
+    <string name="workflows_words_now">L’étape dit maintenant : %1$s</string>
+    <string name="workflows_words_refused">L’ordinateur n’a pas enregistré ce texte.</string>
+    <string name="workflows_words_update">Il faut une version plus récente de Seira sur votre ordinateur. Votre texte est toujours là. Mettez Seira à jour, puis réessayez.</string>
+    <string name="workflows_words_failed">Impossible d’enregistrer le texte. Vérifiez votre connexion et réessayez.</string>
+    <string name="workflows_words_step_gone">Cette étape n’est plus dans le workflow. Copiez votre texte si vous en avez encore besoin.</string>
+    <string name="workflows_words_discard_title">Abandonner votre texte ?</string>
+    <string name="workflows_words_discard_body">Vous avez du texte non enregistré.</string>
+    <string name="workflows_words_discard">Abandonner</string>
+    <string name="workflows_words_keep">Continuer la modification</string>
 </resources>

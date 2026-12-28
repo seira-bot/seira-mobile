@@ -77,4 +77,19 @@
     <string name="workflows_result_took">Dauer: %1$s</string>
     <string name="workflows_result_open_chat">Chat öffnen</string>
     <string name="workflows_result_in_chat">Das vollständige Ergebnis steht im Chat.</string>
+    <string name="workflows_words_note">Die anderen Teile dieses Workflows änderst du am Computer.</string>
+    <string name="workflows_words_instruction">Anweisung</string>
+    <string name="workflows_words_question">Frage</string>
+    <string name="workflows_words_text">Text</string>
+    <string name="workflows_words_too_long">Dieser Text ist zu lang.</string>
+    <string name="workflows_words_changed">Dieser Workflow wurde inzwischen geändert. Dein Text ist noch da. Prüfe ihn und speichere dann erneut.</string>
+    <string name="workflows_words_now">Im Schritt steht jetzt: %1$s</string>
+    <string name="workflows_words_refused">Der Computer hat diesen Text nicht gespeichert.</string>
+    <string name="workflows_words_update">Dafür braucht dein Computer eine neuere Version von Seira. Dein Text ist noch da. Aktualisiere Seira dort und versuche es dann erneut.</string>
+    <string name="workflows_words_failed">Der Text konnte nicht gespeichert werden. Prüfe deine Internetverbindung und versuche es erneut.</string>
+    <string name="workflows_words_step_gone">Diesen Schritt gibt es im Workflow nicht mehr. Kopiere deinen Text, wenn du ihn noch brauchst.</string>
+    <string name="workflows_words_discard_title">Text verwerfen?</string>
+    <string name="workflows_words_discard_body">Du hast Text, der nicht gespeichert ist.</string>
+    <string name="workflows_words_discard">Verwerfen</string>
+    <string name="workflows_words_keep">Weiter bearbeiten</string>
 </resources>

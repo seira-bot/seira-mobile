@@ -4814,6 +4814,21 @@ class Session(
         }
     }
 
+    /** Changes the words of workflow steps. The page shows a refusal in place, with no action error. */
+    suspend fun changeWorkflowWords(workflow: Workflow, texts: Map<String, String>): WorkflowWordsOutcome {
+        val (activeClient, binding) = bound() ?: return WorkflowWordsOutcome.Failed
+        return try {
+            val saved = activeClient.changeWorkflowWords(workflow.id, workflow.updatedAt, texts)
+            currentCoroutineContext().ensureActive()
+            if (binding.stillCurrent()) WorkflowWordsOutcome.Saved(saved) else WorkflowWordsOutcome.Failed
+        } catch (error: Throwable) {
+            if (error is CancellationException) throw error
+            if (error is APIError && error.isUnauthorized) binding.markUnauthorized()
+            val mayBeOlder = (error as? APIError.Status)?.code.let { it == 403 || it == 404 }
+            WorkflowWordsOutcome.of(error, if (mayBeOlder) computerVersion() else null)
+        }
+    }
+
     /** Starts a new run at a step that failed. The run shows a refusal in place, with no action error. */
     suspend fun runWorkflowStepAgain(runId: String, stepId: String): WorkflowAgainOutcome {
         val (activeClient, binding) = bound() ?: return WorkflowAgainOutcome.Failed

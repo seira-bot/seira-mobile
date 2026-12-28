@@ -77,4 +77,19 @@
     <string name="workflows_result_took">Perlu waktu %1$s</string>
     <string name="workflows_result_open_chat">Buka chat</string>
     <string name="workflows_result_in_chat">Hasil lengkapnya ada di chat.</string>
+    <string name="workflows_words_note">Ubah bagian lain dari alur kerja ini di komputermu.</string>
+    <string name="workflows_words_instruction">Instruksi</string>
+    <string name="workflows_words_question">Pertanyaan</string>
+    <string name="workflows_words_text">Teks</string>
+    <string name="workflows_words_too_long">Teks ini terlalu panjang.</string>
+    <string name="workflows_words_changed">Alur kerja ini berubah sementara itu. Teksmu masih ada di sini. Periksa, lalu simpan lagi.</string>
+    <string name="workflows_words_now">Isi langkah sekarang: %1$s</string>
+    <string name="workflows_words_refused">Komputer tidak menyimpan teks ini.</string>
+    <string name="workflows_words_update">Ini butuh Seira versi lebih baru di komputermu. Teksmu masih ada di sini. Perbarui Seira di sana, lalu coba lagi.</string>
+    <string name="workflows_words_failed">Teks tidak bisa disimpan. Pastikan kamu online, lalu coba lagi.</string>
+    <string name="workflows_words_step_gone">Langkah ini sudah tidak ada di alur kerja. Salin teksmu bila masih perlu.</string>
+    <string name="workflows_words_discard_title">Buang teksmu?</string>
+    <string name="workflows_words_discard_body">Ada teks yang belum disimpan.</string>
+    <string name="workflows_words_discard">Buang</string>
+    <string name="workflows_words_keep">Lanjut mengubah</string>
 </resources>

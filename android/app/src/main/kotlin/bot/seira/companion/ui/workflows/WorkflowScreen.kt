@@ -1,11 +1,15 @@
 package bot.seira.companion.ui.workflows
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -21,6 +25,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -34,6 +39,8 @@ import bot.seira.companion.core.WorkflowRead
 import bot.seira.companion.core.WorkflowRun
 import bot.seira.companion.core.WorkflowStep
 import bot.seira.companion.core.WorkflowStepKind
+import bot.seira.companion.core.WorkflowWords
+import bot.seira.companion.core.WorkflowWordsOutcome
 import bot.seira.companion.ui.LocalCompanion
 import bot.seira.companion.ui.home.PageTopBar
 import bot.seira.companion.ui.profile.CardDivider
@@ -48,7 +55,7 @@ import kotlinx.coroutines.launch
 /** How often an open page reads a run that still works. */
 internal const val ACTIVE_RUN_REFRESH_MS = 5_000L
 
-/** One workflow, read only: its steps, the routines that run it, and its runs. */
+/** One workflow: its steps, whose words a phone may change, the routines that run it, and its runs. */
 @Composable
 internal fun WorkflowScreen(workflowId: String, onBack: () -> Unit, onOpenRun: (String) -> Unit) {
     val session = LocalCompanion.current.session
@@ -61,8 +68,23 @@ internal fun WorkflowScreen(workflowId: String, onBack: () -> Unit, onOpenRun: (
     var starting by remember(workflowId) { mutableStateOf(false) }
     var startFailed by remember(workflowId) { mutableStateOf(false) }
 
+    val editor = rememberSaveable(workflowId, saver = WordsEditor.Saver) { WordsEditor() }
+    // Null until the computer told its version. An unknown version offers the change: the save tells.
+    var canChangeWords by remember(workflowId) { mutableStateOf<Boolean?>(null) }
+    var leaving by remember(workflowId) { mutableStateOf(false) }
+    // A read that started before a save must not bring the old words back.
+    val order = remember(workflowId) { ReadOrder() }
+
+    suspend fun reloadWorkflow(): Workflow? {
+        val number = order.start()
+        val read = session.loadWorkflow(workflowId)
+        if (order.finish(number)) workflow = read.orLast(workflow)
+        return (workflow as? WorkflowRead.Found)?.value
+    }
+
     suspend fun reload() {
-        workflow = session.loadWorkflow(workflowId).orLast(workflow)
+        reloadWorkflow()
+        canChangeWords = WorkflowWords.supportedBy(session.computerVersion()) ?: canChangeWords ?: true
         runs = session.loadWorkflowRuns(workflowId).orLast(runs)
         val read = session.workflowRoutines()
         routines = read ?: routines
@@ -78,17 +100,29 @@ internal fun WorkflowScreen(workflowId: String, onBack: () -> Unit, onOpenRun: (
         }
     }
 
+    fun leave() {
+        leaving = false
+        editor.clear()
+        onBack()
+    }
+    fun goBack() {
+        if (editor.isUnsaved) leaving = true else leave()
+    }
+    BackHandler(enabled = editor.drafts.isNotEmpty(), onBack = ::goBack)
+    if (leaving) DiscardWordsDialog(onKeep = { leaving = false }, onDiscard = { leave() })
+
     val found = (workflow as? WorkflowRead.Found)?.value
     WorkflowPage(
         title = found?.name ?: stringResource(R.string.workflows_title),
         tag = "workflow-screen",
-        onBack = onBack,
+        onBack = ::goBack,
         onRefresh = { reload() },
     ) {
         if (found == null) {
             WorkflowReadNotice(workflow, gone = R.string.workflows_gone, failed = R.string.workflows_load_failed) {
                 scope.launch { reload() }
             }
+            if (workflow != null) LeftoverWords(editor, editor.drafts, areGone = workflow == WorkflowRead.Gone)
             return@WorkflowPage
         }
         val botName: (String) -> String? = { state.bot(it)?.name }
@@ -108,7 +142,10 @@ internal fun WorkflowScreen(workflowId: String, onBack: () -> Unit, onOpenRun: (
                 }
             },
         )
-        ProfileGroup(title = stringResource(R.string.workflows_steps)) {
+        ProfileGroup(
+            title = stringResource(R.string.workflows_steps),
+            note = stringResource(R.string.workflows_words_note).takeIf { canChangeWords == true },
+        ) {
             val shown = found.graph.ordered + found.graph.notes
             shown.forEachIndexed { index, step ->
                 if (index > 0) CardDivider()
@@ -116,9 +153,41 @@ internal fun WorkflowScreen(workflowId: String, onBack: () -> Unit, onOpenRun: (
                     title = stepTitle(step, botName),
                     subtitle = stepDetail(step, found.graph, botName),
                     modifier = Modifier.testTag("workflow-step-${step.id}"),
+                    trailing = if (canChangeWords == true && step.words != null && editor.draft(step.id) == null) {
+                        {
+                            TextButton(
+                                onClick = { editor.open(step) },
+                                modifier = Modifier.testTag("workflow-words-edit-${step.id}"),
+                            ) { Text(stringResource(R.string.mobile_edit_5301648d)) }
+                        }
+                    } else {
+                        null
+                    },
                 )
+                val draft = editor.draft(step.id)
+                if (draft != null && step.words != null) {
+                    WordsField(editor, draft, step, canSave = canChangeWords != false) {
+                        scope.launch {
+                            editor.save(
+                                stepId = step.id,
+                                current = found,
+                                send = { read, texts ->
+                                    session.changeWorkflowWords(read, texts).also {
+                                        if (it == WorkflowWordsOutcome.Unsupported) canChangeWords = false
+                                    }
+                                },
+                                reload = { reloadWorkflow() },
+                                onSaved = {
+                                    order.finish(order.start())
+                                    workflow = WorkflowRead.Found(it)
+                                },
+                            )
+                        }
+                    }
+                }
             }
         }
+        LeftoverWords(editor, editor.drafts.filter { found.graph.step(it.stepId)?.words == null }, areGone = true)
         ProfileGroup(title = stringResource(R.string.workflows_runs)) {
             val list = (runs as? WorkflowRead.Found)?.value
             when {
@@ -136,6 +205,28 @@ internal fun WorkflowScreen(workflowId: String, onBack: () -> Unit, onOpenRun: (
                     )
                 }
             }
+        }
+    }
+}
+
+/** Lets an answer count only when no later one did. */
+private class ReadOrder {
+    private var started = 0
+    private var finished = 0
+
+    fun start(): Int = ++started
+
+    fun finish(number: Int): Boolean = (number > finished).also { if (it) finished = number }
+}
+
+/** Texts for steps that the page does not show, so that the person can still copy them. */
+@Composable
+private fun LeftoverWords(editor: WordsEditor, drafts: List<WordsDraft>, areGone: Boolean) {
+    if (drafts.isEmpty()) return
+    ProfileGroup(title = null) {
+        drafts.forEach { draft ->
+            Spacer(Modifier.height(12.dp))
+            WordsField(editor, draft, step = null, canSave = false, isGone = areGone, onSave = {})
         }
     }
 }
@@ -214,7 +305,7 @@ internal fun WorkflowPage(
 ) {
     val scope = rememberCoroutineScope()
     var refreshing by remember { mutableStateOf(false) }
-    Column(modifier = Modifier.fillMaxSize().background(Seira.colors.app).testTag(tag)) {
+    Column(modifier = Modifier.fillMaxSize().background(Seira.colors.app).imePadding().testTag(tag)) {
         PageTopBar(title = title, onBack = onBack)
         PullToRefreshBox(
             isRefreshing = refreshing,

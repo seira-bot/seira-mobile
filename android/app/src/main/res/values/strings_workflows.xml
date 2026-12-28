@@ -77,4 +77,19 @@
     <string name="workflows_result_took">Took %1$s</string>
     <string name="workflows_result_open_chat">Open the chat</string>
     <string name="workflows_result_in_chat">The full result is in the chat.</string>
+    <string name="workflows_words_note">Change the other parts of this workflow on your computer.</string>
+    <string name="workflows_words_instruction">Instruction</string>
+    <string name="workflows_words_question">Question</string>
+    <string name="workflows_words_text">Text</string>
+    <string name="workflows_words_too_long">This text is too long.</string>
+    <string name="workflows_words_changed">This workflow changed in the meantime. Your text is still here. Check it, then save again.</string>
+    <string name="workflows_words_now">The step now says: %1$s</string>
+    <string name="workflows_words_refused">The computer didn\'t save this text.</string>
+    <string name="workflows_words_update">This needs a newer Seira on your computer. Your text is still here. Update Seira there, then try again.</string>
+    <string name="workflows_words_failed">Couldn\'t save the text. Check that you\'re online and try again.</string>
+    <string name="workflows_words_step_gone">This step is no longer in the workflow. Copy your text if you still need it.</string>
+    <string name="workflows_words_discard_title">Discard your text?</string>
+    <string name="workflows_words_discard_body">You have text that isn\'t saved.</string>
+    <string name="workflows_words_discard">Discard</string>
+    <string name="workflows_words_keep">Keep editing</string>
 </resources>
