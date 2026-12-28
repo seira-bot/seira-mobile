@@ -145,8 +145,8 @@ object InlineMarkdown {
                     index = close + fence
                     continue
                 }
-                buffer.append(character)
-                index += 1
+                buffer.append(source, index, index + fence)
+                index += fence
                 continue
             }
 

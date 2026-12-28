@@ -256,6 +256,16 @@ class InlineMarkdownTest {
     }
 
     @Test
+    fun `an unmatched run of backticks does not uncover a spoiler`() {
+        val text = "**``** ~~W ` y~~"
+        for (source in listOf("`` ~~W ` y~~", text, "[".repeat(100) + text + "](u)".repeat(100))) {
+            val spans = InlineMarkdown.parse(source)
+            assertTrue("W" !in InlineMarkdown.plain(spans.filter { it.spoiler == null }), source)
+            assertTrue(spans.any { it.spoiler != null }, source)
+        }
+    }
+
+    @Test
     fun `emphasis and links do not cut a spoiler`() {
         for ((source, shown) in listOf(
             "*~~code 2*3 secret~~*" to "",
