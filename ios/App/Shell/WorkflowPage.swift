@@ -33,6 +33,8 @@ struct WorkflowPage: View {
     @State private var startFailed = false
     @State private var offersWords = false
     @State private var editing: WorkflowWordsEdit?
+    /// The last save may have reached the computer, or the workflow is gone: read it again when the sheet closes.
+    @State private var rereadAfterEdit = false
 
     init(workflowId: String, runtime: RuntimeBinding) {
         self.workflowId = workflowId
@@ -47,9 +49,10 @@ struct WorkflowPage: View {
             .seiraPageChrome()
             .overlay { if workflow == nil { ProgressView() } }
             .refreshable { await load() }
-            .sheet(item: $editing) { edit in
+            .sheet(item: $editing, onDismiss: rereadIfNeeded) { edit in
                 WorkflowWordsSheet(edit: edit, runtime: runtime) { ended in
                     if ended.problem == .noRoute { offersWords = false }
+                    rereadAfterEdit = ended.problem == .gone || ended.problem == .failed
                     if ended.workflow.updatedAt > workflow?.value?.updatedAt ?? 0 { workflow = .found(ended.workflow) }
                 }
             }
@@ -218,6 +221,12 @@ struct WorkflowPage: View {
 
     private func retry() { Task { await load() } }
 
+    private func rereadIfNeeded() {
+        guard rereadAfterEdit else { return }
+        rereadAfterEdit = false
+        retry()
+    }
+
     private func load() async {
         let session = session
         let binding = runtime
@@ -226,10 +235,9 @@ struct WorkflowPage: View {
         guard !Task.isCancelled else { return }
         workflow = found.orLast(workflow)
         await loadRuns()
-        let offers = await offered
-        guard !Task.isCancelled else { return }
-        offersWords = offers
         if let read = await session.workflowRoutines(on: runtime), !Task.isCancelled { routines = read }
+        let offers = await offered
+        if !Task.isCancelled { offersWords = offers }
     }
 
     private func loadRuns() async {
