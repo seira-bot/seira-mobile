@@ -389,7 +389,9 @@ object MarkdownAutolinks {
         return -1
     }
 
-    /** `<https://address|label>`: an http or https address with no space, `|`, `<` or `>`, then a label on one line. */
+    /** `<https://address|label>`: an http or https address with no space, `|`, `<` or `>`, then a label on one line.
+     * A label with a backtick stays as typed: a backslash does not stop a backtick from closing a code span.
+     */
     private fun slackLink(source: String, from: Int): Match? {
         val schemeEnd = when {
             source.startsWith("https://", from + 1) -> from + 9
@@ -411,10 +413,11 @@ object MarkdownAutolinks {
             index += 1
         }
         if (index >= source.length) return null
-        val label = source.substring(bar + 1, index).trim()
+        val trimmed = source.substring(bar + 1, index).trim()
+        if (trimmed.isEmpty() || '`' in trimmed) return null
+        val label = trimmed
             .map { if (isAsciiPunctuation(it)) "\\$it" else it.toString() }
             .joinToString("")
-        if (label.isEmpty()) return null
         return Match(from, index + 1, Kind.WEB, source.substring(from + 1, bar), code = false, label = label)
     }
 

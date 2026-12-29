@@ -122,9 +122,9 @@ object InlineMarkdown {
                 continue
             }
 
-            // Past the limit links stay as typed, and their addresses must not pair with a `~~` of the text.
+            // An address that did not become a link stays as typed, so nothing in it pairs with the text around it.
             val tooDeep = depth >= MAX_DEPTH
-            val verbatimEnd = if (tooDeep) level.addressEnd(index) else null
+            val verbatimEnd = level.addressEnd(index)
             if (verbatimEnd != null) {
                 buffer.append(source, index, verbatimEnd)
                 index = verbatimEnd

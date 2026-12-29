@@ -460,6 +460,7 @@ public enum MarkdownAutolinks {
 
     /// `<https://address|label>`: an http or https address with no space, `|`, `<` or `>`, then a label on one line.
     /// Slack writes links this way; the label links to the address, as on the desktop (seira `markdown-slack-links.ts`).
+    /// A label with a backtick stays as typed: a backslash does not stop a backtick from closing a code span.
     private static func slackLink(_ text: [UInt16], _ from: Int) -> Match? {
         func starts(_ prefix: String) -> Bool {
             let units = Array(prefix.utf16)
@@ -491,7 +492,7 @@ public enum MarkdownAutolinks {
         }
         if index >= text.count { return nil }
         let trimmed = string(text, barIndex + 1, index).trimmingCharacters(in: .whitespacesAndNewlines)
-        if trimmed.isEmpty { return nil }
+        if trimmed.isEmpty || trimmed.contains("`") { return nil }
         var escaped: [UInt16] = []
         for unit in trimmed.utf16 {
             if isAsciiPunctuation(unit) { escaped.append(backslash) }
