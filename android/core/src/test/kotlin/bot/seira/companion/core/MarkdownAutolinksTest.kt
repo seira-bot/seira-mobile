@@ -234,6 +234,13 @@ class MarkdownAutolinksTest {
     }
 
     @Test
+    fun leavesASlackLabelWithABacktickAsTyped() {
+        for (source in listOf("<https://a.example|``>", "<https://a.example|run `it`>")) {
+            assertEquals(source, MarkdownAutolinks.rewrite(source))
+        }
+    }
+
+    @Test
     fun showsASlackLabelAsPlainText() {
         assertEquals("[\\*not bold\\*](<https://a.example>)", MarkdownAutolinks.rewrite("<https://a.example|*not bold*>"))
         assertEquals("[a \\[b\\]](<https://a.example>)", MarkdownAutolinks.rewrite("<https://a.example| a [b] >"))

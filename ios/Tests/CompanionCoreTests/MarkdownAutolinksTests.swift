@@ -253,6 +253,12 @@ final class MarkdownAutolinksTests: XCTestCase {
         )
     }
 
+    func testLeavesASlackLabelWithABacktickAsTyped() {
+        for source in ["<https://a.example|``>", "<https://a.example|run `it`>"] {
+            XCTAssertEqual(MarkdownAutolinks.rewrite(source), source)
+        }
+    }
+
     func testShowsASlackLabelAsPlainText() {
         XCTAssertEqual(MarkdownAutolinks.rewrite("<https://a.example|*not bold*>"), "[\\*not bold\\*](https://a.example)")
         XCTAssertEqual(MarkdownAutolinks.rewrite("<https://a.example| a [b] >"), "[a \\[b\\]](https://a.example)")

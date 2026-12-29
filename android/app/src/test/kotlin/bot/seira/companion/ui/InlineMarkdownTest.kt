@@ -266,6 +266,19 @@ class InlineMarkdownTest {
     }
 
     @Test
+    fun `backticks in a link label or address do not uncover a spoiler`() {
+        for (source in listOf(
+            "` ~~secret~~ <http://a.b|``>",
+            "` ~~secret~~ <http://a.b|x `` y>",
+            "~~[~~a ](h`z)`` ~~secret~~` ",
+        )) {
+            val spans = InlineMarkdown.parse(source)
+            assertTrue("secret" !in InlineMarkdown.plain(spans.filter { it.spoiler == null }), source)
+            assertTrue(spans.any { it.spoiler != null }, source)
+        }
+    }
+
+    @Test
     fun `emphasis and links do not cut a spoiler`() {
         for ((source, shown) in listOf(
             "*~~code 2*3 secret~~*" to "",

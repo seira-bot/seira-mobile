@@ -126,6 +126,18 @@ final class MarkdownSpoilersTests: XCTestCase {
         XCTAssertEqual(try shown("~~see [x](<http://a/)~~b>) end~~"), "[reveal]")
     }
 
+    func testBackticksInALinkLabelOrAddressDoNotUncoverASpoiler() throws {
+        for source in [
+            "` ~~secret~~ <http://a.b|``>",
+            "` ~~secret~~ <http://a.b|x `` y>",
+            "~~[~~a ](h`z)`` ~~secret~~` ",
+        ] {
+            let text = try shown(MarkdownAutolinks.rewrite(source))
+            XCTAssertTrue(text.contains("[reveal]"), "\(source): \(text)")
+            XCTAssertFalse(text.contains("secret"), "\(source): \(text)")
+        }
+    }
+
     func testEmphasisAndLinksDoNotCutASpoiler() throws {
         for source in [
             "*~~code 2*3 secret~~*", "*~~secret* word~~", "_~~secret_ word~~", "**~~secret** word~~",
