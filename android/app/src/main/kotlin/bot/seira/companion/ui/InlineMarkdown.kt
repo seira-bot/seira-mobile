@@ -554,6 +554,12 @@ object InlineMarkdown {
                 index = if (close >= 0) close + fence else index + fence
                 continue
             }
+            // As in scanLinks: a mark inside `<scheme:address>` is part of the address.
+            val addressEnd = if (current == '<') autolinkEnd(source, index) else -1
+            if (addressEnd >= 0) {
+                index = addressEnd
+                continue
+            }
             if (current == '\\' && index + 1 < source.length) {
                 index += 1
             } else if (current == '[') {
