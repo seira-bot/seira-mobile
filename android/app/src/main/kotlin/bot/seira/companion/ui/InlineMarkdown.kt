@@ -567,6 +567,12 @@ object InlineMarkdown {
             } else if (current == ']') {
                 known[opens.removeAt(opens.size - 1)] = index
                 if (opens.isEmpty()) return index
+                // As in scanLinks: the address of a link inside the label holds no marks.
+                val tail = if (source.getOrNull(index + 1) == '(') parseLinkTail(source, index + 2) else null
+                if (tail != null) {
+                    index = tail.end + 1
+                    continue
+                }
             }
             index += 1
         }
