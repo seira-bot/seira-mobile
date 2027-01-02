@@ -290,6 +290,11 @@ final class MarkdownAutolinksTests: XCTestCase {
         XCTAssertEqual(MarkdownAutolinks.rewrite(source), source)
     }
 
+    func testLeavesALinkWithABracketInAnAddressInItsLabelAsTyped() {
+        let source = "[<https://a.b/]>](https://c.d)"
+        XCTAssertEqual(MarkdownAutolinks.rewrite(source), source)
+    }
+
     func testWalksALongRunOfOpeningBracketsOnce() {
         let started = Date()
         let source = String(repeating: "[", count: 90_000) + " see https://example.com/a"

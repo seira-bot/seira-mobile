@@ -131,6 +131,9 @@ final class MarkdownSpoilersTests: XCTestCase {
             "` ~~secret~~ <http://a.b|``>",
             "` ~~secret~~ <http://a.b|x `` y>",
             "~~[~~a ](h`z)`` ~~secret~~` ",
+            "[[](`)`]()`~~secret~~`",
+            "```[[**~~a~~~~b~~](h`z)`<tp:]>](h``z)](u)`~~secret~~`<http://q.c/",
+            "[<https://a.b/]>](https://c.d)~~secret~~",
         ] {
             let text = try shown(MarkdownAutolinks.rewrite(source))
             XCTAssertTrue(text.contains("[reveal]"), "\(source): \(text)")
