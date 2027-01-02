@@ -11,7 +11,7 @@ on:
       - "ios/Tests/CompanionCoreTests/Fixtures/**"
       - ".github/workflows/android.yml"
   push:
-    branches: [main]
+    branches: [main, tidy/link-label-addresses-before]
     paths:
       - "android/**"
       - "ios/Tests/CompanionCoreTests/Fixtures/**"
@@ -69,7 +69,7 @@ jobs:
             robolectric-jars-${{ runner.os }}-
 
       - name: Core tests, app unit tests and debug build
-        run: ./gradlew --no-daemon :core:test :app:testDebugUnitTest :app:assembleDebug :app:verifyReleaseLauncherManifest
+        run: ./gradlew --no-daemon --continue :core:test :app:testDebugUnitTest :app:assembleDebug :app:verifyReleaseLauncherManifest
 
       # Save also when a test failed: the jars are good once they are down.
       - name: Save the Robolectric jars
