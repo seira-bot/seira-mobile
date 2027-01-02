@@ -1,4 +1,5 @@
 import CompanionCore
+import UIKit
 import XCTest
 @testable import SeiraCompanion
 
@@ -436,6 +437,7 @@ final class SessionRuntimeIsolationTests: XCTestCase {
         let upload = AttachmentUpload()
         let run = await drive(status: 200, body: reply, switching: false, whileParked: { _ in
             XCTAssertEqual(upload.current, video.id)
+            XCTAssertTrue(UIApplication.shared.isIdleTimerDisabled)
             upload.cancel()
         }) { session in
             let sending = Task { @MainActor in
@@ -446,6 +448,7 @@ final class SessionRuntimeIsolationTests: XCTestCase {
         }
         XCTAssertFalse(run.result)
         XCTAssertTrue(upload.isCancelled)
+        XCTAssertFalse(UIApplication.shared.isIdleTimerDisabled)
         XCTAssertEqual(GateProtocol.paths, ["/api/files"])
         XCTAssertNil(run.session.actionError)
     }

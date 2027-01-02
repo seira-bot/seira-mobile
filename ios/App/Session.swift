@@ -2203,6 +2203,7 @@ final class Session: ObservableObject {
             let sendID = attachmentSendIDs[draftKey] ?? UUID().uuidString
             attachmentSendIDs[draftKey] = sendID
 
+            defer { upload?.finished() }
             var uploaded: [SharedAttachmentReference] = []
             uploaded.reserveCapacity(attachments.count)
             for attachment in attachments {
