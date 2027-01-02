@@ -609,12 +609,9 @@ class CompanionClient internal constructor(
                 body = jsonBody("path" to link.path),
             ),
             transferClient,
+            MAXIMUM_FILE_DOWNLOAD_BYTES,
         )
         check(raw)
-        val declared = raw.headers["Content-Length"]?.trim()?.toLongOrNull() ?: -1L
-        if (declared > MAXIMUM_FILE_DOWNLOAD_BYTES || raw.data.size > MAXIMUM_FILE_DOWNLOAD_BYTES) {
-            throw APIError.Transport("That file is larger than 25 MB.")
-        }
         val rawContentType = raw.headers["Content-Type"].orEmpty()
         val contentType = if (AttachmentPolicy.validMime(rawContentType)) {
             AttachmentPolicy.normalizedMime(rawContentType)
@@ -640,11 +637,12 @@ class CompanionClient internal constructor(
         send(makeRequest("GET", "/api/team-files", query = listOf("path" to path)))
 
     suspend fun teamFile(path: String): DownloadedFile {
-        val raw = perform(makeRequest("GET", "/api/team-files/file", query = listOf("path" to path)), transferClient)
+        val raw = perform(
+            makeRequest("GET", "/api/team-files/file", query = listOf("path" to path)),
+            transferClient,
+            MAXIMUM_FILE_DOWNLOAD_BYTES,
+        )
         check(raw)
-        if (raw.data.size > MAXIMUM_FILE_DOWNLOAD_BYTES) {
-            throw APIError.Transport("That file is larger than 25 MB.")
-        }
         val rawContentType = raw.headers["Content-Type"].orEmpty()
         return DownloadedFile(
             data = raw.data,
@@ -2196,13 +2194,17 @@ class CompanionClient internal constructor(
         }
     }
 
-    /** Every authenticated action, including shares to inactive saved servers, checks identity. */
+    /**
+     * Every authenticated action, including shares to inactive saved servers, checks identity. An answer past
+     * [maximumBytes] is refused before it is held in memory.
+     */
     private suspend fun perform(
         request: Request,
         requestClient: OkHttpClient = actionClient,
+        maximumBytes: Int? = null,
     ): RawResponse {
         ensureServerIdentity()
-        return performUnchecked(request, requestClient)
+        return performUnchecked(request, requestClient, maximumBytes)
     }
 
     internal suspend fun ensureServerIdentity() {
@@ -2222,6 +2224,7 @@ class CompanionClient internal constructor(
     private suspend fun performUnchecked(
         request: Request,
         requestClient: OkHttpClient = actionClient,
+        maximumBytes: Int? = null,
     ): RawResponse = suspendCancellableCoroutine { continuation ->
         val call = requestClient.newCall(request)
         continuation.invokeOnCancellation { call.cancel() }
@@ -2237,10 +2240,19 @@ class CompanionClient internal constructor(
             override fun onResponse(call: Call, response: Response) {
                 try {
                     response.use {
+                        val body = response.body
+                        if (maximumBytes != null && body != null &&
+                            (body.contentLength() > maximumBytes || body.source().request(maximumBytes + 1L))
+                        ) {
+                            if (continuation.isActive) {
+                                continuation.resumeWithException(APIError.Transport("That file is larger than ${maximumBytes / (1_024 * 1_024)} MB."))
+                            }
+                            return
+                        }
                         val result = RawResponse(
                             code = response.code,
                             headers = response.headers,
-                            data = response.body?.bytes() ?: ByteArray(0),
+                            data = body?.bytes() ?: ByteArray(0),
                         )
                         if (continuation.isActive) continuation.resume(result)
                     }
