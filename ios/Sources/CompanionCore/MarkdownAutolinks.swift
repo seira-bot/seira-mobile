@@ -23,7 +23,8 @@ public enum MarkdownAutolinks {
         public let kind: Kind
         public let target: String
         public let code: Bool
-        /// The label of a Slack link, trimmed, with each ASCII punctuation mark escaped so it shows as plain text.
+        /// What the link shows when that is not its source. For a Slack link: trimmed, with each ASCII punctuation
+        /// mark escaped so it shows as plain text.
         public var label: String? = nil
     }
 
@@ -95,10 +96,50 @@ public enum MarkdownAutolinks {
         }.sorted { $0.start < $1.start }
     }
 
+    /// One run of inline Markdown, parsed, with its addresses, paths and spoiler markers. `MarkdownSpoilers.render`
+    /// draws the result.
+    ///
+    /// Foundation drops the code look of a code span inside a link, so a private mark carries it through the parse.
+    public static func attributed(_ source: String) throws -> AttributedString {
+        let clean = source.unicodeScalars.contains(codeMark)
+            ? String(String.UnicodeScalarView(source.unicodeScalars.filter { $0 != codeMark }))
+            : source
+        var parsed = try AttributedString(
+            markdown: MarkdownSpoilers.mark(rewrite(clean, markingCode: true)),
+            options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace)
+        )
+        let scalars = parsed.unicodeScalars
+        let marks = scalars.indices.filter { scalars[$0] == codeMark }
+        if marks.isEmpty { return parsed }
+        for run in parsed.runs where run.link != nil {
+            guard parsed[run.range].unicodeScalars.contains(codeMark) else { continue }
+            parsed[run.range].inlinePresentationIntent = (run.inlinePresentationIntent ?? []).union(.code)
+        }
+        var out = AttributedString()
+        var cursor = parsed.startIndex
+        for mark in marks {
+            out.append(AttributedString(parsed[cursor..<mark]))
+            cursor = parsed.unicodeScalars.index(after: mark)
+        }
+        out.append(AttributedString(parsed[cursor..<parsed.endIndex]))
+        return out
+    }
+
+    private static let codeMark: Unicode.Scalar = "\u{10FFF2}"
+
     public static func rewrite(_ source: String) -> String {
-        let matches = scan(source)
+        rewrite(source, markingCode: false)
+    }
+
+    private static func rewrite(_ source: String, markingCode: Bool) -> String {
+        var matches = scan(source)
         if matches.isEmpty { return source }
         let text = Array(source.utf16)
+        if markingCode {
+            for index in matches.indices where matches[index].code {
+                matches[index].label = String(codeMark) + string(text, matches[index].start, matches[index].end)
+            }
+        }
         let plain = rewrite(text, matches, escapingTildesUpTo: -1)
         if !source.contains("~~") { return plain }
         return rewrite(text, matches, escapingTildesUpTo: MarkdownSpoilers.lastCloser(in: plain))
@@ -350,9 +391,9 @@ public enum MarkdownAutolinks {
         return literal && (previous >= 128 || literalOpeners.contains(previous))
     }
 
-    private static func domainEnd(_ text: [UInt16], _ domainStart: Int, _ to: Int) -> Int {
+    private static func domainEnd(_ text: [UInt16], _ domainStart: Int, _ to: Int, _ literal: Bool) -> Int {
         var end = domainStart
-        while end < to, isDomainUnit(text[end]) { end += 1 }
+        while end < to, isDomainUnit(text[end]), !(literal && wideClosers.contains(text[end])) { end += 1 }
         return end
     }
 
@@ -374,14 +415,14 @@ public enum MarkdownAutolinks {
     private static func webEnd(
         _ text: [UInt16], _ start: Int, _ domainStart: Int, _ to: Int, _ literal: Bool
     ) -> Int {
-        let hostEnd = domainEnd(text, domainStart, to)
+        let hostEnd = domainEnd(text, domainStart, to, literal)
         let trimmed = trimmedDomainEnd(text, domainStart, hostEnd)
         if trimmed < 0 { return -1 }
 
         func stops(_ at: Int) -> Bool {
             if text[at] == lessThan { return true }
             if !literal { return false }
-            if literalStops.contains(text[at]) { return true }
+            if literalStops.contains(text[at]) || wideClosers.contains(text[at]) { return true }
             if text[at] == closeBracket, at + 1 < text.count, text[at + 1] == openParen { return true }
             return separatesAddresses(text, at, to)
         }
@@ -397,9 +438,10 @@ public enum MarkdownAutolinks {
                 closes += 1
             }
         }
+        let hasBrace = literal && text[start..<end].contains(openBrace)
         while end > trimmed {
             let last = text[end - 1]
-            if trailingPunctuation.contains(last) {
+            if trailingPunctuation.contains(last) || (literal && last == closeBrace && !hasBrace) {
                 end -= 1
             } else if last == closeParen, closes > opens {
                 end -= 1
@@ -417,7 +459,9 @@ public enum MarkdownAutolinks {
     }
 
     private static let literalOpeners: Set<UInt16> = Set("[{<>\"'`|:,;=".utf16)
-    private static let literalStops: Set<UInt16> = Set(">\"`|".utf16)
+    private static let literalStops: Set<UInt16> = Set(">\"`|\\".utf16)
+    /// Closing quotes, brackets and full-width punctuation: they end an address in text shown as typed.
+    private static let wideClosers: Set<UInt16> = Set("\u{201D}\u{2019}\u{00BB}\u{300D}\u{300F}\u{FF09}\u{3011}\u{300B}\u{3009}\u{3002}\u{FF0C}\u{3001}\u{FF01}\u{FF1F}\u{FF1B}\u{FF1A}".utf16)
     private static let trailingPunctuation: Set<UInt16> = Set("?!.,:;*_~'\"]".utf16)
 
     // MARK: Code spans
@@ -445,14 +489,19 @@ public enum MarkdownAutolinks {
         if text.contains(where: { isSpace($0) || $0 < 32 || (127...159).contains($0) || neverInAddress.contains($0) }) {
             return false
         }
-        let end = domainEnd(text, domainStart, text.count)
+        let end = domainEnd(text, domainStart, text.count, false)
         if trimmedDomainEnd(text, domainStart, end) < 0 { return false }
-        if end < text.count, !afterDomain.contains(text[end]) { return false }
+        var hostEnd = end
+        if hostEnd < text.count, text[hostEnd] == colon {
+            hostEnd += 1
+            while hostEnd < text.count, (48...57).contains(text[hostEnd]) { hostEnd += 1 }
+        }
+        if hostEnd < text.count, !afterHost.contains(text[hostEnd]) { return false }
         return !(end..<text.count).contains(where: { separatesAddresses(text, $0, text.count) })
     }
 
     private static let neverInAddress: Set<UInt16> = Set("<>\"`{}|\\^".utf16)
-    private static let afterDomain: Set<UInt16> = Set("/?#:".utf16)
+    private static let afterHost: Set<UInt16> = Set("/?#".utf16)
 
     /// In backticks the whole span is the path, so spaces are allowed and no extension is needed.
     static func codePathKind(_ path: String) -> Kind? {
@@ -741,6 +790,8 @@ public enum MarkdownAutolinks {
     private static let plus: UInt16 = 43
     private static let colon: UInt16 = 58
     private static let slash: UInt16 = 47
+    private static let openBrace: UInt16 = 123
+    private static let closeBrace: UInt16 = 125
     private static let comma: UInt16 = 44
     private static let semicolon: UInt16 = 59
     private static let space: UInt16 = 32

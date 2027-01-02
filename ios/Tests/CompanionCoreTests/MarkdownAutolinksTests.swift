@@ -111,6 +111,7 @@ final class MarkdownAutolinksTests: XCTestCase {
     }
 
     func testDoesNotLinkAFilePathInsideAnAddress() {
+        XCTAssertEqual(targets("See https://example.com/x|y now"), ["https://example.com/x|y"])
         XCTAssertEqual(
             targets("See https://example.com/docs/guide.md for more."),
             ["https://example.com/docs/guide.md"]
@@ -156,6 +157,8 @@ final class MarkdownAutolinksTests: XCTestCase {
             "https://a.example,https://b.example",
             "https://a.example;https://b.example",
             "ftp://example.com/a",
+            "https://a.example/1,https://b.example/2",
+            "https://example.com:443@b.example/a",
             "javascript:alert(1)",
             "mailto:a@example.com",
             "https://",
@@ -173,17 +176,33 @@ final class MarkdownAutolinksTests: XCTestCase {
     }
 
     func testAnAddressInBackticksKeepsItsCodeLook() throws {
-        let attributed = try AttributedString(
-            markdown: MarkdownAutolinks.rewrite("Open `https://example.com/a_(b)` now"),
-            options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace)
+        let attributed = try MarkdownAutolinks.attributed(
+            "**Open `https://example.com/a_(b)`** or https://example.com/c, `/tmp/out/r.md` \u{10FFF2}and `npm test`"
         )
-        let run = try XCTUnwrap(attributed.runs.first { $0.link != nil })
-        XCTAssertEqual(run.inlinePresentationIntent, .code)
-        XCTAssertEqual(String(attributed[run.range].characters), "https://example.com/a_(b)")
-        let url = try XCTUnwrap(run.link)
+        XCTAssertEqual(
+            String(attributed.characters),
+            "Open https://example.com/a_(b) or https://example.com/c, /tmp/out/r.md and npm test"
+        )
+        let links = attributed.runs.filter { $0.link != nil }
+        XCTAssertEqual(
+            links.map { String(attributed[$0.range].characters) },
+            ["https://example.com/a_(b)", "https://example.com/c", "/tmp/out/r.md"]
+        )
+        XCTAssertEqual(links.map { $0.inlinePresentationIntent?.contains(.code) ?? false }, [true, false, true])
+        let url = try XCTUnwrap(links.first?.link)
         guard case .web? = LocalMessageLink.resolve(url) else {
             return XCTFail("The address did not resolve as a web link.")
         }
+    }
+
+    func testAnAddressInBackticksInsideASpoilerStaysHidden() throws {
+        let attributed = try MarkdownAutolinks.attributed("see ~~the `https://example.com/a` page~~ now")
+        func shown(_ revealed: Bool) -> AttributedString {
+            MarkdownSpoilers.render(attributed, scope: "", revealLabel: "Reveal", hideLabel: "Hide") { _ in revealed }
+        }
+        XCTAssertEqual(String(shown(false).characters), "see Reveal now")
+        XCTAssertFalse(shown(false).runs.contains { $0.link?.host == "example.com" })
+        XCTAssertEqual(String(shown(true).characters), "see the https://example.com/a page Hide now")
     }
 
     // MARK: Text shown as typed
@@ -200,6 +219,9 @@ final class MarkdownAutolinksTests: XCTestCase {
             ("curl -X POST https://example.com/a?b[]=1", ["https://example.com/a?b[]=1"]),
             ("| https://example.com/a|next |", ["https://example.com/a"]),
             ("xhttps://example.com ftp://example.com https://localhost/a /tmp/a/b.md example.com", []),
+            ("\u{201C}https://a.example/x\u{201D} {https://b.example/y}", ["https://a.example/x", "https://b.example/y"]),
+            ("\u{300C}https://a.example\u{300D}\u{3067}\u{3059} https://b.example/{id}", ["https://a.example", "https://b.example/{id}"]),
+            ("https://a.example\\@b.example/c", ["https://a.example"]),
             ("No address here: **bold** and `code`", []),
         ]
         for (source, expected) in cases {

@@ -521,10 +521,7 @@ struct MarkdownText: View {
         let key = text as NSString
         if let cached = Self.inlineCache.object(forKey: key) { return cached.text }
         if live, let cached = Self.liveInlineCache.object(forKey: key) { return cached.text }
-        let attributed = (try? AttributedString(
-            markdown: MarkdownSpoilers.mark(MarkdownAutolinks.rewrite(text)),
-            options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace)
-        )) ?? AttributedString(text)
+        let attributed = (try? MarkdownAutolinks.attributed(text)) ?? AttributedString(text)
         let bytes = text.utf8.count
         if bytes <= 8_192 {
             let cache = live ? Self.liveInlineCache : Self.inlineCache

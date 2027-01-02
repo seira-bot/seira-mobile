@@ -121,6 +121,7 @@ class MarkdownAutolinksTest {
 
     @Test
     fun doesNotLinkAFilePathInsideAnAddress() {
+        assertEquals(listOf("https://example.com/x|y"), targets("See https://example.com/x|y now"))
         assertEquals(listOf("https://example.com/docs/guide.md"), targets("See https://example.com/docs/guide.md for more."))
     }
 
@@ -163,6 +164,8 @@ class MarkdownAutolinksTest {
             "https://a.example,https://b.example",
             "https://a.example;https://b.example",
             "ftp://example.com/a",
+            "https://a.example/1,https://b.example/2",
+            "https://example.com:443@b.example/a",
             "javascript:alert(1)",
             "mailto:a@example.com",
             "https://",
@@ -194,6 +197,9 @@ class MarkdownAutolinksTest {
             "curl -X POST https://example.com/a?b[]=1" to listOf("https://example.com/a?b[]=1"),
             "| https://example.com/a|next |" to listOf("https://example.com/a"),
             "xhttps://example.com ftp://example.com https://localhost/a /tmp/a/b.md example.com" to emptyList<String>(),
+            "\u201Chttps://a.example/x\u201D {https://b.example/y}" to listOf("https://a.example/x", "https://b.example/y"),
+            "\u300Chttps://a.example\u300D\u3067\u3059 https://b.example/{id}" to listOf("https://a.example", "https://b.example/{id}"),
+            "https://a.example\\@b.example/c" to listOf("https://a.example"),
             "No address here: **bold** and `code`" to emptyList<String>(),
         )
         for ((source, expected) in cases) {

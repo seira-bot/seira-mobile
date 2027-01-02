@@ -261,9 +261,9 @@ object MarkdownAutolinks {
             literal && (previous.code >= 128 || previous in "[{<>\"'`|:,;=")
     }
 
-    private fun domainEnd(source: String, domainStart: Int, to: Int): Int {
+    private fun domainEnd(source: String, domainStart: Int, to: Int, literal: Boolean): Int {
         var end = domainStart
-        while (end < to && isDomainCharacter(source[end])) end += 1
+        while (end < to && isDomainCharacter(source[end]) && !(literal && source[end] in WIDE_CLOSERS)) end += 1
         return end
     }
 
@@ -282,12 +282,12 @@ object MarkdownAutolinks {
         source[at] in ",;" && at + 1 < to && schemeEnd(source, at + 1, to) >= 0
 
     private fun webEnd(source: String, start: Int, domainStart: Int, to: Int, literal: Boolean): Int {
-        val domainEnd = domainEnd(source, domainStart, to)
+        val domainEnd = domainEnd(source, domainStart, to, literal)
         val trimmed = trimmedDomainEnd(source, domainStart, domainEnd)
         if (trimmed < 0) return -1
 
         fun stops(at: Int): Boolean = source[at] == '<' || literal &&
-            (source[at] in ">\"`|" || source.startsWith("](", at) || separatesAddresses(source, at, to))
+            (source[at] in ">\"`|\\" || source[at] in WIDE_CLOSERS || source.startsWith("](", at) || separatesAddresses(source, at, to))
 
         var end = domainEnd
         while (end < to && !stops(end)) end += 1
@@ -296,9 +296,10 @@ object MarkdownAutolinks {
         for (position in start until end) {
             if (source[position] == '(') opens += 1 else if (source[position] == ')') closes += 1
         }
+        val hasBrace = literal && (start until end).any { source[it] == '{' }
         while (end > trimmed) {
             val last = source[end - 1]
-            if (last in TRAILING_PUNCTUATION) {
+            if (last in TRAILING_PUNCTUATION || literal && last == '}' && !hasBrace) {
                 end -= 1
             } else if (last == ')' && closes > opens) {
                 end -= 1
@@ -314,6 +315,9 @@ object MarkdownAutolinks {
         character.code >= 128 || character.isLetterOrDigit() || character == '-' || character == '_' || character == '.'
 
     private const val TRAILING_PUNCTUATION = "?!.,:;*_~'\"]"
+
+    /** Closing quotes, brackets and full-width punctuation: they end an address in text shown as typed. */
+    private const val WIDE_CLOSERS = "\u201D\u2019\u00BB\u300D\u300F\uFF09\u3011\u300B\u3009\u3002\uFF0C\u3001\uFF01\uFF1F\uFF1B\uFF1A"
 
     // ---- Code spans -----------------------------------------------------------
 
@@ -335,9 +339,14 @@ object MarkdownAutolinks {
         val domainStart = schemeEnd(text, 0, text.length)
         if (domainStart < 0) return false
         if (text.any { isSpace(it) || it.isISOControl() || it in "<>\"`{}|\\^" }) return false
-        val domainEnd = domainEnd(text, domainStart, text.length)
+        val domainEnd = domainEnd(text, domainStart, text.length, literal = false)
         if (trimmedDomainEnd(text, domainStart, domainEnd) < 0) return false
-        if (domainEnd < text.length && text[domainEnd] !in "/?#:") return false
+        var hostEnd = domainEnd
+        if (text.getOrNull(hostEnd) == ':') {
+            hostEnd += 1
+            while (hostEnd < text.length && text[hostEnd] in '0'..'9') hostEnd += 1
+        }
+        if (hostEnd < text.length && text[hostEnd] !in "/?#") return false
         return (domainEnd until text.length).none { separatesAddresses(text, it, text.length) }
     }
 
