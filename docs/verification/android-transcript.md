@@ -63,6 +63,21 @@ not establish physical-device pairing, live webhook delivery, or HTTPS behavior.
 - Robolectric has no camera, so the Camera tile does not show in the sheet image.
 - Full run: 1210 app tests, 0 failed. `assembleDebug` and `lintDebug` pass.
 
+## Web addresses
+
+An address in backticks is a link when it is the whole code span. In your own
+message each `http(s)` address is a link, and all other characters stay as typed.
+
+- `MarkdownAutolinksTest` checks which code spans and which words become a link.
+- `MessageRowMenuTest` (`:app`) checks the tap, the long press on a link, and the
+  ink of the link in your own message.
+- By hand: ask a bot for an address in backticks. Tap it: the browser opens. Ask
+  for `curl https://example.com` in backticks: a tap does nothing.
+- By hand: send `**https://example.com/a**`. The asterisks show, the address is
+  underlined, and a tap opens it. Turn on Advanced mode and the bot color for your
+  messages, and read the link again.
+- By hand: hold a link. The message menu opens, and the link does not.
+
 ## Place card
 
 A bot line with `uiPlace` shows a card with the place and its path. Open shows

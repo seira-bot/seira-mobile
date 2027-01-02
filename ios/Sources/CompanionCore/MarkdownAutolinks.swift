@@ -8,7 +8,8 @@ import Foundation
 ///
 /// `scan` reads one run of inline Markdown. Code spans, existing links and
 /// `<scheme:...>` autolinks are never searched, except a code span that is
-/// wholly a path. `rewrite` writes each match back as an explicit
+/// wholly a path or a web address. `plainLinks` reads text that is not
+/// Markdown. `rewrite` writes each match back as an explicit
 /// `[label](destination)` so Foundation needs no new rule.
 public enum MarkdownAutolinks {
     public enum Kind: Equatable, Sendable {
@@ -216,6 +217,54 @@ public enum MarkdownAutolinks {
     private static let windowsLabelEscapes: Set<UInt16> = Set("\\_*~&".utf16)
     private static let webLabelEscapes: Set<UInt16> = Set("[]\\".utf16)
 
+    /// A web address in text that is not Markdown. `start` and `end` are UTF-16 offsets, `url` is what a tap opens.
+    public struct PlainLink: Equatable, Sendable {
+        public let start: Int
+        public let end: Int
+        public let url: String
+    }
+
+    /// The web addresses in text shown as typed, such as your own message.
+    public static func plainLinks(_ source: String) -> [PlainLink] {
+        if !source.contains("://") { return [] }
+        return plainLinks(Array(source.utf16))
+    }
+
+    private static func plainLinks(_ text: [UInt16]) -> [PlainLink] {
+        if text.count > maxSource { return [] }
+        var out: [PlainLink] = []
+        var index = 0
+        while index < text.count {
+            while index < text.count, isSpace(text[index]) { index += 1 }
+            let from = index
+            while index < text.count, !isSpace(text[index]) { index += 1 }
+            if index == from || index - from > maxWebToken { continue }
+            for match in scanWeb(text, from, index, literal: true) {
+                out.append(PlainLink(start: match.start, end: match.end, url: encodeWeb(match.target)))
+            }
+        }
+        return out
+    }
+
+    /// `source` as typed, with a link on each web address, or nil when it has none.
+    public static func linkedPlainText(_ source: String) -> AttributedString? {
+        if !source.contains("://") { return nil }
+        let text = Array(source.utf16)
+        let links = plainLinks(text)
+        if links.isEmpty { return nil }
+        var out = AttributedString()
+        var cursor = 0
+        for link in links {
+            out += AttributedString(string(text, cursor, link.start))
+            var address = AttributedString(string(text, link.start, link.end))
+            address.link = URL(string: link.url)
+            out += address
+            cursor = link.end
+        }
+        out += AttributedString(string(text, cursor, text.count))
+        return out
+    }
+
     // MARK: Stretches and tokens
 
     private static func scanStretch(_ text: [UInt16], _ from: Int, _ to: Int, _ out: inout [Match]) {
@@ -257,16 +306,16 @@ public enum MarkdownAutolinks {
 
     // MARK: Web addresses (GFM autolink literal)
 
-    private static func scanWeb(_ text: [UInt16], _ from: Int, _ to: Int) -> [Match] {
+    private static func scanWeb(_ text: [UInt16], _ from: Int, _ to: Int, literal: Bool = false) -> [Match] {
         var out: [Match] = []
         var index = from
         while index < to {
             let afterScheme = schemeEndIndex(text, index, to)
-            if afterScheme < 0 || !startsAutolink(text, index) {
+            if afterScheme < 0 || !startsAutolink(text, index, literal) {
                 index += 1
                 continue
             }
-            let end = webEnd(text, index, afterScheme, to)
+            let end = webEnd(text, index, afterScheme, to, literal)
             if end < 0 {
                 index += 1
                 continue
@@ -291,25 +340,54 @@ public enum MarkdownAutolinks {
         return -1
     }
 
-    /// An address starts at a line start, after whitespace, or after one of `*_~(`.
-    private static func startsAutolink(_ text: [UInt16], _ at: Int) -> Bool {
+    /// An address starts at a line start, after whitespace, or after one of `*_~(`. In `literal` text, quotes,
+    /// brackets, separators and non-ASCII characters come before one too.
+    private static func startsAutolink(_ text: [UInt16], _ at: Int, _ literal: Bool) -> Bool {
         if at == 0 { return true }
         let previous = text[at - 1]
-        return isSpace(previous) || previous == asterisk || previous == underscore
-            || previous == tilde || previous == openParen
+        if isSpace(previous) || previous == asterisk || previous == underscore
+            || previous == tilde || previous == openParen { return true }
+        return literal && (previous >= 128 || literalOpeners.contains(previous))
     }
 
-    private static func webEnd(_ text: [UInt16], _ start: Int, _ domainStart: Int, _ to: Int) -> Int {
-        var domainEnd = domainStart
-        while domainEnd < to, isDomainUnit(text[domainEnd]) { domainEnd += 1 }
+    private static func domainEnd(_ text: [UInt16], _ domainStart: Int, _ to: Int) -> Int {
+        var end = domainStart
+        while end < to, isDomainUnit(text[end]) { end += 1 }
+        return end
+    }
+
+    /// The end of the domain without its closing periods, or -1 when it is not a domain.
+    private static func trimmedDomainEnd(_ text: [UInt16], _ domainStart: Int, _ domainEnd: Int) -> Int {
         var trimmed = domainEnd
         while trimmed > domainStart, text[trimmed - 1] == period { trimmed -= 1 }
         let segments = text[domainStart..<trimmed].split(separator: period, omittingEmptySubsequences: false)
         if segments.count < 2 || segments.contains(where: { $0.isEmpty }) { return -1 }
         if segments.suffix(2).contains(where: { $0.contains(underscore) }) { return -1 }
+        return trimmed
+    }
 
-        var end = domainEnd
-        while end < to, text[end] != lessThan { end += 1 }
+    /// `,` or `;` with the next address right after it.
+    private static func separatesAddresses(_ text: [UInt16], _ at: Int, _ to: Int) -> Bool {
+        (text[at] == comma || text[at] == semicolon) && at + 1 < to && schemeEndIndex(text, at + 1, to) >= 0
+    }
+
+    private static func webEnd(
+        _ text: [UInt16], _ start: Int, _ domainStart: Int, _ to: Int, _ literal: Bool
+    ) -> Int {
+        let hostEnd = domainEnd(text, domainStart, to)
+        let trimmed = trimmedDomainEnd(text, domainStart, hostEnd)
+        if trimmed < 0 { return -1 }
+
+        func stops(_ at: Int) -> Bool {
+            if text[at] == lessThan { return true }
+            if !literal { return false }
+            if literalStops.contains(text[at]) { return true }
+            if text[at] == closeBracket, at + 1 < text.count, text[at + 1] == openParen { return true }
+            return separatesAddresses(text, at, to)
+        }
+
+        var end = hostEnd
+        while end < to, !stops(end) { end += 1 }
         var opens = 0
         var closes = 0
         for position in start..<end {
@@ -338,6 +416,8 @@ public enum MarkdownAutolinks {
         return isAsciiAlphanumeric(unit) || unit == hyphen || unit == underscore || unit == period
     }
 
+    private static let literalOpeners: Set<UInt16> = Set("[{<>\"'`|:,;=".utf16)
+    private static let literalStops: Set<UInt16> = Set(">\"`|".utf16)
     private static let trailingPunctuation: Set<UInt16> = Set("?!.,:;*_~'\"]".utf16)
 
     // MARK: Code spans
@@ -348,10 +428,31 @@ public enum MarkdownAutolinks {
            !content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             content = String(content.dropFirst().dropLast())
         }
+        let address = content.trimmingCharacters(in: CharacterSet(charactersIn: " "))
+        if isAddress(Array(address.utf16)) {
+            return Match(start: start, end: end, kind: .web, target: address, code: true)
+        }
         let path = content.trimmingCharacters(in: .whitespacesAndNewlines)
         guard let kind = codePathKind(path) else { return nil }
         return Match(start: start, end: end, kind: kind, target: path, code: true)
     }
+
+    /// Whether `text` is one `http(s)` address and nothing else. A character RFC 3986 excludes means it is not.
+    private static func isAddress(_ text: [UInt16]) -> Bool {
+        if text.isEmpty || text.count > maxWebToken { return false }
+        let domainStart = schemeEndIndex(text, 0, text.count)
+        if domainStart < 0 { return false }
+        if text.contains(where: { isSpace($0) || $0 < 32 || (127...159).contains($0) || neverInAddress.contains($0) }) {
+            return false
+        }
+        let end = domainEnd(text, domainStart, text.count)
+        if trimmedDomainEnd(text, domainStart, end) < 0 { return false }
+        if end < text.count, !afterDomain.contains(text[end]) { return false }
+        return !(end..<text.count).contains(where: { separatesAddresses(text, $0, text.count) })
+    }
+
+    private static let neverInAddress: Set<UInt16> = Set("<>\"`{}|\\^".utf16)
+    private static let afterDomain: Set<UInt16> = Set("/?#:".utf16)
 
     /// In backticks the whole span is the path, so spaces are allowed and no extension is needed.
     static func codePathKind(_ path: String) -> Kind? {
@@ -640,6 +741,8 @@ public enum MarkdownAutolinks {
     private static let plus: UInt16 = 43
     private static let colon: UInt16 = 58
     private static let slash: UInt16 = 47
+    private static let comma: UInt16 = 44
+    private static let semicolon: UInt16 = 59
     private static let space: UInt16 = 32
     private static let tab: UInt16 = 9
     private static let newline: UInt16 = 10

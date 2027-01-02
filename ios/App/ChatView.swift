@@ -3258,9 +3258,18 @@ struct TextBubble: View {
         }
     }
 
+    private func ownWords(_ text: String) -> Text {
+        guard var linked = presentation.linkedText else { return Text(text) }
+        for range in linked.runs.filter({ $0.link != nil }).map(\.range) {
+            linked[range].underlineStyle = Text.LineStyle.single
+        }
+        return Text(linked)
+    }
+
     /// Bots get markdown, you do not — the same split the desktop makes.
     /// Markdown you did not intend is worse than markdown you did: a
-    /// message about `**` should show the asterisks.
+    /// message about `**` should show the asterisks. Only its web addresses
+    /// become links.
     @ViewBuilder
     private func words(mine: Bool) -> some View {
         if let patch = presentation.patch {
@@ -3277,10 +3286,12 @@ struct TextBubble: View {
                 attachmentView(attachment)
             }
             if !shared.text.isEmpty {
-                Text(shared.text)
+                ownWords(shared.text)
                     .font(.seira(16.5))
                     .lineSpacing(4)
                     .foregroundStyle(Color.white)
+                    .tint(Color.white)
+                    .environment(\.openURL, OpenURLAction { actions.openLink($0, messageId: message.id) })
                     .textSelection(.enabled)
                     .fixedSize(horizontal: false, vertical: true)
             }

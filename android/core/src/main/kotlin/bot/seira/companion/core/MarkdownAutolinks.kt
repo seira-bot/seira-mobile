@@ -11,7 +11,7 @@ import java.util.regex.Pattern
  *
  * [scan] reads one run of inline Markdown. Code spans, existing links and
  * `<scheme:...>` autolinks are never searched, except a code span that is wholly
- * a path. [rewrite] writes each match back as an explicit `[label](destination)`
+ * a path or a web address. [plainLinks] reads text that is not Markdown. [rewrite] writes each match back as an explicit `[label](destination)`
  * so the inline parser needs no new rule.
  *
  * Slack writes a link as `<https://example.com|label>`; the label links to the
@@ -161,6 +161,24 @@ object MarkdownAutolinks {
         return escaped.toString()
     }
 
+    /** A web address in text that is not Markdown. [start] and [end] are source offsets, [url] is what a tap opens. */
+    data class PlainLink(val start: Int, val end: Int, val url: String)
+
+    /** The web addresses in text shown as typed, such as your own message. */
+    fun plainLinks(source: String): List<PlainLink> {
+        if (source.length > MAX_SOURCE || !source.contains("://")) return emptyList()
+        val out = mutableListOf<PlainLink>()
+        var index = 0
+        while (index < source.length) {
+            while (index < source.length && isSpace(source[index])) index += 1
+            val from = index
+            while (index < source.length && !isSpace(source[index])) index += 1
+            if (index == from || index - from > MAX_WEB_TOKEN) continue
+            scanWeb(source, from, index, literal = true).mapTo(out) { PlainLink(it.start, it.end, encodeWeb(it.target)) }
+        }
+        return out
+    }
+
     // ---- Stretches and tokens -------------------------------------------------
 
     private fun scanStretch(source: String, from: Int, to: Int, out: MutableList<Match>) {
@@ -203,16 +221,16 @@ object MarkdownAutolinks {
 
     // ---- Web addresses (GFM autolink literal) --------------------------------
 
-    private fun scanWeb(source: String, from: Int, to: Int): List<Match> {
+    private fun scanWeb(source: String, from: Int, to: Int, literal: Boolean = false): List<Match> {
         val out = mutableListOf<Match>()
         var index = from
         while (index < to) {
             val schemeEnd = schemeEnd(source, index, to)
-            if (schemeEnd < 0 || !startsAutolink(source, index)) {
+            if (schemeEnd < 0 || !startsAutolink(source, index, literal)) {
                 index += 1
                 continue
             }
-            val end = webEnd(source, index, schemeEnd, to)
+            val end = webEnd(source, index, schemeEnd, to, literal)
             if (end < 0) {
                 index += 1
                 continue
@@ -232,24 +250,47 @@ object MarkdownAutolinks {
         return -1
     }
 
-    /** An address starts at a line start, after whitespace, or after one of `*_~(`. */
-    private fun startsAutolink(source: String, at: Int): Boolean {
+    /**
+     * An address starts at a line start, after whitespace, or after one of `*_~(`. In [literal] text, quotes,
+     * brackets, separators and non-ASCII characters come before one too.
+     */
+    private fun startsAutolink(source: String, at: Int, literal: Boolean): Boolean {
         if (at == 0) return true
         val previous = source[at - 1]
-        return isSpace(previous) || previous in "*_~("
+        return isSpace(previous) || previous in "*_~(" ||
+            literal && (previous.code >= 128 || previous in "[{<>\"'`|:,;=")
     }
 
-    private fun webEnd(source: String, start: Int, domainStart: Int, to: Int): Int {
-        var domainEnd = domainStart
-        while (domainEnd < to && isDomainCharacter(source[domainEnd])) domainEnd += 1
+    private fun domainEnd(source: String, domainStart: Int, to: Int): Int {
+        var end = domainStart
+        while (end < to && isDomainCharacter(source[end])) end += 1
+        return end
+    }
+
+    /** The end of the domain without its closing periods, or -1 when it is not a domain. */
+    private fun trimmedDomainEnd(source: String, domainStart: Int, domainEnd: Int): Int {
         var trimmed = domainEnd
         while (trimmed > domainStart && source[trimmed - 1] == '.') trimmed -= 1
         val segments = source.substring(domainStart, trimmed).split('.')
         if (segments.size < 2 || segments.any { it.isEmpty() }) return -1
         if (segments.takeLast(2).any { '_' in it }) return -1
+        return trimmed
+    }
+
+    /** `,` or `;` with the next address right after it. */
+    private fun separatesAddresses(source: String, at: Int, to: Int): Boolean =
+        source[at] in ",;" && at + 1 < to && schemeEnd(source, at + 1, to) >= 0
+
+    private fun webEnd(source: String, start: Int, domainStart: Int, to: Int, literal: Boolean): Int {
+        val domainEnd = domainEnd(source, domainStart, to)
+        val trimmed = trimmedDomainEnd(source, domainStart, domainEnd)
+        if (trimmed < 0) return -1
+
+        fun stops(at: Int): Boolean = source[at] == '<' || literal &&
+            (source[at] in ">\"`|" || source.startsWith("](", at) || separatesAddresses(source, at, to))
 
         var end = domainEnd
-        while (end < to && source[end] != '<') end += 1
+        while (end < to && !stops(end)) end += 1
         var opens = 0
         var closes = 0
         for (position in start until end) {
@@ -281,9 +322,23 @@ object MarkdownAutolinks {
         if (content.length >= 2 && content.first() == ' ' && content.last() == ' ' && content.isNotBlank()) {
             content = content.substring(1, content.length - 1)
         }
+        val address = content.trim(' ')
+        if (isAddress(address)) return Match(start, end, Kind.WEB, address, code = true)
         val path = content.trim()
         val kind = codePathKind(path) ?: return null
         return Match(start, end, kind, path, code = true)
+    }
+
+    /** Whether [text] is one `http(s)` address and nothing else. A character RFC 3986 excludes means it is not. */
+    private fun isAddress(text: String): Boolean {
+        if (text.length > MAX_WEB_TOKEN) return false
+        val domainStart = schemeEnd(text, 0, text.length)
+        if (domainStart < 0) return false
+        if (text.any { isSpace(it) || it.isISOControl() || it in "<>\"`{}|\\^" }) return false
+        val domainEnd = domainEnd(text, domainStart, text.length)
+        if (trimmedDomainEnd(text, domainStart, domainEnd) < 0) return false
+        if (domainEnd < text.length && text[domainEnd] !in "/?#:") return false
+        return (domainEnd until text.length).none { separatesAddresses(text, it, text.length) }
     }
 
     /** In backticks the whole span is the path, so spaces are allowed and no extension is needed. */

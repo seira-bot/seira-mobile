@@ -38,6 +38,18 @@ The existing `scripts/verify-ios-thread-navigation-ci.sh` also runs this suite
 on disposable iPhone and iPad simulators. Keep the result bundles, then shut
 down and delete only the simulator IDs created for verification.
 
+## Web addresses
+
+An address in backticks is a link when it is the whole code span. In your own
+message each `http(s)` address is a link, and all other characters stay as typed.
+
+- `MarkdownAutolinksTests` checks which code spans and which words become a link.
+- By hand: ask a bot for an address in backticks. Tap it: the browser opens. Ask
+  for `curl https://example.com` in backticks: a tap does nothing.
+- By hand: send `**https://example.com/a**`. The asterisks show, the address is
+  underlined, and a tap opens it. Turn on Advanced mode and the bot color for your
+  messages, and read the link again.
+
 ## Place card
 
 A bot line with `uiPlace` shows a card with the place, its position and the

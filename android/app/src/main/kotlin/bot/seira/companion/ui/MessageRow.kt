@@ -91,6 +91,7 @@ import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.collectAsState
@@ -98,6 +99,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
@@ -257,17 +259,19 @@ fun MessageRow(
             if (quotes != null && quoted != null) {
                 MessageQuote(quoted, onClick = { quotes.open(quoted.messageId) })
             }
-            MessageContent(
-                chat = chat,
-                message = shownMessage,
-                startsRun = startsRun,
-                replyBot = replyBot,
-                haptics = haptics,
-                openLink = openLink,
-                openAttachment = openAttachment,
-                openThread = openThread,
-                runRef = runRef,
-            )
+            CompositionLocalProvider(LocalMessageMenu provides remember { { menuOpen = true } }) {
+                MessageContent(
+                    chat = chat,
+                    message = shownMessage,
+                    startsRun = startsRun,
+                    replyBot = replyBot,
+                    haptics = haptics,
+                    openLink = openLink,
+                    openAttachment = openAttachment,
+                    openThread = openThread,
+                    runRef = runRef,
+                )
+            }
 
             val threadReplies = threadPills?.let { RoomThreadRules.pillCount(message, it.loaded) } ?: 0
             if (threadPills != null && threadReplies > 0) {
@@ -722,7 +726,8 @@ private fun TextBubble(
             }
             // Bots get markdown, you do not — the same split the desktop makes.
             // Markdown you did not intend is worse than markdown you did: a
-            // message about `**` should show the asterisks.
+            // message about `**` should show the asterisks. Only its web
+            // addresses become links.
             // The bubble's long press opens the message menu (reactions, Copy,
             // Select text). The text is deliberately not in a SelectionContainer:
             // that would start Android's own selection on the same long press and
@@ -745,10 +750,15 @@ private fun TextBubble(
                             )
                         }
                         if (attached.text.isNotEmpty()) {
+                            val open by rememberUpdatedState(openLink)
+                            val opener: ((String) -> Unit)? =
+                                remember(message, openLink == null) { openLink?.let { { url -> open?.invoke(url, message) } } }
+                            val words = remember(attached.text, userInk, opener) { plainLinkedText(attached.text, userInk, opener) }
                             Text(
-                                text = attached.text,
+                                text = words,
                                 style = SeiraType.body,
                                 color = userInk,
+                                modifier = messageMenuOverLinks(),
                             )
                         }
                     }

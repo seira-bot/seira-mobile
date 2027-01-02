@@ -16,11 +16,14 @@ public struct MessagePresentation: Hashable, Sendable {
     public let patch: GitPatch?
     /// A webhook delivery: its trusted task and the event payload.
     public let webhook: WebhookMessageContent?
+    /// Your own words as typed, with a link on each web address, or nil when they have none.
+    public let linkedText: AttributedString?
 
     public init(_ message: Message) {
         attached = AttachedMessageContent.parse(message.text ?? "")
         patch = GitPatch(message)
         webhook = message.webhookContent
+        linkedText = message.role == .user ? MarkdownAutolinks.linkedPlainText(attached.text) : nil
     }
 
     /// What Copy and Select Text take: the words, never a transport tag or a
