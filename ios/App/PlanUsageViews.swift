@@ -142,7 +142,7 @@ struct PlanRingMark: View {
 
     var body: some View {
         ZStack {
-            arc(left: ring.outerLeft, tone: ring.outerTone, fine: Color.seiraAccent)
+            arc(left: ring.outerLeft, tone: ring.outerTone, fine: Color.seiraSuccess)
                 .padding(1.5)
             if ring.innerLeft != nil {
                 arc(left: ring.innerLeft, tone: ring.innerTone, fine: Color.seiraInk2)

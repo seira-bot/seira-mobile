@@ -147,7 +147,7 @@ internal fun AiUsageCardView(
     val colors = Seira.colors
     val tone = usageTone(limit)
     val ringColor = when (tone) {
-        UsageTone.FINE -> colors.accent
+        UsageTone.FINE -> colors.success
         UsageTone.NEAR -> colors.warning
         UsageTone.OUT -> colors.danger
     }
@@ -205,7 +205,7 @@ internal fun UsageRowView(
     )
     val reset = row.resetsAt?.takeIf { it > now }
     val barColor = when (row.tone) {
-        UsageTone.FINE -> colors.accent
+        UsageTone.FINE -> colors.success
         UsageTone.NEAR -> colors.warning
         UsageTone.OUT -> colors.danger
     }

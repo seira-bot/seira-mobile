@@ -78,7 +78,7 @@ private fun toneColor(tone: UsageTone, fine: Color): Color = when (tone) {
 private fun PlanRingMark(ring: PlanRing, modifier: Modifier = Modifier) {
     val colors = Seira.colors
     val track = colors.hairline
-    val outerColor = ring.outerTone?.let { toneColor(it, colors.accent) } ?: track
+    val outerColor = ring.outerTone?.let { toneColor(it, colors.success) } ?: track
     val innerColor = ring.innerTone?.let { toneColor(it, colors.ink2) } ?: track
     Box(modifier = modifier.size(36.dp), contentAlignment = Alignment.Center) {
         Canvas(modifier = Modifier.size(36.dp)) {

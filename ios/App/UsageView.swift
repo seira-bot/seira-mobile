@@ -102,7 +102,7 @@ struct UsageView: View {
 
     static func color(for tone: UsageTone) -> Color {
         switch tone {
-        case .fine: return Color.seiraAccent
+        case .fine: return Color.seiraSuccess
         case .near: return Color.seiraWarningText
         case .out: return Color.seiraDangerText
         }
