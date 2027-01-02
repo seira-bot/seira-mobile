@@ -2806,30 +2806,30 @@
         }
       }
     },
-    "Add a photo to this message": {
+    "Add photos or videos to this message": {
       "localizations": {
         "id": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tambahkan foto ke pesan ini"
+            "value": "Tambahkan foto atau video ke pesan ini"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Adicionar uma foto a esta mensagem"
+            "value": "Adicionar fotos ou vídeos a esta mensagem"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "为此消息加入照片"
+            "value": "为此消息加入照片或视频"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "為此訊息加入照片"
+            "value": "為此訊息加入照片或影片"
           }
         }
       }

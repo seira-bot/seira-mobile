@@ -28,7 +28,7 @@ request over cleartext LAN HTTP.
 
 The app also installs an iOS Share extension. From any app's Share sheet, a
 person can choose **Seira**, review the paired computer and destination,
-add a note, and send selected text, a link, images, or documents directly to a
+add a note, and send selected text, a link, images, videos, or documents directly to a
 bot or room. The extension remembers the last destination per computer, but it
 never sends silently: the destination is always visible before confirmation.
 
@@ -180,7 +180,7 @@ here by simply not having the methods:
 |---|---|
 | Read bots, rooms and transcripts | Write API keys (`PUT /api/config`) |
 | Send messages, make a bot or a room | Manage pairing or revoke devices |
-| Share selected text, links, images and documents | Browse arbitrary files on the phone or Mac |
+| Share selected text, links, images, videos and documents | Browse arbitrary files on the phone or Mac |
 | **Answer approvals and questions** | Drive this computer, or change the Local VM's lifecycle |
 | Interrupt a bot, mark chats read | Reach `/api/internal/*` |
 | File visible bots into one sidebar section | Use general bot or room `PATCH` routes |
@@ -264,7 +264,7 @@ companion.
   branch, and message; the roster's "+" creates the same basic bot the desktop
   endpoint creates, then opens it.
 - **Share-sheet files cross one narrow boundary.** Images are limited to 10 MiB
-  each, supported documents to 25 MiB each, and the computer accepts at most
+  each, videos and supported documents to 25 MiB each, and the computer accepts at most
   512 MiB of attachments in total before asking the user to clear space. The
   extension copies temporary
   provider files into its App Group before asynchronous work, uploads raw bytes

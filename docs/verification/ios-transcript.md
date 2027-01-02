@@ -50,6 +50,19 @@ message each `http(s)` address is a link, and all other characters stay as typed
   underlined, and a tap opens it. Turn on Advanced mode and the bot color for your
   messages, and read the link again.
 
+## Videos in a message
+
+MP4, MOV and WebM videos go out as files, up to 25 MB for one file and 50 MB for
+one message.
+
+- `MessageAttachmentsTests` checks the types, the limits and that a Live Photo stays
+  a photo. `VideoPreviewTests` checks the name and type of a picked video.
+- By hand: in **Photos**, pick a photo and a video together and send them. The chat
+  shows the photo and a video card. Tap the card: the video plays.
+- By hand: pick a video over 25 MB from **Photos**, and again from **Files**. The
+  message names the limit, and the draft stays.
+- By hand: share a video from the Photos app to Seira and send it.
+
 ## Place card
 
 A bot line with `uiPlace` shows a card with the place, its position and the
