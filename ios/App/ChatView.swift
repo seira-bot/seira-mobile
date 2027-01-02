@@ -46,6 +46,8 @@ final class ThreadDrafts: ObservableObject, Hashable {
         /// A room thread's "Also send to room" choice.
         var alsoInRoom = false
         fileprivate var pending: UUID?
+        /// Set while a message with a video goes out.
+        fileprivate(set) var upload: AttachmentUpload?
 
         var sending: Bool { pending != nil }
     }
@@ -56,6 +58,7 @@ final class ThreadDrafts: ObservableObject, Hashable {
         fileprivate let revision: UInt64
         fileprivate let attachmentIDs: Set<UUID>
         fileprivate let replyID: String?
+        let upload: AttachmentUpload?
     }
 
     let runtime: RuntimeBinding
@@ -89,9 +92,11 @@ final class ThreadDrafts: ObservableObject, Hashable {
         let submission = Submission(
             thread: thread, revision: composer(for: thread).revision,
             attachmentIDs: Set(delivery.attachments.map(\.id)),
-            replyID: quoting ? delivery.reply?.id : nil
+            replyID: quoting ? delivery.reply?.id : nil,
+            upload: delivery.attachments.contains { $0.file != nil } ? AttachmentUpload() : nil
         )
         delivery.pending = submission.id
+        delivery.upload = submission.upload
         delivery.error = nil
         self[thread] = delivery
         return submission
@@ -102,6 +107,7 @@ final class ThreadDrafts: ObservableObject, Hashable {
         var delivery = self[thread]
         guard delivery.pending == submission.id else { return }
         delivery.pending = nil
+        delivery.upload = nil
         delivery.error = error
         if error == nil {
             let composer = composer(for: thread)
@@ -111,6 +117,13 @@ final class ThreadDrafts: ObservableObject, Hashable {
             if let replyID = submission.replyID, delivery.reply?.id == replyID { delivery.reply = nil }
         }
         self[thread] = delivery
+    }
+
+    /// Ends a send that the person cancelled. The whole draft stays.
+    func withdraw(_ submission: Submission) {
+        guard self[submission.thread].pending == submission.id else { return }
+        self[submission.thread].pending = nil
+        self[submission.thread].upload = nil
     }
 
     nonisolated static func == (lhs: ThreadDrafts, rhs: ThreadDrafts) -> Bool { lhs === rhs }
@@ -1930,7 +1943,7 @@ struct ChatView: View {
         // the reader had scrolled back: the message lands there.
         readerDetached = false
         sendJumps &+= 1
-        Task {
+        let sending = Task {
             let offline = String(localized: "This computer is offline.")
             guard session.isCurrent(runtime) else {
                 drafts.finish(submission, error: offline)
@@ -1957,10 +1970,15 @@ struct ChatView: View {
                 sent = await session.send(
                     text: text,
                     attachments: outgoingAttachments,
-                    to: chatAtSend
+                    to: chatAtSend,
+                    upload: submission.upload
                 )
             }
             guard sent else {
+                if submission.upload?.isCancelled == true {
+                    drafts.withdraw(submission)
+                    return
+                }
                 let current = session.isCurrent(runtime) && !Task.isCancelled
                 let failure = current ? session.actionError : nil
                 drafts.finish(submission, error: failure ?? "Couldn't send this message. Try again.")
@@ -1972,6 +1990,7 @@ struct ChatView: View {
             SoundEffects.playSent()
             Haptics.impact(.medium)
         }
+        submission.upload?.onCancel { sending.cancel() }
     }
 
     private func importPhotos(_ items: [PhotosPickerItem], into importingThread: String) async {
@@ -2427,7 +2446,12 @@ struct ChatView: View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
                 ForEach(attachments) { attachment in
-                    PendingAttachmentChip(attachment: attachment) {
+                    let upload = attachment.file == nil ? nil : drafts[threadId].upload
+                    PendingAttachmentChip(attachment: attachment, upload: upload) {
+                        if let upload {
+                            upload.cancel()
+                            return
+                        }
                         guard !preparingAttachments, !sendingMessage else { return }
                         attachments.removeAll { $0.id == attachment.id }
                         attachmentError = nil

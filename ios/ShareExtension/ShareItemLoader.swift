@@ -12,6 +12,8 @@ struct LocalShareAttachment: Identifiable, Sendable {
     let mime: String
     let bytes: Int
     let kind: Kind
+
+    var isVideo: Bool { AttachmentPolicy.isVideo(mime: mime) }
 }
 
 struct LoadedShareItems: Sendable {
@@ -101,42 +103,31 @@ enum ShareItemLoader {
                 throw ShareItemLoadingError.tooMuchText
             }
             var attachmentBytes = 0
+            func add(_ attachment: LocalShareAttachment) throws {
+                if !attachment.isVideo { attachmentBytes += attachment.bytes }
+                guard attachmentBytes <= AttachmentPolicy.maximumTotalBytes else {
+                    throw ShareItemLoadingError.tooLarge(
+                        "Those files together",
+                        AttachmentPolicy.maximumTotalBytes / (1_024 * 1_024)
+                    )
+                }
+                attachments.append(attachment)
+            }
 
             for provider in providers {
                 if let type = registeredType(in: provider, conformingTo: .image) {
                     let attachment = try await loadImage(provider, type: type, into: inbox)
-                    attachmentBytes += attachment.bytes
-                    guard attachmentBytes <= AttachmentPolicy.maximumTotalBytes else {
-                        throw ShareItemLoadingError.tooLarge(
-                            "Those files together",
-                            AttachmentPolicy.maximumTotalBytes / (1_024 * 1_024)
-                        )
-                    }
-                    attachments.append(attachment)
+                    try add(attachment)
                 } else if let representation = registeredDocumentRepresentation(in: provider) {
                     let attachment = try await loadFile(
                         provider,
                         representation: representation,
                         into: inbox
                     )
-                    attachmentBytes += attachment.bytes
-                    guard attachmentBytes <= AttachmentPolicy.maximumTotalBytes else {
-                        throw ShareItemLoadingError.tooLarge(
-                            "Those files together",
-                            AttachmentPolicy.maximumTotalBytes / (1_024 * 1_024)
-                        )
-                    }
-                    attachments.append(attachment)
+                    try add(attachment)
                 } else if let type = registeredType(in: provider, conformingTo: .fileURL) {
                     let attachment = try await loadFileURL(provider, type: type, into: inbox)
-                    attachmentBytes += attachment.bytes
-                    guard attachmentBytes <= AttachmentPolicy.maximumTotalBytes else {
-                        throw ShareItemLoadingError.tooLarge(
-                            "Those files together",
-                            AttachmentPolicy.maximumTotalBytes / (1_024 * 1_024)
-                        )
-                    }
-                    attachments.append(attachment)
+                    try add(attachment)
                 } else if let type = registeredType(in: provider, conformingTo: .url),
                           let url = try await loadURL(provider, type: type),
                           validWebURL(url) {
@@ -302,7 +293,7 @@ enum ShareItemLoader {
             type: representation.identifier,
             suggestedType: representation.type,
             into: inbox,
-            maximumBytes: AttachmentPolicy.maximumFileBytes
+            maximumBytes: AttachmentPolicy.fileLimit(forMIME: representation.mime)
         )
         return LocalShareAttachment(
             id: UUID(), url: copied.url, name: copied.name,
@@ -337,7 +328,7 @@ enum ShareItemLoader {
                         source,
                         name: name,
                         into: inbox,
-                        maximumBytes: AttachmentPolicy.maximumFileBytes
+                        maximumBytes: AttachmentPolicy.fileLimit(forMIME: mime)
                     )
                     continuation.resume(returning: LocalShareAttachment(
                         id: UUID(), url: copied.url, name: name,
@@ -427,7 +418,9 @@ enum ShareItemLoader {
         }
         var copiedBytes = 0
         do {
-            while let chunk = try sourceHandle.read(upToCount: 64 * 1_024), !chunk.isEmpty {
+            // Without the pool the chunks of a large video stay in memory until the callback returns.
+            while try autoreleasepool(invoking: {
+                guard let chunk = try sourceHandle.read(upToCount: 64 * 1_024), !chunk.isEmpty else { return false }
                 guard copiedBytes + chunk.count <= maximumBytes else {
                     throw ShareItemLoadingError.tooLarge(
                         name,
@@ -436,7 +429,8 @@ enum ShareItemLoader {
                 }
                 try destinationHandle.write(contentsOf: chunk)
                 copiedBytes += chunk.count
-            }
+                return true
+            }) {}
             guard copiedBytes > 0 else { throw ShareItemLoadingError.unreadable(name) }
             try sourceHandle.close()
             try destinationHandle.close()

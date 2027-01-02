@@ -66,6 +66,7 @@ struct CompanionApp: App {
                         StoreWindowSize.apply()
                         #endif
                         SeiraSharedInbox.removeDirectories(olderThan: 60 * 60)
+                        AttachmentFile.removeLeftovers()
                         session.connect()
                         liveActivities.attach(to: session)
                         widgetSync.attach(to: session)

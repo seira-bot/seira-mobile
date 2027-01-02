@@ -54,6 +54,9 @@ final class ShareViewModel: ObservableObject {
     @Published private(set) var destinations: [ShareDestination] = []
     @Published private(set) var preview = SharePreview()
     @Published private(set) var errorMessage: String?
+    /// The share of the video that uploads now, from 0 to 1.
+    @Published private(set) var uploadFraction: Double?
+    private var uploadingVideo: UUID?
     @Published private(set) var rememberedDestinationID: String?
     @Published private(set) var selectedComputerID: String?
     @Published var instruction = "" {
@@ -244,13 +247,20 @@ final class ShareViewModel: ObservableObject {
         errorMessage = nil
         // Every upload and the final message receives only the time left in
         // this one budget. Four attachments therefore cannot each consume a
-        // fresh 90 seconds while a system extension is kept alive.
-        let sendDeadline = ContinuousClock.now.advanced(by: .seconds(90))
+        // fresh 90 seconds while a system extension is kept alive. A video
+        // has its own time, because it can need minutes and shows its progress.
+        var sendDeadline = ContinuousClock.now.advanced(by: .seconds(90))
 
         do {
             var uploaded: [SharedAttachmentReference] = []
             for attachment in items.attachments {
                 try Task.checkCancellation()
+                if attachment.isVideo {
+                    let started = ContinuousClock.now
+                    uploaded.append(try await uploadVideo(attachment))
+                    sendDeadline = sendDeadline.advanced(by: started.duration(to: .now))
+                    continue
+                }
                 let readTask = Task.detached(priority: .userInitiated) {
                     try Data(contentsOf: attachment.url, options: .mappedIfSafe)
                 }
@@ -323,6 +333,33 @@ final class ShareViewModel: ObservableObject {
             guard !Task.isCancelled else { return }
             fail(error, preservePreparedDelivery: pendingDelivery != nil)
         }
+    }
+
+    private func uploadVideo(_ attachment: LocalShareAttachment) async throws -> SharedAttachmentReference {
+        uploadingVideo = attachment.id
+        uploadFraction = 0
+        defer {
+            uploadingVideo = nil
+            uploadFraction = nil
+        }
+        let report: @Sendable (Double) -> Void = { [weak self] fraction in
+            Task { @MainActor [weak self] in self?.videoMoved(attachment.id, to: fraction) }
+        }
+        let file = try await withFailover(requestTimeout: 20, deadline: .seconds(600)) { client in
+            try await client.uploadFile(
+                at: attachment.url,
+                name: attachment.name,
+                mime: attachment.mime,
+                uploadId: attachment.id.uuidString,
+                onProgress: report
+            )
+        }
+        return SharedAttachmentReference(path: file.path, kind: .file, displayName: file.name)
+    }
+
+    private func videoMoved(_ id: UUID, to fraction: Double) {
+        guard uploadingVideo == id, fraction > uploadFraction ?? 0 else { return }
+        uploadFraction = fraction
     }
 
     private func load() async {

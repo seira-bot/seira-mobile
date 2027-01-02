@@ -2158,7 +2158,8 @@ final class Session: ObservableObject {
     func send(
         text: String,
         attachments: [PendingMessageAttachment],
-        to chat: Chat
+        to chat: Chat,
+        upload: AttachmentUpload? = nil
     ) async -> Bool {
         guard let client else {
             actionError = "This computer is offline."
@@ -2202,6 +2203,7 @@ final class Session: ObservableObject {
             let sendID = attachmentSendIDs[draftKey] ?? UUID().uuidString
             attachmentSendIDs[draftKey] = sendID
 
+            defer { upload?.finished() }
             var uploaded: [SharedAttachmentReference] = []
             uploaded.reserveCapacity(attachments.count)
             for attachment in attachments {
@@ -2221,12 +2223,26 @@ final class Session: ObservableObject {
                         displayName: attachment.name
                     ))
                 case .file:
-                    let file = try await ready(client).uploadFile(
-                        data: attachment.data,
-                        name: attachment.name,
-                        mime: mime,
-                        uploadId: attachment.id.uuidString
-                    )
+                    let file: UploadedFile
+                    if let local = attachment.file {
+                        let id = attachment.id
+                        upload?.began(id)
+                        file = try await ready(client).uploadFile(
+                            at: local.url,
+                            name: attachment.name,
+                            mime: mime,
+                            uploadId: id.uuidString
+                        ) { fraction in
+                            Task { @MainActor in upload?.moved(id, to: fraction) }
+                        }
+                    } else {
+                        file = try await ready(client).uploadFile(
+                            data: attachment.data,
+                            name: attachment.name,
+                            mime: mime,
+                            uploadId: attachment.id.uuidString
+                        )
+                    }
                     uploaded.append(SharedAttachmentReference(
                         path: file.path,
                         kind: .file,
@@ -2242,6 +2258,8 @@ final class Session: ObservableObject {
                 attachments: uploaded
             )
             guard isCurrent(runtime) else { return false }
+            try Task.checkCancellation()
+            upload?.finished()
             let receipt = try await ready(client).send(text: message, to: destination, sendId: sendID)
             // The send succeeded on the computer it was addressed to, so the
             // draft clears either way. Its queue row belongs to that computer,
@@ -2261,7 +2279,7 @@ final class Session: ObservableObject {
             actionError = error.localizedDescription
             return false
         } catch {
-            guard isCurrent(runtime) else { return false }
+            guard isCurrent(runtime), !Task.isCancelled else { return false }
             actionError = error.localizedDescription
             return false
         }

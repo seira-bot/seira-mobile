@@ -1,4 +1,5 @@
 import CompanionCore
+import UIKit
 import XCTest
 @testable import SeiraCompanion
 
@@ -425,6 +426,47 @@ final class SessionRuntimeIsolationTests: XCTestCase {
         XCTAssertFalse(run.result)
         XCTAssertEqual(GateProtocol.paths, ["/api/files"])
         XCTAssertNil(run.session.actionError)
+    }
+
+    func testACancelledUploadSendsNoMessageAndShowsNoError() async throws {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).mp4")
+        try Data([1]).write(to: url)
+        addTeardownBlock { try? FileManager.default.removeItem(at: url) }
+        let video = try AttachmentPolicy.readFile(at: url, name: "clip.mp4", mime: "video/mp4")
+        let reply = #"{"path":"files/clip.mp4","name":"clip.mp4","mime":"video/mp4","bytes":1}"#
+        let upload = AttachmentUpload()
+        let run = await drive(status: 200, body: reply, switching: false, whileParked: { _ in
+            XCTAssertEqual(upload.current, video.id)
+            XCTAssertTrue(UIApplication.shared.isIdleTimerDisabled)
+            upload.cancel()
+        }) { session in
+            let sending = Task { @MainActor in
+                await session.send(text: "look", attachments: [video], to: .bot(self.scout), upload: upload)
+            }
+            upload.onCancel { sending.cancel() }
+            return await sending.value
+        }
+        XCTAssertFalse(run.result)
+        XCTAssertTrue(upload.isCancelled)
+        XCTAssertFalse(UIApplication.shared.isIdleTimerDisabled)
+        XCTAssertEqual(GateProtocol.paths, ["/api/files"])
+        XCTAssertNil(run.session.actionError)
+    }
+
+    func testAMessageThatIsOnItsWayCannotBeCancelled() {
+        let upload = AttachmentUpload()
+        let video = UUID()
+        upload.onCancel { XCTFail("the message may have arrived") }
+        upload.began(video)
+        upload.moved(UUID(), to: 0.9)
+        XCTAssertEqual(upload.fraction, 0)
+        upload.moved(video, to: 0.5)
+        upload.moved(video, to: 0.4)
+        XCTAssertEqual(upload.fraction, 0.5)
+        upload.finished()
+        XCTAssertNil(upload.current)
+        upload.cancel()
+        XCTAssertFalse(upload.isCancelled)
     }
 
     // MARK: - Board

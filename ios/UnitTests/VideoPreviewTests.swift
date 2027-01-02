@@ -36,9 +36,9 @@ final class VideoPreviewTests: XCTestCase {
     }
 
     func testAPickedVideoOverTheLimitNamesTheLimit() throws {
-        let url = try temporaryVideo("long.mov", bytes: AttachmentPolicy.maximumFileBytes + 1)
+        let url = try temporaryVideo("long.mov", bytes: AttachmentPolicy.maximumVideoBytes + 1)
         XCTAssertThrowsError(try PickedVideo.read(url)) {
-            XCTAssertEqual($0 as? AttachmentPolicyError, .itemTooLarge(name: "long.mov", limitMB: 25))
+            XCTAssertEqual($0 as? AttachmentPolicyError, .itemTooLarge(name: "long.mov", limitMB: 100))
         }
     }
 

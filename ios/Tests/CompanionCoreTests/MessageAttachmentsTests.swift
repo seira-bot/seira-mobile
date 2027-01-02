@@ -137,27 +137,34 @@ final class MessageAttachmentsTests: XCTestCase {
     func testReadFileKeepsTheVideoAsItIs() throws {
         let url = try temporaryFile("clip.mp4", bytes: 12)
         let video = try AttachmentPolicy.readFile(at: url, name: "clip.mp4", mime: "video/mp4")
-        XCTAssertEqual(video.data, try Data(contentsOf: url))
+        let copy = try XCTUnwrap(video.file)
+        XCTAssertEqual(try Data(contentsOf: copy.url), try Data(contentsOf: url))
+        XCTAssertNotEqual(copy.url, url)
+        XCTAssertTrue(video.data.isEmpty)
+        XCTAssertEqual(video.bytes, 12)
         XCTAssertEqual(video.name, "clip.mp4")
         XCTAssertEqual(video.mime, "video/mp4")
         XCTAssertEqual(video.kind, .file)
     }
 
     func testReadFileNamesTheLimitThatWasPassed() throws {
-        let limit = AttachmentPolicy.maximumFileBytes
-        let full = try temporaryFile("full.mov", bytes: limit)
-        XCTAssertEqual(
-            try AttachmentPolicy.readFile(at: full, name: "full.mov", mime: "video/quicktime").bytes, limit
-        )
-        let long = try temporaryFile("long.mov", bytes: limit + 1)
-        XCTAssertThrowsError(
-            try AttachmentPolicy.readFile(at: long, name: "long.mov", mime: "video/quicktime")
-        ) {
-            XCTAssertEqual($0 as? AttachmentPolicyError, .itemTooLarge(name: "long.mov", limitMB: 25))
-            XCTAssertEqual($0.localizedDescription, "long.mov is larger than 25 MB.")
+        for (name, mime, limit, limitMB) in [
+            ("full.pdf", "application/pdf", AttachmentPolicy.maximumFileBytes, 25),
+            ("full.mov", "video/quicktime", AttachmentPolicy.maximumVideoBytes, 100),
+        ] {
+            let full = try AttachmentPolicy.readFile(at: temporaryFile(name, bytes: limit), name: name, mime: mime)
+            XCTAssertEqual(full.bytes, limit)
+            XCTAssertNoThrow(try AttachmentPolicy.validate([full]))
+            let long = try temporaryFile(name, bytes: limit + 1)
+            XCTAssertThrowsError(try AttachmentPolicy.readFile(at: long, name: name, mime: mime)) {
+                XCTAssertEqual($0 as? AttachmentPolicyError, .itemTooLarge(name: name, limitMB: limitMB))
+                XCTAssertEqual($0.localizedDescription, "\(name) is larger than \(limitMB) MB.")
+            }
         }
+        let limit = AttachmentPolicy.maximumFileBytes
+        let full = try temporaryFile("full.pdf", bytes: limit)
         XCTAssertThrowsError(try AttachmentPolicy.readFile(
-            at: full, name: "full.mov", mime: "video/quicktime",
+            at: full, name: "full.pdf", mime: "application/pdf",
             usedBytes: AttachmentPolicy.maximumTotalBytes - limit + 1
         )) {
             XCTAssertEqual($0 as? AttachmentPolicyError, .totalTooLarge)
@@ -167,6 +174,26 @@ final class MessageAttachmentsTests: XCTestCase {
         ) {
             XCTAssertEqual($0 as? AttachmentPolicyError, .unsupportedType("full.avi"))
         }
+    }
+
+    func testAVideoDoesNotCountForTheLimitOfTheWholeMessage() throws {
+        let url = try temporaryFile("long.mov", bytes: 60 * 1_024 * 1_024)
+        let used = AttachmentPolicy.maximumTotalBytes
+        let video = try AttachmentPolicy.readFile(at: url, name: "long.mov", mime: "video/quicktime", usedBytes: used)
+        XCTAssertNoThrow(try AttachmentPolicy.validate([video, video]))
+    }
+
+    func testTheCopyOfAVideoGoesAwayWithItsLastReference() throws {
+        let url = try temporaryFile("clip.mp4", bytes: 12)
+        var video: PendingMessageAttachment? = try AttachmentPolicy.readFile(at: url, name: "clip.mp4", mime: "video/mp4")
+        var second = video
+        let copy = try XCTUnwrap(video?.file?.url)
+        video = nil
+        XCTAssertTrue(FileManager.default.fileExists(atPath: copy.path))
+        XCTAssertNotNil(second)
+        second = nil
+        XCTAssertFalse(FileManager.default.fileExists(atPath: copy.path))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: url.path))
     }
 
     /// Sparse, so a file at the size limit costs no disk space.

@@ -40,7 +40,7 @@ enum AttachmentImportError: LocalizedError {
 }
 
 /// A video from the photo picker. The system deletes its file when the import returns, so the
-/// bytes are read inside it. The outcome keeps the reason of a refusal for the composer.
+/// app copies it inside the import. The outcome keeps the reason of a refusal for the composer.
 struct PickedVideo: Transferable {
     let outcome: Result<PendingMessageAttachment, Error>
 
@@ -59,8 +59,34 @@ struct PickedVideo: Transferable {
     }
 }
 
+/// The size of an attachment, or how far its upload is.
+private struct AttachmentUploadStatus: View {
+    let attachment: PendingMessageAttachment
+    @ObservedObject var upload: AttachmentUpload
+
+    var body: some View {
+        if upload.current == attachment.id {
+            HStack(spacing: 6) {
+                ProgressView(value: upload.fraction)
+                    .frame(width: 64)
+                Text(upload.fraction, format: .percent.precision(.fractionLength(0)))
+                    .monospacedDigit()
+                    .accessibilityHidden(true)
+            }
+        } else {
+            Text(attachment.sizeLabel)
+        }
+    }
+}
+
+private extension PendingMessageAttachment {
+    var sizeLabel: String { ByteCountFormatter.string(fromByteCount: Int64(bytes), countStyle: .file) }
+}
+
 struct PendingAttachmentChip: View {
     let attachment: PendingMessageAttachment
+    /// Set while a message with this video goes out. `remove` then cancels it.
+    var upload: AttachmentUpload?
     let remove: () -> Void
 
     @Environment(\.displayScale) private var displayScale
@@ -85,7 +111,7 @@ struct PendingAttachmentChip: View {
                 Text(attachment.name)
                     .font(.system(size: 13, weight: .semibold))
                     .lineLimit(1)
-                Text(ByteCountFormatter.string(fromByteCount: Int64(attachment.data.count), countStyle: .file))
+                status
                     .font(.system(size: 11))
                     .foregroundStyle(Color.secondary)
             }
@@ -98,7 +124,7 @@ struct PendingAttachmentChip: View {
                     .background(Color.secondary.opacity(0.12), in: Circle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("Remove \(attachment.name)")
+            .accessibilityLabel(removeLabel)
         }
         .padding(.leading, 7)
         .padding(.trailing, 6)
@@ -113,6 +139,19 @@ struct PendingAttachmentChip: View {
         .task(id: thumbnailKey) { await loadThumbnail() }
     }
 
+    @ViewBuilder
+    private var status: some View {
+        if let upload {
+            AttachmentUploadStatus(attachment: attachment, upload: upload)
+        } else {
+            Text(attachment.sizeLabel)
+        }
+    }
+
+    private var removeLabel: Text {
+        upload == nil ? Text("Remove \(attachment.name)") : Text("Cancel upload")
+    }
+
     private func loadThumbnail() async {
         guard attachment.kind == .image else { return }
         let data = attachment.data
@@ -125,7 +164,7 @@ struct PendingAttachmentChip: View {
         thumbnailFailed = decoded == nil
     }
 
-    private var isVideo: Bool { AttachmentPolicy.videoMIMETypes.contains(attachment.mime) }
+    private var isVideo: Bool { AttachmentPolicy.isVideo(mime: attachment.mime) }
 
     @ViewBuilder
     private var preview: some View {
