@@ -17,7 +17,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -181,7 +183,10 @@ internal fun BoxScope.ChatPlusSheet(
 
                 val tiles = ChatSheetLayout.tiles(actions)
                 if (tiles.isNotEmpty()) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.height(IntrinsicSize.Max),
+                    ) {
                         tiles.forEach { action ->
                             ActionTile(action, Modifier.weight(1f)) { onAction(action.id) }
                         }
@@ -205,11 +210,12 @@ private fun ActionTile(action: ChatAction, modifier: Modifier, onClick: () -> Un
     val shape = RoundedCornerShape(TILE_RADIUS)
     Column(
         modifier = modifier
-            .height(TILE_HEIGHT)
+            .heightIn(min = TILE_HEIGHT)
+            .fillMaxHeight()
             .clip(shape)
             .background(cardColor(), shape)
             .clickable(enabled = action.enabled, role = Role.Button, onClick = onClick)
-            .padding(horizontal = 8.dp),
+            .padding(horizontal = 8.dp, vertical = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
     ) {
@@ -219,7 +225,7 @@ private fun ActionTile(action: ChatAction, modifier: Modifier, onClick: () -> Un
             style = SeiraType.callout.copy(fontWeight = FontWeight.Medium),
             color = colors.ink.copy(alpha = alpha),
             textAlign = TextAlign.Center,
-            maxLines = 1,
+            maxLines = 3,
         )
     }
 }

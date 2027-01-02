@@ -12,7 +12,7 @@
     <string name="chat_writing">Sta scrivendo…</string>
     <string name="chat_sheet_title">Aggiungi alla chat</string>
     <string name="chat_sheet_camera">Fotocamera</string>
-    <string name="chat_sheet_photos">Foto</string>
+    <string name="chat_sheet_photos">Foto e video</string>
     <string name="chat_sheet_files">File</string>
     <string name="chat_sheet_call">Chiamata in diretta</string>
     <string name="chat_sheet_call_sub">Parlane con %1$s</string>

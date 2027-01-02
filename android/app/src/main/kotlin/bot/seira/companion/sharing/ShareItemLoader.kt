@@ -237,15 +237,19 @@ object ShareItemLoader {
             target.delete()
             return converted ?: throw ShareLoadException(SharePolicy.tooLarge(displayName, 10))
         }
+        // A sender can name only a wildcard such as video/*, and then the file name has the type.
+        val fileMime = resolvedMime.takeIf { it in SharePolicy.FILE_MIMES }
+            ?: SharePolicy.mimeForExtension(displayName.substringAfterLast('.', ""))
+            ?: resolvedMime
         if (size > SharePolicy.MAXIMUM_FILE_BYTES.toLong()) {
             target.delete()
             throw ShareLoadException(SharePolicy.tooLarge(displayName, 25))
         }
-        if (resolvedMime !in SharePolicy.DOCUMENT_MIMES) {
+        if (fileMime !in SharePolicy.FILE_MIMES) {
             target.delete()
             throw ShareLoadException(SharePolicy.unsupportedDocument(displayName))
         }
-        return attachment(target, displayName, resolvedMime, size.toInt(), LocalShareAttachment.Kind.FILE)
+        return attachment(target, displayName, fileMime, size.toInt(), LocalShareAttachment.Kind.FILE)
     }
 
     /**

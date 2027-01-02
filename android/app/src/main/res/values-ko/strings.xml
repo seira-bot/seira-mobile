@@ -464,7 +464,7 @@
     <string name="mobile_thread_closed">종료됨</string>
     <string name="mobile_thread_working">작업 중</string>
     <string name="mobile_phone_unpaired_banner">이 휴대폰의 연결이 컴퓨터에서 해제되었어요.</string>
-    <string name="mobile_action_add_photo">이 메시지에 사진 추가</string>
+    <string name="mobile_action_add_photo">이 메시지에 사진이나 동영상 추가</string>
     <string name="mobile_action_add_document">파일 앱에서 문서 추가</string>
     <string name="mobile_action_new_thread_for_bot">%1$s와(과) 새 스레드 시작</string>
     <string name="mobile_action_new_conversation_in_channel">%1$s에서 새 대화 시작</string>
@@ -625,7 +625,7 @@
     <string name="mobile_chat_opening_file">%1$s 여는 중…</string>
     <string name="mobile_chat_thread_update_failed">스레드를 업데이트하지 못했어요. 다시 시도하세요.</string>
     <string name="mobile_chat_typing">%1$s이(가) 입력 중이에요</string>
-    <string name="mobile_chat_attachment_unsupported">%1$s은(는) 지원되는 첨부 파일이 아니에요. 이미지, PDF, 텍스트, Word, Excel 또는 PowerPoint 파일을 사용하세요.</string>
+    <string name="mobile_chat_attachment_unsupported">%1$s은(는) 지원되는 첨부 파일이 아니에요. 이미지, 동영상, PDF, 텍스트, Word, Excel 또는 PowerPoint 파일을 사용하세요.</string>
     <string name="mobile_connected_apps_no_browser">이 휴대폰에는 인증 페이지를 열 수 있는 브라우저가 없어요.</string>
     <string name="mobile_connected_apps_auth_page_failed">인증 페이지를 열지 못했어요. 브라우저 제한을 확인하고 다시 시도하세요.</string>
     <string name="mobile_file_open_other_computer">다른 컴퓨터의 파일 링크는 원래 메시지에서 여세요.</string>
@@ -648,11 +648,11 @@
     <string name="mobile_share_no_destinations">아직 보낼 수 있는 봇이나 채널이 없어요. 먼저 컴퓨터에서 만드세요.</string>
     <string name="mobile_share_image_support_unavailable">이미지를 공유하기 전에 이 컴퓨터의 Seira를 업데이트하세요.</string>
     <string name="mobile_share_offline">%1$s에 연결할 수 없어요. 컴퓨터에서 Seira를 열어 둔 채로 다시 시도하세요.</string>
-    <string name="mobile_share_nothing_supported">보낼 수 있는 텍스트, 링크, 이미지 또는 지원되는 문서가 없어요.</string>
+    <string name="mobile_share_nothing_supported">보낼 수 있는 텍스트, 링크, 이미지, 동영상 또는 지원되는 문서가 없어요.</string>
     <string name="mobile_share_too_many_items">한 번에 최대 4개까지 보낼 수 있어요.</string>
     <string name="mobile_share_too_much_text">텍스트가 너무 커서 공유할 수 없어요. 더 짧게 선택해서 보내세요.</string>
     <string name="mobile_share_too_large">%1$s이(가) %2$dMB보다 커요.</string>
-    <string name="mobile_share_unsupported_document">%1$s은(는) 지원되는 문서가 아니에요. PDF, 텍스트, Word, Excel 또는 PowerPoint를 사용하세요.</string>
+    <string name="mobile_share_unsupported_document">%1$s은(는) 지원되는 파일이 아니에요. 동영상, PDF, 텍스트, Word, Excel 또는 PowerPoint를 사용하세요.</string>
     <string name="mobile_share_unreadable">Seira가 %1$s을(를) 읽지 못했어요. 먼저 파일 앱으로 내보낸 뒤 다시 시도하세요.</string>
     <string name="mobile_share_send_timed_out">전송 시간이 너무 오래 걸렸어요. 연결을 확인하고 다시 시도하세요.</string>
     <string name="mobile_share_generic_error">Seira가 보내지 못했어요. 다시 시도하세요.</string>

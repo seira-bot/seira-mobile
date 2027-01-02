@@ -12,7 +12,7 @@
     <string name="chat_writing">正在撰寫…</string>
     <string name="chat_sheet_title">加入聊天</string>
     <string name="chat_sheet_camera">相機</string>
-    <string name="chat_sheet_photos">照片</string>
+    <string name="chat_sheet_photos">照片和影片</string>
     <string name="chat_sheet_files">檔案</string>
     <string name="chat_sheet_call">即時通話</string>
     <string name="chat_sheet_call_sub">和 %1$s 當面聊</string>

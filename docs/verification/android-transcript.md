@@ -43,6 +43,20 @@ The preview APK is debug-signed with its own application ID and is written to
 paired during these tests. Robolectric coverage and a successful APK build do
 not establish physical-device pairing, live webhook delivery, or HTTPS behavior.
 
+## Videos in a message
+
+MP4, MOV and WebM videos go out as files, up to 25 MB for one file and 50 MB for
+one message.
+
+- `MessageAttachmentsTest` checks the types and the limits. `AttachmentImportTest`
+  checks a pick of photos and videos, and that a video over the limit is refused.
+  `ShareItemLoaderTest` checks a shared video and the share target.
+- By hand: in **Photos and videos**, pick a photo and a video together and send
+  them. The chat shows the photo and a video card. Tap the card: the video plays.
+- By hand: pick a video over 25 MB from **Photos and videos**, and again from
+  **Files**. The message names the limit, and the draft stays.
+- By hand: share a video from the gallery to Seira and send it.
+
 ## Local evidence — 2026-09-18
 
 - New core and Compose regressions reproduced unfolded narration, raw webhook

@@ -31,6 +31,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
@@ -42,6 +43,7 @@ import androidx.compose.ui.unit.sp
 import bot.seira.companion.R
 import bot.seira.companion.core.AttachmentPolicy
 import bot.seira.companion.core.PendingMessageAttachment
+import bot.seira.companion.ui.theme.SeiraIcons
 import java.io.ByteArrayOutputStream
 import java.io.InputStream
 import java.util.Locale
@@ -57,11 +59,19 @@ object AttachmentImportRules {
 
     fun unreadable(name: String): String = "Seira couldn't read $name. Try exporting it to Files first."
 
-    fun unsupported(name: String): String =
-        "$name isn't a supported attachment. Try an image, PDF, text, Word, Excel, or PowerPoint file."
+    fun unsupported(name: String): String = AttachmentPolicy.unsupportedType(name)
 
     fun tooLarge(name: String, limitBytes: Int): String =
         "$name is larger than the ${formatBytes(limitBytes.toLong())} remaining attachment limit."
+
+    /** Names the limit that was passed: the item's own cap, or what the message has left. */
+    fun overLimit(name: String, kind: PendingMessageAttachment.Kind, remainingBytes: Int): String {
+        val itemLimit = readLimit(kind, Int.MAX_VALUE)
+        return if (remainingBytes >= itemLimit) AttachmentPolicy.itemTooLarge(name, itemLimit / (1_024 * 1_024))
+        else tooLarge(name, remainingBytes)
+    }
+
+    fun isVideo(mime: String?): Boolean = AttachmentPolicy.normalizedMime(mime.orEmpty()).startsWith("video/")
 
     /** `Photo.jpg` for one, `Photo 2.jpg` for the second of several. */
     fun photoName(index: Int, count: Int, extension: String): String =
@@ -113,7 +123,15 @@ class AttachmentImportException(message: String) : Exception(message)
 object AttachmentImport {
     private const val PHOTO_MAX_PIXELS = 3_072
 
-    /** A document (or an image) from the system file picker. */
+    /** One of the items from the photo picker. A video is sent as the file it is. */
+    fun readPicked(resolver: ContentResolver, uris: List<Uri>, index: Int, remainingBytes: Int): PendingMessageAttachment {
+        val videos = uris.map { AttachmentImportRules.isVideo(resolver.getType(it)) }
+        if (videos[index]) return readDocument(resolver, uris[index], remainingBytes)
+        val photoIndex = videos.take(index).count { !it }
+        return readPhoto(resolver, uris[index], photoIndex, videos.count { !it }, remainingBytes)
+    }
+
+    /** A document, an image or a video from the system file picker. */
     fun readDocument(resolver: ContentResolver, uri: Uri, remainingBytes: Int): PendingMessageAttachment {
         val name = safeName(displayName(resolver, uri) ?: "that file")
         val mime = AttachmentPolicy.normalizedMime(
@@ -123,8 +141,8 @@ object AttachmentImport {
         )
         val kind = AttachmentPolicy.kindForMime(mime) ?: throw AttachmentImportException(AttachmentImportRules.unsupported(name))
         val limit = AttachmentImportRules.readLimit(kind, remainingBytes)
-        val data = readBounded(resolver, uri, limit)
-            ?: throw AttachmentImportException(AttachmentImportRules.tooLarge(name, limit))
+        val data = (if ((reportedSize(resolver, uri) ?: 0L) > limit) null else readBounded(resolver, uri, limit))
+            ?: throw AttachmentImportException(AttachmentImportRules.overLimit(name, kind, remainingBytes))
         if (data.isEmpty()) throw AttachmentImportException(AttachmentImportRules.unreadable(name))
         return PendingMessageAttachment(data = data, name = name, mime = mime, kind = kind)
     }
@@ -213,6 +231,14 @@ object AttachmentImport {
         }
         return uri.lastPathSegment
     }
+
+    /** What the provider says. It can be missing or wrong, so [readBounded] still counts. */
+    private fun reportedSize(resolver: ContentResolver, uri: Uri): Long? = runCatching {
+        resolver.query(uri, arrayOf(OpenableColumns.SIZE), null, null, null)?.use {
+            val column = it.getColumnIndex(OpenableColumns.SIZE)
+            if (column >= 0 && it.moveToFirst() && !it.isNull(column)) it.getLong(column) else null
+        }
+    }.getOrNull()
 
     private fun mimeForName(name: String): String? {
         val extension = name.substringAfterLast('.', "").lowercase()
@@ -316,7 +342,8 @@ private fun AttachmentThumbnail(attachment: PendingMessageAttachment) {
             contentAlignment = Alignment.Center,
         ) {
             Icon(
-                painter = painterResource(R.drawable.ic_attach_file),
+                painter = if (AttachmentImportRules.isVideo(attachment.mime)) rememberVectorPainter(SeiraIcons.Play)
+                else painterResource(R.drawable.ic_attach_file),
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.size(18.dp),

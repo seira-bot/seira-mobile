@@ -468,7 +468,7 @@
     <string name="mobile_thread_closed">बंद</string>
     <string name="mobile_thread_working">काम जारी</string>
     <string name="mobile_phone_unpaired_banner">इस फ़ोन का जोड़ा कंप्यूटर पर हटा दिया गया।</string>
-    <string name="mobile_action_add_photo">इस संदेश में फ़ोटो जोड़ें</string>
+    <string name="mobile_action_add_photo">इस संदेश में फ़ोटो या वीडियो जोड़ें</string>
     <string name="mobile_action_add_document">Files से दस्तावेज़ जोड़ें</string>
     <string name="mobile_action_new_thread_for_bot">%1$s के साथ नया थ्रेड शुरू करें</string>
     <string name="mobile_action_new_conversation_in_channel">%1$s में नई बातचीत शुरू करें</string>
@@ -632,7 +632,7 @@
     <string name="mobile_chat_opening_file">%1$s खुल रहा है…</string>
     <string name="mobile_chat_thread_update_failed">यह थ्रेड अपडेट नहीं हो सका। फिर कोशिश करें।</string>
     <string name="mobile_chat_typing">%1$s लिख रहा है</string>
-    <string name="mobile_chat_attachment_unsupported">%1$s समर्थित अटैचमेंट नहीं है। इमेज, PDF, टेक्स्ट, Word, Excel या PowerPoint फ़ाइल आज़माएँ।</string>
+    <string name="mobile_chat_attachment_unsupported">%1$s समर्थित अटैचमेंट नहीं है। इमेज, वीडियो, PDF, टेक्स्ट, Word, Excel या PowerPoint फ़ाइल आज़माएँ।</string>
     <string name="mobile_connected_apps_no_browser">इस फ़ोन में अनुमति वाला पेज खोलने के लिए कोई ब्राउज़र उपलब्ध नहीं है।</string>
     <string name="mobile_connected_apps_auth_page_failed">अनुमति वाला पेज नहीं खुल सका। अपने ब्राउज़र की पाबंदियाँ जाँचें और फिर कोशिश करें।</string>
     <string name="mobile_file_open_other_computer">कंप्यूटर की दूसरी फ़ाइलों के लिंक मूल संदेश से खोलें।</string>
@@ -655,11 +655,11 @@
     <string name="mobile_share_no_destinations">अभी इसे भेजने के लिए कोई बॉट या चैनल नहीं है। पहले अपने कंप्यूटर पर एक बनाएँ।</string>
     <string name="mobile_share_image_support_unavailable">इमेज साझा करने से पहले इस कंप्यूटर पर Seira अपडेट करें।</string>
     <string name="mobile_share_offline">%1$s तक नहीं पहुँचा जा सका। कंप्यूटर पर Seira खुला रखें, फिर कोशिश करें।</string>
-    <string name="mobile_share_nothing_supported">भेजने के लिए कोई टेक्स्ट, लिंक, इमेज या समर्थित दस्तावेज़ नहीं है।</string>
+    <string name="mobile_share_nothing_supported">भेजने के लिए कोई टेक्स्ट, लिंक, इमेज, वीडियो या समर्थित दस्तावेज़ नहीं है।</string>
     <string name="mobile_share_too_many_items">एक बार में ज़्यादा से ज़्यादा 4 आइटम भेजें।</string>
     <string name="mobile_share_too_much_text">वह टेक्स्ट साझा करने के लिए बहुत बड़ा है। छोटा हिस्सा भेजें।</string>
     <string name="mobile_share_too_large">%1$s %2$d MB से बड़ा है।</string>
-    <string name="mobile_share_unsupported_document">%1$s समर्थित दस्तावेज़ नहीं है। PDF, टेक्स्ट, Word, Excel या PowerPoint आज़माएँ।</string>
+    <string name="mobile_share_unsupported_document">%1$s समर्थित फ़ाइल नहीं है। वीडियो, PDF, टेक्स्ट, Word, Excel या PowerPoint आज़माएँ।</string>
     <string name="mobile_share_unreadable">Seira %1$s को पढ़ नहीं सका। पहले इसे Files में एक्सपोर्ट करके देखें।</string>
     <string name="mobile_share_send_timed_out">भेजने में बहुत समय लगा। अपना कनेक्शन जाँचें और फिर कोशिश करें।</string>
     <string name="mobile_share_generic_error">Seira इसे भेज नहीं सका। कृपया फिर कोशिश करें।</string>

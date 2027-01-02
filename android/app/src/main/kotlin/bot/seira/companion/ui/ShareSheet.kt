@@ -241,48 +241,49 @@ private fun ShareSheetContent(
             phase = ShareSheetPhase.SENDING
             errorMessage = null
             try {
-                withTimeout(90_000) {
-                    val uploaded = mutableListOf<SharedAttachmentReference>()
-                    if (ownedItems != null) {
-                        for (attachment in ownedItems.attachments) {
-                            val data = withContext(Dispatchers.IO) { attachment.file.readBytes() }
-                            when (attachment.kind) {
-                                LocalShareAttachment.Kind.IMAGE -> {
-                                    val path = session.withPairedShareClient(computerId) { client ->
-                                        client.uploadImage(data, attachment.mime, attachment.id)
-                                    }
-                                    uploaded += SharedAttachmentReference(
-                                        path,
-                                        SharedAttachmentKind.IMAGE,
-                                        attachment.name,
-                                    )
+                // An upload has its own limit: it stops when no bytes move, not after a fixed time.
+                val uploaded = mutableListOf<SharedAttachmentReference>()
+                if (ownedItems != null) {
+                    for (attachment in ownedItems.attachments) {
+                        val data = withContext(Dispatchers.IO) { attachment.file.readBytes() }
+                        when (attachment.kind) {
+                            LocalShareAttachment.Kind.IMAGE -> {
+                                val path = session.withPairedShareClient(computerId) { client ->
+                                    client.uploadImage(data, attachment.mime, attachment.id)
                                 }
-                                LocalShareAttachment.Kind.FILE -> {
-                                    val uploadedFile = session.withPairedShareClient(computerId) { client ->
-                                        client.uploadFile(data, attachment.name, attachment.mime, attachment.id)
-                                    }
-                                    uploaded += SharedAttachmentReference(
-                                        uploadedFile.path,
-                                        SharedAttachmentKind.FILE,
-                                        uploadedFile.name,
-                                    )
+                                uploaded += SharedAttachmentReference(
+                                    path,
+                                    SharedAttachmentKind.IMAGE,
+                                    attachment.name,
+                                )
+                            }
+                            LocalShareAttachment.Kind.FILE -> {
+                                val uploadedFile = session.withPairedShareClient(computerId) { client ->
+                                    client.uploadFile(data, attachment.name, attachment.mime, attachment.id)
                                 }
+                                uploaded += SharedAttachmentReference(
+                                    uploadedFile.path,
+                                    SharedAttachmentKind.FILE,
+                                    uploadedFile.name,
+                                )
                             }
                         }
                     }
-                    val message = SharedMessageComposer.compose(
-                        instruction = instruction,
-                        text = ownedItems?.text.orEmpty(),
-                        urls = ownedItems?.urls.orEmpty(),
-                        attachments = uploaded,
-                    )
-                    if (message.isEmpty()) throw ShareLoadException(SharePolicy.nothingSupported())
-                    val delivery = SharePreparedDelivery(
-                        text = message,
-                        destination = destination,
-                        sendId = pendingDelivery?.sendId ?: UUID.randomUUID().toString(),
-                    )
-                    pendingDelivery = delivery
+                }
+                val message = SharedMessageComposer.compose(
+                    instruction = instruction,
+                    text = ownedItems?.text.orEmpty(),
+                    urls = ownedItems?.urls.orEmpty(),
+                    attachments = uploaded,
+                )
+                if (message.isEmpty()) throw ShareLoadException(SharePolicy.nothingSupported())
+                val delivery = SharePreparedDelivery(
+                    text = message,
+                    destination = destination,
+                    sendId = pendingDelivery?.sendId ?: UUID.randomUUID().toString(),
+                )
+                pendingDelivery = delivery
+                withTimeout(90_000) {
                     session.withPairedShareClient(computerId) { client ->
                         client.send(delivery.text, delivery.destination.destination, delivery.sendId)
                     }

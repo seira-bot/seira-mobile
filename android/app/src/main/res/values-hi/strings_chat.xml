@@ -12,7 +12,7 @@
     <string name="chat_writing">लिख रहा है…</string>
     <string name="chat_sheet_title">चैट में जोड़ें</string>
     <string name="chat_sheet_camera">कैमरा</string>
-    <string name="chat_sheet_photos">फ़ोटो</string>
+    <string name="chat_sheet_photos">फ़ोटो और वीडियो</string>
     <string name="chat_sheet_files">Files</string>
     <string name="chat_sheet_call">लाइव कॉल</string>
     <string name="chat_sheet_call_sub">%1$s के साथ बात करके सुलझाएँ</string>

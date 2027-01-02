@@ -173,6 +173,54 @@ class ShareItemLoaderTest {
     }
 
     @Test
+    fun photosAndVideosSharedTogetherAllArrive() {
+        val video = byteArrayOf(0, 0, 0, 24, 0x66, 0x74, 0x79, 0x70)
+        val items = ShareItemLoader.load(
+            sendMultiple(
+                listOf(content("photo.png", "image/png", png), content("clip.mp4", "video/mp4", video)),
+            ).apply { type = "*/*" },
+            resolver,
+            inboxRoot,
+        )
+
+        assertEquals(
+            listOf(LocalShareAttachment.Kind.IMAGE, LocalShareAttachment.Kind.FILE),
+            items.attachments.map { it.kind },
+        )
+        assertEquals("clip.mp4", items.attachments[1].name)
+        assertEquals("video/mp4", items.attachments[1].mime)
+        assertContentEquals(video, items.attachments[1].file.readBytes())
+    }
+
+    @Test
+    fun aVideoWithOnlyAWildcardTypeTakesItsTypeFromTheName() {
+        val items = ShareItemLoader.load(
+            send {
+                type = "video/*"
+                putExtra(Intent.EXTRA_STREAM, content("clip.MOV", "video/*", byteArrayOf(1)))
+            },
+            resolver,
+            inboxRoot,
+        )
+
+        assertEquals("video/quicktime", items.attachments.single().mime)
+    }
+
+    @Test
+    fun galleriesAreOfferedSeiraForSupportedVideosOnly() {
+        fun offered(action: String, mime: String) = context.packageManager
+            .queryIntentActivities(Intent(action).setType(mime), 0)
+            .any { it.activityInfo.packageName == context.packageName }
+
+        for (action in listOf(Intent.ACTION_SEND, Intent.ACTION_SEND_MULTIPLE)) {
+            for (mime in listOf("video/mp4", "video/quicktime", "video/webm", "video/*")) {
+                assertTrue(offered(action, mime), "$action $mime")
+            }
+            assertTrue(!offered(action, "video/x-msvideo"), action)
+        }
+    }
+
+    @Test
     fun aZipIsLeftOutOfAShareThatAlsoCarriesText() {
         val archive = content("archive.zip", "application/zip", byteArrayOf(0x50, 0x4B, 0x03, 0x04))
 
@@ -206,7 +254,7 @@ class ShareItemLoaderTest {
             )
         }
 
-        assertEquals("There isn't any text, link, image, or supported document to send.", refusal.message)
+        assertEquals("There isn't any text, link, image, video, or supported document to send.", refusal.message)
     }
 
     private fun send(build: Intent.() -> Unit): Intent = Intent(Intent.ACTION_SEND).apply(build)

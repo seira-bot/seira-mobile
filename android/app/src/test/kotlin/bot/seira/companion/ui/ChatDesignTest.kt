@@ -248,9 +248,9 @@ class ChatDesignTest {
     // The + sheet
 
     @Test
-    fun `the sheet offers Camera, Photos and Files, then the live card and the rest`() {
+    fun `the sheet offers Camera, Photos and videos, and Files, then the live card and the rest`() {
         showSheet(ChatActions.sheet(chat, hasPendingApproval = false, canAddAttachment = true, hasCamera = true, offersCall = true, offersSchedule = true))
-        listOf("Add to chat", "Camera", "Photos", "Files", "Live call", "Schedule", "Threads").forEach { title ->
+        listOf("Add to chat", "Camera", "Photos and videos", "Files", "Live call", "Schedule", "Threads").forEach { title ->
             assertTrue(
                 compose.onAllNodesWithText(title).fetchSemanticsNodes().isNotEmpty(),
                 "the sheet shows $title",
@@ -262,7 +262,7 @@ class ChatDesignTest {
     fun `without a camera the sheet does not offer Camera`() {
         showSheet(ChatActions.sheet(chat, hasPendingApproval = false, canAddAttachment = true, hasCamera = false))
         assertEquals(0, compose.onAllNodesWithText("Camera").fetchSemanticsNodes().size)
-        assertTrue(compose.onAllNodesWithText("Photos").fetchSemanticsNodes().isNotEmpty())
+        assertTrue(compose.onAllNodesWithText("Photos and videos").fetchSemanticsNodes().isNotEmpty())
     }
 
     @Test

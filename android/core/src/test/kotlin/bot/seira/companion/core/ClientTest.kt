@@ -577,7 +577,7 @@ class ClientTest {
     }
 
     @Test
-    fun uploadsUseIdleTimeoutsWithoutACallDeadline() = runBlocking {
+    fun fileTransfersUseIdleTimeoutsWithoutACallDeadline() = runBlocking {
         data class Seen(
             val path: String?,
             val callTimeoutNanos: Long,
@@ -606,12 +606,20 @@ class ClientTest {
         wired.health()
         wired.uploadImage(byteArrayOf(1, 2, 3, 4), "image/png")
         wired.uploadFile(byteArrayOf(1, 2, 3), "doc.pdf", "application/pdf")
+        repeat(2) { server.enqueue(MockResponse().setResponseCode(200).setBody("video")) }
+        wired.downloadFile("thread-1", "message-1", "/Users/test/clip.mp4")
+        wired.teamFile("clip.mp4")
 
-        assertEquals(listOf("/api/health", "/api/attachments", "/api/files"), seen.map { it.path })
+        assertEquals(
+            listOf(
+                "/api/health", "/api/attachments", "/api/files",
+                "/api/threads/thread-1/messages/message-1/file", "/api/team-files/file",
+            ),
+            seen.map { it.path },
+        )
         val actionCallTimeout = java.util.concurrent.TimeUnit.SECONDS.toNanos(20)
         assertEquals(actionCallTimeout, seen[0].callTimeoutNanos)
-        assertEquals(0L, seen[1].callTimeoutNanos)
-        assertEquals(0L, seen[2].callTimeoutNanos)
+        seen.drop(1).forEach { assertEquals(0L, it.callTimeoutNanos, it.path) }
         seen.forEach { timeouts ->
             assertEquals(20_000, timeouts.connectMs)
             assertEquals(20_000, timeouts.readMs)

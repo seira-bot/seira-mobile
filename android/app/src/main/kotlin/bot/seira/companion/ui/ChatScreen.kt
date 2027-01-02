@@ -437,7 +437,7 @@ private fun LoadedChat(
         val target = pickerDraft
         scope.launch {
             importInto(target, uris.size) { index, remaining ->
-                AttachmentImport.readPhoto(context.contentResolver, uris[index], index, uris.size, remaining)
+                AttachmentImport.readPicked(context.contentResolver, uris, index, remaining)
             }
         }
     }
@@ -921,13 +921,13 @@ private fun LoadedChat(
             ChatActionId.PHOTOS -> {
                 pickerDraft = attachmentDraft
                 pickPhotos.launch(
-                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
+                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo),
                 )
             }
             ChatActionId.FILES -> {
                 pickerDraft = attachmentDraft
                 pickFiles.launch(
-                    (AttachmentPolicy.IMAGE_MIME_TYPES + AttachmentPolicy.DOCUMENT_MIME_TYPES).toTypedArray(),
+                    (AttachmentPolicy.IMAGE_MIME_TYPES + AttachmentPolicy.FILE_MIME_TYPES).toTypedArray(),
                 )
             }
             ChatActionId.CAMERA -> capturePhoto()

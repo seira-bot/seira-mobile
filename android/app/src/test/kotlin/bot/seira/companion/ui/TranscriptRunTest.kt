@@ -122,7 +122,7 @@ class ChatActionsTest {
             actions.map { it.id },
         )
         assertEquals("Photo Library", actions[0].title)
-        assertEquals("Add a photo to this message", actions[0].subtitle)
+        assertEquals("Add photos or videos to this message", actions[0].subtitle)
         assertEquals("Choose File", actions[1].title)
         assertEquals("Add a document from Files", actions[1].subtitle)
         assertEquals("New thread", actions[2].title)

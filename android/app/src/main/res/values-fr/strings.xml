@@ -468,7 +468,7 @@
     <string name="mobile_thread_closed">Fermé</string>
     <string name="mobile_thread_working">En cours</string>
     <string name="mobile_phone_unpaired_banner">Ce téléphone a été dissocié sur l’ordinateur.</string>
-    <string name="mobile_action_add_photo">Ajouter une photo à ce message</string>
+    <string name="mobile_action_add_photo">Ajouter des photos ou des vidéos à ce message</string>
     <string name="mobile_action_add_document">Ajouter un document depuis Fichiers</string>
     <string name="mobile_action_new_thread_for_bot">Démarrer un nouveau fil avec %1$s</string>
     <string name="mobile_action_new_conversation_in_channel">Démarrer une nouvelle conversation dans %1$s</string>
@@ -632,7 +632,7 @@
     <string name="mobile_chat_opening_file">Ouverture de %1$s…</string>
     <string name="mobile_chat_thread_update_failed">Impossible de mettre à jour ce fil. Réessayez.</string>
     <string name="mobile_chat_typing">%1$s est en train d’écrire</string>
-    <string name="mobile_chat_attachment_unsupported">%1$s n’est pas une pièce jointe prise en charge. Essayez une image, un PDF, un fichier texte, Word, Excel ou PowerPoint.</string>
+    <string name="mobile_chat_attachment_unsupported">%1$s n’est pas une pièce jointe prise en charge. Essayez une image, une vidéo, un PDF, un fichier texte, Word, Excel ou PowerPoint.</string>
     <string name="mobile_connected_apps_no_browser">Ce téléphone n’a aucun navigateur disponible pour ouvrir la page d’autorisation.</string>
     <string name="mobile_connected_apps_auth_page_failed">Impossible d’ouvrir la page d’autorisation. Vérifiez les restrictions de votre navigateur et réessayez.</string>
     <string name="mobile_file_open_other_computer">Ouvrez les liens vers les fichiers d’un autre ordinateur depuis le message d’origine.</string>
@@ -655,11 +655,11 @@
     <string name="mobile_share_no_destinations">Il n’y a pas encore de bot ni de canal où envoyer ceci. Créez-en un d’abord sur votre ordinateur.</string>
     <string name="mobile_share_image_support_unavailable">Mettez à jour Seira sur cet ordinateur avant de partager des images.</string>
     <string name="mobile_share_offline">Impossible de joindre %1$s. Gardez Seira ouverte sur l’ordinateur, puis réessayez.</string>
-    <string name="mobile_share_nothing_supported">Il n’y a aucun texte, lien, image ni document pris en charge à envoyer.</string>
+    <string name="mobile_share_nothing_supported">Il n’y a aucun texte, lien, image, vidéo ni document pris en charge à envoyer.</string>
     <string name="mobile_share_too_many_items">Envoyez jusqu’à 4 éléments à la fois.</string>
     <string name="mobile_share_too_much_text">Ce texte est trop volumineux pour être partagé. Envoyez une sélection plus courte.</string>
     <string name="mobile_share_too_large">%1$s dépasse %2$d Mo.</string>
-    <string name="mobile_share_unsupported_document">%1$s n’est pas un document pris en charge. Essayez un PDF, un fichier texte, Word, Excel ou PowerPoint.</string>
+    <string name="mobile_share_unsupported_document">%1$s n’est pas un fichier pris en charge. Essayez une vidéo, un PDF, un fichier texte, Word, Excel ou PowerPoint.</string>
     <string name="mobile_share_unreadable">Seira n’a pas pu lire %1$s. Essayez d’abord de l’exporter vers Fichiers.</string>
     <string name="mobile_share_send_timed_out">L’envoi a pris trop de temps. Vérifiez votre connexion et réessayez.</string>
     <string name="mobile_share_generic_error">Seira n’a pas pu envoyer ceci. Réessayez.</string>

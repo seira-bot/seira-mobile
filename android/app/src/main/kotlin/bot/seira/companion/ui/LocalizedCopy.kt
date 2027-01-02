@@ -47,8 +47,8 @@ private val localizedCopyResources = mapOf(
     "%1\$s is larger than the %2\$s remaining attachment limit." to R.string.mobile_attachment_too_large,
     "%1\$s is ready" to R.string.mobile_section_ready,
     "%1\$s is working" to R.string.mobile_updates_headline_working,
-    "%1\$s isn't a supported attachment. Try an image, PDF, text, Word, Excel, or PowerPoint file." to R.string.mobile_chat_attachment_unsupported,
-    "%1\$s isn't a supported document. Try PDF, text, Word, Excel, or PowerPoint." to R.string.mobile_share_unsupported_document,
+    "%1\$s isn't a supported attachment. Try an image, video, PDF, text, Word, Excel, or PowerPoint file." to R.string.mobile_chat_attachment_unsupported,
+    "%1\$s isn't a supported file. Try a video, PDF, text, Word, Excel, or PowerPoint." to R.string.mobile_share_unsupported_document,
     "%1\$s lines added, %2\$s removed" to R.string.mobile_a11y_diff_stats,
     "%1\$s needs you" to R.string.mobile_updates_headline_needs_you,
     "%1\$s · %2\$s" to R.string.mobile_routine_run_subtitle,
@@ -83,7 +83,7 @@ private val localizedCopyResources = mapOf(
     "Activity detail" to R.string.mobile_activity_detail_049f3bdf,
     "Add" to R.string.mobile_add_61cc55aa,
     "Add a document from Files" to R.string.mobile_action_add_document,
-    "Add a photo to this message" to R.string.mobile_action_add_photo,
+    "Add photos or videos to this message" to R.string.mobile_action_add_photo,
     "Add another account" to R.string.mobile_add_another_account_5dcc7913,
     "Add the address of your Chatterbox server in Seira on the computer to turn speech back on." to R.string.mobile_profile_chatterbox_voice_unconfigured_footer,
     "Add the shared ElevenLabs key in this agent's profile on the computer. The key is never returned to this phone." to R.string.mobile_profile_voice_unconfigured_footer,
@@ -500,7 +500,7 @@ private val localizedCopyResources = mapOf(
     "The generated audio could not be played." to R.string.mobile_the_generated_audio_could_not_be_played_fc933657,
     "The voice choice belongs to this agent. Workspace default uses the shared voice selected on your computer." to R.string.mobile_profile_voice_ready_footer,
     "There aren't any bots or channels to send this to yet. Create one on your computer first." to R.string.mobile_share_no_destinations,
-    "There isn't any text, link, image, or supported document to send." to R.string.mobile_share_nothing_supported,
+    "There isn't any text, link, image, video, or supported document to send." to R.string.mobile_share_nothing_supported,
     "Thinking…" to R.string.mobile_thinking_a60d9c9c,
     "This app restarted before the pairing finished. That one-time code is never reused, because it may already have been redeemed. Start pairing again on your computer and scan the new QR code." to R.string.mobile_pairing_rescan_notice,
     "This bot's computer is only captured while it is working." to R.string.mobile_this_bot_s_computer_is_only_captured_whi_df844363,
@@ -684,7 +684,7 @@ internal fun localizedMobileCopy(source: String): String {
         .matchEntire(source)?.let { return stringResource(R.string.mobile_date_today_with_time, it.groupValues[1]) }
     Regex("""^Yesterday (.+)$""")
         .matchEntire(source)?.let { return stringResource(R.string.mobile_date_yesterday_with_time, it.groupValues[1]) }
-    Regex("""^(.+) isn't a supported attachment\. Try an image, PDF, text, Word, Excel, or PowerPoint file\.$""")
+    Regex("""^(.+) isn't a supported attachment\. Try an image, video, PDF, text, Word, Excel, or PowerPoint file\.$""")
         .matchEntire(source)?.let { return stringResource(R.string.mobile_chat_attachment_unsupported, it.groupValues[1]) }
     Regex("""^(.+) is larger than the (.+) remaining attachment limit\.$""")
         .matchEntire(source)?.let { return stringResource(R.string.mobile_attachment_too_large, it.groupValues[1], it.groupValues[2]) }
@@ -692,7 +692,7 @@ internal fun localizedMobileCopy(source: String): String {
         .matchEntire(source)?.let { return stringResource(R.string.mobile_share_unreadable, it.groupValues[1]) }
     Regex("""^Couldn't reach (.+)\. Keep Seira open on the computer, then try again\.$""")
         .matchEntire(source)?.let { return stringResource(R.string.mobile_share_offline, it.groupValues[1]) }
-    Regex("""^(.+) isn't a supported document\. Try PDF, text, Word, Excel, or PowerPoint\.$""")
+    Regex("""^(.+) isn't a supported file\. Try a video, PDF, text, Word, Excel, or PowerPoint\.$""")
         .matchEntire(source)?.let { return stringResource(R.string.mobile_share_unsupported_document, it.groupValues[1]) }
     Regex("""^(.+) is larger than (\d+) MB\.$""")
         .matchEntire(source)?.let { return stringResource(R.string.mobile_share_too_large, it.groupValues[1], it.groupValues[2].toInt()) }

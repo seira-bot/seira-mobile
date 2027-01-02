@@ -12,7 +12,7 @@
     <string name="chat_writing">Yazıyor…</string>
     <string name="chat_sheet_title">Sohbete ekle</string>
     <string name="chat_sheet_camera">Kamera</string>
-    <string name="chat_sheet_photos">Fotoğraflar</string>
+    <string name="chat_sheet_photos">Fotoğraflar ve videolar</string>
     <string name="chat_sheet_files">Dosyalar</string>
     <string name="chat_sheet_call">Canlı arama</string>
     <string name="chat_sheet_call_sub">%1$s ile sesli konuşarak çözün</string>

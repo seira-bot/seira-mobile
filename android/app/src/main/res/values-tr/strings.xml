@@ -468,7 +468,7 @@
     <string name="mobile_thread_closed">Kapalı</string>
     <string name="mobile_thread_working">Çalışıyor</string>
     <string name="mobile_phone_unpaired_banner">Bu telefonun eşlemesi bilgisayarda kaldırıldı.</string>
-    <string name="mobile_action_add_photo">Bu mesaja fotoğraf ekle</string>
+    <string name="mobile_action_add_photo">Bu mesaja fotoğraf veya video ekle</string>
     <string name="mobile_action_add_document">Dosyalar\'dan belge ekle</string>
     <string name="mobile_action_new_thread_for_bot">%1$s ile yeni bir konu başlat</string>
     <string name="mobile_action_new_conversation_in_channel">%1$s içinde yeni bir sohbet başlat</string>
@@ -632,7 +632,7 @@
     <string name="mobile_chat_opening_file">%1$s açılıyor…</string>
     <string name="mobile_chat_thread_update_failed">Bu konu güncellenemedi. Tekrar deneyin.</string>
     <string name="mobile_chat_typing">%1$s yazıyor</string>
-    <string name="mobile_chat_attachment_unsupported">%1$s desteklenen bir ek değil. Bir görsel, PDF, metin, Word, Excel veya PowerPoint dosyası deneyin.</string>
+    <string name="mobile_chat_attachment_unsupported">%1$s desteklenen bir ek değil. Bir görsel, video, PDF, metin, Word, Excel veya PowerPoint dosyası deneyin.</string>
     <string name="mobile_connected_apps_no_browser">Bu telefonda yetkilendirme sayfasını açacak bir tarayıcı yok.</string>
     <string name="mobile_connected_apps_auth_page_failed">Yetkilendirme sayfası açılamadı. Tarayıcı kısıtlamalarınızı kontrol edip tekrar deneyin.</string>
     <string name="mobile_file_open_other_computer">Diğer bilgisayardaki dosyalara giden bağlantıları özgün mesajdan açın.</string>
@@ -655,11 +655,11 @@
     <string name="mobile_share_no_destinations">Bunu göndereceğiniz bir bot veya kanal henüz yok. Önce bilgisayarınızda bir tane oluşturun.</string>
     <string name="mobile_share_image_support_unavailable">Görsel paylaşmadan önce bu bilgisayarda Seira\'yı güncelleyin.</string>
     <string name="mobile_share_offline">%1$s adlı bilgisayara ulaşılamadı. Seira\'yı bilgisayarda açık tutup tekrar deneyin.</string>
-    <string name="mobile_share_nothing_supported">Gönderilecek metin, bağlantı, görsel ya da desteklenen belge yok.</string>
+    <string name="mobile_share_nothing_supported">Gönderilecek metin, bağlantı, görsel, video ya da desteklenen belge yok.</string>
     <string name="mobile_share_too_many_items">Bir seferde en fazla 4 öğe gönderin.</string>
     <string name="mobile_share_too_much_text">Bu metin paylaşmak için çok büyük. Daha kısa bir seçim gönderin.</string>
     <string name="mobile_share_too_large">%1$s, %2$d MB\'tan büyük.</string>
-    <string name="mobile_share_unsupported_document">%1$s desteklenen bir belge değil. PDF, metin, Word, Excel veya PowerPoint deneyin.</string>
+    <string name="mobile_share_unsupported_document">%1$s desteklenen bir dosya değil. Video, PDF, metin, Word, Excel veya PowerPoint deneyin.</string>
     <string name="mobile_share_unreadable">Seira %1$s dosyasını okuyamadı. Önce Dosyalar\'a aktarmayı deneyin.</string>
     <string name="mobile_share_send_timed_out">Gönderme çok uzun sürdü. Bağlantınızı kontrol edip tekrar deneyin.</string>
     <string name="mobile_share_generic_error">Seira bunu gönderemedi. Lütfen tekrar deneyin.</string>

@@ -71,6 +71,35 @@ class FileDownloadClientTest {
     }
 
     @Test
+    fun aFileOverTheLimitIsRefusedBeforeItsBytesArrive() = runBlocking {
+        val limit = CompanionClient.MAXIMUM_FILE_DOWNLOAD_BYTES
+        val reads = listOf<suspend () -> DownloadedFile>(
+            { client.downloadFile("thread-1", "message-1", "/Users/test/clip.mp4") },
+            { client.teamFile("clip.mp4") },
+        )
+        for (read in reads) {
+            // The body never follows, so only the header can end the call before the idle limit.
+            server.enqueue(MockResponse().setHeader("Content-Length", limit + 1L))
+            assertEquals("That file is larger than 25 MB.", assertFailsWith<APIError.Transport> { read() }.detail)
+        }
+    }
+
+    @Test
+    fun aFileWithNoDeclaredSizeStopsAtTheLimit() = runBlocking {
+        val limit = CompanionClient.MAXIMUM_FILE_DOWNLOAD_BYTES
+        server.enqueue(MockResponse().setChunkedBody(Buffer().write(ByteArray(limit + 1)), 1_048_576))
+        assertEquals(
+            "That file is larger than 25 MB.",
+            assertFailsWith<APIError.Transport> {
+                client.downloadFile("thread-1", "message-1", "/Users/test/clip.mp4")
+            }.detail,
+        )
+
+        server.enqueue(MockResponse().setChunkedBody(Buffer().write(ByteArray(limit)), 1_048_576))
+        assertEquals(limit, client.downloadFile("thread-1", "message-1", "/Users/test/clip.mp4").data.size)
+    }
+
+    @Test
     fun blanksControlAndBidiOverrideCharactersInAServerChosenName() {
         // OkHttp refuses to carry the raw header, so the sanitiser is exercised directly.
         assertEquals("secret .txt", CompanionClient.downloadFilename("attachment; filename=\"../secret\u202E.txt\"", "/x"))

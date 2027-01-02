@@ -12,7 +12,7 @@
     <string name="chat_writing">Menulis…</string>
     <string name="chat_sheet_title">Tambahkan ke chat</string>
     <string name="chat_sheet_camera">Kamera</string>
-    <string name="chat_sheet_photos">Foto</string>
+    <string name="chat_sheet_photos">Foto dan video</string>
     <string name="chat_sheet_files">File</string>
     <string name="chat_sheet_call">Panggilan Live</string>
     <string name="chat_sheet_call_sub">Bicarakan dengan %1$s</string>

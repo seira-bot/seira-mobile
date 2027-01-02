@@ -12,7 +12,7 @@
     <string name="chat_writing">書いています…</string>
     <string name="chat_sheet_title">チャットに追加</string>
     <string name="chat_sheet_camera">カメラ</string>
-    <string name="chat_sheet_photos">写真</string>
+    <string name="chat_sheet_photos">写真と動画</string>
     <string name="chat_sheet_files">ファイル</string>
     <string name="chat_sheet_call">ライブ通話</string>
     <string name="chat_sheet_call_sub">%1$s と話しながら進める</string>

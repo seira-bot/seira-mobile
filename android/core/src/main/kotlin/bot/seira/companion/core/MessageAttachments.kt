@@ -56,12 +56,17 @@ object AttachmentPolicy {
         "application/vnd.oasis.opendocument.presentation",
     )
 
+    val VIDEO_MIME_TYPES: Set<String> = setOf("video/mp4", "video/quicktime", "video/webm")
+
+    /** Everything that is sent as a file, not as an image. */
+    val FILE_MIME_TYPES: Set<String> = DOCUMENT_MIME_TYPES + VIDEO_MIME_TYPES
+
     const val TOO_MANY_ITEMS: String = "Attach up to 4 items at a time."
     const val TOTAL_TOO_LARGE: String = "Those attachments are larger than 50 MB together."
     const val INVALID_NAME: String = "That file doesn't have a valid filename."
 
     fun unsupportedType(name: String): String =
-        "$name isn't a supported file. Try PDF, text, Word, Excel, or PowerPoint."
+        "$name isn't a supported attachment. Try an image, video, PDF, text, Word, Excel, or PowerPoint file."
 
     fun itemTooLarge(name: String, limitMB: Int): String = "$name is larger than $limitMB MB."
 
@@ -72,7 +77,7 @@ object AttachmentPolicy {
     fun kindForMime(value: String): PendingMessageAttachment.Kind? {
         val mime = normalizedMime(value)
         if (mime in IMAGE_MIME_TYPES) return PendingMessageAttachment.Kind.IMAGE
-        if (mime in DOCUMENT_MIME_TYPES) return PendingMessageAttachment.Kind.FILE
+        if (mime in FILE_MIME_TYPES) return PendingMessageAttachment.Kind.FILE
         return null
     }
 
@@ -94,7 +99,7 @@ object AttachmentPolicy {
                     }
                 }
                 PendingMessageAttachment.Kind.FILE -> {
-                    if (mime !in DOCUMENT_MIME_TYPES) throw AttachmentPolicyException(unsupportedType(name))
+                    if (mime !in FILE_MIME_TYPES) throw AttachmentPolicyException(unsupportedType(name))
                     if (attachment.data.size > MAXIMUM_FILE_BYTES) {
                         throw AttachmentPolicyException(itemTooLarge(name, 25))
                     }
