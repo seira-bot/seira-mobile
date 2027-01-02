@@ -409,6 +409,11 @@ object MarkdownAutolinks {
                 index = if (close >= 0) close + fence else index + fence
                 continue
             }
+            val addressEnd = if (current == '<') angleAutolinkEnd(source, index) else -1
+            if (addressEnd >= 0) {
+                index = addressEnd
+                continue
+            }
             if (current == '\\' && index + 1 < source.length) {
                 index += 1
             } else if (current == '[') {

@@ -272,6 +272,9 @@ class InlineMarkdownTest {
             "` ~~secret~~ <http://a.b|x `` y>",
             "~~[~~a ](h`z)`` ~~secret~~` ",
             "[<http://a.b/`>`](http://c.d)`~~secret~~`",
+            "[[](`)`]()`~~secret~~`",
+            "```[[**~~a~~~~b~~](h`z)`<tp:]>](h``z)](u)`~~secret~~`<http://q.c/",
+            "[<https://a.b/]>](https://c.d)~~secret~~",
         )) {
             val spans = InlineMarkdown.parse(source)
             assertTrue("secret" !in InlineMarkdown.plain(spans.filter { it.spoiler == null }), source)

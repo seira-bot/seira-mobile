@@ -327,6 +327,12 @@ class MarkdownAutolinksTest {
     }
 
     @Test
+    fun leavesALinkWithABracketInAnAddressInItsLabelAsTyped() {
+        val source = "[<https://a.b/]>](https://c.d)"
+        assertEquals(source, MarkdownAutolinks.rewrite(source))
+    }
+
+    @Test
     fun leavesASlackLabelWithABacktickAsTyped() {
         for (source in listOf("<https://a.example|``>", "<https://a.example|run `it`>")) {
             assertEquals(source, MarkdownAutolinks.rewrite(source))
