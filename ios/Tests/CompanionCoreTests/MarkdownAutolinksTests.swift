@@ -111,6 +111,7 @@ final class MarkdownAutolinksTests: XCTestCase {
     }
 
     func testDoesNotLinkAFilePathInsideAnAddress() {
+        XCTAssertEqual(targets("See https://example.com/x|y now"), ["https://example.com/x|y"])
         XCTAssertEqual(
             targets("See https://example.com/docs/guide.md for more."),
             ["https://example.com/docs/guide.md"]
@@ -122,6 +123,142 @@ final class MarkdownAutolinksTests: XCTestCase {
             targets("Read https://example.com/a and /tmp/out/r.md."),
             ["https://example.com/a", "/tmp/out/r.md"]
         )
+    }
+
+    // MARK: An address in backticks
+
+    func testLinksACodeSpanThatIsWhollyOneAddress() throws {
+        for address in [
+            "https://example.com/page",
+            "http://example.com",
+            "https://example.com:8443/a?b=1&c=2#top",
+            "https://example.com/wiki/Foo_(bar)",
+            "https://example.com/a_",
+            "https://example.com/~~a~~b",
+            "https://web.archive.org/web/2026/https://example.com",
+            "HTTPS://Example.com/A",
+        ] {
+            let matches = MarkdownAutolinks.scan("Open `\(address)`.")
+            XCTAssertEqual(matches.map(\.target), [address])
+            XCTAssertEqual(matches.first?.kind, .web)
+            XCTAssertEqual(matches.first?.code, true)
+        }
+        XCTAssertEqual(targets("`` https://example.com/a ``"), ["https://example.com/a"])
+        XCTAssertEqual(
+            MarkdownAutolinks.rewrite("Open `https://example.com/a`"),
+            "Open [`https://example.com/a`](https://example.com/a)"
+        )
+    }
+
+    func testLeavesACodeSpanWithAnythingElseAlone() {
+        for code in [
+            "curl https://example.com",
+            "https://a.example https://b.example",
+            "https://a.example,https://b.example",
+            "https://a.example;https://b.example",
+            "ftp://example.com/a",
+            "https://a.example/1,https://b.example/2",
+            "https://example.com:443@b.example/a",
+            "javascript:alert(1)",
+            "mailto:a@example.com",
+            "https://",
+            "https://localhost:3000",
+            "https://example.com/<id>",
+            "https://example.com/{id}",
+            "https://example.com@b.example/a",
+            "https://exa_mple.com/a",
+            "(https://example.com/a)",
+            "example.com/a",
+        ] {
+            XCTAssertEqual(targets("Use `\(code)` now."), [], code)
+        }
+        XCTAssertEqual(targets("```\nhttps://example.com/a\n```"), [])
+    }
+
+    func testAnAddressInBackticksKeepsItsCodeLook() throws {
+        let attributed = try MarkdownAutolinks.attributed(
+            "**Open `https://example.com/a_(b)`** or https://example.com/c, `/tmp/out/r.md` \u{10FFF2}and `npm test`"
+        )
+        XCTAssertEqual(
+            String(attributed.characters),
+            "Open https://example.com/a_(b) or https://example.com/c, /tmp/out/r.md and npm test"
+        )
+        let links = attributed.runs.filter { $0.link != nil }
+        XCTAssertEqual(
+            links.map { String(attributed[$0.range].characters) },
+            ["https://example.com/a_(b)", "https://example.com/c", "/tmp/out/r.md"]
+        )
+        XCTAssertEqual(links.map { $0.inlinePresentationIntent?.contains(.code) ?? false }, [true, false, true])
+        let url = try XCTUnwrap(links.first?.link)
+        guard case .web? = LocalMessageLink.resolve(url) else {
+            return XCTFail("The address did not resolve as a web link.")
+        }
+    }
+
+    func testAnAddressInBackticksInsideASpoilerStaysHidden() throws {
+        let attributed = try MarkdownAutolinks.attributed("see ~~the `https://example.com/a` page~~ now")
+        func shown(_ revealed: Bool) -> AttributedString {
+            MarkdownSpoilers.render(attributed, scope: "", revealLabel: "Reveal", hideLabel: "Hide") { _ in revealed }
+        }
+        XCTAssertEqual(String(shown(false).characters), "see Reveal now")
+        XCTAssertFalse(shown(false).runs.contains { $0.link?.host == "example.com" })
+        XCTAssertEqual(String(shown(true).characters), "see the https://example.com/a page Hide now")
+    }
+
+    // MARK: Text shown as typed
+
+    func testFindsTheAddressesInTextThatIsNotMarkdown() {
+        let cases: [(String, [String])] = [
+            ("See https://example.com/a.", ["https://example.com/a"]),
+            ("**https://example.com/a** and `https://b.example/c`", ["https://example.com/a", "https://b.example/c"]),
+            ("[docs](https://example.com/a_(b)) <https://b.example>", ["https://example.com/a_(b)", "https://b.example"]),
+            ("[https://a.example/x](https://b.example/y)", ["https://a.example/x", "https://b.example/y"]),
+            ("{\"url\":\"https://example.com/a\",\"n\":1}", ["https://example.com/a"]),
+            ("https://a.example/1,https://b.example/2;https://c.example", ["https://a.example/1", "https://b.example/2", "https://c.example"]),
+            ("Link:https://example.com/a\nlihat\u{FF1A}https://b.example", ["https://example.com/a", "https://b.example"]),
+            ("curl -X POST https://example.com/a?b[]=1", ["https://example.com/a?b[]=1"]),
+            ("| https://example.com/a|next |", ["https://example.com/a"]),
+            ("xhttps://example.com ftp://example.com https://localhost/a /tmp/a/b.md example.com", []),
+            ("\u{201C}https://a.example/x\u{201D} {https://b.example/y}", ["https://a.example/x", "https://b.example/y"]),
+            ("\u{300C}https://a.example\u{300D}\u{3067}\u{3059} https://b.example/{id}", ["https://a.example", "https://b.example/{id}"]),
+            ("https://a.example\\@b.example/c", ["https://a.example"]),
+            ("No address here: **bold** and `code`", []),
+        ]
+        for (source, expected) in cases {
+            let units = Array(source.utf16)
+            let found = MarkdownAutolinks.plainLinks(source).map {
+                String(decoding: units[$0.start..<$0.end], as: UTF16.self)
+            }
+            XCTAssertEqual(found, expected, source)
+        }
+    }
+
+    func testEncodesTheAddressThatATapOpens() {
+        XCTAssertEqual(
+            MarkdownAutolinks.plainLinks("go https://example.com/a[b]c now"),
+            [MarkdownAutolinks.PlainLink(start: 3, end: 28, url: "https://example.com/a%5Bb%5Dc")]
+        )
+    }
+
+    func testReadsALongPasteOfAddressesQuickly() {
+        for piece in ["https://a.example/1,", "https://x,", "(https://a.example)", "https://a.example/]("] {
+            let paste = String(repeating: piece, count: 32_000 / piece.utf16.count)
+            let started = Date()
+            _ = MarkdownAutolinks.plainLinks(paste)
+            _ = targets("`" + paste + "`")
+            XCTAssertLessThan(Date().timeIntervalSince(started), 2, piece)
+        }
+    }
+
+    func testYourOwnWordsStayAsTypedAroundTheLinks() throws {
+        let source = "**Look** \u{1F44D} at https://example.com/a_(b), then `https://b.example` ~~ok~~"
+        let linked = try XCTUnwrap(MarkdownAutolinks.linkedPlainText(source))
+        XCTAssertEqual(String(linked.characters), source)
+        XCTAssertEqual(
+            linked.runs.compactMap { $0.link?.absoluteString },
+            ["https://example.com/a_%28b%29", "https://b.example"]
+        )
+        XCTAssertNil(MarkdownAutolinks.linkedPlainText("**no** address"))
     }
 
     // MARK: Rewrite

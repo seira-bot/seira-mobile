@@ -72,6 +72,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import bot.seira.companion.core.Markdown
+import bot.seira.companion.core.MarkdownAutolinks
 import bot.seira.companion.core.MarkdownBlock
 
 /**
@@ -84,7 +85,7 @@ import bot.seira.companion.core.MarkdownBlock
  *
  * Only bot messages get this. The desktop makes the same split: what you typed is
  * shown as you typed it, because markdown you did not intend is worse than
- * markdown you did.
+ * markdown you did. [plainLinkedText] makes only the web addresses in it tappable.
  */
 @Composable
 fun MarkdownText(
@@ -135,7 +136,7 @@ private fun MarkdownBlockView(block: MarkdownBlock, tail: Boolean) {
     val muted = secondaryTint
     when (block) {
         is MarkdownBlock.Paragraph ->
-            Text(inline(block.text, tail, muted), style = SeiraType.body, color = Seira.colors.ink, inlineContent = caretContent())
+            Text(inline(block.text, tail, muted), style = SeiraType.body, color = Seira.colors.ink, inlineContent = caretContent(), modifier = messageMenuOverLinks())
 
         is MarkdownBlock.Heading ->
             // Three sizes, not six. A chat bubble is not a document, and an h4
@@ -151,7 +152,7 @@ private fun MarkdownBlockView(block: MarkdownBlock, tail: Boolean) {
                 color = Seira.colors.ink,
                 fontWeight = FontWeight.SemiBold,
                 inlineContent = caretContent(),
-                modifier = Modifier.padding(top = 2.dp),
+                modifier = messageMenuOverLinks().padding(top = 2.dp),
             )
 
         is MarkdownBlock.Bullet -> MarkerRow("•", block.indent, block.text, tail, muted)
@@ -169,7 +170,7 @@ private fun MarkdownBlockView(block: MarkdownBlock, tail: Boolean) {
                         .fillMaxHeight()
                         .background(muted.copy(alpha = 0.4f), RoundedCornerShape(1.5.dp)),
                 )
-                Text(inline(block.text, tail, muted), style = SeiraType.body, color = muted, inlineContent = caretContent())
+                Text(inline(block.text, tail, muted), style = SeiraType.body, color = muted, inlineContent = caretContent(), modifier = messageMenuOverLinks())
             }
 
         is MarkdownBlock.Code ->
@@ -266,7 +267,7 @@ private fun MarkerRow(symbol: String, indent: Int, text: String, tail: Boolean, 
             color = muted,
             modifier = Modifier.widthIn(min = 16.dp),
         )
-        Text(inline(text, tail, muted), style = SeiraType.body, color = Seira.colors.ink, inlineContent = caretContent())
+        Text(inline(text, tail, muted), style = SeiraType.body, color = Seira.colors.ink, inlineContent = caretContent(), modifier = messageMenuOverLinks())
     }
 }
 
@@ -353,6 +354,15 @@ internal fun inline(text: String, tail: Boolean, muted: Color, unstyled: Boolean
             index = end
         }
         appendCaret(tail)
+    }
+}
+
+/** Text as typed, where each web address is an underlined link in the [ink] of the text around it. */
+internal fun plainLinkedText(source: String, ink: Color, openLink: ((String) -> Unit)?): AnnotatedString = buildAnnotatedString {
+    append(source)
+    val styles = TextLinkStyles(style = SpanStyle(color = ink, textDecoration = TextDecoration.Underline))
+    for (link in MarkdownAutolinks.plainLinks(source)) {
+        addLink(LinkAnnotation.Url(link.url, styles, openLink?.let { open -> LinkInteractionListener { open(link.url) } }), link.start, link.end)
     }
 }
 
