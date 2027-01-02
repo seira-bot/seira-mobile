@@ -475,7 +475,7 @@
     <string name="mobile_thread_working">Working</string>
     <string name="mobile_phone_unpaired_banner">This phone was unpaired on the computer.</string>
 
-    <string name="mobile_action_add_photo">Add a photo to this message</string>
+    <string name="mobile_action_add_photo">Add photos or videos to this message</string>
     <string name="mobile_action_add_document">Add a document from Files</string>
     <string name="mobile_action_new_thread_for_bot">Start a fresh thread with %1$s</string>
     <string name="mobile_action_new_conversation_in_channel">Start a fresh conversation in %1$s</string>
@@ -746,7 +746,7 @@
     <string name="mobile_chat_opening_file">Opening %1$s…</string>
     <string name="mobile_chat_thread_update_failed">Couldn\'t update this thread. Try again.</string>
     <string name="mobile_chat_typing">%1$s is typing</string>
-    <string name="mobile_chat_attachment_unsupported">%1$s isn\'t a supported attachment. Try an image, PDF, text, Word, Excel, or PowerPoint file.</string>
+    <string name="mobile_chat_attachment_unsupported">%1$s isn\'t a supported attachment. Try an image, video, PDF, text, Word, Excel, or PowerPoint file.</string>
     <string name="mobile_connected_apps_no_browser">This phone has no browser available to open the authorization page.</string>
     <string name="mobile_connected_apps_auth_page_failed">The authorization page could not be opened. Check your browser restrictions and try again.</string>
     <string name="mobile_file_open_other_computer">Open links to other computer files from the original message.</string>
@@ -769,11 +769,11 @@
     <string name="mobile_share_no_destinations">There aren\'t any bots or channels to send this to yet. Create one on your computer first.</string>
     <string name="mobile_share_image_support_unavailable">Update Seira on this computer before sharing images.</string>
     <string name="mobile_share_offline">Couldn\'t reach %1$s. Keep Seira open on the computer, then try again.</string>
-    <string name="mobile_share_nothing_supported">There isn\'t any text, link, image, or supported document to send.</string>
+    <string name="mobile_share_nothing_supported">There isn\'t any text, link, image, video, or supported document to send.</string>
     <string name="mobile_share_too_many_items">Send up to 4 items at a time.</string>
     <string name="mobile_share_too_much_text">That text is too large to share. Send a shorter selection.</string>
     <string name="mobile_share_too_large">%1$s is larger than %2$d MB.</string>
-    <string name="mobile_share_unsupported_document">%1$s isn\'t a supported document. Try PDF, text, Word, Excel, or PowerPoint.</string>
+    <string name="mobile_share_unsupported_document">%1$s isn\'t a supported file. Try a video, PDF, text, Word, Excel, or PowerPoint.</string>
     <string name="mobile_share_unreadable">Seira couldn\'t read %1$s. Try exporting it to Files first.</string>
     <string name="mobile_share_send_timed_out">Sending took too long. Check your connection and try again.</string>
     <string name="mobile_share_generic_error">Seira couldn\'t send this. Please try again.</string>

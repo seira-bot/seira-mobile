@@ -464,7 +464,7 @@
     <string name="mobile_thread_closed">Đã đóng</string>
     <string name="mobile_thread_working">Đang xử lý</string>
     <string name="mobile_phone_unpaired_banner">Điện thoại này đã bị hủy ghép nối trên máy tính.</string>
-    <string name="mobile_action_add_photo">Thêm ảnh vào tin nhắn này</string>
+    <string name="mobile_action_add_photo">Thêm ảnh hoặc video vào tin nhắn này</string>
     <string name="mobile_action_add_document">Thêm tài liệu từ Tệp</string>
     <string name="mobile_action_new_thread_for_bot">Bắt đầu một luồng mới với %1$s</string>
     <string name="mobile_action_new_conversation_in_channel">Bắt đầu một cuộc trò chuyện mới trong %1$s</string>
@@ -625,7 +625,7 @@
     <string name="mobile_chat_opening_file">Đang mở %1$s…</string>
     <string name="mobile_chat_thread_update_failed">Không thể cập nhật luồng này. Hãy thử lại.</string>
     <string name="mobile_chat_typing">%1$s đang nhập</string>
-    <string name="mobile_chat_attachment_unsupported">%1$s không phải là tệp đính kèm được hỗ trợ. Hãy thử ảnh, PDF, văn bản, tệp Word, Excel hoặc PowerPoint.</string>
+    <string name="mobile_chat_attachment_unsupported">%1$s không phải là tệp đính kèm được hỗ trợ. Hãy thử ảnh, video, PDF, văn bản, tệp Word, Excel hoặc PowerPoint.</string>
     <string name="mobile_connected_apps_no_browser">Điện thoại này không có trình duyệt để mở trang cấp quyền.</string>
     <string name="mobile_connected_apps_auth_page_failed">Không thể mở trang cấp quyền. Hãy kiểm tra các hạn chế của trình duyệt rồi thử lại.</string>
     <string name="mobile_file_open_other_computer">Hãy mở liên kết tới tệp của máy tính khác từ tin nhắn gốc.</string>
@@ -648,11 +648,11 @@
     <string name="mobile_share_no_destinations">Chưa có bot hay kênh nào để gửi nội dung này. Hãy tạo một cái trên máy tính của bạn trước.</string>
     <string name="mobile_share_image_support_unavailable">Hãy cập nhật Seira trên máy tính này trước khi chia sẻ ảnh.</string>
     <string name="mobile_share_offline">Không thể kết nối tới %1$s. Hãy để Seira mở trên máy tính, rồi thử lại.</string>
-    <string name="mobile_share_nothing_supported">Không có văn bản, liên kết, ảnh hoặc tài liệu được hỗ trợ nào để gửi.</string>
+    <string name="mobile_share_nothing_supported">Không có văn bản, liên kết, ảnh, video hoặc tài liệu được hỗ trợ nào để gửi.</string>
     <string name="mobile_share_too_many_items">Mỗi lần gửi tối đa 4 mục.</string>
     <string name="mobile_share_too_much_text">Văn bản đó quá lớn để chia sẻ. Hãy gửi một đoạn ngắn hơn.</string>
     <string name="mobile_share_too_large">%1$s lớn hơn %2$d MB.</string>
-    <string name="mobile_share_unsupported_document">%1$s không phải là tài liệu được hỗ trợ. Hãy thử PDF, văn bản, Word, Excel hoặc PowerPoint.</string>
+    <string name="mobile_share_unsupported_document">%1$s không phải là tệp được hỗ trợ. Hãy thử video, PDF, văn bản, Word, Excel hoặc PowerPoint.</string>
     <string name="mobile_share_unreadable">Seira không đọc được %1$s. Hãy thử xuất nó vào Tệp trước.</string>
     <string name="mobile_share_send_timed_out">Việc gửi mất quá nhiều thời gian. Hãy kiểm tra kết nối và thử lại.</string>
     <string name="mobile_share_generic_error">Seira không thể gửi nội dung này. Vui lòng thử lại.</string>

@@ -464,7 +464,7 @@
     <string name="mobile_thread_closed">終了</string>
     <string name="mobile_thread_working">作業中</string>
     <string name="mobile_phone_unpaired_banner">このスマホはコンピューター側でペアリングが解除されました。</string>
-    <string name="mobile_action_add_photo">このメッセージに写真を追加</string>
+    <string name="mobile_action_add_photo">このメッセージに写真や動画を追加</string>
     <string name="mobile_action_add_document">「ファイル」からドキュメントを追加</string>
     <string name="mobile_action_new_thread_for_bot">%1$s との新しいスレッドを開始</string>
     <string name="mobile_action_new_conversation_in_channel">%1$s で新しい会話を開始</string>
@@ -625,7 +625,7 @@
     <string name="mobile_chat_opening_file">%1$s を開いています…</string>
     <string name="mobile_chat_thread_update_failed">このスレッドを更新できませんでした。もう一度お試しください。</string>
     <string name="mobile_chat_typing">%1$s が入力中</string>
-    <string name="mobile_chat_attachment_unsupported">%1$s は添付に対応していない形式です。画像、PDF、テキスト、Word、Excel、PowerPoint のファイルをお試しください。</string>
+    <string name="mobile_chat_attachment_unsupported">%1$s は添付に対応していない形式です。画像、動画、PDF、テキスト、Word、Excel、PowerPoint のファイルをお試しください。</string>
     <string name="mobile_connected_apps_no_browser">このスマホには、認証ページを開けるブラウザーがありません。</string>
     <string name="mobile_connected_apps_auth_page_failed">認証ページを開けませんでした。ブラウザーの制限を確認して、もう一度お試しください。</string>
     <string name="mobile_file_open_other_computer">ほかのコンピューターのファイルへのリンクは、元のメッセージから開いてください。</string>
@@ -648,11 +648,11 @@
     <string name="mobile_share_no_destinations">送信先のボットやチャンネルがまだありません。先にコンピューターで作成してください。</string>
     <string name="mobile_share_image_support_unavailable">画像を共有する前に、このコンピューターの Seira をアップデートしてください。</string>
     <string name="mobile_share_offline">%1$s に接続できませんでした。コンピューターで Seira を開いたままにして、もう一度お試しください。</string>
-    <string name="mobile_share_nothing_supported">送信できるテキスト、リンク、画像、対応ドキュメントがありません。</string>
+    <string name="mobile_share_nothing_supported">送信できるテキスト、リンク、画像、動画、対応ドキュメントがありません。</string>
     <string name="mobile_share_too_many_items">一度に送信できるのは最大4件です。</string>
     <string name="mobile_share_too_much_text">そのテキストは大きすぎて共有できません。もっと短い範囲を送信してください。</string>
     <string name="mobile_share_too_large">%1$s は %2$d MB を超えています。</string>
-    <string name="mobile_share_unsupported_document">%1$s は対応していないドキュメントです。PDF、テキスト、Word、Excel、PowerPoint をお試しください。</string>
+    <string name="mobile_share_unsupported_document">%1$s は対応していないファイルです。動画、PDF、テキスト、Word、Excel、PowerPoint をお試しください。</string>
     <string name="mobile_share_unreadable">Seira が %1$s を読み取れませんでした。先に「ファイル」へ書き出してみてください。</string>
     <string name="mobile_share_send_timed_out">送信に時間がかかりすぎました。接続を確認して、もう一度お試しください。</string>
     <string name="mobile_share_generic_error">Seira がこれを送信できませんでした。もう一度お試しください。</string>

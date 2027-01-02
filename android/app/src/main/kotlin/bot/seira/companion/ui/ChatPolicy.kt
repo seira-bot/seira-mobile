@@ -252,7 +252,7 @@ object ChatActions {
         out += ChatAction(
             id = ChatActionId.PHOTOS,
             title = "Photo Library",
-            subtitle = "Add a photo to this message",
+            subtitle = "Add photos or videos to this message",
             enabled = canAddAttachment,
         )
         out += ChatAction(

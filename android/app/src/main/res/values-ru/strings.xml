@@ -476,7 +476,7 @@
     <string name="mobile_thread_closed">Закрыта</string>
     <string name="mobile_thread_working">В работе</string>
     <string name="mobile_phone_unpaired_banner">Этот телефон отключён на компьютере.</string>
-    <string name="mobile_action_add_photo">Добавить фото к сообщению</string>
+    <string name="mobile_action_add_photo">Добавить фото или видео к сообщению</string>
     <string name="mobile_action_add_document">Добавить документ из «Файлов»</string>
     <string name="mobile_action_new_thread_for_bot">Начать новую ветку с %1$s</string>
     <string name="mobile_action_new_conversation_in_channel">Начать новую беседу в %1$s</string>
@@ -646,7 +646,7 @@
     <string name="mobile_chat_opening_file">Открытие: %1$s…</string>
     <string name="mobile_chat_thread_update_failed">Не удалось обновить эту ветку. Повторите попытку.</string>
     <string name="mobile_chat_typing">%1$s печатает</string>
-    <string name="mobile_chat_attachment_unsupported">Вложение «%1$s» не поддерживается. Попробуйте изображение, PDF, текстовый файл, Word, Excel или PowerPoint.</string>
+    <string name="mobile_chat_attachment_unsupported">Вложение «%1$s» не поддерживается. Попробуйте изображение, видео, PDF, текстовый файл, Word, Excel или PowerPoint.</string>
     <string name="mobile_connected_apps_no_browser">На этом телефоне нет браузера, чтобы открыть страницу авторизации.</string>
     <string name="mobile_connected_apps_auth_page_failed">Не удалось открыть страницу авторизации. Проверьте ограничения браузера и повторите попытку.</string>
     <string name="mobile_file_open_other_computer">Открывайте ссылки на файлы другого компьютера из исходного сообщения.</string>
@@ -669,11 +669,11 @@
     <string name="mobile_share_no_destinations">Пока нет ботов или каналов, куда это можно отправить. Сначала создайте их на компьютере.</string>
     <string name="mobile_share_image_support_unavailable">Обновите Seira на этом компьютере, прежде чем делиться изображениями.</string>
     <string name="mobile_share_offline">Не удалось связаться с %1$s. Оставьте Seira открытой на компьютере, затем повторите попытку.</string>
-    <string name="mobile_share_nothing_supported">Нет ни текста, ни ссылки, ни изображения, ни поддерживаемого документа для отправки.</string>
+    <string name="mobile_share_nothing_supported">Нет ни текста, ни ссылки, ни изображения, ни видео, ни поддерживаемого документа для отправки.</string>
     <string name="mobile_share_too_many_items">Отправляйте не более 4 элементов за раз.</string>
     <string name="mobile_share_too_much_text">Этот текст слишком большой, чтобы им поделиться. Отправьте фрагмент покороче.</string>
     <string name="mobile_share_too_large">Размер «%1$s» превышает %2$d МБ.</string>
-    <string name="mobile_share_unsupported_document">«%1$s» — неподдерживаемый документ. Попробуйте PDF, текст, Word, Excel или PowerPoint.</string>
+    <string name="mobile_share_unsupported_document">«%1$s» — неподдерживаемый файл. Попробуйте видео, PDF, текст, Word, Excel или PowerPoint.</string>
     <string name="mobile_share_unreadable">Seira не удалось прочитать «%1$s». Сначала попробуйте экспортировать его в «Файлы».</string>
     <string name="mobile_share_send_timed_out">Отправка заняла слишком много времени. Проверьте подключение и повторите попытку.</string>
     <string name="mobile_share_generic_error">Seira не удалось это отправить. Повторите попытку.</string>

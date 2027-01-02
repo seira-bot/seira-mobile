@@ -464,7 +464,7 @@
     <string name="mobile_thread_closed">Ditutup</string>
     <string name="mobile_thread_working">Bekerja</string>
     <string name="mobile_phone_unpaired_banner">Pasangan ponsel ini dilepas di komputer.</string>
-    <string name="mobile_action_add_photo">Tambahkan foto ke pesan ini</string>
+    <string name="mobile_action_add_photo">Tambahkan foto atau video ke pesan ini</string>
     <string name="mobile_action_add_document">Tambahkan dokumen dari File</string>
     <string name="mobile_action_new_thread_for_bot">Mulai utas baru dengan %1$s</string>
     <string name="mobile_action_new_conversation_in_channel">Mulai percakapan baru di %1$s</string>
@@ -625,7 +625,7 @@
     <string name="mobile_chat_opening_file">Membuka %1$s…</string>
     <string name="mobile_chat_thread_update_failed">Tidak bisa memperbarui utas ini. Coba lagi.</string>
     <string name="mobile_chat_typing">%1$s sedang mengetik</string>
-    <string name="mobile_chat_attachment_unsupported">%1$s bukan lampiran yang didukung. Coba file gambar, PDF, teks, Word, Excel, atau PowerPoint.</string>
+    <string name="mobile_chat_attachment_unsupported">%1$s bukan lampiran yang didukung. Coba file gambar, video, PDF, teks, Word, Excel, atau PowerPoint.</string>
     <string name="mobile_connected_apps_no_browser">Ponsel ini tidak punya browser untuk membuka halaman otorisasi.</string>
     <string name="mobile_connected_apps_auth_page_failed">Halaman otorisasi tidak bisa dibuka. Periksa pembatasan browser-mu, lalu coba lagi.</string>
     <string name="mobile_file_open_other_computer">Untuk membuka file lain di komputer, buka tautannya dari pesan asli.</string>
@@ -648,11 +648,11 @@
     <string name="mobile_share_no_destinations">Belum ada bot atau kanal untuk dikirimi. Buat dulu di komputermu.</string>
     <string name="mobile_share_image_support_unavailable">Perbarui Seira di komputer ini sebelum membagikan gambar.</string>
     <string name="mobile_share_offline">Tidak bisa menjangkau %1$s. Biarkan Seira terbuka di komputer, lalu coba lagi.</string>
-    <string name="mobile_share_nothing_supported">Tidak ada teks, tautan, gambar, atau dokumen yang didukung untuk dikirim.</string>
+    <string name="mobile_share_nothing_supported">Tidak ada teks, tautan, gambar, video, atau dokumen yang didukung untuk dikirim.</string>
     <string name="mobile_share_too_many_items">Kirim paling banyak 4 item sekaligus.</string>
     <string name="mobile_share_too_much_text">Teks itu terlalu panjang untuk dibagikan. Kirim bagian yang lebih pendek.</string>
     <string name="mobile_share_too_large">%1$s lebih besar dari %2$d MB.</string>
-    <string name="mobile_share_unsupported_document">%1$s bukan dokumen yang didukung. Coba PDF, teks, Word, Excel, atau PowerPoint.</string>
+    <string name="mobile_share_unsupported_document">%1$s bukan file yang didukung. Coba video, PDF, teks, Word, Excel, atau PowerPoint.</string>
     <string name="mobile_share_unreadable">Seira tidak bisa membaca %1$s. Coba ekspor dulu ke File.</string>
     <string name="mobile_share_send_timed_out">Pengiriman terlalu lama. Periksa koneksimu, lalu coba lagi.</string>
     <string name="mobile_share_generic_error">Seira tidak bisa mengirim ini. Coba lagi.</string>

@@ -12,7 +12,7 @@
     <string name="chat_writing">Đang soạn…</string>
     <string name="chat_sheet_title">Thêm vào cuộc trò chuyện</string>
     <string name="chat_sheet_camera">Máy ảnh</string>
-    <string name="chat_sheet_photos">Ảnh</string>
+    <string name="chat_sheet_photos">Ảnh và video</string>
     <string name="chat_sheet_files">Tệp</string>
     <string name="chat_sheet_call">Cuộc gọi trực tiếp</string>
     <string name="chat_sheet_call_sub">Cùng trao đổi với %1$s</string>

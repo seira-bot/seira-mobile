@@ -12,7 +12,7 @@
     <string name="chat_writing">작성 중…</string>
     <string name="chat_sheet_title">채팅에 추가</string>
     <string name="chat_sheet_camera">카메라</string>
-    <string name="chat_sheet_photos">사진</string>
+    <string name="chat_sheet_photos">사진 및 동영상</string>
     <string name="chat_sheet_files">파일</string>
     <string name="chat_sheet_call">실시간 통화</string>
     <string name="chat_sheet_call_sub">%1$s와(과) 대화로 풀어 보세요</string>

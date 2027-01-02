@@ -12,7 +12,7 @@
     <string name="chat_writing">Пишет…</string>
     <string name="chat_sheet_title">Добавить в чат</string>
     <string name="chat_sheet_camera">Камера</string>
-    <string name="chat_sheet_photos">Фото</string>
+    <string name="chat_sheet_photos">Фото и видео</string>
     <string name="chat_sheet_files">Файлы</string>
     <string name="chat_sheet_call">Живой звонок</string>
     <string name="chat_sheet_call_sub">Обсудите всё с %1$s</string>

@@ -1,6 +1,7 @@
 package bot.seira.companion.ui
 
 import bot.seira.companion.core.APIError
+import bot.seira.companion.core.AttachmentPolicy
 import bot.seira.companion.core.Bot
 import bot.seira.companion.core.CompanionClient
 import bot.seira.companion.core.CompanionEndpointKind
@@ -28,20 +29,8 @@ object SharePolicy {
     const val MAXIMUM_FILE_BYTES = CompanionClient.SHARE_FILE_MAX_BYTES
     const val MAXIMUM_URL_BYTES = 8_192
 
-    val IMAGE_MIMES = setOf("image/png", "image/jpeg", "image/gif", "image/webp")
-    val DOCUMENT_MIMES = setOf(
-        "text/plain", "text/markdown", "text/csv", "text/tab-separated-values",
-        "application/json", "application/pdf", "application/rtf", "text/rtf",
-        "application/msword",
-        "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-        "application/vnd.ms-excel",
-        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        "application/vnd.ms-powerpoint",
-        "application/vnd.openxmlformats-officedocument.presentationml.presentation",
-        "application/vnd.oasis.opendocument.text",
-        "application/vnd.oasis.opendocument.spreadsheet",
-        "application/vnd.oasis.opendocument.presentation",
-    )
+    val IMAGE_MIMES = AttachmentPolicy.IMAGE_MIME_TYPES
+    val FILE_MIMES = AttachmentPolicy.FILE_MIME_TYPES
 
     enum class StreamKind { IMAGE, FILE, URL, TEXT, IGNORE }
 
@@ -77,10 +66,10 @@ object SharePolicy {
     fun classifyStream(mime: String?, fileName: String?): StreamKind {
         val normalized = mime?.lowercase()?.substringBefore(';')?.trim().orEmpty()
         if (normalized in IMAGE_MIMES || normalized.startsWith("image/")) return StreamKind.IMAGE
-        if (normalized in DOCUMENT_MIMES) return StreamKind.FILE
+        if (normalized in FILE_MIMES) return StreamKind.FILE
         val inferred = fileName?.substringAfterLast('.', "")?.lowercase()?.let(::mimeForExtension)
         if (inferred in IMAGE_MIMES) return StreamKind.IMAGE
-        if (inferred in DOCUMENT_MIMES) return StreamKind.FILE
+        if (inferred in FILE_MIMES) return StreamKind.FILE
         if (normalized == "text/x-uri" || normalized == "text/uri-list") return StreamKind.URL
         if (normalized.startsWith("text/")) return StreamKind.TEXT
         return StreamKind.IGNORE
@@ -107,6 +96,9 @@ object SharePolicy {
         "odt" -> "application/vnd.oasis.opendocument.text"
         "ods" -> "application/vnd.oasis.opendocument.spreadsheet"
         "odp" -> "application/vnd.oasis.opendocument.presentation"
+        "mp4" -> "video/mp4"
+        "mov" -> "video/quicktime"
+        "webm" -> "video/webm"
         else -> null
     }
 
@@ -276,7 +268,7 @@ object SharePolicy {
         "Couldn't reach $name. Keep Seira open on the computer, then try again."
 
     fun nothingSupported(): String =
-        "There isn't any text, link, image, or supported document to send."
+        "There isn't any text, link, image, video, or supported document to send."
 
     fun tooManyItems(): String = "Send up to 4 items at a time."
 
@@ -285,7 +277,7 @@ object SharePolicy {
     fun tooLarge(name: String, limitMb: Int): String = "$name is larger than $limitMb MB."
 
     fun unsupportedDocument(name: String): String =
-        "$name isn't a supported document. Try PDF, text, Word, Excel, or PowerPoint."
+        "$name isn't a supported file. Try a video, PDF, text, Word, Excel, or PowerPoint."
 
     fun unreadable(name: String): String =
         "Seira couldn't read $name. Try exporting it to Files first."

@@ -99,6 +99,28 @@ class MessageAttachmentsTest {
     }
 
     @Test
+    fun videosAreFilesAndMixWithPhotos() {
+        for (mime in listOf("video/mp4", "video/quicktime", "video/webm", "VIDEO/MP4; codecs=avc1")) {
+            assertEquals(PendingMessageAttachment.Kind.FILE, AttachmentPolicy.kindForMime(mime), mime)
+        }
+        assertNull(AttachmentPolicy.kindForMime("video/x-msvideo"))
+        fun clip(bytes: Int) =
+            PendingMessageAttachment(data = ByteArray(bytes), name = "clip.mp4", mime = "video/mp4", kind = PendingMessageAttachment.Kind.FILE)
+        AttachmentPolicy.validate(
+            listOf(
+                PendingMessageAttachment(data = byteArrayOf(1), name = "Photo.jpg", mime = "image/jpeg", kind = PendingMessageAttachment.Kind.IMAGE),
+                clip(AttachmentPolicy.MAXIMUM_FILE_BYTES),
+            ),
+        )
+        assertEquals(
+            "clip.mp4 is larger than 25 MB.",
+            assertFailsWith<AttachmentPolicyException> {
+                AttachmentPolicy.validate(listOf(clip(AttachmentPolicy.MAXIMUM_FILE_BYTES + 1)))
+            }.message,
+        )
+    }
+
+    @Test
     fun attachmentPolicyRejectsCountTypeNameAndSize() {
         val valid = PendingMessageAttachment(data = byteArrayOf(1), name = "notes.txt", mime = "text/plain", kind = PendingMessageAttachment.Kind.FILE)
         assertEquals(
@@ -106,7 +128,7 @@ class MessageAttachmentsTest {
             assertFailsWith<AttachmentPolicyException> { AttachmentPolicy.validate(List(5) { valid }) }.message,
         )
         assertEquals(
-            "archive.zip isn't a supported file. Try PDF, text, Word, Excel, or PowerPoint.",
+            "archive.zip isn't a supported attachment. Try an image, video, PDF, text, Word, Excel, or PowerPoint file.",
             assertFailsWith<AttachmentPolicyException> {
                 AttachmentPolicy.validate(listOf(PendingMessageAttachment(data = byteArrayOf(1), name = "archive.zip", mime = "application/zip", kind = PendingMessageAttachment.Kind.FILE)))
             }.message,

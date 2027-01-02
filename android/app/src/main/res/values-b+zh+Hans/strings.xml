@@ -464,7 +464,7 @@
     <string name="mobile_thread_closed">已关闭</string>
     <string name="mobile_thread_working">工作中</string>
     <string name="mobile_phone_unpaired_banner">此手机已在电脑上取消配对。</string>
-    <string name="mobile_action_add_photo">添加照片到此消息</string>
+    <string name="mobile_action_add_photo">添加照片或视频到此消息</string>
     <string name="mobile_action_add_document">从“文件”中添加文档</string>
     <string name="mobile_action_new_thread_for_bot">与 %1$s 开启新对话</string>
     <string name="mobile_action_new_conversation_in_channel">在 %1$s 中开启新对话</string>
@@ -625,7 +625,7 @@
     <string name="mobile_chat_opening_file">正在打开 %1$s…</string>
     <string name="mobile_chat_thread_update_failed">无法更新此对话，请重试。</string>
     <string name="mobile_chat_typing">%1$s 正在输入</string>
-    <string name="mobile_chat_attachment_unsupported">%1$s 不是受支持的附件格式。请尝试图片、PDF、文本、Word、Excel 或 PowerPoint 文件。</string>
+    <string name="mobile_chat_attachment_unsupported">%1$s 不是受支持的附件格式。请尝试图片、视频、PDF、文本、Word、Excel 或 PowerPoint 文件。</string>
     <string name="mobile_connected_apps_no_browser">此手机没有可用于打开授权页面的浏览器。</string>
     <string name="mobile_connected_apps_auth_page_failed">无法打开授权页面。请检查浏览器限制后重试。</string>
     <string name="mobile_file_open_other_computer">请从原始消息中打开指向其他电脑文件的链接。</string>
@@ -648,11 +648,11 @@
     <string name="mobile_share_no_destinations">目前没有可发送内容的机器人或频道。请先在电脑上创建一个。</string>
     <string name="mobile_share_image_support_unavailable">请先更新此电脑上的 Seira，再分享图像。</string>
     <string name="mobile_share_offline">无法连接到 %1$s。请在电脑上保持 Seira 运行，然后重试。</string>
-    <string name="mobile_share_nothing_supported">没有可发送的文本、链接、图像或受支持的文档。</string>
+    <string name="mobile_share_nothing_supported">没有可发送的文本、链接、图像、视频或受支持的文档。</string>
     <string name="mobile_share_too_many_items">一次最多发送 4 个项目。</string>
     <string name="mobile_share_too_much_text">文本内容过长，无法分享。请缩短所选内容。</string>
     <string name="mobile_share_too_large">%1$s 大于 %2$d MB。</string>
-    <string name="mobile_share_unsupported_document">%1$s 不是受支持的文档格式。请尝试 PDF、文本、Word、Excel 或 PowerPoint。</string>
+    <string name="mobile_share_unsupported_document">%1$s 不是受支持的文件格式。请尝试视频、PDF、文本、Word、Excel 或 PowerPoint。</string>
     <string name="mobile_share_unreadable">Seira 无法读取 %1$s。请先将其导出到“文件”。</string>
     <string name="mobile_share_send_timed_out">发送超时。请检查连接后重试。</string>
     <string name="mobile_share_generic_error">Seira 无法发送此内容，请重试。</string>
