@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="composer_hint_group">Повідомлення групі</string>
+    <string name="composer_sending_percent">Надсилання… %1$d %%</string>
     <string name="composer_mode_title">Погодження</string>
     <string name="composer_mode_unset">Погодження</string>
     <string name="composer_mode_chip_a11y">Режим погодження: %1$s. Торкніться, щоб змінити.</string>

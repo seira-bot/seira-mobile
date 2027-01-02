@@ -24,9 +24,9 @@ object SharePolicy {
     const val MAXIMUM_ITEMS = 4
     const val MAXIMUM_TEXT_CHARACTERS = 100_000
     const val MAXIMUM_INSTRUCTION_CHARACTERS = 20_000
-    const val MAXIMUM_TOTAL_ATTACHMENT_BYTES = 50 * 1_024 * 1_024
+    /** Photos and documents together. A video does not count. */
+    const val MAXIMUM_TOTAL_ATTACHMENT_BYTES = AttachmentPolicy.MAXIMUM_TOTAL_BYTES
     const val MAXIMUM_IMAGE_BYTES = 10 * 1_024 * 1_024
-    const val MAXIMUM_FILE_BYTES = CompanionClient.SHARE_FILE_MAX_BYTES
     const val MAXIMUM_URL_BYTES = 8_192
 
     val IMAGE_MIMES = AttachmentPolicy.IMAGE_MIME_TYPES

@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="composer_hint_group">Wiadomość do grupy</string>
+    <string name="composer_sending_percent">Wysyłanie… %1$d%%</string>
     <string name="composer_mode_title">Zatwierdzenia</string>
     <string name="composer_mode_unset">Zatwierdzenia</string>
     <string name="composer_mode_chip_a11y">Tryb zatwierdzania: %1$s. Dotknij, aby zmienić.</string>

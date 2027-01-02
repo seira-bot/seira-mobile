@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="composer_hint_group">Pesan untuk grup</string>
+    <string name="composer_sending_percent">Mengirim… %1$d%%</string>
     <string name="composer_mode_title">Persetujuan</string>
     <string name="composer_mode_unset">Persetujuan</string>
     <string name="composer_mode_chip_a11y">Mode persetujuan: %1$s. Ketuk untuk mengubah.</string>

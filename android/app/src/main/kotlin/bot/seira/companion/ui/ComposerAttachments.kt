@@ -45,8 +45,12 @@ import bot.seira.companion.core.AttachmentPolicy
 import bot.seira.companion.core.PendingMessageAttachment
 import bot.seira.companion.ui.theme.SeiraIcons
 import java.io.ByteArrayOutputStream
+import java.io.File
+import java.io.IOException
 import java.io.InputStream
+import java.io.OutputStream
 import java.util.Locale
+import java.util.UUID
 import kotlin.math.max
 import kotlin.math.min
 
@@ -73,6 +77,12 @@ object AttachmentImportRules {
 
     fun isVideo(mime: String?): Boolean = AttachmentPolicy.normalizedMime(mime.orEmpty()).startsWith("video/")
 
+    /** Percent of an upload that is large enough to wait for. Null for a small one and when every byte is sent. */
+    fun uploadPercent(sent: Long, total: Long): Int? =
+        if (total < SHOWN_UPLOAD_BYTES || sent >= total) null else (sent * 100 / total).toInt()
+
+    private const val SHOWN_UPLOAD_BYTES = 1_000_000L
+
     /** `Photo.jpg` for one, `Photo 2.jpg` for the second of several. */
     fun photoName(index: Int, count: Int, extension: String): String =
         if (count == 1) "Photo.$extension" else "Photo ${index + 1}.$extension"
@@ -86,7 +96,7 @@ object AttachmentImportRules {
 
     /** Whatever the 50 MB total has left after what is already attached. */
     fun remainingBytes(attached: List<PendingMessageAttachment>): Int =
-        max(0, AttachmentPolicy.MAXIMUM_TOTAL_BYTES - attached.sumOf { it.data.size })
+        max(0L, AttachmentPolicy.MAXIMUM_TOTAL_BYTES - AttachmentPolicy.countedBytes(attached)).toInt()
 
     /** The most one more item of this kind may read: its own cap, or the total's remainder. */
     fun readLimit(kind: PendingMessageAttachment.Kind, remainingBytes: Int): Int {
@@ -124,15 +134,21 @@ object AttachmentImport {
     private const val PHOTO_MAX_PIXELS = 3_072
 
     /** One of the items from the photo picker. A video is sent as the file it is. */
-    fun readPicked(resolver: ContentResolver, uris: List<Uri>, index: Int, remainingBytes: Int): PendingMessageAttachment {
-        val videos = uris.map { AttachmentImportRules.isVideo(resolver.getType(it)) }
-        if (videos[index]) return readDocument(resolver, uris[index], remainingBytes)
-        val photoIndex = videos.take(index).count { !it }
-        return readPhoto(resolver, uris[index], photoIndex, videos.count { !it }, remainingBytes)
+    fun readPicked(
+        resolver: ContentResolver,
+        uris: List<Uri>,
+        index: Int,
+        remainingBytes: Int,
+        videos: File,
+    ): PendingMessageAttachment {
+        val areVideos = uris.map { AttachmentImportRules.isVideo(resolver.getType(it)) }
+        if (areVideos[index]) return readDocument(resolver, uris[index], remainingBytes, videos)
+        val photoIndex = areVideos.take(index).count { !it }
+        return readPhoto(resolver, uris[index], photoIndex, areVideos.count { !it }, remainingBytes)
     }
 
-    /** A document, an image or a video from the system file picker. */
-    fun readDocument(resolver: ContentResolver, uri: Uri, remainingBytes: Int): PendingMessageAttachment {
+    /** A document, an image or a video from the system file picker. A video is copied into [videos], not into memory. */
+    fun readDocument(resolver: ContentResolver, uri: Uri, remainingBytes: Int, videos: File): PendingMessageAttachment {
         val name = safeName(displayName(resolver, uri) ?: "that file")
         val mime = AttachmentPolicy.normalizedMime(
             resolver.getType(uri)?.takeIf { it.isNotBlank() && it != "*/*" }
@@ -140,6 +156,7 @@ object AttachmentImport {
                 ?: "application/octet-stream",
         )
         val kind = AttachmentPolicy.kindForMime(mime) ?: throw AttachmentImportException(AttachmentImportRules.unsupported(name))
+        if (AttachmentPolicy.isVideo(mime)) return copyVideo(resolver, uri, name, mime, videos)
         val limit = AttachmentImportRules.readLimit(kind, remainingBytes)
         val data = (if ((reportedSize(resolver, uri) ?: 0L) > limit) null else readBounded(resolver, uri, limit))
             ?: throw AttachmentImportException(AttachmentImportRules.overLimit(name, kind, remainingBytes))
@@ -184,21 +201,44 @@ object AttachmentImport {
         )
     }
 
+    private fun copyVideo(resolver: ContentResolver, uri: Uri, name: String, mime: String, videos: File): PendingMessageAttachment {
+        val limit = AttachmentPolicy.MAXIMUM_VIDEO_BYTES
+        fun tooLarge() = AttachmentImportException(AttachmentPolicy.itemTooLarge(name, limit / (1_024 * 1_024)))
+        if ((reportedSize(resolver, uri) ?: 0L) > limit) throw tooLarge()
+        videos.mkdirs()
+        val target = File(videos, UUID.randomUUID().toString())
+        try {
+            val input = resolver.openInputStream(uri) ?: throw IOException("no stream")
+            val copied = input.use { source -> target.outputStream().use { copyBounded(source, it, limit) } }
+            if (!copied) throw tooLarge()
+            if (target.length() == 0L) throw IOException("empty")
+            return PendingMessageAttachment(file = target, name = name, mime = mime)
+        } catch (error: Exception) {
+            target.delete()
+            if (error is AttachmentImportException) throw error
+            throw AttachmentImportException(AttachmentImportRules.unreadable(name))
+        }
+    }
+
+    /** False when the stream runs past [limit]. */
+    private fun copyBounded(source: InputStream, out: OutputStream, limit: Int): Boolean {
+        val buffer = ByteArray(64 * 1_024)
+        var copied = 0
+        while (true) {
+            val read = source.read(buffer)
+            if (read < 0) return true
+            if (read > limit - copied) return false
+            out.write(buffer, 0, read)
+            copied += read
+        }
+    }
+
     /** The bytes, or null when the stream runs past [limit]. */
     private fun readBounded(resolver: ContentResolver, uri: Uri, limit: Int): ByteArray? {
         val input = runCatching { resolver.openInputStream(uri) }.getOrNull() ?: return ByteArray(0)
         input.use { source ->
             val out = ByteArrayOutputStream()
-            val buffer = ByteArray(64 * 1_024)
-            var copied = 0
-            while (true) {
-                val read = source.read(buffer)
-                if (read < 0) break
-                if (copied + read > limit) return null
-                out.write(buffer, 0, read)
-                copied += read
-            }
-            return out.toByteArray()
+            return if (copyBounded(source, out, limit)) out.toByteArray() else null
         }
     }
 
@@ -282,7 +322,7 @@ internal fun PendingAttachmentChip(
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                text = AttachmentImportRules.formatBytes(attachment.data.size.toLong()),
+                text = AttachmentImportRules.formatBytes(attachment.bytes.toLong()),
                 fontSize = 11.sp,
                 color = secondaryTint,
             )

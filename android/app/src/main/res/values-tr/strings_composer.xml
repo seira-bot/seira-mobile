@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="composer_hint_group">Gruba mesaj</string>
+    <string name="composer_sending_percent">Gönderiliyor… %%%1$d</string>
     <string name="composer_mode_title">Onaylar</string>
     <string name="composer_mode_unset">Onaylar</string>
     <string name="composer_mode_chip_a11y">Onay modu: %1$s. Değiştirmek için dokun.</string>

@@ -156,6 +156,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -412,24 +413,27 @@ private fun LoadedChat(
         }
         target.preparing.value = true
         target.error.value = null
+        val imported = mutableListOf<PendingMessageAttachment>()
+        var kept = false
         try {
-            val imported = mutableListOf<PendingMessageAttachment>()
             for (index in 0 until count) {
                 val remaining = AttachmentImportRules.remainingBytes(existing + imported)
-                val candidate = withContext(Dispatchers.IO) { read(index, remaining) }
-                AttachmentPolicy.validate(existing + imported + candidate)
-                imported += candidate
+                withContext(Dispatchers.IO) { imported += read(index, remaining) }
+                AttachmentPolicy.validate(existing + imported)
             }
             target.items += imported
+            kept = true
             haptics.play(HapticCue.SELECT)
         } catch (error: Exception) {
             if (error is kotlinx.coroutines.CancellationException) throw error
             target.error.value = error.message ?: "Couldn't add that attachment."
         } finally {
+            if (!kept) imported.forEach(PendingMessageAttachment::discard)
             target.preparing.value = false
         }
     }
 
+    val videoCopies = remember(context) { ComposerVideos.directory(context.cacheDir) }
     val pickPhotos = rememberLauncherForActivityResult(
         ActivityResultContracts.PickMultipleVisualMedia(AttachmentPolicy.MAXIMUM_ITEMS),
     ) { uris ->
@@ -437,7 +441,7 @@ private fun LoadedChat(
         val target = pickerDraft
         scope.launch {
             importInto(target, uris.size) { index, remaining ->
-                AttachmentImport.readPicked(context.contentResolver, uris, index, remaining)
+                AttachmentImport.readPicked(context.contentResolver, uris, index, remaining, videoCopies)
             }
         }
     }
@@ -446,7 +450,7 @@ private fun LoadedChat(
         val target = pickerDraft
         scope.launch {
             importInto(target, 1) { _, remaining ->
-                AttachmentImport.readDocument(context.contentResolver, uri, remaining)
+                AttachmentImport.readDocument(context.contentResolver, uri, remaining, videoCopies)
             }
         }
     }
@@ -1010,11 +1014,19 @@ private fun LoadedChat(
             sendingMessage = true
             attachmentError = null
             showingPlus = false
-            scope.launch {
+            val target = attachmentDraft
+            val total = outgoing.sumOf { it.bytes.toLong() }
+            target.uploadPercent.value = AttachmentImportRules.uploadPercent(0, total)
+            target.sendJob = scope.launch {
+                val job = coroutineContext.job
                 val sent = try {
-                    session.send(withReply(text), outgoing, chat, replyToId = replyToId)
+                    session.send(withReply(text), outgoing, chat, replyToId = replyToId) { bytes ->
+                        if (job.isActive) target.uploadPercent.value = AttachmentImportRules.uploadPercent(bytes, total)
+                    }
                 } finally {
-                    sendingMessage = false
+                    target.sending.value = false
+                    target.uploadPercent.value = null
+                    target.sendJob = null
                 }
                 if (!sent) {
                     attachmentError = session.actionError ?: "Couldn't send this message. Try again."
@@ -1029,7 +1041,10 @@ private fun LoadedChat(
                     composer.onSend()
                     publishFrom(composer)
                 }
-                if (attachments.map { it.id } == outgoing.map { it.id }) attachments.clear()
+                if (attachments.map { it.id } == outgoing.map { it.id }) {
+                    attachments.clear()
+                    outgoing.forEach(PendingMessageAttachment::discard)
+                }
                 haptics.play(HapticCue.SEND)
             }
             return
@@ -1454,6 +1469,8 @@ private fun LoadedChat(
                 dictationError = dictationError,
                 attachments = attachments,
                 sending = sendingMessage,
+                uploadPercent = attachmentDraft.uploadPercent.value,
+                onCancelUpload = { attachmentDraft.sendJob?.cancel() },
                 preparing = preparingAttachments,
                 busy = chat.busy,
                 engineCanSteer = engineCanSteer,
@@ -1513,6 +1530,7 @@ private fun LoadedChat(
                 onRemoveAttachment = { attachment ->
                     if (!preparingAttachments && !sendingMessage) {
                         attachments.removeAll { it.id == attachment.id }
+                        attachment.discard()
                         attachmentError = null
                     }
                 },

@@ -136,26 +136,7 @@ class ShareItemLoaderTest {
     fun aShareLargerThanTheCopyCeilingIsRefusedAndLeavesNoPartialFile() {
         // Image branch: iOS still uses the 25 MB copy ceiling. Without the
         // in-loop check this would finish the copy and fail later as "10 MB".
-        val photo = Uri.parse("content://$AUTHORITY/photo.png")
-        provider.types[photo.toString()] = "image/png"
-        provider.names[photo.toString()] = "photo.png"
-        shadowOf(resolver).registerInputStreamSupplier(photo) {
-            object : java.io.InputStream() {
-                private var remaining = 25L * 1_024 * 1_024 + 1
-                override fun read(): Int {
-                    if (remaining <= 0) return -1
-                    remaining -= 1
-                    return 1
-                }
-                override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
-                    if (remaining <= 0) return -1
-                    val n = minOf(length.toLong(), remaining).toInt()
-                    buffer.fill(1, offset, offset + n)
-                    remaining -= n
-                    return n
-                }
-            }
-        }
+        val photo = large("photo.png", "image/png", 25L * 1_024 * 1_024 + 1)
 
         val refusal = assertFailsWith<ShareLoadException> {
             ShareItemLoader.load(
@@ -170,6 +151,54 @@ class ShareItemLoaderTest {
 
         assertEquals("photo.png is larger than 25 MB.", refusal.message)
         assertEquals(emptyList(), inboxRoot.listFiles().orEmpty().toList())
+    }
+
+    @Test
+    fun aVideoOfUpTo100MBIsAcceptedAndALargerOneNamesThatLimit() {
+        val limit = 100L * 1_024 * 1_024
+        fun load(vararg uris: Uri) = ShareItemLoader.load(
+            sendMultiple(uris.toList()).apply { type = "*/*" },
+            resolver,
+            inboxRoot,
+        )
+
+        // Together over the 50 MB of photos and documents, which videos do not use.
+        val accepted = load(large("clip.mp4", "video/mp4", limit), content("photo.png", "image/png", png))
+        assertEquals(listOf(limit.toInt(), png.size), accepted.attachments.map { it.bytes })
+
+        assertEquals(
+            "long.mp4 is larger than 100 MB.",
+            assertFailsWith<ShareLoadException> { load(large("long.mp4", "video/mp4", limit + 1)) }.message,
+        )
+        assertEquals(
+            "notes.pdf is larger than 25 MB.",
+            assertFailsWith<ShareLoadException> { load(large("notes.pdf", "application/pdf", 25L * 1_024 * 1_024 + 1)) }.message,
+        )
+        assertEquals(emptyList(), inboxRoot.listFiles().orEmpty().toList())
+    }
+
+    private fun large(name: String, mime: String, bytes: Long): Uri {
+        val uri = Uri.parse("content://$AUTHORITY/$name")
+        provider.types[uri.toString()] = mime
+        provider.names[uri.toString()] = name
+        shadowOf(resolver).registerInputStreamSupplier(uri) {
+            object : java.io.InputStream() {
+                private var remaining = bytes
+                override fun read(): Int {
+                    if (remaining <= 0) return -1
+                    remaining -= 1
+                    return 1
+                }
+                override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
+                    if (remaining <= 0) return -1
+                    val n = minOf(length.toLong(), remaining).toInt()
+                    buffer.fill(1, offset, offset + n)
+                    remaining -= n
+                    return n
+                }
+            }
+        }
+        return uri
     }
 
     @Test

@@ -1,5 +1,6 @@
 package bot.seira.companion.core
 
+import java.io.File
 import java.net.URI
 import java.net.URLDecoder
 import java.util.UUID
@@ -14,17 +15,41 @@ import kotlinx.coroutines.async
  *
  * The bytes are app-owned: picker URIs are copied before this value is created,
  * so a later send never depends on a content provider still granting access.
+ * A video stays in [file] and [data] is empty, so its size never costs memory.
  */
-class PendingMessageAttachment(
-    val id: String = UUID.randomUUID().toString(),
+class PendingMessageAttachment private constructor(
+    val id: String,
     val data: ByteArray,
+    val file: File?,
+    val bytes: Int,
     val name: String,
     val mime: String,
     val kind: Kind,
 ) {
+    constructor(
+        id: String = UUID.randomUUID().toString(),
+        data: ByteArray,
+        name: String,
+        mime: String,
+        kind: Kind,
+    ) : this(id, data, null, data.size, name, mime, kind)
+
+    /** Takes over [file], a copy that only this attachment uses. Call [discard] when it is no longer needed. */
+    constructor(
+        file: File,
+        name: String,
+        mime: String,
+        id: String = UUID.randomUUID().toString(),
+    ) : this(
+        id, ByteArray(0), file, file.length().coerceAtMost(Int.MAX_VALUE.toLong()).toInt(), name, mime, Kind.FILE,
+    )
+
     enum class Kind { IMAGE, FILE }
 
-    val bytes: Int get() = data.size
+    /** Deletes the copy on disk, if there is one. */
+    fun discard() {
+        file?.delete()
+    }
 }
 
 class AttachmentPolicyException(message: String) : Exception(message)
@@ -36,9 +61,12 @@ class AttachmentPolicyException(message: String) : Exception(message)
  */
 object AttachmentPolicy {
     const val MAXIMUM_ITEMS: Int = 4
+    /** Photos and documents together. They are held in memory. Videos are not, so they do not count. */
     const val MAXIMUM_TOTAL_BYTES: Int = 50 * 1_024 * 1_024
     const val MAXIMUM_IMAGE_BYTES: Int = 10 * 1_024 * 1_024
     const val MAXIMUM_FILE_BYTES: Int = 25 * 1_024 * 1_024
+    /** `FILE_MAX_BYTES` of the server. */
+    const val MAXIMUM_VIDEO_BYTES: Int = 100 * 1_024 * 1_024
 
     val IMAGE_MIME_TYPES: Set<String> = setOf("image/png", "image/jpeg", "image/gif", "image/webp")
 
@@ -74,6 +102,15 @@ object AttachmentPolicy {
     fun normalizedMime(value: String): String =
         value.substringBefore(';').trim().lowercase()
 
+    fun isVideo(mime: String): Boolean = normalizedMime(mime) in VIDEO_MIME_TYPES
+
+    /** The most bytes that one file of this type may have. */
+    fun fileLimit(mime: String): Int = if (isVideo(mime)) MAXIMUM_VIDEO_BYTES else MAXIMUM_FILE_BYTES
+
+    /** What the attachments use of [MAXIMUM_TOTAL_BYTES]. */
+    fun countedBytes(attachments: List<PendingMessageAttachment>): Long =
+        attachments.filterNot { isVideo(it.mime) }.sumOf { it.bytes.toLong() }
+
     fun kindForMime(value: String): PendingMessageAttachment.Kind? {
         val mime = normalizedMime(value)
         if (mime in IMAGE_MIME_TYPES) return PendingMessageAttachment.Kind.IMAGE
@@ -84,7 +121,7 @@ object AttachmentPolicy {
     /** Throws [AttachmentPolicyException] with the sentence the composer shows. */
     fun validate(attachments: List<PendingMessageAttachment>) {
         if (attachments.size > MAXIMUM_ITEMS) throw AttachmentPolicyException(TOO_MANY_ITEMS)
-        if (attachments.sumOf { it.data.size.toLong() } > MAXIMUM_TOTAL_BYTES) {
+        if (countedBytes(attachments) > MAXIMUM_TOTAL_BYTES) {
             throw AttachmentPolicyException(TOTAL_TOO_LARGE)
         }
         for (attachment in attachments) {
@@ -94,14 +131,15 @@ object AttachmentPolicy {
             when (attachment.kind) {
                 PendingMessageAttachment.Kind.IMAGE -> {
                     if (mime !in IMAGE_MIME_TYPES) throw AttachmentPolicyException(unsupportedType(name))
-                    if (attachment.data.size > MAXIMUM_IMAGE_BYTES) {
+                    if (attachment.bytes > MAXIMUM_IMAGE_BYTES) {
                         throw AttachmentPolicyException(itemTooLarge(name, 10))
                     }
                 }
                 PendingMessageAttachment.Kind.FILE -> {
                     if (mime !in FILE_MIME_TYPES) throw AttachmentPolicyException(unsupportedType(name))
-                    if (attachment.data.size > MAXIMUM_FILE_BYTES) {
-                        throw AttachmentPolicyException(itemTooLarge(name, 25))
+                    val limit = fileLimit(mime)
+                    if (attachment.bytes > limit) {
+                        throw AttachmentPolicyException(itemTooLarge(name, limit / (1_024 * 1_024)))
                     }
                 }
             }

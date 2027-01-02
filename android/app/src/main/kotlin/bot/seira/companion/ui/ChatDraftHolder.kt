@@ -5,6 +5,7 @@ import androidx.compose.runtime.mutableStateOf
 import bot.seira.companion.core.PendingMessageAttachment
 import bot.seira.companion.core.DraftProvenance
 import bot.seira.companion.core.VolatileDraft
+import kotlinx.coroutines.Job
 
 /**
  * Memory-only drafts, separate for each thread. Only typed text is saveable.
@@ -30,6 +31,9 @@ class ChatDraftHolder {
         val items = mutableStateListOf<PendingMessageAttachment>()
         val preparing = mutableStateOf(false)
         val sending = mutableStateOf(false)
+        /** How much of a large upload is sent, while it can still be cancelled. */
+        val uploadPercent = mutableStateOf<Int?>(null)
+        var sendJob: Job? = null
         val error = mutableStateOf<String?>(null)
     }
 
@@ -85,7 +89,7 @@ class ChatDraftHolder {
 
     fun clear(chatId: String) {
         entries.remove(chatId)
-        attachments.remove(chatId)
+        attachments.remove(chatId)?.items?.forEach(PendingMessageAttachment::discard)
         threadReplies.remove(chatId)
         composers.remove(chatId)
     }

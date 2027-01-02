@@ -45,17 +45,22 @@ not establish physical-device pairing, live webhook delivery, or HTTPS behavior.
 
 ## Videos in a message
 
-MP4, MOV and WebM videos go out as files, up to 25 MB for one file and 50 MB for
-one message.
+MP4, MOV and WebM videos go out as files, up to 100 MB for one video. Photos and
+documents keep their own limits, and 50 MB together. A video does not count there.
 
-- `MessageAttachmentsTest` checks the types and the limits. `AttachmentImportTest`
+- `MessageAttachmentsTest` checks the types and the limits. `VideoSendTest` checks
+  that a video goes out from the disk in small parts, a cancelled upload, and a
+  second try after a lost connection. `AttachmentImportTest`
   checks a pick of photos and videos, and that a video over the limit is refused.
   `ShareItemLoaderTest` checks a shared video and the share target.
 - By hand: in **Photos and videos**, pick a photo and a video together and send
   them. The chat shows the photo and a video card. Tap the card: the video plays.
-- By hand: pick a video over 25 MB from **Photos and videos**, and again from
+- By hand: pick a video over 100 MB from **Photos and videos**, and again from
   **Files**. The message names the limit, and the draft stays.
 - By hand: share a video from the gallery to Seira and send it.
+- By hand: send a video of 25 MB to 100 MB. The message box counts up in percent.
+  Tap **Cancel**: the draft stays. Send it again, and turn off the network during
+  the upload: an error shows and the draft stays. Do the same from the share sheet.
 
 ## Local evidence — 2026-09-18
 

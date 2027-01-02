@@ -47,6 +47,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -180,7 +181,7 @@ private fun LiveStatusLine(text: String) {
 
 /** A quiet progress line above the field — `ProgressView` plus a caption on iOS. */
 @Composable
-private fun ComposerStatusLine(text: String) {
+private fun ComposerStatusLine(text: String, onCancel: (() -> Unit)? = null) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -190,7 +191,19 @@ private fun ComposerStatusLine(text: String) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 2.dp)
-        Text(text = text, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = secondaryTint, maxLines = 1)
+        Text(
+            text = text,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.Medium,
+            color = secondaryTint,
+            maxLines = 1,
+            modifier = Modifier.weight(1f, fill = false),
+        )
+        if (onCancel != null) {
+            TextButton(onClick = onCancel) {
+                Text(stringResource(R.string.mobile_cancel_77dfd213), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            }
+        }
     }
 }
 
@@ -263,6 +276,9 @@ internal fun ChatComposer(
     onTool: (ComposerTool) -> Unit = {},
     /** The row of format buttons shows over the field. */
     formatOpen: Boolean = false,
+    /** How much of a large upload is sent, while it can still be cancelled. */
+    uploadPercent: Int? = null,
+    onCancelUpload: () -> Unit = {},
 ) {
     val colors = Seira.colors
     val canSend = AttachmentImportRules.canSend(draft, attachments.size, preparing, sending)
@@ -308,7 +324,12 @@ internal fun ChatComposer(
         // What is in flight, in the order iOS stacks them: the send or the
         // import, then a file on its way, then whatever went wrong.
         if (inFlight) {
-            ComposerStatusLine(stringResource(if (preparing) R.string.mobile_preparing_attachments_343475f3 else R.string.mobile_sending_cf765512))
+            when {
+                preparing -> ComposerStatusLine(stringResource(R.string.mobile_preparing_attachments_343475f3))
+                uploadPercent != null ->
+                    ComposerStatusLine(stringResource(R.string.composer_sending_percent, uploadPercent), onCancel = onCancelUpload)
+                else -> ComposerStatusLine(stringResource(R.string.mobile_sending_cf765512))
+            }
         }
         if (openingFileName != null) {
             ComposerStatusLine(stringResource(R.string.mobile_chat_opening_file, openingFileName))

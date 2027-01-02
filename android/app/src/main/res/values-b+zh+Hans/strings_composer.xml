@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="composer_hint_group">发消息给群组</string>
+    <string name="composer_sending_percent">正在发送… %1$d%%</string>
     <string name="composer_mode_title">审批</string>
     <string name="composer_mode_unset">审批</string>
     <string name="composer_mode_chip_a11y">审批模式：%1$s。点按可更改。</string>

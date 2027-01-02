@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="composer_hint_group">Nachricht an die Gruppe</string>
+    <string name="composer_sending_percent">Wird gesendet… %1$d %%</string>
     <string name="composer_mode_title">Freigaben</string>
     <string name="composer_mode_unset">Freigaben</string>
     <string name="composer_mode_chip_a11y">Freigabemodus: %1$s. Zum Ändern tippen.</string>

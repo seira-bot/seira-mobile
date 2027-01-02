@@ -55,6 +55,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
@@ -102,6 +104,7 @@ private fun ShareSheetContent(
     var items by remember { mutableStateOf(sheet.items) }
     var pendingDelivery by remember { mutableStateOf(sheet.pendingDelivery) }
     var sendJob by remember { mutableStateOf<Job?>(null) }
+    var uploadPercent by remember { mutableStateOf<Int?>(null) }
     var choosingComputer by remember { mutableStateOf(false) }
     var choosingDestination by remember { mutableStateOf(false) }
 
@@ -243,11 +246,17 @@ private fun ShareSheetContent(
             try {
                 // An upload has its own limit: it stops when no bytes move, not after a fixed time.
                 val uploaded = mutableListOf<SharedAttachmentReference>()
+                val job = coroutineContext.job
+                val total = ownedItems?.attachments.orEmpty().sumOf { it.bytes.toLong() }
+                var finished = 0L
+                uploadPercent = AttachmentImportRules.uploadPercent(0, total)
                 if (ownedItems != null) {
                     for (attachment in ownedItems.attachments) {
-                        val data = withContext(Dispatchers.IO) { attachment.file.readBytes() }
+                        val before = finished
+                        finished += attachment.bytes
                         when (attachment.kind) {
                             LocalShareAttachment.Kind.IMAGE -> {
+                                val data = withContext(Dispatchers.IO) { attachment.file.readBytes() }
                                 val path = session.withPairedShareClient(computerId) { client ->
                                     client.uploadImage(data, attachment.mime, attachment.id)
                                 }
@@ -259,7 +268,9 @@ private fun ShareSheetContent(
                             }
                             LocalShareAttachment.Kind.FILE -> {
                                 val uploadedFile = session.withPairedShareClient(computerId) { client ->
-                                    client.uploadFile(data, attachment.name, attachment.mime, attachment.id)
+                                    client.uploadFile(attachment.file, attachment.name, attachment.mime, attachment.id) { sent ->
+                                        if (job.isActive) uploadPercent = AttachmentImportRules.uploadPercent(before + sent, total)
+                                    }
                                 }
                                 uploaded += SharedAttachmentReference(
                                     uploadedFile.path,
@@ -270,6 +281,8 @@ private fun ShareSheetContent(
                         }
                     }
                 }
+                uploadPercent = null
+                ensureActive()
                 val message = SharedMessageComposer.compose(
                     instruction = instruction,
                     text = ownedItems?.text.orEmpty(),
@@ -305,6 +318,8 @@ private fun ShareSheetContent(
                 }
                 fail(ShareLoadException(SharePolicy.sendTimedOut()), preservePrepared = preserve)
             } catch (error: CancellationException) {
+                // The person stopped the upload. What they shared is still here to send again.
+                if (items != null) phase = ShareSheetPhase.READY
                 throw error
             } catch (error: Throwable) {
                 val preserve = pendingDelivery != null && SharePolicy.shouldPreservePreparedDelivery(error)
@@ -314,6 +329,7 @@ private fun ShareSheetContent(
                 }
                 fail(error, preservePrepared = preserve)
             } finally {
+                uploadPercent = null
                 sendJob = null
             }
         }
@@ -369,7 +385,12 @@ private fun ShareSheetContent(
                 HeaderBackButton(onBack = { if (canCancel) cancel() })
                 Column(modifier = Modifier.weight(1f)) {
                     Text(stringResource(R.string.mobile_send_to_openmausbot_4dffcb75), fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
-                    Text(localizedMobileCopy(headerSubtitle(phase)), color = secondaryTint, fontSize = 13.sp)
+                    Text(
+                        uploadPercent?.let { stringResource(R.string.composer_sending_percent, it) }
+                            ?: localizedMobileCopy(headerSubtitle(phase)),
+                        color = secondaryTint,
+                        fontSize = 13.sp,
+                    )
                 }
                 if (phase == ShareSheetPhase.SENDING) {
                     CircularProgressIndicator(modifier = Modifier.size(22.dp), strokeWidth = 2.dp)
@@ -479,6 +500,9 @@ private fun ShareSheetContent(
                     .padding(horizontal = 16.dp, vertical = 10.dp),
                 horizontalArrangement = Arrangement.End,
             ) {
+                if (uploadPercent != null) {
+                    TextButton(onClick = { sendJob?.cancel() }) { Text(stringResource(R.string.mobile_cancel_77dfd213)) }
+                }
                 if (phase == ShareSheetPhase.FAILED) {
                     TextButton(onClick = ::retry) { Text(if (pendingDelivery != null) stringResource(R.string.mobile_retry_send_6a2d9259) else stringResource(R.string.mobile_try_again_042c862e)) }
                 }

@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="composer_hint_group">傳訊息給群組</string>
+    <string name="composer_sending_percent">傳送中… %1$d%%</string>
     <string name="composer_mode_title">核准</string>
     <string name="composer_mode_unset">核准</string>
     <string name="composer_mode_chip_a11y">核准模式：%1$s。點一下即可變更。</string>

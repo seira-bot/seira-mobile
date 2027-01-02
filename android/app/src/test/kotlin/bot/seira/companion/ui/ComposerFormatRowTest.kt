@@ -125,10 +125,26 @@ class ComposerFormatRowTest {
         compose.onNodeWithText("Hide the format buttons", useUnmergedTree = true).assertExists()
     }
 
+    @Test
+    fun `a large upload says how far it is and can be cancelled`() {
+        var cancelled = 0
+        showComposer(uploadPercent = 42, onCancelUpload = { cancelled += 1 })
+
+        compose.onNodeWithText("Sending… 42%", useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("Cancel").performClick()
+
+        compose.runOnIdle { assertEquals(1, cancelled) }
+    }
+
     private fun selection(): TextRange =
         compose.onNode(hasSetTextAction()).fetchSemanticsNode().config[SemanticsProperties.TextSelectionRange]
 
-    private fun showComposer(formatOpen: Boolean = false, dictationLocked: Boolean = false) = show {
+    private fun showComposer(
+        formatOpen: Boolean = false,
+        dictationLocked: Boolean = false,
+        uploadPercent: Int? = null,
+        onCancelUpload: () -> Unit = {},
+    ) = show {
         ChatComposer(
             name = chat.name,
             draft = draft,
@@ -148,7 +164,9 @@ class ComposerFormatRowTest {
             chips = emptyList(),
             onSelectChip = {},
             attachments = emptyList(),
-            sending = false,
+            sending = uploadPercent != null,
+            uploadPercent = uploadPercent,
+            onCancelUpload = onCancelUpload,
             preparing = false,
             busy = false,
             engineCanSteer = false,

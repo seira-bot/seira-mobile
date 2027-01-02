@@ -9,6 +9,7 @@ import android.net.Uri
 import android.os.Build
 import android.webkit.MimeTypeMap
 import androidx.exifinterface.media.ExifInterface
+import bot.seira.companion.core.AttachmentPolicy
 import bot.seira.companion.ui.ShareLoadException
 import bot.seira.companion.ui.SharePolicy
 import java.io.File
@@ -39,9 +40,6 @@ data class LoadedShareItems(
  */
 object ShareItemLoader {
     private const val COPY_CHUNK_BYTES = 64 * 1_024
-    /** iOS copy ceiling for both image and file branches (`ShareItemLoader.swift:268`). */
-    private const val COPY_LIMIT_MB = 25
-    private const val COPY_LIMIT_BYTES = COPY_LIMIT_MB * 1_024L * 1_024L
     private const val THUMBNAIL_MAX_PIXELS = 3_072
 
     fun load(intent: Intent?, resolver: ContentResolver, inboxRoot: File): LoadedShareItems {
@@ -121,7 +119,7 @@ object ShareItemLoader {
                 }
                 SharePolicy.StreamKind.IMAGE, SharePolicy.StreamKind.FILE -> {
                     val copied = copyUri(resolver, intent, uri, inbox, kind)
-                    attachmentBytes += copied.bytes
+                    if (!AttachmentPolicy.isVideo(copied.mime)) attachmentBytes += copied.bytes
                     if (attachmentBytes > SharePolicy.MAXIMUM_TOTAL_ATTACHMENT_BYTES) {
                         throw ShareLoadException(SharePolicy.tooLarge("Those files together", 50))
                     }
@@ -214,9 +212,15 @@ object ShareItemLoader {
     ): LocalShareAttachment {
         val displayName = safeName(nameOf(resolver, uri) ?: "item")
         val mime = mimeOf(resolver, intent, uri)?.lowercase()?.substringBefore(';')?.trim().orEmpty()
+        // A sender can name only a wildcard such as video/*, and then the file name has the type.
+        val fileMime = mime.takeIf { it in SharePolicy.FILE_MIMES }
+            ?: SharePolicy.mimeForExtension(displayName.substringAfterLast('.', ""))
+            ?: mime
+        // An image past its own limit is copied too, because it can still be made smaller.
+        val limitBytes = AttachmentPolicy.fileLimit(if (kind == SharePolicy.StreamKind.FILE) fileMime else mime)
         val target = File(inbox, "${UUID.randomUUID()}-$displayName")
         val size = runCatching {
-            copyBounded(resolver, uri, target, displayName)
+            copyBounded(resolver, uri, target, displayName, limitBytes)
         }.getOrElse { error ->
             runCatching { target.delete() }
             if (error is ShareLoadException) throw error
@@ -237,14 +241,6 @@ object ShareItemLoader {
             target.delete()
             return converted ?: throw ShareLoadException(SharePolicy.tooLarge(displayName, 10))
         }
-        // A sender can name only a wildcard such as video/*, and then the file name has the type.
-        val fileMime = resolvedMime.takeIf { it in SharePolicy.FILE_MIMES }
-            ?: SharePolicy.mimeForExtension(displayName.substringAfterLast('.', ""))
-            ?: resolvedMime
-        if (size > SharePolicy.MAXIMUM_FILE_BYTES.toLong()) {
-            target.delete()
-            throw ShareLoadException(SharePolicy.tooLarge(displayName, 25))
-        }
         if (fileMime !in SharePolicy.FILE_MIMES) {
             target.delete()
             throw ShareLoadException(SharePolicy.unsupportedDocument(displayName))
@@ -262,6 +258,7 @@ object ShareItemLoader {
         uri: Uri,
         target: File,
         displayName: String,
+        limitBytes: Int,
     ): Long {
         val input = resolver.openInputStream(uri)
             ?: throw ShareLoadException(SharePolicy.unreadable(displayName))
@@ -272,8 +269,8 @@ object ShareItemLoader {
                 while (true) {
                     val read = source.read(buffer)
                     if (read < 0) break
-                    if (copied + read > COPY_LIMIT_BYTES) {
-                        throw ShareLoadException(SharePolicy.tooLarge(displayName, COPY_LIMIT_MB))
+                    if (copied + read > limitBytes) {
+                        throw ShareLoadException(SharePolicy.tooLarge(displayName, limitBytes / (1_024 * 1_024)))
                     }
                     output.write(buffer, 0, read)
                     copied += read

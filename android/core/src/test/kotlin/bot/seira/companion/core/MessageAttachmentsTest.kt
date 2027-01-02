@@ -1,5 +1,7 @@
 package bot.seira.companion.core
 
+import java.io.File
+import java.io.RandomAccessFile
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -104,20 +106,36 @@ class MessageAttachmentsTest {
             assertEquals(PendingMessageAttachment.Kind.FILE, AttachmentPolicy.kindForMime(mime), mime)
         }
         assertNull(AttachmentPolicy.kindForMime("video/x-msvideo"))
-        fun clip(bytes: Int) =
-            PendingMessageAttachment(data = ByteArray(bytes), name = "clip.mp4", mime = "video/mp4", kind = PendingMessageAttachment.Kind.FILE)
+        fun clip(bytes: Long): PendingMessageAttachment {
+            val file = File.createTempFile("clip", ".mp4").apply { deleteOnExit() }
+            RandomAccessFile(file, "rw").use { it.setLength(bytes) }
+            return PendingMessageAttachment(file = file, name = "clip.mp4", mime = "video/mp4")
+        }
+        val limit = AttachmentPolicy.MAXIMUM_VIDEO_BYTES.toLong()
+        val full = clip(limit)
+        assertEquals(PendingMessageAttachment.Kind.FILE, full.kind)
+        assertEquals(0, full.data.size)
         AttachmentPolicy.validate(
             listOf(
                 PendingMessageAttachment(data = byteArrayOf(1), name = "Photo.jpg", mime = "image/jpeg", kind = PendingMessageAttachment.Kind.IMAGE),
-                clip(AttachmentPolicy.MAXIMUM_FILE_BYTES),
+                full,
+                full,
+                PendingMessageAttachment(data = ByteArray(AttachmentPolicy.MAXIMUM_FILE_BYTES), name = "notes.pdf", mime = "application/pdf", kind = PendingMessageAttachment.Kind.FILE),
             ),
         )
         assertEquals(
-            "clip.mp4 is larger than 25 MB.",
+            "clip.mp4 is larger than 100 MB.",
             assertFailsWith<AttachmentPolicyException> {
-                AttachmentPolicy.validate(listOf(clip(AttachmentPolicy.MAXIMUM_FILE_BYTES + 1)))
+                AttachmentPolicy.validate(listOf(clip(limit + 1)))
             }.message,
         )
+        val document = PendingMessageAttachment(data = ByteArray(AttachmentPolicy.MAXIMUM_FILE_BYTES + 1), name = "notes.pdf", mime = "application/pdf", kind = PendingMessageAttachment.Kind.FILE)
+        assertEquals(
+            "notes.pdf is larger than 25 MB.",
+            assertFailsWith<AttachmentPolicyException> { AttachmentPolicy.validate(listOf(document)) }.message,
+        )
+        full.discard()
+        assertEquals(false, full.file?.exists())
     }
 
     @Test

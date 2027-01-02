@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="composer_hint_group">Сообщение группе</string>
+    <string name="composer_sending_percent">Отправка… %1$d %%</string>
     <string name="composer_mode_title">Согласования</string>
     <string name="composer_mode_unset">Согласования</string>
     <string name="composer_mode_chip_a11y">Режим согласования: %1$s. Нажмите, чтобы изменить.</string>

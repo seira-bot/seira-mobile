@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="composer_hint_group">그룹에 메시지 보내기</string>
+    <string name="composer_sending_percent">보내는 중… %1$d%%</string>
     <string name="composer_mode_title">승인</string>
     <string name="composer_mode_unset">승인</string>
     <string name="composer_mode_chip_a11y">승인 모드: %1$s. 눌러서 변경하세요.</string>

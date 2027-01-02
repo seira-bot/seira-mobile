@@ -2261,14 +2261,17 @@ class Session(
         replyToId: String? = null,
         threadRootId: String? = null,
         alsoInRoom: Boolean = false,
+        onUploaded: (Long) -> Unit = {},
     ): Boolean =
         sendForReceipt(
             text, attachments, to, replyToId = replyToId, threadRootId = threadRootId, alsoInRoom = alsoInRoom,
+            onUploaded = onUploaded,
         ) != null
 
     /**
      * [send], with what the computer did with the message. Null when it did not arrive. With [expected], nothing leaves the
      * phone unless that runtime is still the one that supplies the client. Ask [isCurrent] why a null came back.
+     * [onUploaded] gets the bytes of all [attachments] sent so far. It can run on a network thread.
      */
     suspend fun sendForReceipt(
         text: String,
@@ -2278,6 +2281,7 @@ class Session(
         replyToId: String? = null,
         threadRootId: String? = null,
         alsoInRoom: Boolean = false,
+        onUploaded: (Long) -> Unit = {},
     ): SendReceipt? {
         val (activeClient, binding) = bound() ?: run {
             _actionError.value = "This computer is offline."
@@ -2313,9 +2317,13 @@ class Session(
             if (attachmentSendIds.size >= 20 && key !in attachmentSendIds) attachmentSendIds.clear()
             val sendId = attachmentSendIds.getOrPut(key) { UUID.randomUUID().toString() }
 
+            var finished = 0L
             val uploaded = attachments.map { attachment ->
                 currentCoroutineContext().ensureActive()
                 val mime = AttachmentPolicy.normalizedMime(attachment.mime)
+                val before = finished
+                val onSent = { sent: Long -> onUploaded(before + sent) }
+                finished += attachment.bytes
                 when (attachment.kind) {
                     PendingMessageAttachment.Kind.IMAGE -> SharedAttachmentReference(
                         path = activeClient.uploadImage(attachment.data, mime, attachment.id),
@@ -2323,11 +2331,18 @@ class Session(
                         displayName = attachment.name,
                     )
                     PendingMessageAttachment.Kind.FILE -> {
-                        val file = activeClient.uploadFile(attachment.data, attachment.name, mime, attachment.id)
+                        val stored = attachment.file
+                        val file = if (stored != null) {
+                            activeClient.uploadFile(stored, attachment.name, mime, attachment.id, onSent)
+                        } else {
+                            activeClient.uploadFile(attachment.data, attachment.name, mime, attachment.id, onSent)
+                        }
                         SharedAttachmentReference(file.path, SharedAttachmentKind.FILE, file.name)
                     }
                 }
             }
+            onUploaded(finished)
+            currentCoroutineContext().ensureActive()
             val message = SharedMessageComposer.compose(
                 instruction = text,
                 text = emptyList(),

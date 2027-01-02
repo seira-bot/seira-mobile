@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="composer_hint_group">Message au groupe</string>
+    <string name="composer_sending_percent">Envoi… %1$d %%</string>
     <string name="composer_mode_title">Approbations</string>
     <string name="composer_mode_unset">Approbations</string>
     <string name="composer_mode_chip_a11y">Mode d\'approbation : %1$s. Touchez pour changer.</string>

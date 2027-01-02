@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="composer_hint_group">Nhắn cho nhóm</string>
+    <string name="composer_sending_percent">Đang gửi… %1$d%%</string>
     <string name="composer_mode_title">Phê duyệt</string>
     <string name="composer_mode_unset">Phê duyệt</string>
     <string name="composer_mode_chip_a11y">Chế độ phê duyệt: %1$s. Chạm để đổi.</string>

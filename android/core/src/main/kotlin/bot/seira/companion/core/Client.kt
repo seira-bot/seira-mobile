@@ -1,5 +1,6 @@
 package bot.seira.companion.core
 
+import java.io.File
 import java.io.IOException
 import java.net.Inet6Address
 import java.net.InetAddress
@@ -44,12 +45,17 @@ import okhttp3.Headers
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.Interceptor
+import okhttp3.MediaType
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
+import okio.Buffer
+import okio.BufferedSink
+import okio.Source
+import okio.source
 
 internal data class ConnectionEndpoint(val baseUrl: HttpUrl, val dns: Dns)
 
@@ -327,6 +333,11 @@ class CompanionClient internal constructor(
         .connectTimeout(ACTION_TIMEOUT_SECONDS, TimeUnit.SECONDS)
         .readTimeout(ACTION_TIMEOUT_SECONDS, TimeUnit.SECONDS)
         .writeTimeout(ACTION_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+        .build()
+
+    /** A relay or tunnel can still be passing on the end of a large upload after the phone has sent it. */
+    private val fileUploadClient = transferClient.newBuilder()
+        .readTimeout(UPLOAD_ANSWER_TIMEOUT_SECONDS, TimeUnit.SECONDS)
         .build()
 
     private val streamingClient = guardedClient.newBuilder()
@@ -1385,14 +1396,45 @@ class CompanionClient internal constructor(
     }
 
     /** Upload a supported document. The server picks its storage path; [name] is display metadata. */
-    suspend fun uploadFile(data: ByteArray, name: String, mime: String, uploadId: String? = null): UploadedFile {
+    suspend fun uploadFile(
+        data: ByteArray,
+        name: String,
+        mime: String,
+        uploadId: String? = null,
+        onSent: (Long) -> Unit = {},
+    ): UploadedFile = uploadFile(data.size.toLong(), name, mime, uploadId, onSent) { Buffer().write(data) }
+
+    /** Upload a file from disk. It is read while it is sent, so memory use does not depend on its size. */
+    suspend fun uploadFile(
+        file: File,
+        name: String,
+        mime: String,
+        uploadId: String? = null,
+        onSent: (Long) -> Unit = {},
+    ): UploadedFile {
+        if (!file.isFile) throw APIError.Transport("Seira couldn't read $name. Try exporting it to Files first.")
+        return uploadFile(file.length(), name, mime, uploadId, onSent) { file.source() }
+    }
+
+    /** [onSent] gets the bytes sent so far, on a network thread. It starts again from zero when a request is repeated. */
+    private suspend fun uploadFile(
+        bytes: Long,
+        name: String,
+        mime: String,
+        uploadId: String?,
+        onSent: (Long) -> Unit,
+        open: () -> Source,
+    ): UploadedFile {
         if (!validUploadId(uploadId)) throw APIError.BadUrl
         val displayName = name.substringAfterLast('/').substringAfterLast('\\').trim()
         val normalized = mime.lowercase()
         if (
             displayName.isEmpty() || displayName.toByteArray().size > 255 ||
-            !validUploadMime(normalized) || data.size > SHARE_FILE_MAX_BYTES
-        ) throw APIError.Transport("Choose a file up to 25 MB with a valid filename.")
+            !validUploadMime(normalized) || bytes > AttachmentPolicy.fileLimit(normalized)
+        ) {
+            val limit = AttachmentPolicy.fileLimit(normalized) / (1_024 * 1_024)
+            throw APIError.Transport("Choose a file up to $limit MB with a valid filename.")
+        }
         val saved = send<FileUploadResponse>(
             makeRequest(
                 "POST",
@@ -1401,9 +1443,9 @@ class CompanionClient internal constructor(
                     add("name" to displayName)
                     uploadId?.let { add("uploadId" to it) }
                 },
-                rawBody = data.toRequestBody(normalized.toMediaType()),
+                rawBody = UploadBody(normalized.toMediaType(), bytes, open, onSent),
             ),
-            transferClient,
+            fileUploadClient,
         )
         val returnedName = saved.name.trim()
         if (!validUploadedPath(saved.path) || !validUploadedName(returnedName)) {
@@ -2146,6 +2188,27 @@ class CompanionClient internal constructor(
             .build()
     }
 
+    private class UploadBody(
+        private val type: MediaType,
+        private val bytes: Long,
+        private val open: () -> Source,
+        private val onSent: (Long) -> Unit,
+    ) : RequestBody() {
+        override fun contentType() = type
+        override fun contentLength() = bytes
+        override fun writeTo(sink: BufferedSink) = open().use { source ->
+            var sent = 0L
+            onSent(0)
+            while (true) {
+                val count = source.read(sink.buffer, UPLOAD_PART_BYTES)
+                if (count < 0) break
+                sink.emitCompleteSegments()
+                sent += count
+                onSent(sent)
+            }
+        }
+    }
+
     /** OkHttp sends such a body once: it does not repeat the request when a connection drops or on a 408 or 503. */
     private fun oneShot(body: RequestBody) = object : RequestBody() {
         override fun contentType() = body.contentType()
@@ -2292,6 +2355,8 @@ class CompanionClient internal constructor(
         const val BULK_DELETE_CHUNK = 200
 
         private const val ACTION_TIMEOUT_SECONDS = 20L
+        private const val UPLOAD_ANSWER_TIMEOUT_SECONDS = 90L
+        private const val UPLOAD_PART_BYTES = 64L * 1_024
         private const val SIDECAR_WAIT_TIMEOUT_SECONDS = 35L
         private const val CREDENTIAL_TIMEOUT_SECONDS = 115L
         private const val PHONE_JOB_POLL_TIMEOUT_SECONDS = 40L
@@ -2300,7 +2365,6 @@ class CompanionClient internal constructor(
         private const val CLAUDE_UPDATE_TIMEOUT_SECONDS = 200L
         private const val STREAM_IDLE_TIMEOUT_SECONDS = 90L
         private const val AVATAR_MAX_BYTES = 10 * 1_024 * 1_024
-        const val SHARE_FILE_MAX_BYTES = 25 * 1_024 * 1_024
         const val MAXIMUM_FILE_DOWNLOAD_BYTES = AttachmentPolicy.MAXIMUM_FILE_BYTES
 
         /**

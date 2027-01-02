@@ -622,7 +622,7 @@ class ClientTest {
         seen.drop(1).forEach { assertEquals(0L, it.callTimeoutNanos, it.path) }
         seen.forEach { timeouts ->
             assertEquals(20_000, timeouts.connectMs)
-            assertEquals(20_000, timeouts.readMs)
+            assertEquals(if (timeouts.path == "/api/files") 90_000 else 20_000, timeouts.readMs)
             assertEquals(20_000, timeouts.writeMs)
         }
     }

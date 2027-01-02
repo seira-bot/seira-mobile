@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="composer_hint_group">समूह को संदेश</string>
+    <string name="composer_sending_percent">भेजा जा रहा है… %1$d%%</string>
     <string name="composer_mode_title">अनुमोदन</string>
     <string name="composer_mode_unset">अनुमोदन</string>
     <string name="composer_mode_chip_a11y">अनुमोदन मोड: %1$s। बदलने के लिए टैप करें।</string>

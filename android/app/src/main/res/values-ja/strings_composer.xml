@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="composer_hint_group">グループにメッセージ</string>
+    <string name="composer_sending_percent">送信中… %1$d%%</string>
     <string name="composer_mode_title">承認</string>
     <string name="composer_mode_unset">承認</string>
     <string name="composer_mode_chip_a11y">承認モード: %1$s。タップして変更します。</string>

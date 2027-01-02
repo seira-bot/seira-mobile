@@ -37,6 +37,14 @@ class AttachmentRulesTest {
     }
 
     @Test
+    fun `only a large upload shows its progress, and not when every byte is sent`() {
+        assertEquals(null, AttachmentImportRules.uploadPercent(0, 999_999))
+        assertEquals(0, AttachmentImportRules.uploadPercent(0, 100_000_000))
+        assertEquals(99, AttachmentImportRules.uploadPercent(99_999_999, 100_000_000))
+        assertEquals(null, AttachmentImportRules.uploadPercent(100_000_000, 100_000_000))
+    }
+
+    @Test
     fun `adding stops at four and while anything is in flight`() {
         assertTrue(AttachmentImportRules.canAdd(3, preparing = false, sending = false))
         assertFalse(AttachmentImportRules.canAdd(4, preparing = false, sending = false))

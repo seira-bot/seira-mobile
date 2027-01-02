@@ -55,6 +55,7 @@ import bot.seira.companion.storage.AlwaysOnPreferences
 import bot.seira.companion.storage.DataStoreConnectionStore
 import bot.seira.companion.storage.OnboardingPreferences
 import bot.seira.companion.storage.KeystoreTokenStore
+import bot.seira.companion.ui.ComposerVideos
 import bot.seira.companion.ui.FilePreviews
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -137,6 +138,7 @@ class SeiraApp : Application() {
         if (processName != packageName) return
         shareInbox = ShareInbox()
         ShareInbox.cleanStale(cacheDir)
+        ComposerVideos.cleanStale(cacheDir)
         // Launch stays non-blocking. The preview store awaits the shared
         // completion barrier on its own IO coroutine before writing anything.
         FilePreviews.startStaleCleanup(this, appScope)
