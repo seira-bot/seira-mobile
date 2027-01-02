@@ -42,7 +42,7 @@ enum ShareItemLoadingError: LocalizedError {
         case .appGroupUnavailable:
             return "Seira couldn't open its secure sharing folder. Open the app once, then try again."
         case .nothingSupported:
-            return "There isn't any text, link, image, or supported document to send."
+            return "There isn't any text, link, image, video, or supported document to send."
         case .tooManyItems:
             return "Send up to \(AttachmentPolicy.maximumItems) items at a time."
         case .tooMuchText:
@@ -50,7 +50,7 @@ enum ShareItemLoadingError: LocalizedError {
         case let .tooLarge(name, limit):
             return "\(name) is larger than \(limit) MB."
         case let .unsupportedDocument(name):
-            return "\(name) isn't a supported document. Try PDF, text, Word, Excel, or PowerPoint."
+            return "\(name) isn't a supported file. Try a video, PDF, text, Word, Excel, or PowerPoint."
         case let .unreadable(name):
             return "Seira couldn't read \(name). Try exporting it to Files first."
         }
@@ -193,7 +193,7 @@ enum ShareItemLoader {
                   !type.conforms(to: .url),
                   !type.conforms(to: .plainText),
                   let mime = type.preferredMIMEType?.lowercased(),
-                  AttachmentPolicy.documentMIMETypes.contains(mime)
+                  AttachmentPolicy.fileMIMETypes.contains(mime)
             else { continue }
             return DocumentRepresentation(identifier: identifier, mime: mime, type: type)
         }
@@ -205,7 +205,7 @@ enum ShareItemLoader {
         guard let suggestedName = provider.suggestedName,
               let inferred = UTType(filenameExtension: (suggestedName as NSString).pathExtension),
               let mime = inferred.preferredMIMEType?.lowercased(),
-              AttachmentPolicy.documentMIMETypes.contains(mime),
+              AttachmentPolicy.fileMIMETypes.contains(mime),
               let identifier = provider.registeredTypeIdentifiers.first(where: { identifier in
                   guard let type = UTType(identifier) else { return false }
                   return type.conforms(to: .data)
@@ -330,7 +330,7 @@ enum ShareItemLoader {
                     let inferred = UTType(filenameExtension: source.pathExtension)
                     let mime = inferred?.preferredMIMEType?.lowercased() ?? "application/octet-stream"
                     let name = safeName(suggestedName ?? source.lastPathComponent, type: inferred)
-                    guard AttachmentPolicy.documentMIMETypes.contains(mime) else {
+                    guard AttachmentPolicy.fileMIMETypes.contains(mime) else {
                         throw ShareItemLoadingError.unsupportedDocument(name)
                     }
                     let copied = try copyRegularFile(

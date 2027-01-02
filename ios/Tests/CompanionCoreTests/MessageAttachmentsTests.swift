@@ -1,4 +1,5 @@
 import Foundation
+import UniformTypeIdentifiers
 import XCTest
 @testable import CompanionCore
 
@@ -112,5 +113,72 @@ final class MessageAttachmentsTests: XCTestCase {
         ])) {
             XCTAssertEqual($0 as? AttachmentPolicyError, .itemTooLarge(name: "huge.png", limitMB: 10))
         }
+    }
+
+    func testVideosAreFilesAndMixWithPhotos() throws {
+        for mime in ["video/mp4", "video/quicktime", "video/webm", "VIDEO/MP4; codecs=avc1"] {
+            XCTAssertEqual(AttachmentPolicy.kind(forMIME: mime), .file, mime)
+        }
+        XCTAssertNil(AttachmentPolicy.kind(forMIME: "video/x-msvideo"))
+        XCTAssertNoThrow(try AttachmentPolicy.validate([
+            PendingMessageAttachment(data: Data([1]), name: "Photo.jpg", mime: "image/jpeg", kind: .image),
+            PendingMessageAttachment(data: Data([1]), name: "IMG_1.MOV", mime: "video/quicktime", kind: .file),
+        ]))
+    }
+
+    func testPickerItemIsAVideoOnlyWithoutAnImageType() {
+        XCTAssertTrue(AttachmentPolicy.isVideo([.quickTimeMovie]))
+        XCTAssertTrue(AttachmentPolicy.isVideo([.mpeg4Movie]))
+        XCTAssertFalse(AttachmentPolicy.isVideo([.livePhoto, .heic, .quickTimeMovie]))
+        XCTAssertFalse(AttachmentPolicy.isVideo([.jpeg]))
+        XCTAssertFalse(AttachmentPolicy.isVideo([]))
+    }
+
+    func testReadFileKeepsTheVideoAsItIs() throws {
+        let url = try temporaryFile("clip.mp4", bytes: 12)
+        let video = try AttachmentPolicy.readFile(at: url, name: "clip.mp4", mime: "video/mp4")
+        XCTAssertEqual(video.data, try Data(contentsOf: url))
+        XCTAssertEqual(video.name, "clip.mp4")
+        XCTAssertEqual(video.mime, "video/mp4")
+        XCTAssertEqual(video.kind, .file)
+    }
+
+    func testReadFileNamesTheLimitThatWasPassed() throws {
+        let limit = AttachmentPolicy.maximumFileBytes
+        let full = try temporaryFile("full.mov", bytes: limit)
+        XCTAssertEqual(
+            try AttachmentPolicy.readFile(at: full, name: "full.mov", mime: "video/quicktime").bytes, limit
+        )
+        let long = try temporaryFile("long.mov", bytes: limit + 1)
+        XCTAssertThrowsError(
+            try AttachmentPolicy.readFile(at: long, name: "long.mov", mime: "video/quicktime")
+        ) {
+            XCTAssertEqual($0 as? AttachmentPolicyError, .itemTooLarge(name: "long.mov", limitMB: 25))
+            XCTAssertEqual($0.localizedDescription, "long.mov is larger than 25 MB.")
+        }
+        XCTAssertThrowsError(try AttachmentPolicy.readFile(
+            at: full, name: "full.mov", mime: "video/quicktime",
+            usedBytes: AttachmentPolicy.maximumTotalBytes - limit + 1
+        )) {
+            XCTAssertEqual($0 as? AttachmentPolicyError, .totalTooLarge)
+        }
+        XCTAssertThrowsError(
+            try AttachmentPolicy.readFile(at: full, name: "full.avi", mime: "video/x-msvideo")
+        ) {
+            XCTAssertEqual($0 as? AttachmentPolicyError, .unsupportedType("full.avi"))
+        }
+    }
+
+    /// Sparse, so a file at the size limit costs no disk space.
+    private func temporaryFile(_ name: String, bytes: Int) throws -> URL {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        addTeardownBlock { try? FileManager.default.removeItem(at: folder) }
+        let url = folder.appendingPathComponent(name)
+        XCTAssertTrue(FileManager.default.createFile(atPath: url.path, contents: nil))
+        let handle = try FileHandle(forWritingTo: url)
+        try handle.truncate(atOffset: UInt64(bytes))
+        try handle.close()
+        return url
     }
 }

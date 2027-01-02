@@ -1,8 +1,10 @@
 import CompanionCore
+import CoreTransferable
 import ImageIO
 import QuickLook
 import SwiftUI
 import UIKit
+import UniformTypeIdentifiers
 
 private struct SendableAttachmentImage: @unchecked Sendable {
     let value: CGImage?
@@ -26,18 +28,34 @@ private func decodeAttachmentThumbnail(_ data: Data, maximumPixelSize: Int) -> S
 enum AttachmentImportError: LocalizedError {
     case unreadable(String)
     case unsupported(String)
-    case tooLarge(String, Int)
 
     var errorDescription: String? {
         switch self {
         case let .unreadable(name):
             return "Seira couldn't read \(name). Try exporting it to Files first."
         case let .unsupported(name):
-            return "\(name) isn't a supported attachment. Try an image, PDF, text, Word, Excel, or PowerPoint file."
-        case let .tooLarge(name, bytes):
-            let limit = ByteCountFormatter.string(fromByteCount: Int64(bytes), countStyle: .file)
-            return "\(name) is larger than the \(limit) remaining attachment limit."
+            return "\(name) isn't a supported attachment. Try an image, video, PDF, text, Word, Excel, or PowerPoint file."
         }
+    }
+}
+
+/// A video from the photo picker. The system deletes its file when the import returns, so the
+/// bytes are read inside it. The outcome keeps the reason of a refusal for the composer.
+struct PickedVideo: Transferable {
+    let outcome: Result<PendingMessageAttachment, Error>
+
+    static var transferRepresentation: some TransferRepresentation {
+        FileRepresentation(importedContentType: .movie) { received in
+            PickedVideo(outcome: Result { try read(received.file) })
+        }
+    }
+
+    static func read(_ url: URL) throws -> PendingMessageAttachment {
+        try AttachmentPolicy.readFile(
+            at: url,
+            name: url.lastPathComponent,
+            mime: UTType(filenameExtension: url.pathExtension)?.preferredMIMEType ?? ""
+        )
     }
 }
 
@@ -107,6 +125,8 @@ struct PendingAttachmentChip: View {
         thumbnailFailed = decoded == nil
     }
 
+    private var isVideo: Bool { AttachmentPolicy.videoMIMETypes.contains(attachment.mime) }
+
     @ViewBuilder
     private var preview: some View {
         if attachment.kind == .image, let thumbnail {
@@ -124,7 +144,7 @@ struct PendingAttachmentChip: View {
                 .frame(width: Self.side, height: Self.side)
                 .accessibilityHidden(true)
         } else {
-            Image(systemName: "doc.fill")
+            Image(systemName: isVideo ? "play.rectangle.fill" : "doc.fill")
                 .font(.system(size: 15, weight: .medium))
                 .foregroundStyle(Color.accentColor)
                 .frame(width: 34, height: 34)

@@ -1,4 +1,5 @@
 import Foundation
+import UniformTypeIdentifiers
 
 /// One attachment waiting in the mobile composer. The bytes are app-owned:
 /// picker URLs are copied before this value is created, so a later send never
@@ -48,7 +49,7 @@ public enum AttachmentPolicyError: Error, LocalizedError, Equatable, Sendable {
         case .invalidName:
             return "That file doesn't have a valid filename."
         case let .unsupportedType(name):
-            return "\(name) isn't a supported file. Try PDF, text, Word, Excel, or PowerPoint."
+            return "\(name) isn't a supported attachment. Try an image, video, PDF, text, Word, Excel, or PowerPoint file."
         case let .itemTooLarge(name, limitMB):
             return "\(name) is larger than \(limitMB) MB."
         }
@@ -82,6 +83,13 @@ public enum AttachmentPolicy {
         "application/vnd.oasis.opendocument.presentation",
     ]
 
+    public static let videoMIMETypes: Set<String> = [
+        "video/mp4", "video/quicktime", "video/webm",
+    ]
+
+    /// Everything that is sent as a file, not as an image.
+    public static let fileMIMETypes = documentMIMETypes.union(videoMIMETypes)
+
     public static func normalizedMIME(_ value: String) -> String {
         value.split(separator: ";", maxSplits: 1, omittingEmptySubsequences: true)
             .first.map(String.init)?
@@ -92,8 +100,40 @@ public enum AttachmentPolicy {
     public static func kind(forMIME value: String) -> PendingMessageAttachment.Kind? {
         let mime = normalizedMIME(value)
         if imageMIMETypes.contains(mime) { return .image }
-        if documentMIMETypes.contains(mime) { return .file }
+        if fileMIMETypes.contains(mime) { return .file }
         return nil
+    }
+
+    /// A Live Photo also offers its movie, so an item with any image type stays a photo.
+    public static func isVideo(_ types: [UTType]) -> Bool {
+        types.contains { $0.conforms(to: .movie) } && !types.contains { $0.conforms(to: .image) }
+    }
+
+    /// Reads a picked file into a draft attachment. The size is checked before the read, and the
+    /// read stops one byte past the limit, because a provider can report no size or a wrong one.
+    /// `usedBytes` is what the draft already holds.
+    public static func readFile(
+        at url: URL,
+        name: String,
+        mime rawMIME: String,
+        usedBytes: Int = 0
+    ) throws -> PendingMessageAttachment {
+        let mime = normalizedMIME(rawMIME)
+        guard let kind = Self.kind(forMIME: mime) else { throw AttachmentPolicyError.unsupportedType(name) }
+        let itemLimit = kind == .image ? maximumImageBytes : maximumFileBytes
+        let readLimit = min(itemLimit, max(0, maximumTotalBytes - usedBytes))
+        func check(_ bytes: Int) throws {
+            guard bytes <= itemLimit else {
+                throw AttachmentPolicyError.itemTooLarge(name: name, limitMB: itemLimit / (1_024 * 1_024))
+            }
+            guard bytes <= readLimit else { throw AttachmentPolicyError.totalTooLarge }
+        }
+        if let size = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize { try check(size) }
+        let handle = try FileHandle(forReadingFrom: url)
+        defer { try? handle.close() }
+        let data = try handle.read(upToCount: readLimit + 1) ?? Data()
+        try check(data.count)
+        return PendingMessageAttachment(data: data, name: name, mime: mime, kind: kind)
     }
 
     public static func validate(_ attachments: [PendingMessageAttachment]) throws {
@@ -115,7 +155,7 @@ public enum AttachmentPolicy {
                     throw AttachmentPolicyError.itemTooLarge(name: name, limitMB: 10)
                 }
             case .file:
-                guard documentMIMETypes.contains(mime) else {
+                guard fileMIMETypes.contains(mime) else {
                     throw AttachmentPolicyError.unsupportedType(name)
                 }
                 guard attachment.data.count <= maximumFileBytes else {

@@ -185,6 +185,7 @@ struct ChatView: View {
     @State private var showingPhotoPicker = false
     @State private var showingFileImporter = false
     @State private var showingCamera = false
+    private static let pickableMedia: PHPickerFilter = .any(of: [.images, .videos])
     @State private var selectedPhotos: [PhotosPickerItem] = []
     private var attachments: [PendingMessageAttachment] {
         get { drafts[threadId].attachments }
@@ -615,7 +616,7 @@ struct ChatView: View {
             isPresented: $showingPhotoPicker,
             selection: $selectedPhotos,
             maxSelectionCount: max(1, AttachmentPolicy.maximumItems - attachments.count),
-            matching: .images,
+            matching: Self.pickableMedia,
             preferredItemEncoding: .current
         )
         .onValueChange(of: selectedPhotos) { items in
@@ -1725,7 +1726,7 @@ struct ChatView: View {
         var out: [AddToChatAction] = [
             AddToChatAction(
                 id: "photos", systemImage: "photo.on.rectangle", title: "Photo Library",
-                subtitle: "Add a photo to this message", disabled: !canAddAttachment,
+                subtitle: "Add photos or videos to this message", disabled: !canAddAttachment,
                 disabledReason: limitReason
             ) { showingPhotoPicker = true },
             AddToChatAction(
@@ -1994,6 +1995,15 @@ struct ChatView: View {
         do {
             var imported: [PendingMessageAttachment] = []
             for (index, item) in items.enumerated() {
+                if AttachmentPolicy.isVideo(item.supportedContentTypes) {
+                    guard let video = try await item.loadTransferable(type: PickedVideo.self) else {
+                        throw AttachmentImportError.unreadable("that video")
+                    }
+                    let candidate = try video.outcome.get()
+                    try AttachmentPolicy.validate(existingAttachments + imported + [candidate])
+                    imported.append(candidate)
+                    continue
+                }
                 guard let raw = try await item.loadTransferable(type: Data.self) else {
                     throw AttachmentImportError.unreadable("that photo")
                 }
@@ -2084,9 +2094,8 @@ struct ChatView: View {
             var imported: [PendingMessageAttachment] = []
             for url in urls {
                 let usedBytes = (existingAttachments + imported).reduce(0) { $0 + $1.data.count }
-                let remainingBytes = max(0, AttachmentPolicy.maximumTotalBytes - usedBytes)
                 let candidate = try await Task.detached(priority: .userInitiated) {
-                    try Self.readImportedFile(url, remainingBytes: remainingBytes)
+                    try Self.readImportedFile(url, usedBytes: usedBytes)
                 }.value
                 try AttachmentPolicy.validate(existingAttachments + imported + [candidate])
                 imported.append(candidate)
@@ -2100,13 +2109,13 @@ struct ChatView: View {
 
     nonisolated private static func readImportedFile(
         _ url: URL,
-        remainingBytes: Int
+        usedBytes: Int
     ) throws -> PendingMessageAttachment {
         let accessed = url.startAccessingSecurityScopedResource()
         defer { if accessed { url.stopAccessingSecurityScopedResource() } }
 
         let values = try url.resourceValues(
-            forKeys: [.contentTypeKey, .isRegularFileKey, .fileSizeKey]
+            forKeys: [.contentTypeKey, .isRegularFileKey]
         )
         guard values.isRegularFile != false else {
             throw AttachmentImportError.unreadable(url.lastPathComponent)
@@ -2114,31 +2123,8 @@ struct ChatView: View {
         let name = url.lastPathComponent.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !name.isEmpty else { throw AttachmentImportError.unreadable("that file") }
         let inferred = values.contentType ?? UTType(filenameExtension: url.pathExtension)
-        let mime = AttachmentPolicy.normalizedMIME(
-            inferred?.preferredMIMEType ?? "application/octet-stream"
-        )
-        guard let kind = AttachmentPolicy.kind(forMIME: mime) else {
-            throw AttachmentImportError.unsupported(name)
-        }
-        let itemLimit = kind == .image
-            ? AttachmentPolicy.maximumImageBytes
-            : AttachmentPolicy.maximumFileBytes
-        let readLimit = min(itemLimit, remainingBytes)
-        if let fileSize = values.fileSize, fileSize > readLimit {
-            throw AttachmentImportError.tooLarge(name, readLimit)
-        }
-        // Some document providers do not report a size. Never let that turn
-        // into an unbounded read of a provider-controlled file: read one byte
-        // past the remaining allowance and reject it before it can become a
-        // large in-memory draft.
-        let handle = try FileHandle(forReadingFrom: url)
-        defer { try? handle.close() }
-        let data = try handle.read(upToCount: readLimit + 1) ?? Data()
-        guard data.count <= readLimit else {
-            throw AttachmentImportError.tooLarge(name, readLimit)
-        }
-        return PendingMessageAttachment(
-            id: UUID(), data: data, name: name, mime: mime, kind: kind
+        return try AttachmentPolicy.readFile(
+            at: url, name: name, mime: inferred?.preferredMIMEType ?? "", usedBytes: usedBytes
         )
     }
 
