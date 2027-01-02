@@ -315,11 +315,11 @@ class CompanionClient internal constructor(
     }
 
     /**
-     * Share uploads can be tens of MB. A wall-clock [callTimeout] would abort a
+     * Uploads and file downloads can be tens of MB. A wall-clock [callTimeout] would abort a
      * steady transfer; iOS uses an idle `timeoutInterval` that resets on bytes.
      * Connect/read/write idle limits, no overall call deadline.
      */
-    private val uploadClient = guardedClient.newBuilder()
+    private val transferClient = guardedClient.newBuilder()
         .followRedirects(baseClient.followRedirects && !connection.pairedWithServer)
         .followSslRedirects(baseClient.followSslRedirects && !connection.pairedWithServer)
         .dns(endpoint?.dns ?: baseClient.dns)
@@ -608,6 +608,7 @@ class CompanionClient internal constructor(
                 "/api/threads/${safeRouteId(threadId)}/messages/${safeRouteId(messageId)}/file",
                 body = jsonBody("path" to link.path),
             ),
+            transferClient,
         )
         check(raw)
         val declared = raw.headers["Content-Length"]?.trim()?.toLongOrNull() ?: -1L
@@ -639,7 +640,7 @@ class CompanionClient internal constructor(
         send(makeRequest("GET", "/api/team-files", query = listOf("path" to path)))
 
     suspend fun teamFile(path: String): DownloadedFile {
-        val raw = perform(makeRequest("GET", "/api/team-files/file", query = listOf("path" to path)))
+        val raw = perform(makeRequest("GET", "/api/team-files/file", query = listOf("path" to path)), transferClient)
         check(raw)
         if (raw.data.size > MAXIMUM_FILE_DOWNLOAD_BYTES) {
             throw APIError.Transport("That file is larger than 25 MB.")
@@ -1370,7 +1371,7 @@ class CompanionClient internal constructor(
                 query = uploadId?.let { listOf("uploadId" to it) }.orEmpty(),
                 rawBody = data.toRequestBody(normalized.toMediaType()),
             ),
-            uploadClient,
+            transferClient,
         )
         if (!validUploadedPath(saved.path)) {
             throw APIError.Transport("The uploaded image could not be used.")
@@ -1404,7 +1405,7 @@ class CompanionClient internal constructor(
                 },
                 rawBody = data.toRequestBody(normalized.toMediaType()),
             ),
-            uploadClient,
+            transferClient,
         )
         val returnedName = saved.name.trim()
         if (!validUploadedPath(saved.path) || !validUploadedName(returnedName)) {

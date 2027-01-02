@@ -225,7 +225,7 @@ private fun ActionTile(action: ChatAction, modifier: Modifier, onClick: () -> Un
             style = SeiraType.callout.copy(fontWeight = FontWeight.Medium),
             color = colors.ink.copy(alpha = alpha),
             textAlign = TextAlign.Center,
-            maxLines = 2,
+            maxLines = 3,
         )
     }
 }
