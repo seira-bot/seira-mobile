@@ -52,16 +52,25 @@ message each `http(s)` address is a link, and all other characters stay as typed
 
 ## Videos in a message
 
-MP4, MOV and WebM videos go out as files, up to 25 MB for one file and 50 MB for
-one message.
+MP4, MOV and WebM videos go out as files of up to 100 MB each. The app uploads them
+from a copy on the phone, so they do not count for the 50 MB of photos and documents
+in one message. A video over 25 MB can be sent, but its card does not open on the phone.
 
 - `MessageAttachmentsTests` checks the types, the limits and that a Live Photo stays
   a photo. `VideoPreviewTests` checks the name and type of a picked video.
+- `VideoUploadTests` uploads to a local computer: a whole video with its progress, a
+  lost connection, a cancelled upload, and a size over the limit.
+  `SessionRuntimeIsolationTests` and `ThreadDraftsTests` check that a cancelled upload
+  sends no message and keeps the draft.
 - By hand: in **Photos**, pick a photo and a video together and send them. The chat
   shows the photo and a video card. Tap the card: the video plays.
-- By hand: pick a video over 25 MB from **Photos**, and again from **Files**. The
+- By hand: send a video of about 90 MB. Its chip shows the percentage. Send it again
+  and tap the X of the chip: the upload stops and the draft stays. Do the same and turn
+  on airplane mode: a message says that the send failed, and the draft stays.
+- By hand: pick a video over 100 MB from **Photos**, and again from **Files**. The
   message names the limit, and the draft stays.
-- By hand: share a video from the Photos app to Seira and send it.
+- By hand: share a video of about 90 MB from the Photos app to Seira and send it. The
+  sheet shows the percentage. With Xcode attached, the memory of the extension stays flat.
 
 ## Place card
 

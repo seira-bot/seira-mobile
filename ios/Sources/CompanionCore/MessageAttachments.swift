@@ -1,6 +1,57 @@
 import Foundation
 import UniformTypeIdentifiers
 
+/// A copy of a picked file that the app owns. It is deleted with the last reference to it.
+public final class AttachmentFile: Hashable, Sendable {
+    private static let root = FileManager.default.temporaryDirectory
+        .appendingPathComponent("attachment-files", isDirectory: true)
+    /// One folder for each launch. Finding it deletes what an earlier launch left behind.
+    private static let folder: URL = {
+        try? FileManager.default.removeItem(at: root)
+        return root.appendingPathComponent(UUID().uuidString, isDirectory: true)
+    }()
+
+    public let url: URL
+    public let bytes: Int
+
+    public static func removeLeftovers() { _ = folder }
+
+    /// `check` gets the size so far before each write, because a provider can report no size or a wrong one.
+    init(copying source: URL, check: (Int) throws -> Void) throws {
+        try FileManager.default.createDirectory(at: Self.folder, withIntermediateDirectories: true)
+        let copy = Self.folder.appendingPathComponent(UUID().uuidString)
+        guard FileManager.default.createFile(atPath: copy.path, contents: nil) else {
+            throw CocoaError(.fileWriteUnknown)
+        }
+        var copied = 0
+        do {
+            let input = try FileHandle(forReadingFrom: source)
+            defer { try? input.close() }
+            let output = try FileHandle(forWritingTo: copy)
+            defer { try? output.close() }
+            while try autoreleasepool(invoking: {
+                guard let chunk = try input.read(upToCount: 1_024 * 1_024), !chunk.isEmpty else { return false }
+                try check(copied + chunk.count)
+                try output.write(contentsOf: chunk)
+                copied += chunk.count
+                return true
+            }) {}
+        } catch {
+            try? FileManager.default.removeItem(at: copy)
+            throw error
+        }
+        url = copy
+        bytes = copied
+    }
+
+    deinit {
+        try? FileManager.default.removeItem(at: url)
+    }
+
+    public static func == (lhs: AttachmentFile, rhs: AttachmentFile) -> Bool { lhs === rhs }
+    public func hash(into hasher: inout Hasher) { hasher.combine(ObjectIdentifier(self)) }
+}
+
 /// One attachment waiting in the mobile composer. The bytes are app-owned:
 /// picker URLs are copied before this value is created, so a later send never
 /// depends on a security-scoped URL still being alive.
@@ -11,7 +62,10 @@ public struct PendingMessageAttachment: Identifiable, Hashable, Sendable {
     }
 
     public let id: UUID
+    /// Empty when the bytes are in `file`.
     public let data: Data
+    /// Set for a video, which is too large to keep in memory.
+    public let file: AttachmentFile?
     public let name: String
     public let mime: String
     public let kind: Kind
@@ -25,12 +79,22 @@ public struct PendingMessageAttachment: Identifiable, Hashable, Sendable {
     ) {
         self.id = id
         self.data = data
+        file = nil
         self.name = name
         self.mime = mime
         self.kind = kind
     }
 
-    public var bytes: Int { data.count }
+    init(file: AttachmentFile, name: String, mime: String) {
+        id = UUID()
+        data = Data()
+        self.file = file
+        self.name = name
+        self.mime = mime
+        kind = .file
+    }
+
+    public var bytes: Int { file?.bytes ?? data.count }
 }
 
 public enum AttachmentPolicyError: Error, LocalizedError, Equatable, Sendable {
@@ -45,7 +109,7 @@ public enum AttachmentPolicyError: Error, LocalizedError, Equatable, Sendable {
         case .tooManyItems:
             return "Attach up to 4 items at a time."
         case .totalTooLarge:
-            return "Those attachments are larger than 50 MB together."
+            return "Those photos and documents are larger than 50 MB together."
         case .invalidName:
             return "That file doesn't have a valid filename."
         case let .unsupportedType(name):
@@ -61,9 +125,11 @@ public enum AttachmentPolicyError: Error, LocalizedError, Equatable, Sendable {
 /// accepting an attachment that the authenticated upload route will reject.
 public enum AttachmentPolicy {
     public static let maximumItems = 4
+    /// For the images and documents of one message. A video goes out from its file, so it does not count.
     public static let maximumTotalBytes = 50 * 1_024 * 1_024
     public static let maximumImageBytes = 10 * 1_024 * 1_024
     public static let maximumFileBytes = 25 * 1_024 * 1_024
+    public static let maximumVideoBytes = 100 * 1_024 * 1_024
 
     public static let imageMIMETypes: Set<String> = [
         "image/png", "image/jpeg", "image/gif", "image/webp",
@@ -104,6 +170,13 @@ public enum AttachmentPolicy {
         return nil
     }
 
+    public static func isVideo(mime value: String) -> Bool { videoMIMETypes.contains(normalizedMIME(value)) }
+
+    /// The limit of one item that is sent as a file.
+    public static func fileLimit(forMIME value: String) -> Int {
+        isVideo(mime: value) ? maximumVideoBytes : maximumFileBytes
+    }
+
     /// A Live Photo also offers its movie, so an item with any image type stays a photo.
     public static func isVideo(_ types: [UTType]) -> Bool {
         types.contains { $0.conforms(to: .movie) } && !types.contains { $0.conforms(to: .image) }
@@ -111,7 +184,7 @@ public enum AttachmentPolicy {
 
     /// Reads a picked file into a draft attachment. The size is checked before the read, and the
     /// read stops one byte past the limit, because a provider can report no size or a wrong one.
-    /// `usedBytes` is what the draft already holds.
+    /// A video is copied to a file of the app and never held in memory. `usedBytes` is what the draft already holds.
     public static func readFile(
         at url: URL,
         name: String,
@@ -120,8 +193,9 @@ public enum AttachmentPolicy {
     ) throws -> PendingMessageAttachment {
         let mime = normalizedMIME(rawMIME)
         guard let kind = Self.kind(forMIME: mime) else { throw AttachmentPolicyError.unsupportedType(name) }
-        let itemLimit = kind == .image ? maximumImageBytes : maximumFileBytes
-        let readLimit = min(itemLimit, max(0, maximumTotalBytes - usedBytes))
+        let isVideo = Self.isVideo(mime: mime)
+        let itemLimit = kind == .image ? maximumImageBytes : fileLimit(forMIME: mime)
+        let readLimit = isVideo ? itemLimit : min(itemLimit, max(0, maximumTotalBytes - usedBytes))
         func check(_ bytes: Int) throws {
             guard bytes <= itemLimit else {
                 throw AttachmentPolicyError.itemTooLarge(name: name, limitMB: itemLimit / (1_024 * 1_024))
@@ -129,6 +203,9 @@ public enum AttachmentPolicy {
             guard bytes <= readLimit else { throw AttachmentPolicyError.totalTooLarge }
         }
         if let size = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize { try check(size) }
+        if isVideo {
+            return PendingMessageAttachment(file: try AttachmentFile(copying: url, check: check), name: name, mime: mime)
+        }
         let handle = try FileHandle(forReadingFrom: url)
         defer { try? handle.close() }
         let data = try handle.read(upToCount: readLimit + 1) ?? Data()
@@ -158,8 +235,9 @@ public enum AttachmentPolicy {
                 guard fileMIMETypes.contains(mime) else {
                     throw AttachmentPolicyError.unsupportedType(name)
                 }
-                guard attachment.data.count <= maximumFileBytes else {
-                    throw AttachmentPolicyError.itemTooLarge(name: name, limitMB: 25)
+                let limit = fileLimit(forMIME: mime)
+                guard attachment.bytes <= limit else {
+                    throw AttachmentPolicyError.itemTooLarge(name: name, limitMB: limit / (1_024 * 1_024))
                 }
             }
         }

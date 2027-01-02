@@ -264,10 +264,11 @@ companion.
   branch, and message; the roster's "+" creates the same basic bot the desktop
   endpoint creates, then opens it.
 - **Share-sheet files cross one narrow boundary.** Images are limited to 10 MiB
-  each, videos and supported documents to 25 MiB each, and the computer accepts at most
+  each, supported documents to 25 MiB each, videos to 100 MiB each, and the computer accepts at most
   512 MiB of attachments in total before asking the user to clear space. The
   extension copies temporary
   provider files into its App Group before asynchronous work, uploads raw bytes
+  (a video straight from its file)
   through the same paired connection, and sends only the Mac-local generated
   path to the selected destination. Each share keeps a stable random upload ID,
   so retrying a dropped route reuses the same file instead of making duplicates.

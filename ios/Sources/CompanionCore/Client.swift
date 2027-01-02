@@ -1813,16 +1813,62 @@ public struct CompanionClient: Sendable {
         mime: String,
         uploadId: String? = nil
     ) async throws -> UploadedFile {
+        guard data.count <= Self.maximumFileUploadBytes else {
+            throw APIError.transport("Choose a file up to 25 MB with a valid filename.")
+        }
+        var request = try fileUploadRequest(name: name, mime: mime, uploadId: uploadId, limitMB: 25)
+        request.httpBody = data
+        return try Self.uploadedFile(try await send(request, as: FileUploadResponse.self))
+    }
+
+    /// Uploads a file of the phone as a stream, so its bytes are never in memory together. Only a video may be larger
+    /// than 25 MB. `onProgress` gets a share from 0 to 1, on any thread.
+    public func uploadFile(
+        at file: URL,
+        name: String,
+        mime: String,
+        uploadId: String? = nil,
+        onProgress: (@Sendable (Double) -> Void)? = nil
+    ) async throws -> UploadedFile {
+        let limit = AttachmentPolicy.fileLimit(forMIME: mime)
+        let limitMB = limit / (1_024 * 1_024)
+        guard let bytes = (try? FileManager.default.attributesOfItem(atPath: file.path))?[.size] as? Int, bytes > 0 else {
+            throw APIError.transport("This phone no longer has that file. Add it again.")
+        }
+        guard bytes <= limit else {
+            throw APIError.transport("Choose a file up to \(limitMB) MB with a valid filename.")
+        }
+        var request = try fileUploadRequest(name: name, mime: mime, uploadId: uploadId, limitMB: limitMB)
+        // The time without any movement, not of the whole upload. A slow network still empties the send buffer of the
+        // phone after the last byte counts as sent.
+        request.timeoutInterval = max(requestTimeout, 60)
+        try gate?.check()
+        let answer: (data: Data, response: URLResponse)
+        do {
+            answer = try await session.upload(
+                for: request, fromFile: file, delegate: UploadProgress(bytes: Int64(bytes), report: onProgress)
+            )
+        } catch {
+            if Task.isCancelled { throw CancellationError() }
+            throw APIError.transport(error.localizedDescription)
+        }
+        try Self.check(answer.response, answer.data)
+        guard let saved = try? JSONDecoder().decode(FileUploadResponse.self, from: answer.data) else {
+            throw APIError.transport("The computer sent something this app couldn't read.")
+        }
+        return try Self.uploadedFile(saved)
+    }
+
+    private func fileUploadRequest(name: String, mime: String, uploadId: String?, limitMB: Int) throws -> URLRequest {
         let displayName = URL(fileURLWithPath: name).lastPathComponent
             .trimmingCharacters(in: .whitespacesAndNewlines)
         let normalizedMime = mime.lowercased()
         guard Self.validUploadID(uploadId) else { throw APIError.badURL }
         guard !displayName.isEmpty,
               displayName.utf8.count <= 255,
-              Self.validUploadMime(normalizedMime),
-              data.count <= Self.maximumFileUploadBytes
+              Self.validUploadMime(normalizedMime)
         else {
-            throw APIError.transport("Choose a file up to 25 MB with a valid filename.")
+            throw APIError.transport("Choose a file up to \(limitMB) MB with a valid filename.")
         }
         var request = try makeRequest(
             "POST",
@@ -1831,10 +1877,12 @@ public struct CompanionClient: Sendable {
                 + (uploadId.map { [URLQueryItem(name: "uploadId", value: $0)] } ?? [])
         )
         request.setValue(normalizedMime, forHTTPHeaderField: "Content-Type")
-        request.httpBody = data
-        let saved = try await send(request, as: FileUploadResponse.self)
+        return request
+    }
+
+    private static func uploadedFile(_ saved: FileUploadResponse) throws -> UploadedFile {
         let returnedName = saved.name.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard Self.validUploadedPath(saved.path), Self.validUploadedName(returnedName) else {
+        guard validUploadedPath(saved.path), validUploadedName(returnedName) else {
             throw APIError.transport("The uploaded file could not be used.")
         }
         return UploadedFile(path: saved.path, name: returnedName)
@@ -2690,6 +2738,41 @@ public struct CompanionClient: Sendable {
 /// Answers every redirect with "do not follow", so the 3xx response itself
 /// comes back and `CompanionClient.check` turns it into an error.
 final class RejectRedirects: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
+    func urlSession(
+        _ session: URLSession,
+        task: URLSessionTask,
+        willPerformHTTPRedirection response: HTTPURLResponse,
+        newRequest request: URLRequest,
+        completionHandler: @escaping (URLRequest?) -> Void
+    ) {
+        completionHandler(nil)
+    }
+}
+
+/// Reports each new whole percent of an upload, and refuses a redirect. The session calls it on one queue.
+private final class UploadProgress: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
+    private let bytes: Int64
+    private let report: (@Sendable (Double) -> Void)?
+    private var percent: Int64 = 0
+
+    init(bytes: Int64, report: (@Sendable (Double) -> Void)?) {
+        self.bytes = bytes
+        self.report = report
+    }
+
+    func urlSession(
+        _ session: URLSession,
+        task: URLSessionTask,
+        didSendBodyData bytesSent: Int64,
+        totalBytesSent: Int64,
+        totalBytesExpectedToSend: Int64
+    ) {
+        let now = min(100, totalBytesSent * 100 / bytes)
+        guard now > percent else { return }
+        percent = now
+        report?(Double(now) / 100)
+    }
+
     func urlSession(
         _ session: URLSession,
         task: URLSessionTask,

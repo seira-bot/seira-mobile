@@ -114,6 +114,31 @@ final class ThreadDraftsTests: XCTestCase {
         XCTAssertTrue(drafts.composer(for: "chat").text.isEmpty)
     }
 
+    func testACancelledUploadKeepsTheWholeDraftWithoutAnError() async throws {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).mp4")
+        try Data([1]).write(to: url)
+        addTeardownBlock { try? FileManager.default.removeItem(at: url) }
+        let video = try AttachmentPolicy.readFile(at: url, name: "clip.mp4", mime: "video/mp4")
+        let runtime = RuntimeBinding(generation: 1, connectionID: "test")
+        let drafts = ThreadDrafts(runtime: runtime)
+        drafts["chat"].attachments = [file()]
+        let plain = try XCTUnwrap(drafts.beginSend(in: "chat", quoting: false, current: runtime))
+        XCTAssertNil(drafts["chat"].upload, "only a video shows its upload")
+        drafts.finish(plain, error: "offline")
+
+        drafts["chat"].attachments = [video]
+        drafts.composer(for: "chat").text = "look"
+        let submission = try XCTUnwrap(drafts.beginSend(in: "chat", quoting: false, current: runtime))
+        XCTAssertNotNil(drafts["chat"].upload)
+        XCTAssertTrue(drafts["chat"].upload === submission.upload)
+        drafts.withdraw(submission)
+        XCTAssertFalse(drafts["chat"].sending)
+        XCTAssertNil(drafts["chat"].upload)
+        XCTAssertNil(drafts["chat"].error)
+        XCTAssertEqual(drafts["chat"].attachments, [video])
+        XCTAssertEqual(drafts.composer(for: "chat").text, "look")
+    }
+
     func testAThreadReplyStaysApartFromTheRoomDraftAndSurvivesARefusal() async throws {
         let runtime = RuntimeBinding(generation: 1, connectionID: "test")
         let drafts = ThreadDrafts(runtime: runtime)

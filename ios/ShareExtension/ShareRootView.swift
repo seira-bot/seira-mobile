@@ -7,6 +7,7 @@ struct ShareRootView: View {
         VStack(spacing: 0) {
             header
             Divider()
+            if let fraction = model.uploadFraction { uploadProgress(fraction) }
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
                     sharedContent
@@ -66,6 +67,19 @@ struct ShareRootView: View {
         .padding(.horizontal, 16)
         .padding(.vertical, 12)
         .background(Color(uiColor: .secondarySystemGroupedBackground))
+    }
+
+    private func uploadProgress(_ fraction: Double) -> some View {
+        HStack(spacing: 10) {
+            ProgressView(value: fraction)
+            Text(fraction, format: .percent.precision(.fractionLength(0)))
+                .font(.caption)
+                .monospacedDigit()
+                .foregroundStyle(.secondary)
+                .accessibilityHidden(true)
+        }
+        .padding(.horizontal, 20)
+        .padding(.vertical, 10)
     }
 
     private var headerSubtitle: String {
